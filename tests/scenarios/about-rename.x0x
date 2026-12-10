@@ -1,0 +1,11 @@
+# CAMEL GROOVE rename: GLOBAL > ABOUT shows the new name (menu label and
+# the ABOUT message), not the old X0X.
+wait 300
+listen
+tap GLO
+turn SELECT 20
+tap SEL
+wait 200
+said CAMEL GROOVE
+shot about.png
+tap HOME

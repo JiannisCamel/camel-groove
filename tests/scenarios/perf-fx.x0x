@@ -1,0 +1,66 @@
+# Performance effects (PERFX page of V_FX): ECHO, FREEZE, FILTER, BREAK, HALF,
+# GATE, FILL, REPEAT on white keys 1-8, one-shot drums on the black keys.
+# Played over a generated rebetiko song: the effects work on the whole system,
+# not only on the rebetiko. Audio: build/scenarios/perf-fx/perf-fx.wav
+wait 300
+tap ARP
+tap ARP
+tap OCT+
+tap PLAY
+tap FX
+tap FX
+tap FX
+wav perf-fx.wav
+wait 2000
+# ECHO (white 1): the delay blooms while held
+key w0 down
+wait 3000
+key w0 up
+wait 1000
+# BREAK (white 4): only the drums, while held
+key w3 down
+wait 3000
+key w3 up
+wait 1000
+# HALF (white 5): every other step silent, while held
+key w4 down
+wait 3000
+key w4 up
+wait 1000
+# FILL (white 7): a one-bar drum fill
+key w6 down
+wait 200
+key w6 up
+wait 4000
+# REPEAT (white 8): the drum steps stutter, while held
+key w7 down
+wait 3000
+key w7 up
+wait 1000
+# FILTER (white 3): a low-pass sweep, while held
+key w2 down
+wait 3000
+key w2 up
+wait 1000
+# FREEZE (white 2): the delay sustains, while held
+key w1 down
+wait 3000
+key w1 up
+wait 1000
+# GATE (white 6): short gates, while held
+key w5 down
+wait 3000
+key w5 up
+wait 1000
+# one-shot drums on the black keys
+key b1 down
+wait 150
+key b1 up
+wait 300
+key b2 down
+wait 150
+key b2 up
+wait 1000
+tap PLAY
+wavstop
+shot perf-fx.png

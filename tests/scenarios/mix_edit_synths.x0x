@@ -1,0 +1,15 @@
+# CAMEL GROOVE: MIX -> EDIT must open the selected synth PART
+
+tap LFO
+tapkey b2
+tap EDIT
+expect part 2
+expect view 1
+shot mix_edit_synth1.png
+
+tap LFO
+tapkey b3
+tap EDIT
+expect part 3
+expect view 1
+shot mix_edit_synth2.png

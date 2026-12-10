@@ -1,0 +1,19 @@
+# CAMEL GROOVE target cost budget (tests/target_budget.py).
+# Provisional baseline captured from the retained historical build/x0x.dis (2026-11-18 16:23).
+# This is NOT a fresh Checkpoint-135 target build. Re-evaluate after the next real target build;
+# keep this baseline as a regression reference unless a deliberate DSP change is reviewed.
+# Instructions in loops: nested levels weighted x4, hardware divide x9; +10% tolerance.
+d8_render 183868
+bass303_render 3261
+breaks_render 26525
+synthva_render 12105
+synthfm_render 3569
+fx_room 3411
+fx_delay 9255
+master_process_st 6828
+# 2026-12-10: engine_render 5276 -> 5849. Deliberate DSP change: the plucked-string
+# engine (Stage B, Synth 2 PLUCK) is inlined into engine_render — a whole new voice.
+# The polish pass (2026-12-10) does not change the cost (verified: 5849 with the
+# loop lowpass at 0.5/0.5 and at 0.6/0.4).
+engine_render 5849
+fm1_alnk0_irq 11

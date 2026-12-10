@@ -1,0 +1,21 @@
+# Legacy project data is deliberately not migrated in this fork: the user confirmed there are
+# no old patterns or songs to preserve. Loading an older image must safely fall back to defaults.
+wait 300
+storeload tests/fixtures/v1_store.bin
+wait 100
+expect pattern 1
+expect hit0.0.0 0
+expect hit0.0.31 0
+expect hit0.0.32 0
+expect gate0.0 0
+expect lanes 0
+expect songlen 0
+# A new-format save/reboot must keep the clean defaults, not resurrect old bytes.
+tap SAVE
+wait 100
+reboot
+expect pattern 1
+expect hit0.0.0 0
+expect gate0.0 0
+expect lanes 0
+expect songlen 0

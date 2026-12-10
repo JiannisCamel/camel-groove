@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Host test of the real USB-MIDI OUT queue and EP1 transmitter. */
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#define RING_PUBLISH() __asm__ volatile("" ::: "memory")
+
+static uint32_t fake_reg, fake_csr;
+static uint8_t sent[64];
+static uint32_t sent_n, sent_count;
+static int fails;
+
+uint32_t fm1_usb_sie_on(void);
+void fm1_usb_sie_wr_start(uint32_t r, uint32_t v);
+void fm1_usb_sie_rd_start(uint32_t r);
+uint32_t fm1_usb_sie_done(void);
+uint32_t fm1_usb_sie_data(void);
+void fm1_usb_ep_send(uint32_t ep, void *p, uint32_t n);
+
+void fm1_delay_ms(uint32_t ms) { (void)ms; }
+
+#define X0X_USB_HOST_TEST 1
+#define FELUCCA_OTA 1
+#define FELUCCA_CDC 0
+#define FELUCCA_UAC 1
+#include "usb.c"
+
+uint32_t fm1_usb_sie_on(void) { return 1; }
+void fm1_usb_sie_wr_start(uint32_t r, uint32_t v)
+{
+    fake_reg = r;
+    if (r == 17u) fake_csr = v;
+}
+void fm1_usb_sie_rd_start(uint32_t r) { fake_reg = r; }
+uint32_t fm1_usb_sie_done(void) { return 1; }
+uint32_t fm1_usb_sie_data(void)
+{
+    return fake_reg == 17u ? fake_csr : 0;
+}
+void fm1_usb_ep_send(uint32_t ep, void *p, uint32_t n)
+{
+    if (ep != 1u || n > sizeof sent) {
+        fails++;
+        return;
+    }
+    memcpy(sent, p, n);
+    sent_n = n;
+    sent_count++;
+}
+
+static void reset_test(void)
+{
+    usb.config = 1;
+    usb.tx_pkts = 0;
+    mo_r = mo_w = 0;
+    so_r = so_w = 0;
+    sx_busy = 0;
+    fake_reg = fake_csr = 0;
+    sent_n = sent_count = 0;
+    memset(sent, 0, sizeof sent);
+}
+
+static void check(int ok, const char *name)
+{
+    printf("  %s %s\n", ok ? "ok  " : "FAIL", name);
+    if (!ok) fails++;
+}
+
+int main(void)
+{
+    uint32_t i;
+    int ok;
+
+    reset_test();
+    for (i = 0; i < 17; i++)
+        midi_out_event(0xD0000000u | i);
+
+    ep1_tx();
+    ok = sent_count == 1 && sent_n == 64 && mo_r == 16;
+    for (i = 0; ok && i < 16; i++)
+        ok = sent[i * 4] == i &&
+             sent[i * 4 + 1] == 0 &&
+             sent[i * 4 + 2] == 0 &&
+             sent[i * 4 + 3] == 0xD0;
+    check(ok, "64-byte packet contains exactly 16 MIDI events");
+
+    ep1_tx();
+    check(sent_count == 1 && mo_r == 16,
+          "pending endpoint blocks the next packet");
+
+    fake_csr = 0;
+    ep1_tx();
+    check(sent_count == 2 && sent_n == 4 && mo_r == 17 &&
+          sent[0] == 16 && sent[3] == 0xD0,
+          "remaining event is sent after endpoint completion");
+
+    reset_test();
+    sx_out_q[0] = 0xAABBCCDDu;
+    so_w = 1;
+    midi_out_event(0x11223344u);
+    ep1_tx();
+    ok = sent_count == 1 && sent_n == 8 &&
+         sent[0] == 0xDD && sent[1] == 0xCC &&
+         sent[2] == 0xBB && sent[3] == 0xAA &&
+         sent[4] == 0x44 && sent[5] == 0x33 &&
+         sent[6] == 0x22 && sent[7] == 0x11 &&
+         so_r == 1 && mo_r == 1;
+    check(ok, "OTA SysEx packets precede MIDI events");
+
+    printf(fails ? "usb-midi-out: %d FAILED\n" : "usb-midi-out: ok\n", fails);
+    return fails != 0;
+}

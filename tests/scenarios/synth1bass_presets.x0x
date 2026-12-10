@@ -1,0 +1,22 @@
+# Synth 1 is a dedicated bass synth: choosing a patch updates the saved knob mirror and all eight controls.
+wait 300
+expect sound1.1.8 0
+param 1 1 8 4
+wait 50
+expect sound1.1.8 4
+expect sound1.1.0 8
+expect sound1.1.1 92
+expect sound1.1.2 48
+expect sound1.1.3 0
+expect sound1.1.4 56
+expect sound1.1.5 88
+expect sound1.1.6 30
+expect sound1.1.7 127
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound1.1.8 4
+expect sound1.1.0 8
+expect sound1.1.1 92
+expect sound1.1.7 127

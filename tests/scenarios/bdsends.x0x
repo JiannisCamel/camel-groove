@@ -1,0 +1,15 @@
+# A revision-3 project predates the 808's REV and DLY sends: its BD PAN at 7 moves to 9,
+# and the motion lane follows it. The two new send parameters take their defaults.
+wait 300
+param 0 0 7 100
+lane 0 0 7 5 20
+sndrev 3
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound0.0.9 100
+expect sound0.0.7 0
+expect sound0.0.8 0
+expect laneval0.0.9.5 20
+expect laneval0.0.7.5 -1

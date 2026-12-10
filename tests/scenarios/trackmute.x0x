@@ -1,0 +1,33 @@
+# One 808 kit: HOME+black mutes a voice; HOME on HOME mutes the whole part;
+# MIX -> 808 MIX keeps the voice mute on its own track.
+wait 300
+expect vmute 0
+press HOME
+tapkey b1
+release HOME
+expect vmute 2
+expect sel 0
+expect view 1
+press HOME
+tapkey b1
+release HOME
+expect vmute 0
+tap HOME
+tapkey b0
+expect mute 2047
+expect vmute 0
+tapkey b0
+expect mute 0
+tap LFO
+tapkey b0
+turn SELECT 1
+press HOME
+tapkey b3
+release HOME
+expect vmute 8
+expect view 4
+press HOME
+tapkey b3
+release HOME
+expect vmute 0
+expect view 4

@@ -1,0 +1,21 @@
+# Build outputs (generated; build/gen/*.h is committed, see README.md).
+build/x0x.bin
+build/x0x.fwsc
+build/x0x-*.fwsc
+build/x0x.dis
+build/host/
+build/scenarios/
+build/emu/
+build/pages/
+build/test_loops/
+build/test_upload/
+build/refs/
+build/pre-release-preserved/
+build/verify/
+build/release-assets/
+build/*.x0b
+# Decoded test fixtures (generated from tests/fixtures/*.bin.b64 by tests/run_tests.sh).
+tests/fixtures/*.bin
+__pycache__/
+*.pyc
+.DS_Store

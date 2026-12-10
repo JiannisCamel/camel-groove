@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="wave" x1="0" x2="1"><stop stop-color="#00d9ff" stop-opacity=".05"/><stop offset=".48" stop-color="#168cff" stop-opacity=".85"/><stop offset="1" stop-color="#b34cff" stop-opacity=".45"/></linearGradient>
+ <linearGradient id="gold" x1="0" x2="1"><stop stop-color="#ff9b45" stop-opacity="0"/><stop offset=".5" stop-color="#ffb45c" stop-opacity=".7"/><stop offset="1" stop-color="#ff9b45" stop-opacity="0"/></linearGradient>
+ <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#35cfff" opacity=".42"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#dots)" opacity=".22"/>
+<g fill="none" stroke="url(#wave)" stroke-width="3">
+ <path d="M-80 620 C180 360 280 820 540 610 S900 430 1110 590 1390 730 1680 420"/>
+ <path d="M-80 660 C180 400 280 860 540 650 S900 470 1110 630 1390 770 1680 460" opacity=".65"/>
+ <path d="M-80 700 C180 440 280 900 540 690 S900 510 1110 670 1390 810 1680 500" opacity=".4"/>
+ <path d="M-80 250 Q180 30 360 210 T760 180 T1160 190 T1680 90" opacity=".35"/>
+</g>
+<path d="M0 585 C220 420 300 800 550 600 S930 450 1130 600 1430 700 1600 450" fill="none" stroke="#00cfff" stroke-width="13" opacity=".22" filter="url(#glow)"/>
+<path d="M0 585 C220 420 300 800 550 600 S930 450 1130 600 1430 700 1600 450" fill="none" stroke="#00dfff" stroke-width="2.5" opacity=".8"/>
+<g fill="none" stroke="url(#gold)" stroke-width="2">
+ <path d="M0 120 H260 L340 40 H610"/><path d="M1000 0 L1120 120 H1400 L1500 20 H1600"/>
+ <path d="M0 820 H260 L350 730 H520"/><path d="M1180 900 L1280 800 H1480 L1600 680"/>
+</g>
+</svg>

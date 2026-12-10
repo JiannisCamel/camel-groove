@@ -1,0 +1,15 @@
+# Sound revision 9 changes Synth 1 from the old VA/FM map to its dedicated bass bank.
+# Loading a revision-8 project resets only Synth 1 to the new bass defaults and preserves other parts.
+wait 300
+param 1 0 0 66
+param 1 1 0 112
+param 1 2 0 44
+sndrev 8
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound1.0.0 66
+expect sound1.1.0 8
+expect sound1.1.8 0
+expect sound1.2.0 44

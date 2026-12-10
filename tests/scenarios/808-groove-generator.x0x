@@ -1,0 +1,9 @@
+# Enter the 808 generator, generate a related groove, then mutate it. The current
+# factory kick/snare backbone must remain present and the project must become dirty.
+tap ARP
+tap OCT+
+expect dirty 1
+expect hit0.0.0 1
+expect hit0.0.4 1
+tap OCT-
+expect dirty 1
