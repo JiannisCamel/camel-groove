@@ -1,8 +1,8 @@
 # What's new
 
-The newest release first. Install it with the [web installer](../install/); the
-[manual](../manual/) covers everything in detail. The dated 1.2.x and earlier entries below are
-inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
+The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
+
+The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
 ## 0.2.1-beta · 10 December 2026
 
@@ -10,7 +10,7 @@ CAMEL GROOVE: the project is renamed, with its own boot logo. The program is unc
 the rename and the fixes below; nothing was replaced, and upgrading from 0.2-beta keeps your
 patterns and settings.
 
-- Renamed: CAMEL-XOX is now CAMEL GROOVE — on the site, in the manuals, in the emulator and on
+- Renamed: CAMEL-XOX is now **CAMEL GROOVE** — on the site, in the manuals, in the emulator and on
   the FM-1 itself (boot logo and ABOUT screen). The site address stays camel-x0x.netlify.app.
 - Own boot logo: the FM-1 now shows the user's JC monogram at startup, with CAMEL GROOVE
   underneath. The boot screen exists only on the device; the emulator starts straight into the
@@ -23,7 +23,7 @@ patterns and settings.
   emulator's words file, and the emulator no longer offers a built-in voice whose files are not
   in the bundle.
 
-Install: web installer (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
 camel-groove-0.2.1-beta.fwsc` with the file below.
 
 ## 0.2-beta · 10 December 2026
@@ -41,7 +41,7 @@ below; nothing was replaced.
   whole groovebox.
 - The bouzouki sound is reworked: warmer body, softer pick, longer sustain.
 
-Install: web installer (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
 x0x-0.2-beta.fwsc` with the file below.
 
 ## CAMEL GROOVE development snapshot · 18 November 2026

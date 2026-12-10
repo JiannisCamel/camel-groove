@@ -165,6 +165,12 @@ no header/footer) and place them next to the pages as
 they cannot be published through the GitHub connector; keep them out of the repository
 and regenerate them whenever the manuals change.
 
+The historical X0X manual (`docs/MANUAL.md`) is kept as a Markdown source, but its rendered
+HTML (`docs/manual.html`) is not committed: it described the old 909/808/303A/303B layout,
+not the current instrument, and no page links to it. Render it on demand with
+`python3 tools/manual_html.py docs/MANUAL.md` (the generator's default output); the file is
+git-ignored so a local render is never committed by accident.
+
 ## Publishing a release
 
 There is no GitHub Actions release workflow in this repository: the old
