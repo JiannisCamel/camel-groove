@@ -16,7 +16,7 @@ patterns and settings.
   underneath. The boot screen exists only on the device; the emulator starts straight into the
   groovebox.
 - Manuals updated for 0.2-beta: REBETIKO, PLUCK string instruments and PERFX, in English and
-  Greek. (The PDF manuals still describe 0.1-beta until they are re-exported.)
+  Greek, with matching PDF downloads.
 - Mobile visualizer fixed: the waveform no longer drifts onto the keys in landscape fullscreen,
   and it no longer stutters on rotation. New Fullscreen button on the emulator page.
 - Licence clean-up: outdated licence documents removed from the site, fm1-reader credited for the

@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2-beta
+**Version:** 0.2.1-beta
 **Device:** M-VAVE FM-1
 
 ---

@@ -250,6 +250,10 @@ def main(pkg, version, out):
             str(manual_root / "current" / "index.html")
         ], check=True, capture_output=True)
 
+        pdf_names = {   # the PDF downloads live beside the generated pages; exported separately
+            "en": "CAMEL-GROOVE_English_Beta_User_Guide.pdf",
+            "el": "CAMEL-GROOVE_Greek_Beta_User_Guide.pdf",
+        }
         for lang, source in (
             ("en", "CAMEL-XOX_ENGLISH_BETA_MANUAL.md"),
             ("el", "CAMEL-XOX_GREEK_BETA_MANUAL.md"),
@@ -257,7 +261,8 @@ def main(pkg, version, out):
             target = manual_root / lang / "index.html"
             subprocess.run([
                 sys.executable, str(SRC / "tools" / "manual_html.py"),
-                str(SRC / "docs" / source), str(target)
+                str(SRC / "docs" / source), str(target),
+                "--pdf", pdf_names[lang]
             ], check=True, capture_output=True)
             if lang == "el":
                 page = target.read_text(encoding="utf-8")

@@ -2,10 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """docs/MANUAL.md -> docs/manual.html. The Markdown is the source; run this after editing it.
 
-  tools/manual_html.py [IN.md [OUT.html]] [--fragment]
+  tools/manual_html.py [IN.md [OUT.html]] [--fragment] [--pdf FILE]
 
 --fragment writes the page without its <!doctype>/<html>/<head>/<body> wrapper (for hosts that
 add their own); the default is a complete document that opens in any browser.
+
+--pdf FILE adds a "Download PDF" link to FILE before the first rule on the page (hidden
+when printing); the PDF itself is a generated artifact, exported separately from the
+finished page, and is not part of this repository.
 
 Handles what the manual uses: headings, paragraphs, **bold**, `code`, lists, tables, fenced
 code, rules, and the contents list (linked to the sections by number). An image is
@@ -96,6 +100,8 @@ figure.wide figcaption { max-width: none; }
 nav.contents li { break-inside: avoid; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 """
+
+PDF_LINK_CSS = "@media print { .pdf-link { display: none; } }\n"
 
 
 # a table wider than the page scrolls: then the keyboard can reach it (and it has a name)
@@ -201,9 +207,9 @@ def convert(md):
         elif ln.startswith("## "):
             t = ln[3:].strip()
             m = re.match(r"(\d+)\. (.+)", t)
-            if t == "Contents":
+            if t in ("Contents", "Περιεχόμενα"):   # the contents list, linked to the sections
                 contents = True
-                out.append('<nav class="contents" aria-label="Contents"><h2 id="contents">Contents</h2>')
+                out.append(f'<nav class="contents" aria-label="{html.escape(t)}"><h2 id="contents">{inline(t)}</h2>')
             elif m:
                 out.append(f'<h2 id="s{m.group(1)}"><span class="num">{m.group(1)}</span>{inline(m.group(2))}</h2>')
             else:
@@ -258,9 +264,16 @@ def convert(md):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--fragment"]
+    raw = sys.argv[1:]
+    fragment = "--fragment" in raw
+    raw = [a for a in raw if a != "--fragment"]
+    pdf = None
+    if "--pdf" in raw:
+        i = raw.index("--pdf")
+        pdf = raw[i + 1]
+        del raw[i:i + 2]
+    args = raw
     global EMBED
-    fragment = "--fragment" in sys.argv
     EMBED = fragment
     src = Path(args[0]) if args else SRC / "docs" / "MANUAL.md"
     dst = Path(args[1]) if len(args) > 1 else SRC / "docs" / "manual.html"
@@ -268,13 +281,16 @@ def main():
     h1 = re.search(r"^# (.+)$", md, re.M)
     title, what = ("CAMEL GROOVE · User guide", "The CAMEL GROOVE user guide") if not h1 or h1.group(1) in ("X0X", "CAMEL GROOVE by JiannisCamel") else (f"{h1.group(1)} · CAMEL GROOVE", h1.group(1))
     body = convert(md)
+    if pdf:                                  # download link before the first rule (the version block ends there)
+        body = body.replace("<hr>", f'<p class="pdf-link"><a href="{html.escape(pdf, quote=True)}">Download PDF</a></p>\n<hr>', 1)
+    css = CSS + PDF_LINK_CSS if pdf else CSS
     page = (f"<title>{html.escape(title)}</title>\n"
             f'<meta name="description" content="{html.escape(what)} for CAMEL GROOVE, groovebox firmware for the M-VAVE FM-1.">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&'
             'family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400&display=swap">\n'
-            f"<style>{CSS}</style>\n<main>\n{body}\n</main>\n{SCRIPT}")
+            f"<style>{css}</style>\n<main>\n{body}\n</main>\n{SCRIPT}")
     skip = re.search(r'</nav>\n<hr>\n<h2 id="([^"]+)"', body)     # past the contents, or to the page
     page = page.replace("<main>", f'<a class="skip" href="#{skip.group(1) if skip else "content"}">Skip to content</a>\n'
                         '<main id="content">', 1)

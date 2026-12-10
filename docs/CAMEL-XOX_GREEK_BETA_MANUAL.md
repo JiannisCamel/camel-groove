@@ -2,7 +2,7 @@
 ## Οδηγός χρήσης — Ελληνική έκδοση Beta
 
 **Έκδοση:** Beta
-**Έκδοση firmware:** 0.2-beta
+**Έκδοση firmware:** 0.2.1-beta
 **Device:** M-VAVE FM-1
 
 ---
