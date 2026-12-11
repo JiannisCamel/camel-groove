@@ -32,6 +32,7 @@ typedef struct {
     float gr_view;                    /* gain reduction for the screen, dB, peak-held */
     /* filter */
     float g, g_t, k;
+    float gf_step;                    /* per-sample multiplier sweeping g to g_t in log freq (~180 ms) */
     float a1;                         /* 1 / (1 + g (g + k)): recomputed only while g moves */
     float ic1, ic2;
     float ic1r, ic2r;                 /* X0X stereo: the right side's filter state */

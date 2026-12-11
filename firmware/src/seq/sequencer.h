@@ -148,6 +148,8 @@ typedef struct {
                                        * sequencer reads them; FILL is cleared at the bar's end. Runtime
                                        * only: never saved, never in a pattern. */
     uint8_t rep_step;                 /* REPEAT: the drum step whose hits replay on the next step */
+    volatile uint8_t perf2;           /* PERFX2 held (PERF2_* bits), in perf's padding byte:
+                                       * runtime only, like perf */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
     float bpm;                        /* internal tempo (UI writes; read per step) */
     float ext_bpm;                    /* tempo measured from the external clock */
@@ -168,10 +170,16 @@ typedef struct {
 /* the performance effects (the PERFX page of V_FX): momentary, on the white
  * keys 1-8, over the whole system — every part, every page. FILL is a trigger
  * (one bar); the rest last while the key is held. The black keys are one-shot
- * drums. What does NOT fit: REVERSE, TAPE stop, RISER, FLANGE, BAND (see
- * BUILD-LOG.md). */
+ * drums. (REVERSE, FLANGE and BAND still do not fit; TAPE STOP and RISER
+ * arrived on PERFX2 in 0.2.13, reusing the delay line's tail.) */
 enum { PERF_ECHO = 1u << 0, PERF_FREEZE = 1u << 1, PERF_FILTER = 1u << 2, PERF_BREAK = 1u << 3,
        PERF_HALF = 1u << 4, PERF_GATE = 1u << 5, PERF_FILL = 1u << 6, PERF_REPEAT = 1u << 7 };
+/* PERFX2 (FX x4, 0.2.13): the second page, white keys 1-4, momentary like
+ * PERFX, over the whole system. ROLL repeats the last 16th, TAPE STOP winds
+ * the master output down (and back up on release), TRANCE GATE chops it on
+ * the 16th grid, RISER adds a rising sweep while held. The audio lives in
+ * engine.c (perf2_process); nothing here is saved. */
+enum { PERF2_ROLL = 1u << 0, PERF2_TAPE = 1u << 1, PERF2_TRANCE = 1u << 2, PERF2_RISER = 1u << 3 };
 
 void seq_init(seq_t *s, pattern_t *patterns);
 uint32_t seq_until_event(seq_t *s, uint32_t n);

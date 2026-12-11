@@ -147,6 +147,8 @@ void fxbus_set(fxbus_t *f, int i, int value)
     fx_apply(f, i, v);
 }
 
+void fxbus_set_freeze(fxbus_t *f, int on) { f->dl_freeze = (uint8_t)(on != 0); }
+
 void fxbus_set_bpm(fxbus_t *f, float bpm)
 {
     if (bpm >= 20.0f && bpm != f->bpm) {   /* at exactly 20 BPM the delay never resynced */
@@ -709,7 +711,7 @@ static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int 
         const float fdbk = f->dl_fdbk;
         const float tc = 0.06f + f->dl_tone * 0.6f;
         for (int i = 0; i < n; ++i) {
-            const float x = d9_biquad_tick(&f->dl_hp, in[i]);
+            const float x = f->dl_freeze ? 0.0f : d9_biquad_tick(&f->dl_hp, in[i]);
             dcur += (target - dcur) * 0.0008f;
             float rp = (float)w - dcur;
             while (rp < 0.0f) rp += flen;
@@ -749,7 +751,7 @@ static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int 
         uint32_t wp = f->wow_ph, fp = f->flut_ph;
         float hp = f->tape_hp;
         for (int i = 0; i < n; ++i) {
-            const float x = d9_biquad_tick(&f->dl_hp, in[i]);
+            const float x = f->dl_freeze ? 0.0f : d9_biquad_tick(&f->dl_hp, in[i]);
             dcur += (target - dcur) * 0.0008f;
             wp += wow_i;
             fp += flut_i;

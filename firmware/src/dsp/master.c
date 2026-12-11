@@ -87,6 +87,11 @@ static void filt_coefs(master_t *m)
     float fc = 30.0f * fm_exp2f((float)m->pot[MST_CUTOFF] * (9.23f / 127.0f));   /* 30 Hz .. 18 kHz */
     float q = 0.5f + (float)m->pot[MST_RESO] * (11.5f / 127.0f);
     m->g_t = fm_tanf(FM_PI * fm_minf(fc, 19000.0f) / FS);
+    /* sweep to the new cutoff in log frequency over ~180 ms, however far: a
+     * held FILTER key falls like a DJ drop instead of stepping to a muffle in
+     * under a millisecond, and a knob sweep stays even per octave */
+    m->gf_step = (m->g > 0.0f && m->g_t > 0.0f && m->g != m->g_t)
+        ? fm_exp2f(fm_log2f(m->g_t / m->g) * (1.0f / 7938.0f)) : 1.0f;
     m->k = 1.0f / q;
     m->a1 = 1.0f / (1.0f + m->g * (m->g + m->k));       /* the resonance may have changed */
 }
@@ -221,8 +226,8 @@ void master_process(master_t *m, float *x, int n, float volume)
         if (mode) {
             float g = m->g, a1;
             if (g != m->g_t) {                               /* the cutoff moving: its coefficient too */
-                g = m->g += (m->g_t - m->g) * 0.0625f;
-                if (fm_fabsf(m->g_t - g) < 1e-6f * m->g_t)
+                g = m->g *= m->gf_step;
+                if ((m->gf_step > 1.0f && g >= m->g_t) || (m->gf_step < 1.0f && g <= m->g_t))
                     g = m->g = m->g_t;
                 m->a1 = 1.0f / (1.0f + g * (g + k));
             }
@@ -325,8 +330,8 @@ void master_process_st(master_t *m, float *xl, float *xr, int n, float volume)
         if (mode) {
             float g = m->g, a1;
             if (g != m->g_t) {                               /* the cutoff moving: its coefficient too */
-                g = m->g += (m->g_t - m->g) * 0.0625f;
-                if (fm_fabsf(m->g_t - g) < 1e-6f * m->g_t)
+                g = m->g *= m->gf_step;
+                if ((m->gf_step > 1.0f && g >= m->g_t) || (m->gf_step < 1.0f && g <= m->g_t))
                     g = m->g = m->g_t;
                 m->a1 = 1.0f / (1.0f + g * (g + k));
             }

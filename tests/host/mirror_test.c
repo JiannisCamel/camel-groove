@@ -6,7 +6,8 @@
  * without a viewer; HELLO/BYE/timeout; the first chunk after HELLO/RESYNC/palette-full
  * starts with 0xA7; RLE round-trip incl. run/literal edges and clipping; palette add,
  * exactly 256, and overflow restart; chunking (<=112 stream bytes), seq wrap, the 2 ms
- * rate limit and a refused send keeping its seq; drop+repair convergence of a
+ * rate limit, a refused send keeping its seq and backing the pace off
+ * (smaller chunks, longer between them, recovering after accepted chunks); drop+repair convergence of a
  * literal-heavy full frame (and of a screen that changes mid-convergence) to the exact
  * screen, by 60x2 segment diff; a 257th colour approximated from the palette, not a
  * restart; and a RESYNC storm held to one restart per 500 ms. */
@@ -30,6 +31,8 @@ static uint32_t v_seq_expect, v_state, v_x, v_y, v_w, v_h, v_pos, v_left, v_idx,
 static uint8_t last_hello[64];
 static uint32_t last_hello_n, wire_bytes, wire_frames;
 static int wire_refuse;
+static int wire_slow;                 /* a slow host: refuse 2 of 3 DATA chunks */
+static uint32_t wire_slow_n;
 
 static void v_plot(uint32_t idx)
 {
@@ -98,6 +101,8 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
     uint8_t raw[192];  /* 112 + a swallowed 0xA7 run (mirror.c) */
     uint32_t i, m = 0, acc = 0, nb = 0;
     if (wire_refuse)
+        return -1;
+    if (wire_slow && n > 5u && p[4] == MIR_DATA_CMD && (++wire_slow_n % 3u))
         return -1;
     wire_bytes += n;
     wire_frames++;
@@ -357,12 +362,13 @@ int main(void)
     wire_refuse = 1;
     mir_tick(now_ms + 2u);
     CHECK(v_chunks == chunks_before + 1, "refused chunk captured");
+    CHECK(mir.pace == 1, "a refusal did not back the pace off (pace %u)", mir.pace);
     wire_refuse = 0;
-    mir_tick(now_ms + 3u);
-    CHECK(v_chunks == chunks_before + 1, "retry inside 2 ms of a refusal");
     mir_tick(now_ms + 4u);
+    CHECK(v_chunks == chunks_before + 1, "retry inside the backed-off pace");
+    mir_tick(now_ms + 6u);                    /* pace 1: a smaller chunk every 4 ms */
     CHECK(v_chunks == chunks_before + 2, "no retry after a refusal");
-    now_ms += 4u;
+    now_ms += 6u;
     before = v_a7_chunks;
     CHECK(drive(20000, 1) >= 0, "checkerboard frame did not converge");
     CHECK(v_a7_chunks == before, "a normal chunk started with 0xA7");
@@ -445,6 +451,23 @@ int main(void)
     CHECK(drive(10000, 1) >= 0, "frame after timeout did not converge");
     CHECK(v_a7_ok, "first chunk after timeout+HELLO does not start with 0xA7");
     screen_matches("after timeout");
+
+    /* a slow host (real hardware, 0.2.12): most chunks refused at first.
+     * The pace backs off, chunks shrink, and the screen still converges
+     * exactly, seq intact, with no stale queue building up. */
+    wire_slow = 1;
+    wire_slow_n = 0;
+    pattern_blocks(48);
+    regions();
+    before = mir_stats.refusals;
+    took = drive(60000, 1);
+    wire_slow = 0;
+    CHECK(took >= 0, "slow-host frame did not converge");
+    CHECK(mir_stats.refusals > before, "slow host never refused a chunk");
+    CHECK(mir_stats.pace_max >= 1, "pace never backed off on a slow host");
+    screen_matches("slow host");
+    printf("slow host: %d ms, %u refusals, pace_max %u\n", took,
+           mir_stats.refusals - before, mir_stats.pace_max);
 
     printf(fails ? "mirror: %d FAILURES\n" : "mirror: ok\n", fails);
     return fails ? 1 : 0;

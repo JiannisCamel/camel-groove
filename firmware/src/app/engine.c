@@ -328,6 +328,174 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
 
 void engine_set(int t, int v, int i, int val) { cq_put((uint32_t)t, (uint32_t)v, (uint32_t)i, (uint32_t)val); }
 
+/* PERFX FREEZE, straight to the delay (a byte the ISR reads): the loop sustains
+ * what it holds instead of taking new input, so FREEZE is not just ECHO with
+ * more feedback. perf_apply_fx (ui.c) owns the on/off with the held key. */
+void engine_perf_freeze(int on) { fxbus_set_freeze(&fx, on); }
+
+/* PERFX2 (0.2.13): ROLL / TAPE STOP / TRANCE GATE / RISER on the master
+ * output, momentary, over the whole system. No new RAM to speak of: the
+ * capture ring is the delay line's last 8,192 samples (the delay gets
+ * 80,008 instead of 88,200 -- its longest division halves below ~99 BPM
+ * instead of ~90, still on the beat), and the state is a few words in the
+ * pool. The ring always captures the post-master mono sum, so ROLL and
+ * TAPE STOP engage on what just played, with no wait. With no key held
+ * the output is untouched, sample for sample. */
+#define PERF2_CAP 8192u
+static struct {
+    uint32_t wpos;                    /* capture write position (samples, wrapping) */
+    uint32_t rpos_q8;                 /* TAPE STOP read position, Q8 */
+    uint32_t roll_start, roll_len, roll_pos;
+    float rate;                       /* TAPE STOP speed: 1 -> 0 held, -> 1.6 recovering */
+    float roll_mix, tape_mix;         /* engage/release crossfades, 0..1 */
+    float gate_g;                     /* TRANCE GATE smoothed gain */
+    float riser_ph, riser_t, riser_env, noise_lp;
+    uint32_t rng;
+    uint8_t prev, tape_state;         /* tape_state: 0 off, 1 held, 2 spinning back up */
+} perf2 POOL;
+static int16_t *perf2_ring(void) { return dly_buf + (DLY_LEN - PERF2_CAP); }
+static float perf2_at(uint32_t pos)   /* one captured sample, -1..1 */
+{
+    return (float)perf2_ring()[pos & (PERF2_CAP - 1u)] * (1.0f / 22937.0f);
+}
+__attribute__((noinline)) static void perf2_process(float *out_l, float *out_r, uint32_t n)
+{
+    uint8_t held = seq.perf2;
+    float bpm = seq_tempo_steady(&seq);
+    uint32_t i;
+    if (bpm < 20.0f)
+        bpm = 120.0f;
+    if ((held & PERF2_ROLL) && !(perf2.prev & PERF2_ROLL)) {
+        uint32_t slice = (uint32_t)(44100.0f * 60.0f / bpm / 4.0f);   /* one 16th */
+        if (slice < 1024u) slice = 1024u;
+        if (slice > PERF2_CAP - 256u) slice = PERF2_CAP - 256u;
+        perf2.roll_len = slice;
+        perf2.roll_start = perf2.wpos - slice;
+        perf2.roll_pos = 0;
+    }
+    if ((held & PERF2_TAPE) && !(perf2.prev & PERF2_TAPE)) {
+        perf2.rpos_q8 = (perf2.wpos - 128u) << 8;
+        perf2.rate = 1.0f;
+        perf2.tape_state = 1;
+    }
+    if (!(held & PERF2_TAPE) && (perf2.prev & PERF2_TAPE) && perf2.tape_state == 1)
+        perf2.tape_state = 2;                     /* released: spin back up to live */
+    if ((held & PERF2_RISER) && !(perf2.prev & PERF2_RISER)) {
+        perf2.riser_t = 0.0f;
+        perf2.riser_env = 0.0f;
+        if (!perf2.rng)
+            perf2.rng = 0x1234567u;
+    }
+    perf2.prev = held;
+    {
+        uint32_t gate_slice = (uint32_t)(44100.0f * 60.0f / bpm / 4.0f);
+        for (i = 0; i < n; i++) {
+        float l = out_l[i], r = out_r[i], mono = (l + r) * 0.5f, v;
+        int16_t *ring = perf2_ring();
+        v = mono * 22937.0f;
+        ring[perf2.wpos & (PERF2_CAP - 1u)] =
+            (int16_t)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
+        perf2.wpos++;
+        /* ROLL: the last 16th, looped, crossfaded at the loop point */
+        {
+            float tgt = (held & PERF2_ROLL) && perf2.tape_state == 0 ? 1.0f : 0.0f;
+            perf2.roll_mix += tgt > perf2.roll_mix ? 0.004f : -0.004f;
+            if (perf2.roll_mix < 0.0f) perf2.roll_mix = 0.0f;
+            if (perf2.roll_mix > 1.0f) perf2.roll_mix = 1.0f;
+            if (tgt == 1.0f && perf2.roll_mix > 0.996f) perf2.roll_mix = 1.0f;
+            if (tgt == 0.0f && perf2.roll_mix < 0.004f) perf2.roll_mix = 0.0f;
+        }
+        if (perf2.roll_mix > 0.0f && perf2.roll_len) {
+            float a = perf2_at(perf2.roll_start + perf2.roll_pos), m = perf2.roll_mix;
+            if (perf2.roll_pos >= perf2.roll_len - 128u) {
+                float t = (float)(perf2.roll_pos - (perf2.roll_len - 128u)) * (1.0f / 128.0f);
+                a = a * (1.0f - t) + perf2_at(perf2.roll_start + perf2.roll_pos -
+                                              (perf2.roll_len - 128u)) * t;
+            }
+            l += (a - l) * m;
+            r += (a - r) * m;
+            if (++perf2.roll_pos >= perf2.roll_len)
+                perf2.roll_pos = 0;
+        }
+        /* TAPE STOP: read the capture ever slower; on release, faster than
+         * live until caught up, then hand back with a short crossfade */
+        if (perf2.tape_state) {
+            uint32_t lag;
+            float a, b, frac, g;
+            if (perf2.tape_state == 1)
+                perf2.rate += (0.0f - perf2.rate) * 0.00019f;   /* tau ~120 ms */
+            else
+                perf2.rate += (1.6f - perf2.rate) * 0.0003f;
+            perf2.rpos_q8 += (uint32_t)(perf2.rate * 256.0f);
+            lag = perf2.wpos - (perf2.rpos_q8 >> 8);
+            if (lag > PERF2_CAP - 512u)
+                perf2.rpos_q8 = (perf2.wpos - (PERF2_CAP - 512u)) << 8;
+            frac = (float)(perf2.rpos_q8 & 255u) * (1.0f / 256.0f);
+            a = perf2_at(perf2.rpos_q8 >> 8);
+            b = perf2_at((perf2.rpos_q8 >> 8) + 1u);
+            a += (b - a) * frac;
+            g = perf2.rate * 3.0f;
+            if (g > 1.0f) g = 1.0f;
+            perf2.tape_mix += 0.004f;
+            if (perf2.tape_mix > 1.0f) perf2.tape_mix = 1.0f;
+            l += (a * g - l) * perf2.tape_mix;
+            r += (a * g - r) * perf2.tape_mix;
+            if (perf2.tape_state == 2 && lag < 256u) {
+                perf2.tape_state = 0;
+                perf2.tape_mix = 0.0f;
+                perf2.rate = 1.0f;
+            }
+        } else
+            perf2.tape_mix = 0.0f;
+        /* TRANCE GATE: 1011 on the 16th grid, open 65% of an on-step */
+        if (held & PERF2_TRANCE) {
+            float target = 0.12f;
+            if (seq.playing && seq.t[TRK_DRUM].step_len) {
+                uint32_t step = eng_step[TRK_DRUM];
+                float frac = 1.0f - (float)seq.t[TRK_DRUM].to_next /
+                                        (float)seq.t[TRK_DRUM].step_len;
+                if ((step & 3u) != 1u && frac < 0.65f)
+                    target = 1.0f;
+            } else {
+                /* stopped: free-run on the tempo, phase from the capture clock */
+                uint32_t slice = gate_slice;
+                uint32_t ph = slice ? perf2.wpos % (slice * 4u) : 0;
+                if (slice && (ph / slice) != 1u && (ph % slice) * 20u < slice * 13u)
+                    target = 1.0f;
+            }
+            perf2.gate_g += (target - perf2.gate_g) * 0.004f;
+            l *= perf2.gate_g;
+            r *= perf2.gate_g;
+        } else
+            perf2.gate_g = 1.0f;
+        /* RISER: a rising tone + brightening noise while held, decaying after */
+        if ((held & PERF2_RISER) || perf2.riser_env > 0.001f) {
+            float t, freq, noise, hp, add;
+            if (held & PERF2_RISER) {
+                perf2.riser_t += 1.0f / 44100.0f;   /* a constant: no divide */
+                if (perf2.riser_t > 4.0f) perf2.riser_t = 4.0f;
+                perf2.riser_env += (1.0f - perf2.riser_env) * 0.0002f;
+            } else
+                perf2.riser_env *= 0.99995f;
+            t = perf2.riser_t * 0.25f;
+            freq = 180.0f + 1500.0f * t * t;
+            perf2.riser_ph += freq * (1.0f / 44100.0f);
+            if (perf2.riser_ph >= 1.0f) perf2.riser_ph -= 1.0f;
+            perf2.rng = perf2.rng * 1664525u + 1013904223u;
+            noise = (float)(int32_t)(perf2.rng >> 9) * (1.0f / 4194304.0f) - 1.0f;
+            perf2.noise_lp += (0.02f + 0.3f * t) * (noise - perf2.noise_lp);
+            hp = noise - perf2.noise_lp;
+            add = (fm_sinf(perf2.riser_ph * 6.2831853f) * 0.6f + hp * 0.4f) *
+                  perf2.riser_env * 0.22f;
+            l += add;
+            r += add;
+        }
+        out_l[i] = l;
+        out_r[i] = r;
+        }
+    }
+}
+
 /* the output's scale: Felucca's -6 dBFS ceiling of the 24-bit codec (2^22), or its full scale (LOUD); the
  * clamp keeps an over from wrapping (normal: the codec's own full scale, as before) */
 static volatile float out_scale = 4194303.0f, out_lim = 2.0f;
@@ -410,7 +578,7 @@ void engine_sound_defaults(sound_t *s)
         s->v[T_303][v][BASS303_DRIVE] = 45;
         s->v[T_303][v][BASS303_DRVTYPE] = 2;
         s->v[T_MIX][PART_303A + v][MX_LEVEL] = 74;   /* the RAT makes it dense: -5 dB (square law) */
-        s->v[T_MIX][PART_303A + v][MX_DLY] = v ? 60 : 80;
+        s->v[T_MIX][PART_303A + v][MX_DLY] = v ? 60 : 48;   /* 303A: 48 (was 80, too wet) */
         s->v[T_MIX][PART_303A + v][MX_REV] = 12;
     }
     s->v[T_FX][0][FX_DL_TYPE] = 1;                   /* tape delay, dotted eighths */
@@ -1318,6 +1486,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     {
         PROF_T(pt);
         master_process_st(&mst, out_l, out_r, (int)n, vol);
+        perf2_process(out_l, out_r, n);   /* PERFX2: capture always, alter only while held */
         PROF_ADD(PR_MST, pt);
     }
     for (i = 0; i < n; i++) {
@@ -1523,7 +1692,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     camel2_preset = 1;
     camel_synth_preset = 0;
     breaks_init(&brk);
-    fxbus_init(&fx, dly_buf, DLY_LEN);
+    fxbus_init(&fx, dly_buf, DLY_LEN - PERF2_CAP);   /* the tail is PERFX2's capture ring */
     master_init(&mst);
     seq_init(&seq, patterns);
     seq.song = song;

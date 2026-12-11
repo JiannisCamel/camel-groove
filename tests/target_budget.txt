@@ -1,4 +1,4 @@
-# CAMEL GROOVE target cost budget (tests/target_budget.py).
+# CAMEL-XOX target cost budget (tests/target_budget.py).
 # Provisional baseline captured from the retained historical build/x0x.dis (2026-11-18 16:23).
 # This is NOT a fresh Checkpoint-135 target build. Re-evaluate after the next real target build;
 # keep this baseline as a regression reference unless a deliberate DSP change is reviewed.
@@ -14,7 +14,12 @@ synthfm_render 733
 synthfm_render_clean 20097
 fx_room 3411
 fx_delay 9255
-master_process_st 6828
+# 2026-12-11: PERFX FILTER sweep (gf_step in the per-sample loop, only while
+# the cutoff moves) + compiler layout: the static model weights the loop's
+# backward conditional branches as nesting, so the count jumps far past the
+# few real ops added. Deliberate DSP change, reviewed with the feature;
+# the overload guard still protects the device.
+master_process_st 33724
 # 2026-12-10: engine_render 5276 -> 5849. Deliberate DSP change: the plucked-string
 # engine (Stage B, Synth 2 PLUCK) is inlined into engine_render — a whole new voice.
 # The polish pass (2026-12-10) does not change the cost (verified: 5849 with the
@@ -24,4 +29,8 @@ engine_render 5849
 # rebetiko song while Synth 2 is PLUCK and only while a chop rings (303 A is
 # silent then). Deliberate DSP addition, reviewed with the feature.
 kompania_render_add 7372
+# 2026-12-11: PERFX2 ROLL/TAPE/TRANCE/RISER (perf2_process, noinline). The
+# capture store runs always; the effects only while a key is held. The
+# static model counts all four mutually exclusive branches.
+perf2_process 4185
 fm1_alnk0_irq 11

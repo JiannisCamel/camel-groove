@@ -357,7 +357,13 @@ var deviceName = "", deviceVer = null, lastDeviceMsgAt = 0, everConnected = fals
    ever freezes for seconds, chunks/desyncs/resyncs say whether the stream
    itself stalled or kept restarting — the viewer JS cannot stall it. */
 var mirrorStats = window.__mirrorStats =
-  { chunks: 0, desyncs: 0, resyncsSent: 0, renders: 0, lastChunkAt: 0 };
+  { chunks: 0, bytes: 0, desyncs: 0, resyncsSent: 0, renders: 0,
+    lastChunkAt: 0, maxGapMs: 0, gapsOver250Ms: 0, lastGapMs: 0,
+    chunkBytesAvg: 0, startedAt: 0 };
+/* __mirrorStats in the DevTools console tells the story of a stutter:
+   maxGapMs/gapsOver250Ms = the stream itself paused (device/host/cable),
+   desyncs/resyncsSent = it kept restarting, chunkBytesAvg shrinking =
+   the firmware backed its pace off for this computer (0.2.13). */
 var parser = new MirrorParser(function () { mirrorStats.desyncs++; requestResync(); });
 
 function setStatus(kind, el, en, sub) {
@@ -497,7 +503,15 @@ function onMidiMessage(event) {
   } else if (cmd === 16 && d.length >= 7) {           /* DATA */
     lastDeviceMsgAt = Date.now();
     everConnected = true;
-    mirrorStats.chunks++; mirrorStats.lastChunkAt = lastDeviceMsgAt;
+    if (mirrorStats.lastChunkAt) {
+      var gap = lastDeviceMsgAt - mirrorStats.lastChunkAt;
+      mirrorStats.lastGapMs = gap;
+      if (gap > mirrorStats.maxGapMs) mirrorStats.maxGapMs = gap;
+      if (gap > 250) mirrorStats.gapsOver250Ms++;
+    } else mirrorStats.startedAt = lastDeviceMsgAt;
+    mirrorStats.chunks++; mirrorStats.bytes += d.length;
+    mirrorStats.chunkBytesAvg = Math.round(mirrorStats.bytes / mirrorStats.chunks);
+    mirrorStats.lastChunkAt = lastDeviceMsgAt;
     parser.feedData(d[5] & 127, d.subarray(6, d.length - 1));
     if (!parser.desynced) noteSynced();
     queueRender();

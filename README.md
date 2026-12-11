@@ -35,11 +35,15 @@ reader on the website; nothing is sent while that page is closed). **0.2.11-beta
 fixes the mirror picture (the viewer decoded the stream in the wrong pack7 format, so
 the canvas stayed black) and **0.2.12-beta** makes the mirror much faster: only the
 pixels that changed are sent, so menus, knobs and PLAY follow smoothly instead of
-freezing.
+freezing. **0.2.13-beta** adds PERFX2 (ROLL, TAPE STOP, TRANCE GATE and
+RISER on FX x4, all eight PERFX effects unchanged), fixes ECHO/FREEZE/FILTER,
+puts the reverb/delay returns on the main FX knobs, and makes the mirror
+adaptive: on a computer that cannot keep up it sends smaller pieces less
+often and skips stale picture parts instead of queueing them.
 
 - **Website, browser emulator, installer and user guide:** <https://camel-x0x.netlify.app/>
   (the site address keeps the old `camel-x0x` name; the project itself is CAMEL GROOVE).
-- **Current release:** 0.2.12-beta (11 December 2026), package identity `FM-1_9000212`,
+- **Current release:** 0.2.13-beta (11 December 2026), package identity `FM-1_9000213`,
   built from this exact source. Upgrading from an earlier beta keeps your patterns and
   settings. Do not install 0.2.2-beta (its USB product name is truncated); see
   [docs/NEW.md](docs/NEW.md).

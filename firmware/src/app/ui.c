@@ -957,14 +957,19 @@ static void build_pages(void)
         }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
-        add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE), NONE, NONE);
+        /* the returns (RvLvl/DlLvl) on the main knobs: how much reverb/delay
+         * comes back is a playing control, not a list item (0.2.13) */
+        add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE),
+                 PR(R_ENG, T_FX, 0, FX_RV_LEVEL), PR(R_ENG, T_FX, 0, FX_DL_LEVEL));
         add_page("DELAY", PR(R_ENG, T_FX, 0, FX_DL_TIME), PR(R_ENG, T_FX, 0, FX_DL_FDBK),
-                 PR(R_ENG, T_FX, 0, FX_DL_TONE), PR(R_TAPE, 0, 0, 0));
+                 PR(R_ENG, T_FX, 0, FX_DL_LEVEL), PR(R_TAPE, 0, 0, 0));
         add_page("PERFX", NONE, NONE, NONE, NONE);     /* the performance effects: the keys, not the knobs */
+        add_page("PERFX2", NONE, NONE, NONE, NONE);    /* ROLL / TAPE STOP / TRANCE GATE / RISER */
         more(PR(R_ENG, T_FX, 0, FX_RV_HPF));
         more(PR(R_ENG, T_FX, 0, FX_RV_LEVEL));
         more(PR(R_ENG, T_FX, 0, FX_DL_HPF));
         more(PR(R_ENG, T_FX, 0, FX_DL_LEVEL));
+        more(PR(R_ENG, T_FX, 0, FX_DL_TONE));
         more(PR(R_ENG, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH)));
         break;
     case V_MIX:                                        /* a channel picked with a black key, its four knobs */
@@ -1252,9 +1257,13 @@ static int help_lines(int b, const char *l[HELP_LINES])
 #define L(s) (l[n++] = (s))
     switch (b) {
     case B_FX:
-        if (perf_fx_page()) {
+        if (perf_fx_page() == 2) {
+            L("PERFORMANCE EFFECTS 2:"); L("WHITE 1-4: ROLL TAPE STOP");
+            L("TRANCE GATE RISER (HOLD)"); L("BLACK: ONE-SHOT DRUMS");
+        } else if (perf_fx_page()) {
             L("PERFORMANCE EFFECTS:"); L("WHITE 1-8: ECHO FREEZE FILTER");
             L("BREAK HALF GATE FILL REPEAT"); L("BLACK: ONE-SHOT DRUMS");
+            L("FX AGAIN: PERFX2 (ROLL...)");
         } else {
             L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE");
         }
@@ -1828,6 +1837,7 @@ static void set_view(int v)
     ui.overlay = O_NONE;
     if (was_perf && v != old_view) {
         seq.perf = 0;
+        seq.perf2 = 0;
         perf_apply_fx();
     }
     build_pages();
@@ -2310,12 +2320,14 @@ static int komp_page(void)
     return ui.view == V_GEN && is_drum() && t[0] == 'K' && t[1] == 'O' && t[2] == 'M';
 }
 
-/* the PERFX page of V_FX (the third FX page): the performance effects, on the
- * keys, over the whole system */
+/* the PERFX pages of V_FX (FX x3, then FX x4): the performance effects, on
+ * the keys, over the whole system. 1 = PERFX, 2 = PERFX2, 0 = neither. */
 static int perf_fx_page(void)
 {
     const char *t = pg.title[cur_page()];
-    return ui.view == V_FX && t[0] == 'P' && t[1] == 'E' && t[2] == 'R' && t[3] == 'F' && t[4] == 'X';
+    if (ui.view != V_FX || t[0] != 'P' || t[1] != 'E' || t[2] != 'R' || t[3] != 'F' || t[4] != 'X')
+        return 0;
+    return t[5] == '2' ? 2 : 1;
 }
 
 /* the performance effects' FX overrides: restore the saved values first, then
@@ -2325,24 +2337,42 @@ static void perf_apply_fx(void)
     engine_set(T_FX, 0, FX_DL_FDBK, proj.sound.v[T_FX][0][FX_DL_FDBK]);
     engine_set(T_FX, 0, FX_DL_LEVEL, proj.sound.v[T_FX][0][FX_DL_LEVEL]);
     engine_set(T_MST, 0, MST_DJF, proj.sound.v[T_MST][0][MST_DJF]);
-    if (seq.perf & PERF_ECHO) {
-        engine_set(T_FX, 0, FX_DL_FDBK, 110);
-        engine_set(T_FX, 0, FX_DL_LEVEL, 120);
+    engine_set(T_MST, 0, MST_RESO, proj.sound.v[T_MST][0][MST_RESO]);
+    engine_perf_freeze(0);
+    engine_set(T_MIX, PART_303A, MX_DLY, proj.sound.v[T_MIX][PART_303A][MX_DLY]);
+    engine_set(T_MIX, PART_SYNTH2, MX_DLY, proj.sound.v[T_MIX][PART_SYNTH2][MX_DLY]);
+    if (seq.perf & PERF_ECHO) {          /* a dub throw: the melodic parts are */
+        engine_set(T_FX, 0, FX_DL_FDBK, 96);    /* thrown into a loud, decaying delay */
+        engine_set(T_FX, 0, FX_DL_LEVEL, 127);
+        engine_set(T_MIX, PART_303A, MX_DLY, 115);
+        engine_set(T_MIX, PART_SYNTH2, MX_DLY, 115);
     }
-    if (seq.perf & PERF_FREEZE)
-        engine_set(T_FX, 0, FX_DL_FDBK, 127);
-    if (seq.perf & PERF_FILTER)
-        engine_set(T_MST, 0, MST_DJF, 15);
+    if (seq.perf & PERF_FREEZE) {        /* not more echo: the input is cut and */
+        engine_set(T_FX, 0, FX_DL_FDBK, 127);   /* the loop sustains what it holds */
+        engine_set(T_FX, 0, FX_DL_LEVEL, 120);
+        engine_perf_freeze(1);
+    }
+    if (seq.perf & PERF_FILTER) {        /* a DJ drop to ~900 Hz with resonance, */
+        engine_set(T_MST, 0, MST_DJF, 30);      /* swept (master.c), not a 200 Hz muffle */
+        engine_set(T_MST, 0, MST_RESO, 72);
+    }
 }
 
 static void perf_key(int k, int down, int w, int bl)
 {
     static const uint8_t bit[8] = {PERF_ECHO, PERF_FREEZE, PERF_FILTER, PERF_BREAK,
                                    PERF_HALF, PERF_GATE, PERF_FILL, PERF_REPEAT};
+    static const uint8_t bit2[4] = {PERF2_ROLL, PERF2_TAPE, PERF2_TRANCE, PERF2_RISER};
     (void)k;
     if (bl >= 0) {                          /* one-shot drums */
         if (down && bl < NDRUM)
             engine_drum(0, bl, 0.9f);
+        return;
+    }
+    if (perf_fx_page() == 2) {              /* PERFX2: white 1-4, momentary */
+        if (w < 0 || w >= 4)
+            return;
+        seq.perf2 = (uint8_t)(down ? seq.perf2 | bit2[w] : seq.perf2 & ~bit2[w]);
         return;
     }
     if (w < 0 || w >= 8)
@@ -2692,8 +2722,9 @@ static void button_tap(int b)
         break;
     case B_FX:
         if (ui.view == V_FX && ui.overlay == O_NONE) {
-            if (perf_fx_page()) {       /* leaving PERFX for the next FX page: same as set_view */
+            if (perf_fx_page()) {       /* leaving PERFX/PERFX2 for the next FX page: as set_view */
                 seq.perf = 0;
+                seq.perf2 = 0;
                 perf_apply_fx();
             }
             *page_of(V_FX) = (uint8_t)((cur_page() + 1) % pg.n);
@@ -3810,19 +3841,21 @@ static void draw_fx(int band)
     if (perf_fx_page()) {                            /* the performance effects: which key does what */
         static const char *const fx[8] = {"ECHO", "FREEZE", "FILTER", "BREAK",
                                           "HALF", "GATE", "FILL", "REPEAT"};
+        static const char *const fx2[4] = {"ROLL", "TAPE", "TRANCE", "RISER"};
+        int page2 = perf_fx_page() == 2;
         if (band == 0) {
-            for (p = 0; p < 8; p++) {
+            for (p = 0; p < (page2 ? 4 : 8); p++) {
                 int x = 4 + (p & 3) * 60, y = 4 + (p >> 2) * 24;
-                uint16_t col = (seq.perf >> p) & 1u ? C_WHITE : C_GRAY;
-                cv_text(x, y, &FONT_S, fx[p], col);
-                if ((seq.perf >> p) & 1u)
+                int on = ((page2 ? seq.perf2 : seq.perf) >> p) & 1u;
+                cv_text(x, y, &FONT_S, page2 ? fx2[p] : fx[p], on ? C_WHITE : C_GRAY);
+                if (on)
                     box(x - 2, y + 12, 54, 3, C_WHITE);
             }
             cv_text(4, 56, &FONT_XS, "WHITE: EFFECT  BLACK: DRUM", C_GRAY);
         } else {
-            cv_text(4, 4, &FONT_B, "PERFORMANCE", C_HI);
+            cv_text(4, 4, &FONT_B, page2 ? "PERFORMANCE 2" : "PERFORMANCE", C_HI);
             cv_text(4, 24, &FONT_S, "HOLD A WHITE KEY: THE EFFECT", C_GRAY);
-            cv_text(4, 38, &FONT_S, "FILL PLAYS ONE BAR", C_GRAY);
+            cv_text(4, 38, &FONT_S, page2 ? "ROLL TAPE TRANCE RISER" : "FILL PLAYS ONE BAR", C_GRAY);
         }
         return;
     }

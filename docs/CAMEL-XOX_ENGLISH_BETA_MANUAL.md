@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.12-beta
+**Version:** 0.2.13-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -432,7 +432,7 @@ In MIX, `HOME + black key` mutes the corresponding channel. Full details of ever
 
 ### 9.2 FX
 
-FX pages include `REVERB` and `DELAY`, with additional settings in their respective lists. Numeric ranges and a complete parameter list are not included because they are not part of the verified information set for this checkpoint. Pressing FX a third time opens the `PERFX` performance-effects page; see section 10.
+FX pages include `REVERB` and `DELAY`, with additional settings in their respective lists. Numeric ranges and a complete parameter list are not included because they are not part of the verified information set for this checkpoint. Pressing FX a third time opens the `PERFX` performance-effects page, and a fourth time `PERFX2`; see section 10. The reverb and delay returns (`RvLvl`, `DlLvl`) are on the main knobs of the `REVERB` page, and `DlLvl` is also on the `DELAY` page (0.2.13-beta).
 
 ### 9.3 GLOBAL
 
@@ -472,7 +472,16 @@ Press `FX` three times: `REVERB` → `DELAY` → `PERFX`. The eight white keys a
 | 7 | FILL | one-bar drum fill, once — plays to the end of the bar |
 | 8 | REPEAT | drums repeat (stutter) while held |
 
-All effects are momentary (hold the key → it happens, release → it goes back), except `FILL`, which plays one bar.
+All effects are momentary (hold the key → it happens, release → it goes back), except `FILL`, which plays one bar. `ECHO` is a dub throw: the melodic parts are thrown into a loud, decaying delay. `FREEZE` cuts the delay input and sustains what the loop already holds. `FILTER` is a DJ drop to about 900 Hz with resonance, swept, not a muffle.
+
+Press `FX` once more for `PERFX2` (new in 0.2.13-beta): white keys 1–4, momentary, over the whole system; the black keys still play one-shot drums. Nothing from `PERFX` was removed.
+
+| Key | Effect | What it does |
+|---:|---|---|
+| 1 | ROLL | the last 16th note loops (beat-repeat) while held |
+| 2 | TAPE | tape stop: the sound winds down while held, spins back up on release |
+| 3 | TRANCE | trance gate: the sound chops on the 16th-note grid while held |
+| 4 | RISER | a rising sweep (tone + noise) grows while held, decays on release |
 
 ---
 
@@ -557,6 +566,8 @@ You need a computer, a USB data cable, and Chrome, Edge or Opera. This does not 
 What to expect from the speed: since 0.2.12-beta the mirror is much faster, in playback and in the menus. A button press or a knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows.
 
 Nothing is sent while the page is closed: with no mirroring page open, the FM-1 sends no screen data at all, so a DAW on the same port sees nothing extra. If you unplug the cable or close the page, mirroring stops by itself; open the page and press **Connect** again to restart it.
+
+Smoother in 0.2.13-beta: on a real computer the mirror could still stutter, because not every computer/cable takes the screen data as fast as it is sent. The FM-1 now adapts: if the computer falls behind, it sends smaller pieces, less often, and skips stale picture parts instead of queueing them — so the picture follows what is on the screen now, without seconds of lag, and speeds back up by itself when the computer keeps up. Fast-moving parts (meters, playhead) update at a calmer rate on purpose; button presses and knob turns still show at once.
 
 Faster in 0.2.12-beta: the FM-1 now sends only the parts of the screen that actually changed, and the page redraws only those parts, so the picture no longer freezes or crawls during playback. Install 0.2.12-beta (with a backup first) to get the full speed-up; the faster page alone already helps a little with older firmware.
 

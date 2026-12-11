@@ -4,6 +4,40 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.13-beta · 11 December 2026
+
+New performance effects and a mirror that adapts to your computer.
+Nothing was replaced, and upgrading keeps your patterns and settings.
+
+- **PERFX2 (press FX four times):** four new momentary effects on white
+  keys 1–4, over the whole system, black keys still one-shot drums, and
+  all eight PERFX effects unchanged. **ROLL** loops the last 16th note
+  (beat-repeat) while held. **TAPE** is a tape stop: the sound winds
+  down while held and spins back up when you let go. **TRANCE** is a
+  trance gate chopping on the 16th-note grid. **RISER** grows a rising
+  sweep while held and decays on release.
+- **ECHO / FREEZE / FILTER, fixed properly:** ECHO is now a dub throw
+  (the melodic parts into a loud, decaying delay), FREEZE cuts the
+  delay input and sustains what the loop holds instead of just adding
+  feedback, and FILTER is a resonant DJ drop to about 900 Hz, swept,
+  not a muffle.
+- **Returns on the main knobs:** the reverb and delay returns
+  (`RvLvl`, `DlLvl`) are on the REVERB page's knobs, `DlLvl` also on
+  DELAY. A new project's 303A delay send starts at 48 instead of 80
+  (less wet); your saved projects keep their own values.
+- **Mirror that adapts:** on a real computer the screen mirror could
+  still stutter when the computer or cable could not take the data as
+  fast as it was sent. The FM-1 now notices, sends smaller pieces less
+  often, and skips stale picture parts instead of queueing them, so
+  the picture follows the screen now without seconds of lag — and it
+  speeds back up by itself when the computer keeps up. Button presses
+  and knob turns still show at once; fast meters move calmer on
+  purpose.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.13-beta.fwsc` with the file below.
+
 ## 0.2.12-beta · 11 December 2026
 
 The screen mirror is much faster, in playback and in the menus. Nothing

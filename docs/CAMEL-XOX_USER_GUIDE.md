@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.12-beta
+**Version:** 0.2.13-beta
 
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
@@ -76,7 +76,9 @@ Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no 
 
 Press FX three times — REVERB, DELAY, PERFX. On the PERFX page the eight white keys are effects (their names are shown on screen) and the black keys play one-shot drums. PERFX works everywhere, on everything playing at the time (rebetiko, techno, 303, break, all together), in all parts and on all pages.
 
-The effects are: 1 ECHO (the delay swells while held), 2 FREEZE (the delay holds while held), 3 FILTER (low-pass DJ filter while held), 4 BREAK (drums only while held), 5 HALF (every second step while held), 6 GATE (short staccato notes while held), 7 FILL (a one-bar drum fill, once — it plays to the end of the bar), 8 REPEAT (drums repeat/stutter while held). All of them are momentary — hold the key and it happens, release and it goes back — except FILL, which plays one bar.
+The effects are: 1 ECHO (the delay swells while held), 2 FREEZE (the delay holds while held), 3 FILTER (low-pass DJ filter while held), 4 BREAK (drums only while held), 5 HALF (every second step while held), 6 GATE (short staccato notes while held), 7 FILL (a one-bar drum fill, once — it plays to the end of the bar), 8 REPEAT (drums repeat/stutter while held). All of them are momentary — hold the key and it happens, release and it goes back — except FILL, which plays one bar. ECHO is a dub throw into a loud decaying delay, FREEZE cuts the delay input and sustains the loop, and FILTER is a resonant DJ drop to about 900 Hz.
+
+Press FX once more for PERFX2 (new in 0.2.13-beta): white keys 1–4, momentary, over the whole system, black keys still one-shot drums, and nothing from PERFX removed: 1 ROLL (the last 16th loops while held), 2 TAPE (tape stop — winds down while held, spins back up on release), 3 TRANCE (trance gate chopping on the 16th grid), 4 RISER (a rising sweep that grows while held). The reverb/delay returns (RvLvl, DlLvl) are now on the main FX knobs, and a new project's 303A delay send starts at 48 instead of 80.
 
 ## MIDI defaults
 
@@ -108,7 +110,7 @@ Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), 
 
 Fixed in 0.2.11-beta: in 0.2.10-beta the mirroring page connected but showed a black picture, because it decoded the screen data wrongly. The page now decodes it correctly, so the picture appears; that page fix alone works with 0.2.10-beta already installed, and the 0.2.11-beta firmware also cleans up a rare boundary that could reset the picture's colours.
 
-Since 0.2.12-beta the mirror is much faster, in playback and in the menus: a button press or knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The FM-1 sends only the parts of the screen that actually changed and the page redraws only those parts; install 0.2.12-beta (with a backup first) for the full speed-up. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
+In 0.2.13-beta the mirror also adapts to your computer: if it falls behind, the FM-1 sends smaller pieces less often and skips stale picture parts instead of queueing them, so there is no seconds-long lag, and it speeds back up by itself when the computer keeps up. Since 0.2.12-beta the mirror is much faster, in playback and in the menus: a button press or knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The FM-1 sends only the parts of the screen that actually changed and the page redraws only those parts; install 0.2.12-beta (with a backup first) for the full speed-up. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
 
 ## Screen colour (THEME)
 
@@ -137,7 +139,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.12-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.13-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

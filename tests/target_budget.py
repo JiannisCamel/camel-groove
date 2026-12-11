@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""Target-side cost estimate of CAMEL GROOVE hot DSP code, from the pi32v2 objdump listing tools/build.py writes
+"""Target-side cost estimate of CAMEL-XOX hot DSP code, from the pi32v2 objdump listing tools/build.py writes
 (build/x0x.dis). For each engine render function, master/effect path and the audio ISR: the instructions
 inside loops (every address range closed by a backward branch: the per-sample loops and what they
 contain), and the hardware divides and calls in them. cost = the loop instructions, each weighted 4 per
@@ -15,7 +15,7 @@ import re
 import sys
 
 FUNCS = ["d8_render", "bass303_render", "breaks_render", "synthva_render", "synthfm_render", "synthfm_render_clean",
-         "fx_room", "fx_delay", "master_process_st", "engine_render", "kompania_render_add", "fm1_alnk0_irq"]
+         "fx_room", "fx_delay", "master_process_st", "engine_render", "kompania_render_add", "perf2_process", "fm1_alnk0_irq"]
 TOL = 0.10                      # exact (no noise): small edits pass, a grown render loop does not
 DIV_W = 8                       # a divide weighs 1 + 8 instructions
 NEST = 4                        # an instruction in a loop inside a loop weighs 4, two deep 16, ...
@@ -87,7 +87,7 @@ def main():
                 base[p[0]] = int(p[1])
     if os.environ.get("BUDGET_UPDATE"):
         with open(budget, "w") as f:
-            f.write("# CAMEL GROOVE target cost budget (tests/target_budget.py): instructions in the loops of each\n"
+            f.write("# CAMEL-XOX target cost budget (tests/target_budget.py): instructions in the loops of each\n"
                     f"# function in build/x0x.dis, x{NEST} per nesting level, divides x{1 + DIV_W}. The check allows "
                     f"+{TOL * 100:.0f} %.\n# Rewritten by BUDGET_UPDATE=1.\n")
             for n, r in res.items():

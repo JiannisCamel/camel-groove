@@ -49,13 +49,13 @@ On Linux x86-64 (including Ubuntu under WSL2) the firmware toolchain runs native
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 0.2.12-beta` makes a release build; the package is `build/x0x-0.2.12-beta.fwsc`
-(published on the site as `camel-groove-0.2.12-beta.fwsc`, identity `FM-1_9000212`).
+`./build.sh --release 0.2.13-beta` makes a release build; the package is `build/x0x-0.2.13-beta.fwsc`
+(published on the site as `camel-groove-0.2.13-beta.fwsc`, identity `FM-1_9000213`).
 
 For a release validation run on the already-configured Linux/WSL2 build machine, use:
 
 ```
-tools/camelxox_release_check.sh 0.2.12-beta
+tools/camelxox_release_check.sh 0.2.13-beta
 ```
 
 This preserves existing target artifacts under `build/pre-release-preserved/`, builds the
@@ -119,8 +119,8 @@ Or, to install your own build from the web installer, make a local copy of the s
 (Web MIDI needs a secure context):
 
 ```
-./build.sh --release 0.2.12-beta                     # the site wants a release build (identity FM-1_9XY)
-python3 tools/make_pages.py build/x0x-0.2.12-beta.fwsc 0.2.12-beta build/pages
+./build.sh --release 0.2.13-beta                     # the site wants a release build (identity FM-1_9XY)
+python3 tools/make_pages.py build/x0x-0.2.13-beta.fwsc 0.2.13-beta build/pages
 cd build/pages && python3 -m http.server 8000
 # open http://localhost:8000/install/
 ```
