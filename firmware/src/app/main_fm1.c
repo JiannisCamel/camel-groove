@@ -511,12 +511,14 @@ static void fm1_main(void)
                 enter_uboot("UBOOT");
             }
         }
-        {   /* a screen reader's SysEx (announce.c), before the editor and the updater look */
+        {   /* a screen reader's or mirror viewer's SysEx (announce.c, mirror.c), before the
+             * editor and the updater look */
             const uint8_t *p;
             uint32_t n;
-            if (ota_frame_get(&p, &n) && ann_frame(p, n, fm1_ms))
+            if (ota_frame_get(&p, &n) && (ann_frame(p, n, fm1_ms) || mir_frame(p, n, fm1_ms)))
                 ota_frame_done();
         }
+        mir_tick(fm1_ms);                   /* the mirror stream: a chunk every 3 ms, repairs */
         ed_service();                               /* sample upload SysEx */
         backup_service(ota_service());              /* M-UPGRADE handshake; backup and restore */
         if (usb.ota_req) {

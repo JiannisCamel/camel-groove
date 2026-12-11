@@ -1,0 +1,40 @@
+# Screen mirroring (firmware/src/mirror.c): silent until a viewer says HELLO, then the whole
+# screen streamed (the host decodes it as the viewer page does: expect mirrorok is the decoded
+# screen being the screen, pixel for pixel), then what changes: a page, a knob. A RESYNC
+# starts over from a chunk beginning with 0xA7. (Silence after BYE is the unit test's.)
+wait 300
+expect mirrorchunks 0
+mirror on
+wait 3000
+expect mirrorhello >0
+expect mirrora7 1
+expect mirrorgaps 0
+expect mirrorerr 0
+expect mirrorok 1
+# a page change and a knob turn reach the viewer whole
+tap EDIT
+wait 2000
+expect mirrorok 1
+turn K1 3
+wait 2000
+expect mirrorok 1
+# the viewer lost the stream: RESYNC, flushed, 0xA7 first, the whole screen again
+mirror resync
+wait 3000
+expect mirrora7 1
+expect mirrorgaps 0
+expect mirrorerr 0
+expect mirrorok 1
+# playing: the playhead moves and the viewer keeps up (stopped again before the check,
+# so the screen is still while it is compared)
+tap PLAY
+wait 2000
+tap PLAY
+wait 3000
+expect mirrorok 1
+expect mirrorerr 0
+# off: the stream stops cleanly, whatever changes
+mirror off
+tap GLO
+wait 1000
+expect mirrorerr 0

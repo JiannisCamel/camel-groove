@@ -2994,6 +2994,7 @@ static void input(void)
 #define KNOB_H 82
 
 static uint32_t blit_hash[4];
+static uint32_t knobs_last_sig;             /* draw_knobs' signature (ui_mirror_redraw resets it) */
 static uint32_t cv_hash(void)
 {
     uint32_t i, h = 2166136261u, n = cv_w * cv_h;
@@ -4407,12 +4408,11 @@ static void knob_tag(char *t)
 
 static void draw_knobs(void)
 {
-    static uint32_t last_sig;
     int i, pgi = cur_page();
     uint32_t sig = knobs_sig();
-    if (sig == last_sig && blit_hash[3])
+    if (sig == knobs_last_sig && blit_hash[3])
         return;
-    last_sig = sig;
+    knobs_last_sig = sig;
     cv_begin(240, KNOB_H, C_BLACK);
     {   /* the rule; at its right end, where you are: the tag, then the page dots */
         char t[28];
@@ -5127,6 +5127,15 @@ void ui_redraw(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
+}
+/* screen mirroring (mirror.c): the whole screen drawn again at the next frame, without
+ * blanking it first: the hashes reset, so header, main and knobs all go out whole */
+void ui_mirror_redraw(void)
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        blit_hash[i] = 0;
+    knobs_last_sig = 0;
 }
 /* a restore wrote the project: all of it from the flash again, as at power-on (stopped: a restore is refused while
  * playing); undo starts over from it */

@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.9-beta
+**Version:** 0.2.10-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -22,7 +22,8 @@
 11. SONG and PERF
 12. Saving, compatibility and notes
 13. Screen reader announcements
-14. Reference and attribution
+14. Screen mirroring: your FM-1 screen on your computer
+15. Reference and attribution
 
 ---
 
@@ -514,7 +515,7 @@ If the saved settings are damaged, Camel Groove falls back to its default settin
 
 **Emulator:** The browser emulator shows the blue transparent FM-1 with a large screen that fills its square, running the same firmware. A first visit starts in `CYAN`; a saved browser project keeps its saved theme. For the screen reader options see section 13: use your own screen reader — this page's voice is not included.
 
-This is the English beta working manual. It does not include firmware installation instructions and does not claim to document every function. BREAK live slicing, the complete SONG BAR-page layout and detailed FX/MIX parameters remain candidates for later additions after confirmation. Sections 5, 6 and 10 cover REBETIKO generation with the KOMPANIA accompaniment, PLUCK string instruments and PERFX performance effects; section 13 covers the screen reader.
+This is the English beta working manual. It does not include firmware installation instructions and does not claim to document every function. BREAK live slicing, the complete SONG BAR-page layout and detailed FX/MIX parameters remain candidates for later additions after confirmation. Sections 5, 6 and 10 cover REBETIKO generation with the KOMPANIA accompaniment, PLUCK string instruments and PERFX performance effects; sections 13 and 14 cover the screen reader and screen mirroring.
 
 ---
 
@@ -541,7 +542,27 @@ If you hear nothing: check that the cable is a data cable and the FM-1 is switch
 
 ---
 
-## 14. Reference and attribution
+## 14. Screen mirroring: your FM-1 screen on your computer
+
+CAMEL GROOVE can show the FM-1 screen itself, exactly as it is, large on your computer screen, while you work the physical buttons and knobs on the FM-1. This is different from the screen reader in section 13: there you *hear* the screen spoken; here you *see* it, big. Both live side by side on the home page, under "Your FM-1 screen on your computer".
+
+You need a computer, a USB data cable, and Chrome, Edge or Opera. This does not work on a phone or in Safari, because they do not support Web MIDI for this use.
+
+1. Connect the FM-1 to the computer with a USB data cable (not a charge-only cable) and switch it on.
+2. Open the mirroring page in Chrome, Edge or Opera: [camel-x0x.netlify.app/mirror](https://camel-x0x.netlify.app/mirror/)
+3. Press **Connect** on the page.
+4. If the browser asks for permission to use MIDI devices, allow it. If it asks which device, choose `Camel Groove FM-1`.
+5. Keep the page open while you play. The picture follows the FM-1 screen: press a button or turn a knob on the FM-1 and you see the change on the computer.
+
+What to expect from the speed: a button press or a knob turn shows almost at once; changing page fills in over about half a second; the playhead and meters follow smoothly, but not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows.
+
+Nothing is sent while the page is closed: with no mirroring page open, the FM-1 sends no screen data at all, so a DAW on the same port sees nothing extra. If you unplug the cable or close the page, mirroring stops by itself; open the page and press **Connect** again to restart it.
+
+If you see nothing: check that the cable is a data cable and the FM-1 is switched on; reload the page and press **Connect** again; make sure the MIDI permission is allowed and `Camel Groove FM-1` is the selected device; and close other MIDI apps that may be holding the port.
+
+---
+
+## 15. Reference and attribution
 
 This is an independently written user guide for **CAMEL GROOVE by JiannisCamel**. It describes the CAMEL GROOVE instrument layout and controls recorded for this build; it is not the upstream X0X manual and should not be used as a substitute for documentation matching another firmware version.
 

@@ -6,6 +6,10 @@
  * a write to its source buffer (lcd_sync), waits for it, so the main loop works
  * while the last strip of a frame goes out. */
 /* pins and SPI1: hal/fm1_lcd_hw.h */
+/* screen mirroring (mirror.c, included later): every blit/fill is offered to the streamer,
+ * which does nothing but check a flag while no viewer listens */
+static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride);
+static void mir_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c);
 #ifndef LCD_BAUD
 #define LCD_BAUD 0u                /* lsb/(BAUD+1): 0 = 60 MHz (~44 MHz effective, measured). Felucca's
                                     * 4 (12 MHz) took 23 ms for a 240x72 strip, longer than the panel's
@@ -88,14 +92,27 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
             k = n;
         lcd_data(lcd_fillbuf, k * 2u);
     }
+    mir_fill(x, y, w, h, c);                /* clipped w/h, the colour unswapped */
 }
 
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
-    if (!w || !h)
+    uint32_t stride = w;
+    if (!w || !h || x >= 240u || y >= 240u)
         return;
+    if (x + w > 240u)
+        w = 240u - x;
+    if (y + h > 240u)
+        h = 240u - y;
     lcd_window(x, y, x + w - 1u, y + h - 1u);
-    lcd_data(px, w * h * 2u);
+    if (w == stride)
+        lcd_data(px, w * h * 2u);
+    else {                                  /* clipped at the right edge: row by row */
+        uint32_t j;
+        for (j = 0; j < h; j++)
+            lcd_data(px + j * stride, w * 2u);
+    }
+    mir_blit(x, y, w, h, px, stride);       /* px byte-swapped; the DMA reads it alongside */
 }
 
 /* ST7789V init: reset, then 16-bit colour, scan direction and IPS inversion;

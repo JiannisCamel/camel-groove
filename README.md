@@ -29,10 +29,13 @@ precondition). **0.2.9-beta** adds three clean Synth 1 basses (Clean Sub, Dub Ro
 Analog Punch — presets 9–11, synthesized, no samples; a fresh project starts with the
 strong, dry Analog Punch instead of the bell-like FM default) and a KOMPANIA on-screen
 indication showing whether the accompaniment will play, and why not when it won't.
+**0.2.10-beta** adds screen mirroring: the FM-1 screen itself, exactly as it is, large on
+your computer while you work the physical buttons (the mirroring page beside the screen
+reader on the website; nothing is sent while that page is closed).
 
 - **Website, browser emulator, installer and user guide:** <https://camel-x0x.netlify.app/>
   (the site address keeps the old `camel-x0x` name; the project itself is CAMEL GROOVE).
-- **Current release:** 0.2.9-beta (11 December 2026), package identity `FM-1_9000209`,
+- **Current release:** 0.2.10-beta (11 December 2026), package identity `FM-1_9000210`,
   built from this exact source. Upgrading from an earlier beta keeps your patterns and
   settings. Do not install 0.2.2-beta (its USB product name is truncated); see
   [docs/NEW.md](docs/NEW.md).

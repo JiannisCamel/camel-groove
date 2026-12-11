@@ -51,6 +51,10 @@
  *   where                        the reader asks for the whole screen
  *   said TEXT                    some SAY since the last "said" (or "listen") has TEXT in it: else a failure
  *   said_none                    nothing said since the last check (no reader: nothing is sent)
+ *   mirror on|off|resync         a screen-mirror viewer (mirror.c) listens / stops / lost sync;
+ *                                its stream is decoded here as the viewer page decodes it
+ *                                (expect mirrorok: the decoded screen is the screen; mirrorchunks,
+ *                                mirrorbytes, mirrorgaps, mirrorerr, mirrora7, mirrorhello)
  */
 #define X0X_HOST 1
 #include <stdio.h>
@@ -68,6 +72,9 @@
 /* ------------------------------------------------------------ screen --- */
 static uint16_t fb[240 * 240];          /* RGB565, byte-swapped as the panel takes it (gfx.c) */
 static void lcd_sync(void) {}
+/* screen mirroring (mirror.c, included with the app below) */
+static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride);
+static void mir_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c);
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
@@ -75,6 +82,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     for (j = y; j < y + h && j < 240u; j++)
         for (i = x; i < x + w && i < 240u; i++)
             fb[j * 240u + i] = sc;
+    mir_fill(x, y, w, h, c);
 }
 static uint32_t blits;
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
@@ -85,6 +93,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
         for (i = 0; i < w; i++)
             if (x + i < 240u && y + j < 240u)
                 fb[(y + j) * 240u + x + i] = px[j * w + i];
+    mir_blit(x, y, w, h, px, w);
 }
 #include "../firmware/src/gfx.c"
 
@@ -374,6 +383,138 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
     }
     return 0;
 }
+#define MIR_NAME "CAMEL GROOVE " X0X_VERSION
+#include "../firmware/src/mirror.c"
+/* the mirror viewer, as web/mirror decodes it: DATA chunks unpacked, the record stream
+ * reassembled into a second framebuffer (unswapped), a seq gap or a RESYNC putting it in
+ * desync until a chunk starts with 0xA7. expect mirrorok compares it with the screen. */
+static uint16_t mir_fb[240 * 240], mir_dec_pal[256];
+static uint8_t mir_dec_set[256];
+static uint32_t mir_chunks, mir_bytes, mir_gaps, mir_dec_err, mir_hellos;
+static int sim_mirror, mir_sync, mir_seq_init, mir_expect_a7, mir_a7_ok;
+static uint32_t mir_seq_expect, mir_dec_state, mir_dec_x, mir_dec_y, mir_dec_w, mir_dec_h,
+    mir_dec_pos, mir_dec_left, mir_dec_idx, mir_dec_lo;
+static void mir_dec_plot(uint32_t idx)
+{
+    if (!mir_dec_set[idx])
+        mir_dec_err++;                        /* an index used before its 0xA6 */
+    if (mir_dec_pos < mir_dec_w * mir_dec_h)
+        mir_fb[(mir_dec_y + mir_dec_pos / mir_dec_w) * 240u + mir_dec_x + mir_dec_pos % mir_dec_w] =
+            mir_dec_pal[idx];
+    mir_dec_pos++;
+}
+static void mir_dec_feed(uint8_t b)
+{
+    switch (mir_dec_state) {
+    case 0:                                   /* a record tag */
+        if (b == 0xA7u) {
+            memset(mir_dec_pal, 0, sizeof mir_dec_pal);
+            memset(mir_dec_set, 0, sizeof mir_dec_set);
+        } else if (b == 0xA6u)
+            mir_dec_state = 1;
+        else if (b == 0xA5u)
+            mir_dec_state = 4;
+        else
+            mir_dec_err++;
+        break;
+    case 1: mir_dec_idx = b; mir_dec_state = 2; break;
+    case 2: mir_dec_lo = b; mir_dec_state = 3; break;
+    case 3:
+        mir_dec_pal[mir_dec_idx] = (uint16_t)(mir_dec_lo | (uint32_t)b << 8);
+        mir_dec_set[mir_dec_idx] = 1;
+        mir_dec_state = 0;
+        break;
+    case 4: mir_dec_x = b; mir_dec_state = 5; break;
+    case 5: mir_dec_y = b; mir_dec_state = 6; break;
+    case 6: mir_dec_w = b + 1u; mir_dec_state = 7; break;
+    case 7:
+        mir_dec_h = b + 1u;
+        mir_dec_pos = 0;
+        if (mir_dec_x + mir_dec_w > 240u || mir_dec_y + mir_dec_h > 240u)
+            mir_dec_err++;                    /* a rect outside the panel */
+        mir_dec_state = 8;
+        break;
+    case 8:                                   /* an RLE token */
+        if (b < 128u) {
+            mir_dec_left = b + 1u;
+            mir_dec_state = 9;
+        } else {
+            mir_dec_left = b - 127u;
+            mir_dec_state = 10;
+        }
+        break;
+    case 9:                                   /* a literal index */
+        mir_dec_plot(b);
+        if (--mir_dec_left == 0)
+            mir_dec_state = mir_dec_pos == mir_dec_w * mir_dec_h ? 0 : 8;
+        else if (mir_dec_pos >= mir_dec_w * mir_dec_h) {
+            mir_dec_err++;                    /* more pixels than the rect holds */
+            mir_dec_state = 0;
+        }
+        break;
+    default:                                  /* 10: a repeat index */
+        while (mir_dec_left--)
+            mir_dec_plot(b);
+        if (mir_dec_pos > mir_dec_w * mir_dec_h)
+            mir_dec_err++;
+        mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 8;
+        break;
+    }
+}
+static int mir_wire_send(const uint8_t *p, uint32_t n)
+{
+    uint8_t raw[128];
+    uint32_t i, m = 0, acc = 0, nb = 0;
+    if (n < 6u || p[0] != 0xF0 || p[1] != MIR_H0 || p[2] != MIR_H1 || p[3] != MIR_H2 || p[n - 1] != 0xF7) {
+        mir_dec_err++;
+        return 0;
+    }
+    if (p[4] == MIR_HELLO) {
+        mir_hellos++;
+        return 0;
+    }
+    if (p[4] != MIR_DATA_CMD || n < 8u) {
+        mir_dec_err++;
+        return 0;
+    }
+    for (i = 6; i + 1u < n; i++) {            /* unpack7, this chunk on its own */
+        acc |= (uint32_t)(p[i] & 0x7Fu) << nb;
+        nb += 7u;
+        if (nb >= 8u) {
+            if (m < sizeof raw)
+                raw[m] = (uint8_t)acc;
+            m++;
+            acc >>= 8;
+            nb -= 8u;
+        }
+    }
+    if (m > MIR_CHUNK)
+        mir_dec_err++;                        /* more than 112 stream bytes in a chunk */
+    mir_chunks++;
+    mir_bytes += m;
+    if (mir_expect_a7) {                      /* after HELLO/RESYNC the chunk starts with 0xA7 */
+        mir_a7_ok = m > 0 && raw[0] == 0xA7u;
+        if (!mir_a7_ok)
+            mir_dec_err++;
+        mir_expect_a7 = 0;
+    }
+    if (mir_seq_init && p[5] != mir_seq_expect) {
+        mir_gaps++;
+        mir_sync = 0;
+    }
+    mir_seq_init = 1;
+    mir_seq_expect = (p[5] + 1u) & 127u;
+    if (m && raw[0] == 0xA7u) {               /* a restart chunk: parser and palette reset,
+                                               * in sync or not (mirror.c's guarantee) */
+        mir_sync = 1;
+        mir_dec_state = 0;
+    } else if (!mir_sync)
+        return 0;                             /* desync: ignore until a chunk starts with 0xA7 */
+    for (i = 0; i < m && i < sizeof raw; i++)
+        mir_dec_feed(raw[i]);
+    return 0;
+}
+static void mir_redraw(void) { ui_mirror_redraw(); }
 extern volatile uint32_t host_synth2_note_on_calls;
 extern volatile uint32_t host_synth2_note_on_pass;
 extern volatile uint32_t host_synth2_voice_peak;
@@ -615,6 +756,11 @@ static void run_ms(uint32_t ms)
             static const uint8_t HELLO[] = {ANN_H0, ANN_H1, ANN_H2, ANN_HELLO, ANN_VER};
             ann_frame(HELLO, sizeof HELLO, now_ms);
         }
+        if (sim_mirror && now_ms % 2000u == 0) {        /* the viewer's HELLO, as web/mirror sends it */
+            static const uint8_t HELLO[] = {MIR_H0, MIR_H1, MIR_H2, MIR_HELLO, MIR_VER};
+            mir_frame(HELLO, sizeof HELLO, now_ms);
+        }
+        mir_tick(now_ms);
         if (now_ms >= ui_due) {
             ui_due = now_ms + 16;
             ui_frame();
@@ -1018,6 +1164,23 @@ static int expect(const char *what, const char *val)
         got = (int)seq.mute;
     else if (!strcmp(what, "vmute"))                /* drum tracks muted on their own (bit kit * 11 + track) */
         got = (int)seq.vmute;
+    else if (!strcmp(what, "mirrorok")) {   /* the decoded mirror stream is the screen, whole */
+        uint32_t i;
+        got = mir_sync && !mir_dec_err && mir_dec_state == 0;
+        for (i = 0; got && i < 240u * 240u; i++)
+            got = mir_fb[i] == (uint16_t)((fb[i] >> 8) | (fb[i] << 8));
+    } else if (!strcmp(what, "mirrorchunks"))
+        got = (int)mir_chunks;
+    else if (!strcmp(what, "mirrorbytes"))
+        got = (int)mir_bytes;
+    else if (!strcmp(what, "mirrorgaps"))
+        got = (int)mir_gaps;
+    else if (!strcmp(what, "mirrorerr"))
+        got = (int)mir_dec_err;
+    else if (!strcmp(what, "mirrora7"))       /* the chunk after HELLO/RESYNC started with 0xA7 */
+        got = mir_a7_ok;
+    else if (!strcmp(what, "mirrorhello"))
+        got = (int)mir_hellos;
     else if (!strcmp(what, "loops"))
         got = engine_brk_nslots();
     else if (!strcmp(what, "loop_a"))
@@ -1419,6 +1582,34 @@ int main(int argc, char **argv)
             said_len = 0;
             said_log[0] = 0;
             said_count = 0;                             /* (said_none: nothing since this check) */
+        } else if (!strcmp(cmd, "mirror")) {
+            if (!strcmp(a, "on")) {
+                static const uint8_t HELLO[] = {MIR_H0, MIR_H1, MIR_H2, MIR_HELLO, MIR_VER};
+                memset(mir_fb, 0, sizeof mir_fb);
+                memset(mir_dec_pal, 0, sizeof mir_dec_pal);
+                memset(mir_dec_set, 0, sizeof mir_dec_set);
+                mir_chunks = mir_bytes = mir_gaps = mir_dec_err = mir_hellos = 0;
+                mir_dec_state = 0;
+                mir_sync = 0;
+                mir_seq_init = 0;
+                mir_expect_a7 = 1;
+                mir_a7_ok = 0;
+                sim_mirror = 1;
+                mir_frame(HELLO, sizeof HELLO, now_ms);
+            } else if (!strcmp(a, "off")) {
+                static const uint8_t BYE[] = {MIR_H0, MIR_H1, MIR_H2, MIR_BYE};
+                sim_mirror = 0;
+                mir_frame(BYE, sizeof BYE, now_ms);
+            } else if (!strcmp(a, "resync")) {
+                static const uint8_t RESYNC[] = {MIR_H0, MIR_H1, MIR_H2, MIR_RESYNC};
+                mir_sync = 0;                 /* the viewer lost the stream: desync until 0xA7 */
+                mir_expect_a7 = 1;
+                mir_a7_ok = 0;
+                mir_frame(RESYNC, sizeof RESYNC, now_ms);
+            } else {
+                printf("line %d: mirror on|off|resync\n", lineno);
+                return 2;
+            }
         } else if (!strcmp(cmd, "echo"))
             printf("%s", line + 5);
         else {

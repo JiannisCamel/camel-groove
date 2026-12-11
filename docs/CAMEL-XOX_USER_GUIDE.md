@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.9-beta
+**Version:** 0.2.10-beta
 
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
@@ -100,6 +100,14 @@ Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), 
 
 Announcements cover the page name when you move to another page, the parameter name and value when you turn a knob, and other on-screen changes — for example, the REBETIKO, KOMPANIA and PLUCK pages are announced by name. They are in English, using the same words as the screen. In the browser emulator, choose **Your own screen reader** if you already use one; **This page's voice** is not included, so the emulator does not speak by itself. If you hear nothing from the real FM-1, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and check the computer's volume.
 
+## Screen mirroring: your FM-1 screen on your computer
+
+CAMEL GROOVE can also show the FM-1 screen itself, exactly as it is, large on your computer, while you work the physical buttons and knobs. The screen reader above lets you *hear* the screen; mirroring lets you *see* it big. Both are side by side on the home page, under "Your FM-1 screen on your computer".
+
+Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the mirroring page in Chrome, Edge or Opera — [camel-x0x.netlify.app/mirror](https://camel-x0x.netlify.app/mirror/) — and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Keep the page open while you play; the picture follows the FM-1 screen. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
+
+A button press or knob turn shows almost at once; changing page fills in over about half a second; the playhead and meters follow smoothly, but not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
+
 ## Screen colour (THEME)
 
 A new project, a factory reset and a first visit to the emulator start in `CYAN` (the boot logo is cyan too). If a theme is already saved on your FM-1 — or in the emulator's saved browser project — it is kept after upgrading; switch it once under `GLO → KEYS AND SCREEN → THEME → CYAN` and it will be remembered. The five themes are `GREEN`, `AMBER`, `CYAN`, `RED` and `MONO`. The 808 accent follows the theme: in `CYAN` the whole 808 page (and the 808 on HOME, SONG, FX and MIX) is cyan, with red kept only for indicators such as REC and warnings; `AMBER` keeps the original look (amber text, red grid).
@@ -127,7 +135,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.9-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.10-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camel Groove — Η οθόνη στον υπολογιστή σου / Your FM-1 screen on your computer</title>
+<meta name="description" content="Camel Groove screen mirroring: see your FM-1 screen live and big on your computer over USB, while you play the real buttons.">
+<style>
+:root { color-scheme:dark; --ink:#f4f8ff; --muted:#b9c8da; --cyan:#43e4ee; --blue:#438bff; --purple:#ae83ff; --line:#42617b; --orange:#ffb35c; }
+* { box-sizing:border-box; }
+html { background:#080d18; }
+body {
+ margin:0; padding:28px clamp(14px,3vw,48px) 60px; color:var(--ink);
+ background:radial-gradient(ellipse at 0% 0%,#07556a 0,transparent 38rem),radial-gradient(ellipse at 100% 8%,#44236f 0,transparent 40rem),radial-gradient(ellipse at 65% 100%,#102f61 0,transparent 42rem),linear-gradient(135deg,#070c16,#101a2c 52%,#090f20);
+ background-attachment:fixed;
+ font:400 17px/1.6 "Barlow","Segoe UI","Helvetica Neue",Arial,sans-serif;
+}
+main { width:100%; max-width:88rem; margin:0 auto; }
+a { color:var(--cyan); }
+a:hover { color:#fff; }
+.home { display:inline-block; margin:0 0 14px; font-weight:700; letter-spacing:.14em; text-decoration:none; font-size:.85rem; }
+.kicker { color:var(--cyan); text-transform:uppercase; letter-spacing:.2em; font-size:.82rem; font-weight:700; margin:0 0 8px; }
+h1 { margin:0 0 10px; font:700 clamp(2.2rem,5vw,4.2rem)/1.02 "Barlow Semi Condensed","Barlow","Segoe UI",Arial,sans-serif; letter-spacing:.015em;
+ background:linear-gradient(100deg,#fff 8%,#b7eaff 46%,#c5aaff 88%); -webkit-background-clip:text; background-clip:text; color:transparent;
+ filter:drop-shadow(0 8px 26px #43d9e833); }
+.tagline { margin:0 0 24px; max-width:46rem; color:#e4edf8; font-size:clamp(1.05rem,2vw,1.35rem); line-height:1.35; font-weight:600; }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:18px; align-items:start; }
+.card { border:1px solid #43d9e866; border-radius:18px; padding:20px; background:linear-gradient(125deg,#10233af2,#121c31f2 60%,#221a3af2);
+ box-shadow:0 18px 44px #0007,inset 0 0 38px #40ddeb10; }
+.screen-card { text-align:center; }
+.status { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; margin:0 0 16px; padding:11px 16px;
+ border:1px solid #43d9e866; border-left:4px solid var(--cyan); border-radius:12px; background:linear-gradient(100deg,#123344e8,#1b2039e8 62%,#2b1d40e8);
+ color:#dce9f8; font-weight:600; }
+.status .dot { width:12px; height:12px; border-radius:50%; background:#8fa6bd; box-shadow:0 0 10px #8fa6bd88; flex:none; }
+.status.waiting .dot { background:var(--orange); box-shadow:0 0 12px #ffb35caa; }
+.status.connected .dot { background:#3ee6a8; box-shadow:0 0 12px #3ee6a8aa; }
+.status.error .dot { background:#ff6b7a; box-shadow:0 0 12px #ff6b7aaa; }
+.status small { display:block; width:100%; color:var(--muted); font-weight:400; }
+#screenWrap { display:flex; justify-content:center; }
+canvas#screen { width:720px; height:720px; max-width:100%; background:#000; border:1px solid #43d9e899; border-radius:10px;
+ box-shadow:0 0 0 6px #050a14,0 24px 60px #000a,0 0 34px #43d9e833; image-rendering:pixelated; image-rendering:crisp-edges; }
+.controls { margin:18px 0 4px; display:flex; justify-content:center; gap:12px; flex-wrap:wrap; }
+button#connectBtn { font:700 1.15rem "Barlow","Segoe UI",Arial,sans-serif; color:#04202b; cursor:pointer;
+ border:1px solid #7ff0f8; border-radius:999px; padding:13px 34px;
+ background:linear-gradient(120deg,var(--cyan),var(--blue)); box-shadow:0 10px 28px #0007,0 0 20px #43d9e855; }
+button#connectBtn:hover { filter:brightness(1.1); }
+button#connectBtn:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+button#connectBtn.connected { color:#f3fcff; background:linear-gradient(120deg,#8a4308,#c2660a); border-color:var(--orange); box-shadow:0 10px 28px #0007,0 0 18px #f0a04355; }
+.hint { color:var(--muted); font-size:.95rem; margin:10px auto 0; max-width:38rem; }
+.help h2 { margin:0 0 10px; font:700 1.45rem "Barlow Semi Condensed","Barlow","Segoe UI",Arial,sans-serif; color:#fff; text-shadow:0 0 14px #43d9e833; }
+.help h2.en { margin-top:22px; padding-top:18px; border-top:1px solid #43d9e844; }
+.help ol { margin:0 0 12px; padding-left:1.4em; color:#d7e5f4; }
+.help li { margin:0 0 8px; }
+.help p { color:var(--muted); margin:0 0 10px; font-size:.98rem; }
+.help strong { color:#eaf6ff; }
+footer { margin-top:22px; color:#aebbd0; font-size:.88rem; text-align:center; }
+@media(max-width:900px) { .layout { grid-template-columns:1fr; } }
+@media(max-width:700px) { body { padding:16px 12px 44px; background-attachment:scroll; } .card { padding:14px; } }
+</style>
+</head>
+<body>
+<main>
+<a class="home" href="../">← CAMEL GROOVE</a>
+<p class="kicker">Screen mirroring · Ζωντανή οθόνη</p>
+<h1>Η οθόνη στον υπολογιστή σου</h1>
+<p class="tagline">Your FM-1 screen on your computer — exactly as it is on the device, live and big, while you play the real buttons.</p>
+
+<div class="layout">
+<section class="card screen-card" aria-label="FM-1 screen">
+  <div class="status" id="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Δεν έχει συνδεθεί ακόμα · Not connected yet</span><small id="statusSub">Πάτα «Σύνδεση / Connect» για να ξεκινήσεις · Press Connect to start</small></div>
+  <div id="screenWrap"><canvas id="screen" width="240" height="240" role="img" aria-label="Ζωντανή εικόνα της οθόνης του FM-1 · Live image of the FM-1 screen"></canvas></div>
+  <div class="controls"><button id="connectBtn" type="button">Σύνδεση / Connect</button></div>
+  <p class="hint">Άσε αυτή τη σελίδα ανοιχτή και χειρίσου κανονικά τα κουμπιά και τους επιλογείς του FM-1 — η εικόνα εδώ ακολουθεί ζωντανά.<br>
+  Keep this page open and use the FM-1 buttons and knobs as usual — the picture here follows live.</p>
+</section>
+
+<aside class="card help">
+  <h2>Πώς γίνεται</h2>
+  <ol>
+    <li>Σύνδεσε το <strong>FM-1</strong> με τον υπολογιστή με <strong>καλώδιο USB δεδομένων</strong> (όχι καλώδιο μόνο για φόρτιση) και άνοιξέ το.</li>
+    <li>Πάτα το κουμπί <strong>«Σύνδεση / Connect»</strong> σε αυτή τη σελίδα.</li>
+    <li>Όταν ο browser ζητήσει άδεια για <strong>MIDI</strong>, πάτα <strong>«Να επιτρέπεται» / Allow</strong>.</li>
+    <li>Η οθόνη του FM-1 εμφανίζεται εδώ μεγάλη. Παίζεις με τα φυσικά κουμπιά της συσκευής.</li>
+  </ol>
+  <p><strong>Χρειάζεται Chrome, Edge ή Opera σε υπολογιστή.</strong> Σε Firefox, Safari και κινητά δεν δουλεύει, γιατί δεν δίνουν πρόσβαση MIDI στις σελίδες.</p>
+  <p>Αν δεν εμφανίζεται εικόνα: έλεγξε ότι το FM-1 έχει firmware Camel Groove με υποστήριξη ζωντανής οθόνης, δοκίμασε άλλο καλώδιο USB και κλείσε άλλα προγράμματα που χρησιμοποιούν MIDI. Μετά πάτα ξανά «Σύνδεση».</p>
+
+  <h2 class="en">How it works</h2>
+  <ol>
+    <li>Connect the <strong>FM-1</strong> to your computer with a <strong>USB data cable</strong> (not a charge-only cable) and switch it on.</li>
+    <li>Press the <strong>“Σύνδεση / Connect”</strong> button on this page.</li>
+    <li>When the browser asks for <strong>MIDI</strong> permission, press <strong>Allow</strong>.</li>
+    <li>The FM-1 screen appears here, big. You play with the real buttons on the device.</li>
+  </ol>
+  <p><strong>You need Chrome, Edge or Opera on a computer.</strong> It does not work in Firefox, Safari or on phones, because they do not give web pages MIDI access.</p>
+  <p>If no picture appears: check that the FM-1 runs a Camel Groove firmware with screen mirroring, try another USB cable, and close other programs that use MIDI. Then press Connect again.</p>
+</aside>
+</div>
+
+<footer>© 2026 JiannisCamel — <a href="../licenses/">CAMEL GROOVE</a> is free software under GPL-3.0-only. M-VAVE and FM-1 are trademarks of their owners.</footer>
+</main>
+
+<script>
+"use strict";
+/* ================= Mirror stream parser (pure, no DOM) =================
+   Protocol: SysEx F0 7D 4D 52 cmd ... F7  ("MR")
+     viewer -> device: cmd 1 HELLO ver=1, cmd 2 BYE, cmd 3 RESYNC
+     device -> viewer: cmd 1 HELLO ver + ASCII name,
+                       cmd 16 DATA seq(0..127) + pack7(binary stream)
+   Binary stream records (may be split anywhere between DATA chunks):
+     0xA5 x y w-1 h-1 <RLE>   rect, row-major w*h palette indices.
+                              RLE tag<128: literal, tag+1 indices follow.
+                              RLE tag>=128: repeat next index tag-127 times.
+     0xA6 idx lo hi           palette entry, RGB565 little-endian.
+     0xA7                     palette reset (all entries back to black).
+   The framebuffer stores palette indices, so a palette change recolours
+   pixels that are already on screen. On a seq gap or a stream error the
+   parser drops its partial-record state, reports that a RESYNC is needed,
+   and ignores further chunks until one starts with a palette reset
+   (0xA7) — the start of the device's resync stream. */
+/* PARSER START */
+var MIRROR_W = 240, MIRROR_H = 240;
+
+function rgb565ToRgb888(c) {
+  var r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+  return [ (r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2) ];
+}
+
+/* pack7 decode: groups of one header byte (bit i = MSB of byte i of the
+   group) followed by up to 7 seven-bit bytes. Returns null on bad input
+   (a byte >= 128, or a trailing header with no data bytes). */
+function unpack7(packed) {
+  var out = [];
+  for (var i = 0; i < packed.length;) {
+    var header = packed[i++];
+    if (header >= 128) return null;
+    var n = Math.min(7, packed.length - i);
+    if (n === 0) return null;               /* header with nothing after it */
+    for (var j = 0; j < n; j++) {
+      var b = packed[i++];
+      if (b >= 128) return null;
+      out.push(b | (((header >> j) & 1) << 7));
+    }
+  }
+  return out;
+}
+
+function MirrorParser(onResyncNeeded) {
+  this.onResyncNeeded = onResyncNeeded || function () {};
+  this.fb = new Uint8Array(MIRROR_W * MIRROR_H);   /* palette indices */
+  this.palette = new Uint16Array(256);             /* RGB565 entries */
+  this.dirty = true;
+  this.desynced = false;
+  this.expectedSeq = null;                         /* null = accept any seq */
+  this._clearState();
+}
+MirrorParser.prototype._clearState = function () {
+  this.state = "record";        /* record|palette|rectHeader|rleTag|literal|repeatIndex */
+  this.partial = [];            /* bytes of the record header being collected */
+  this.rect = null;             /* {x,y,w,remaining,pos} */
+  this.literalLeft = 0;
+  this.repeatCount = 0;
+};
+MirrorParser.prototype.resetSession = function () {
+  this.fb.fill(0);
+  this.palette.fill(0);
+  this.desynced = false;
+  this.expectedSeq = null;
+  this.dirty = true;
+  this._clearState();
+};
+MirrorParser.prototype._fail = function (reason) {
+  this._clearState();
+  this.desynced = true;
+  this.expectedSeq = null;
+  this.onResyncNeeded(reason);
+  return false;
+};
+MirrorParser.prototype._putPixel = function (idx) {
+  var r = this.rect;
+  var px = r.x + (r.pos % r.w), py = r.y + Math.floor(r.pos / r.w);
+  this.fb[py * MIRROR_W + px] = idx;
+  r.pos++;
+};
+/* Feed unpacked stream bytes. Throws on a stream error; the caller
+   (feedData) turns that into desync + RESYNC. */
+MirrorParser.prototype._feedBytes = function (bytes) {
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i];
+    switch (this.state) {
+      case "record":
+        if (b === 0xA5) { this.state = "rectHeader"; this.partial = []; }
+        else if (b === 0xA6) { this.state = "palette"; this.partial = []; }
+        else if (b === 0xA7) { this.palette.fill(0); this.dirty = true; }
+        else throw new Error("bad record type 0x" + b.toString(16));
+        break;
+      case "palette":
+        this.partial.push(b);
+        if (this.partial.length === 3) {
+          this.palette[this.partial[0]] = this.partial[1] | (this.partial[2] << 8);
+          this.dirty = true;
+          this.state = "record";
+        }
+        break;
+      case "rectHeader": {
+        this.partial.push(b);
+        if (this.partial.length === 4) {
+          var x = this.partial[0], y = this.partial[1];
+          var w = this.partial[2] + 1, h = this.partial[3] + 1;
+          if (x + w > MIRROR_W || y + h > MIRROR_H)
+            throw new Error("rect out of bounds " + x + "," + y + " " + w + "x" + h);
+          this.rect = { x: x, y: y, w: w, remaining: w * h, pos: 0 };
+          this.state = "rleTag";
+        }
+        break;
+      }
+      case "rleTag": {
+        var count = b < 128 ? b + 1 : b - 127;
+        if (count > this.rect.remaining)
+          throw new Error("RLE run overruns rect");
+        if (b < 128) { this.literalLeft = count; this.state = "literal"; }
+        else { this.repeatCount = count; this.state = "repeatIndex"; }
+        break;
+      }
+      case "literal":
+        this._putPixel(b);
+        this.dirty = true;
+        this.rect.remaining--;
+        if (--this.literalLeft === 0)
+          this.state = this.rect.remaining === 0 ? "record" : "rleTag";
+        break;
+      case "repeatIndex":
+        for (var k = 0; k < this.repeatCount; k++) this._putPixel(b);
+        this.dirty = true;
+        this.rect.remaining -= this.repeatCount;
+        this.state = this.rect.remaining === 0 ? "record" : "rleTag";
+        break;
+    }
+  }
+};
+/* A chunk that starts a resync stream: palette reset first, then (if the
+   chunk has more bytes) another record type. */
+function _isResyncStart(bytes) {
+  return bytes.length >= 1 && bytes[0] === 0xA7 &&
+    (bytes.length === 1 || bytes[1] === 0xA5 || bytes[1] === 0xA6 || bytes[1] === 0xA7);
+}
+/* One DATA chunk: seq byte + pack7 bytes (SysEx framing already stripped).
+   Returns true if the chunk was accepted into the stream. */
+MirrorParser.prototype.feedData = function (seq, packed) {
+  var bytes = unpack7(packed);
+  if (bytes === null) {
+    if (this.desynced) return false;          /* already waiting for resync */
+    return this._fail("bad pack7");
+  }
+  if (this.desynced) {
+    if (!_isResyncStart(bytes)) return false; /* old in-flight chunk: ignore */
+    this.desynced = false;                    /* resync stream starts here */
+    this._clearState();
+  } else if (_isResyncStart(bytes)) {
+    /* The firmware guarantees a chunk starts with 0xA7 only on a restart
+       (RESYNC, first HELLO, palette overflow — the old stream may have been
+       cut mid-record), so reset the parser even if we thought we were in
+       sync. */
+    this._clearState();
+  } else if (this.expectedSeq !== null && seq !== this.expectedSeq) {
+    return this._fail("seq gap: expected " + this.expectedSeq + ", got " + seq);
+  }
+  this.expectedSeq = (seq + 1) & 127;
+  try {
+    this._feedBytes(bytes);
+  } catch (e) {
+    return this._fail("stream error: " + e.message);
+  }
+  return true;
+};
+/* PARSER END */
+
+/* ================= Page / Web MIDI ================= */
+var canvas = document.getElementById("screen");
+var ctx = canvas.getContext("2d");
+var imageData = ctx.createImageData(MIRROR_W, MIRROR_H);
+var statusEl = document.getElementById("status");
+var statusText = document.getElementById("statusText");
+var statusSub = document.getElementById("statusSub");
+var connectBtn = document.getElementById("connectBtn");
+
+var midiAccess = null, midiIn = null, midiOut = null;
+var wantConnected = false;      /* user pressed Connect and not Disconnect */
+var helloTimer = null, noReplyTimer = null, resyncTimer = null;
+var lastResyncAt = 0, resyncDelay = 600;
+var deviceName = "", deviceVer = null, lastDeviceMsgAt = 0, everConnected = false, connectedShown = false;
+
+var parser = new MirrorParser(function () { requestResync(); });
+
+function setStatus(kind, el, en, sub) {
+  statusEl.className = "status" + (kind ? " " + kind : "");
+  statusText.textContent = el + " · " + en;
+  statusSub.textContent = sub || "";
+}
+
+/* ---- rendering ---- */
+var renderQueued = false;
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(function () {
+    renderQueued = false;
+    if (!parser.dirty) return;
+    parser.dirty = false;
+    var px = imageData.data, fb = parser.fb, pal = parser.palette;
+    /* expand the palette once per frame, then blit indices */
+    var rgb = new Uint8Array(256 * 3);
+    for (var i = 0; i < 256; i++) {
+      var c = rgb565ToRgb888(pal[i]);
+      rgb[i * 3] = c[0]; rgb[i * 3 + 1] = c[1]; rgb[i * 3 + 2] = c[2];
+    }
+    for (var p = 0, q = 0; p < fb.length; p++, q += 4) {
+      var o = fb[p] * 3;
+      px[q] = rgb[o]; px[q + 1] = rgb[o + 1]; px[q + 2] = rgb[o + 2]; px[q + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+  });
+}
+/* integer scaling: x4 or x3 when the window allows, smaller if it must */
+function fitCanvas() {
+  var wrap = document.getElementById("screenWrap");
+  var availW = wrap.clientWidth || window.innerWidth;
+  var availH = Math.max(480, window.innerHeight - 200);
+  var scale = Math.floor(Math.min(availW, availH) / MIRROR_W);
+  scale = Math.max(1, Math.min(4, scale));
+  canvas.style.width = (MIRROR_W * scale) + "px";
+  canvas.style.height = (MIRROR_H * scale) + "px";
+}
+window.addEventListener("resize", fitCanvas);
+fitCanvas();
+queueRender();
+
+/* ---- sending ---- */
+function sendCmd(cmd, extra) {
+  if (!midiOut) return false;
+  var msg = [0xF0, 0x7D, 0x4D, 0x52, cmd].concat(extra || [], [0xF7]);
+  try { midiOut.send(msg); return true; } catch (e) { return false; }
+}
+function sendHello() { sendCmd(1, [1]); }
+/* RESYNC, throttled to at most one per 500 ms, retried with backoff
+   while the parser is still waiting for the resync stream. */
+function requestResync() {
+  if (!wantConnected || !midiOut) return;
+  var now = Date.now();
+  if (now - lastResyncAt >= 500) {
+    if (sendCmd(3)) lastResyncAt = now;
+  }
+  if (resyncTimer === null) {
+    resyncTimer = setTimeout(function () {
+      resyncTimer = null;
+      if (wantConnected && midiOut && parser.desynced) {
+        if (sendCmd(3)) lastResyncAt = Date.now();
+        resyncDelay = Math.min(resyncDelay * 2, 3000);
+        requestResyncRetryOnly();
+      }
+    }, resyncDelay);
+  }
+}
+function requestResyncRetryOnly() {
+  if (resyncTimer !== null) return;
+  resyncTimer = setTimeout(function () {
+    resyncTimer = null;
+    if (wantConnected && midiOut && parser.desynced) {
+      if (sendCmd(3)) lastResyncAt = Date.now();
+      resyncDelay = Math.min(resyncDelay * 2, 3000);
+      requestResyncRetryOnly();
+    }
+  }, resyncDelay);
+}
+function noteSynced() {
+  resyncDelay = 600;
+  if (resyncTimer !== null) { clearTimeout(resyncTimer); resyncTimer = null; }
+}
+
+/* ---- receiving ---- */
+function onMidiMessage(event) {
+  var d = event.data;
+  if (!d || d.length < 6) return;
+  if (d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x4D || d[3] !== 0x52) return; /* not ours */
+  if (d[d.length - 1] !== 0xF7) return;
+  var cmd = d[4];
+  if (cmd === 1) {                                    /* device HELLO */
+    deviceVer = d.length > 6 ? d[5] : null;
+    deviceName = "";
+    for (var i = 6; i < d.length - 1; i++)
+      if (d[i] >= 32 && d[i] < 127) deviceName += String.fromCharCode(d[i]);
+    lastDeviceMsgAt = Date.now();
+    everConnected = true;
+    showConnected();
+  } else if (cmd === 16 && d.length >= 7) {           /* DATA */
+    lastDeviceMsgAt = Date.now();
+    everConnected = true;
+    parser.feedData(d[5] & 127, d.subarray(6, d.length - 1));
+    if (!parser.desynced) noteSynced();
+    queueRender();
+    if (!connectedShown) showConnected();
+  }
+  /* any other MIDI from the device (notes, clock, other SysEx) is ignored */
+}
+function showConnected() {
+  connectedShown = true;
+  var who = deviceName || (midiIn && midiIn.name) || "FM-1";
+  var ver = deviceVer !== null ? " (protocol v" + deviceVer + ")" : "";
+  setStatus("connected", "Συνδεδεμένο: " + who + ver, "Connected: " + who + ver,
+    "Η οθόνη ενημερώνεται ζωντανά · The screen updates live");
+}
+
+/* ---- port discovery ---- */
+function portScore(port) {
+  var name = (port.name || "").toLowerCase();
+  if (name.indexOf("camel groove") !== -1) return 2;
+  if (name.indexOf("fm-1") !== -1) return 1;
+  return 0;
+}
+function pickPort(ports) {
+  var best = null, bestScore = 0;
+  ports.forEach(function (port) {
+    if (port.state !== "connected") return;
+    var s = portScore(port);
+    if (s > bestScore) { best = port; bestScore = s; }
+  });
+  return best;
+}
+/* (Re)attach to the best matching input/output. Called on Connect and on
+   every MIDI statechange, so unplugging and replugging just works. */
+function refreshPorts() {
+  if (!midiAccess || !wantConnected) return;
+  var newIn = pickPort(midiAccess.inputs);
+  var newOut = pickPort(midiAccess.outputs);
+  var changed = false;
+  if (newIn !== midiIn) {
+    if (midiIn) midiIn.onmidimessage = null;
+    midiIn = newIn;
+    if (midiIn) midiIn.onmidimessage = onMidiMessage;
+    changed = true;
+  }
+  if (newOut !== midiOut) { midiOut = newOut; changed = true; }
+  if (midiIn && midiOut) {
+    if (changed) {
+      parser.resetSession();
+      deviceName = ""; deviceVer = null; lastDeviceMsgAt = 0; connectedShown = false;
+      queueRender();
+      sendHello();                       /* HELLO at once, then every 2 s */
+      armNoReplyHint();
+    }
+    if (!deviceName && !lastDeviceMsgAt)
+      setStatus("waiting", "Βρέθηκε συσκευή, περιμένω απάντηση…", "Device found, waiting for its reply…",
+        (midiIn.name || "FM-1") + " — αν δεν απαντά, ίσως χρειάζεται νεότερο firmware · if it does not answer, it may need newer firmware");
+  } else {
+    if (everConnected)
+      setStatus("error", "Η συσκευή αποσυνδέθηκε", "The device was disconnected",
+        "Σύνδεσε ξανά το καλώδιο USB — θα επανασυνδεθεί μόνο του · Plug the USB cable back in — it reconnects by itself");
+    else
+      setStatus("waiting", "Περιμένω συσκευή…", "Waiting for the device…",
+        "Σύνδεσε το FM-1 με καλώδιο USB δεδομένων και άνοιξέ το · Connect the FM-1 with a USB data cable and switch it on");
+  }
+}
+function armNoReplyHint() {
+  if (noReplyTimer !== null) clearTimeout(noReplyTimer);
+  noReplyTimer = setTimeout(function () {
+    noReplyTimer = null;
+    if (wantConnected && midiIn && midiOut && !lastDeviceMsgAt)
+      setStatus("waiting", "Η συσκευή δεν απαντά ακόμα", "The device is not answering yet",
+        "Έλεγξε καλώδιο USB δεδομένων και ότι το firmware υποστηρίζει ζωντανή οθόνη · Check the USB data cable and that the firmware supports screen mirroring");
+  }, 5000);
+}
+
+/* ---- connect / disconnect ---- */
+function setButton() {
+  connectBtn.textContent = wantConnected ? "Αποσύνδεση / Disconnect" : "Σύνδεση / Connect";
+  connectBtn.className = wantConnected ? "connected" : "";
+}
+function disconnect(sendBye) {
+  if (sendBye) sendCmd(2);               /* BYE */
+  wantConnected = false;
+  if (helloTimer !== null) { clearInterval(helloTimer); helloTimer = null; }
+  if (noReplyTimer !== null) { clearTimeout(noReplyTimer); noReplyTimer = null; }
+  noteSynced();
+  if (midiIn) midiIn.onmidimessage = null;
+  midiIn = null; midiOut = null;
+  deviceName = ""; deviceVer = null; lastDeviceMsgAt = 0; everConnected = false; connectedShown = false;
+  setButton();
+  setStatus("", "Δεν έχει συνδεθεί ακόμα", "Not connected yet",
+    "Πάτα «Σύνδεση / Connect» για να ξεκινήσεις · Press Connect to start");
+}
+connectBtn.addEventListener("click", function () {
+  if (wantConnected) { disconnect(true); return; }
+  if (!navigator.requestMIDIAccess) {
+    setStatus("error", "Αυτός ο browser δεν υποστηρίζει MIDI", "This browser does not support MIDI",
+      "Άνοιξε αυτή τη σελίδα σε Chrome, Edge ή Opera σε υπολογιστή · Open this page in Chrome, Edge or Opera on a computer");
+    return;
+  }
+  wantConnected = true;
+  setButton();
+  setStatus("waiting", "Ζητάω άδεια MIDI…", "Asking for MIDI permission…",
+    "Αν εμφανιστεί παράθυρο, πάτα «Να επιτρέπεται» / Allow · If a prompt appears, press Allow");
+  navigator.requestMIDIAccess({ sysex: true }).then(function (access) {
+    if (!wantConnected) return;          /* user cancelled meanwhile */
+    midiAccess = access;
+    midiAccess.onstatechange = function () { refreshPorts(); };
+    refreshPorts();
+    if (helloTimer !== null) clearInterval(helloTimer);
+    helloTimer = setInterval(function () { if (midiOut) sendHello(); }, 2000);
+  }, function () {
+    wantConnected = false;
+    setButton();
+    setStatus("error", "Δεν δόθηκε άδεια MIDI", "MIDI permission was not given",
+      "Πάτα ξανά «Σύνδεση» και επίτρεψε το MIDI · Press Connect again and allow MIDI");
+  });
+});
+window.addEventListener("pagehide", function () {
+  if (wantConnected) sendCmd(2);         /* BYE on close */
+});
+</script>
+</body>
+</html>

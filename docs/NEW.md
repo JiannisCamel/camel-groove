@@ -4,6 +4,28 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.10-beta · 11 December 2026
+
+Your FM-1 screen on your computer. Nothing was replaced, and upgrading
+keeps your patterns and settings.
+
+- **Screen mirroring:** open the new [mirroring page](../mirror/) in
+  Chrome, Edge or Opera, connect the FM-1 by USB, press **Connect**, and
+  the FM-1 screen itself appears large on your computer, exactly as it is,
+  while you work the physical buttons and knobs. A button press or knob
+  turn shows almost at once; changing page fills in over about half a
+  second; the playhead follows smoothly, if not as fluidly as video.
+- It sits beside the screen reader on the home page, under "Your FM-1
+  screen on your computer": see the screen big, or hear it spoken. The
+  manuals cover both side by side.
+- Nothing is sent while the mirroring page is closed, so a DAW on the
+  same port sees nothing extra. Mirroring starts and stops by itself with
+  the page.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.10-beta.fwsc` with the file below.
+
 ## 0.2.9-beta · 11 December 2026
 
 Clean, strong bass and a clearer kompania. Nothing was replaced, and upgrading

@@ -135,6 +135,15 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
         return -1;
     return ota_wire_send(p, n);
 }
+#define MIR_NAME "CAMEL GROOVE " X0X_VERSION
+#include "mirror.c"               /* the screen streamed to a viewer page (web/mirror) */
+static int mir_wire_send(const uint8_t *p, uint32_t n)   /* as ann_wire_send: no room, not sent */
+{
+    if (!usb.config || usb.suspended || SXQ - (so_w - so_r) < (n + 2u) / 3u)
+        return -1;
+    return ota_wire_send(p, n);
+}
+static void mir_redraw(void) { ui_mirror_redraw(); }
 #include "app/panel.c"
 #include "app/plat_fm1.c"
 #include "app/project.c"
