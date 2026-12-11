@@ -4,6 +4,53 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.7-beta · 11 December 2026
+
+The rebetiko song gets a kompania. Nothing was replaced, and upgrading keeps
+your patterns and settings.
+
+- **KOMPANIA accompaniment:** a second synthesized voice — no samples — plays
+  short chord chops under the bouzouki in the zeibekiko 9/8 rhythm, following
+  the song's Hijaz harmony and melody live. Choose warm Kithara or bright
+  Baglamas on the new KOMPANIA page next to REBETIKO (press ARP once more),
+  with Komp Lev (0 is off), Komp Ins, Chop Dens and Komp Damp knobs.
+- The kompania plays only in a rebetiko song while Synth 2 is PLUCK; outside
+  rebetiko it is silent. Older saved rebetiko songs gain the accompaniment when
+  they load, without regenerating them, and its settings are saved with the
+  project.
+- **Synth 1 bass follows the harmony** in a rebetiko song: the root of each
+  group, with the fifth at the tail and push. OCT- re-tunes the bass to the
+  new harmony while keeping its rhythm. Outside rebetiko, Synth 1 is unchanged.
+- Manuals updated in English and Greek, with PDFs. The screen reader words now
+  include KOMPANIA, Komp and Chop Dens.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.7-beta.fwsc` with the file below.
+
+## 0.2.6-beta · 11 December 2026
+
+Screen reader fix for the real FM-1, plus corrected manuals. No new music, no new
+features, nothing replaced, and upgrading keeps your patterns and settings.
+
+- The FM-1 now points the external FM-1 Screen Reader page at the words file on
+  this site. Before, it pointed at an old upstream address that no longer exists,
+  so the reader could not load Camel Groove's words.
+- The words file now knows the Camel Groove words: REBETIKO, ZEIBEKKIKO, HIJ
+  (Hijaz), PLUCK, PERFX, Bouzouki, Tzouras, Baglamas and Kithara, among others,
+  so they are spoken properly instead of as raw screen text.
+- The manuals now have a screen reader section (real FM-1 with the FM-1 Screen
+  Reader page in Chrome, Edge or Opera; Connect and MIDI permission), and were
+  corrected against the recent releases: CYAN is the default theme and the 808
+  accent follows the theme, a saved theme is kept after upgrading, damaged
+  settings no longer wipe your patterns, and the REBETIKO/PLUCK descriptions
+  match the instrument (including the MUTATE knob and the zeibekiko drum steps).
+- The emulator is unchanged: "Your own screen reader" works as before, and
+  "This page's voice" is still not included — the emulator does not speak by
+  itself.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.6-beta.fwsc` with the file below.
+
 ## 0.2.5-beta · 11 December 2026
 
 New default screen colour: Camel Groove now starts in **cyan**, matching the blue transparent

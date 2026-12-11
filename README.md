@@ -15,10 +15,15 @@ work across the whole groovebox. **0.2.1-beta** renamed the project from CAMEL-X
 and gave it its own boot logo. **0.2.5-beta** makes CYAN the default screen theme (matching
 the blue transparent case; the 808 accent follows the theme), instead of the amber inherited
 from X0X — all five themes remain under GLOBAL → THEME, and a saved theme is kept on upgrade.
+**0.2.6-beta** fixes the screen reader (its word file now comes from this project's own site,
+with pronunciations for the Camel Groove words). **0.2.7-beta** adds the **kompania**: a
+synthesized guitar/baglamas accompaniment chopping the zeibekiko rhythm under the bouzouki,
+following the Hijaz harmony live from the melody, with Synth 1's bass following the same
+harmony in the rebetiko song.
 
 - **Website, browser emulator, installer and user guide:** <https://camel-x0x.netlify.app/>
   (the site address keeps the old `camel-x0x` name; the project itself is CAMEL GROOVE).
-- **Current release:** 0.2.5-beta (11 December 2026), package identity `FM-1_9000205`,
+- **Current release:** 0.2.7-beta (11 December 2026), package identity `FM-1_9000207`,
   built from this exact source. Upgrading from an earlier beta keeps your patterns and
   settings. Do not install 0.2.2-beta (its USB product name is truncated); see
   [docs/NEW.md](docs/NEW.md).

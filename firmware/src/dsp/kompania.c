@@ -1,0 +1,250 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Kompania accompaniment: see kompania.h. Float maths only, no libm. */
+#include "kompania.h"
+#include "fastmath.h"
+
+#define KOMP_SR 44100.0f
+
+typedef struct {
+    float body_fc, body_q;          /* the wooden box */
+    float body_mix;                 /* how much of the box in the output */
+    float t60;                      /* the string's ring, seconds to -60 dB */
+    float pick;                     /* the plectrum's brightness, 0..1 */
+    float damp;                     /* how fast the highs die, 0..1 */
+} komp_preset_t;
+
+static const komp_preset_t PRESETS[KOMP_INSTRUMENTS] = {
+    /* Kithara: warm, the box low, a longer ring under the palm. */
+    {240.0f, 1.1f, 0.85f, 1.6f, 0.50f, 0.35f},
+    /* Baglamas: small, bright, the shortest ring: the classic chop. */
+    {540.0f, 2.0f, 0.70f, 0.8f, 1.00f, 0.70f},
+};
+
+static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
+static float note_hz(uint8_t n) { return 440.0f * fm_exp2f(((float)n - 69.0f) / 12.0f); }
+
+static void body_coeffs(komp_voice_t *v, float fc, float q)
+{
+    float w0 = 6.28318530718f * fc / KOMP_SR;
+    float cw = fm_cosf(w0), alpha = fm_sinf(w0) / (2.0f * q), a0 = 1.0f + alpha;
+    float b0 = (1.0f - cw) * 0.5f;
+    v->body_b0 = b0 / a0;
+    v->body_b1 = (1.0f - cw) / a0;
+    v->body_b2 = b0 / a0;
+    v->body_a1 = -2.0f * cw / a0;
+    v->body_a2 = (1.0f - alpha) / a0;
+}
+
+static uint32_t rng_next(uint32_t *r)
+{
+    uint32_t x = *r ? *r : 0x2545F491u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *r = x;
+    return x;
+}
+
+static void load_instrument(kompania_t *s, int i)
+{
+    int v;
+    s->instrument = i;
+    for (v = 0; v < KOMP_VOICES; v++)
+        body_coeffs(&s->voice[v], PRESETS[i].body_fc, PRESETS[i].body_q);
+}
+
+void kompania_init(kompania_t *s)
+{
+    int v, k;
+    if (!s)
+        return;
+    for (v = 0; v < KOMP_VOICES; v++) {
+        komp_voice_t *pv = &s->voice[v];
+        for (k = 0; k < KOMP_LINE; k++)
+            pv->line[k] = 0;
+        pv->pos = 0;
+        pv->len_f = 100.0f;
+        pv->ap_x = pv->ap_y = pv->ap_prev = 0.0f;
+        pv->g = 0.988f;
+        pv->env = 0.0f;
+        pv->body_x1 = pv->body_x2 = pv->body_y1 = pv->body_y2 = 0.0f;
+        pv->delay_left = pv->gate_left = 0;
+        pv->note = pv->active = 0;
+    }
+    s->level = norm(80) * 0.5f;
+    s->damp = norm(64);
+    s->dens = 48;
+    s->rng = 0x2545F491u;
+    load_instrument(s, 0);
+}
+
+void kompania_set(kompania_t *s, int p, uint8_t v)
+{
+    if (!s)
+        return;
+    switch (p) {
+    case KOMP_LEVEL: s->level = norm(v) * 0.5f; break;
+    case KOMP_INSTR: load_instrument(s, v > 0 ? 1 : 0); break;
+    case KOMP_DENS: s->dens = v; break;
+    case KOMP_DAMP: s->damp = norm(v); break;
+    default: break;
+    }
+}
+
+uint8_t kompania_get(const kompania_t *s, int p)
+{
+    float x = 0.0f;
+    if (!s)
+        return 0;
+    switch (p) {
+    case KOMP_LEVEL: x = s->level / 0.5f; break;
+    case KOMP_INSTR: return (uint8_t)s->instrument;
+    case KOMP_DENS: return s->dens;
+    case KOMP_DAMP: x = s->damp; break;
+    default: return 0;
+    }
+    return (uint8_t)(fm_clampf(x, 0.0f, 1.0f) * 127.0f + 0.5f);
+}
+
+/* excite one string of the chord (the lead's recipe: pick noise + a sine
+ * burst at the fundamental, so the chord has body under the chop) */
+static void excite(kompania_t *s, komp_voice_t *v, float vel)
+{
+    const komp_preset_t *pr = &PRESETS[s->instrument];
+    float f = note_hz(v->note);
+    float len_f = KOMP_SR / f, prev = 0.0f, blend = pr->pick;
+    int ni, i;
+    if (len_f < 8.0f)
+        len_f = 8.0f;
+    if (len_f > (float)(KOMP_LINE - 2))
+        len_f = (float)(KOMP_LINE - 2);
+    ni = (int)len_f;
+    v->len_f = len_f;
+    v->pos = ni;
+    v->ap_x = v->ap_y = v->ap_prev = 0.0f;
+    v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
+    for (i = 0; i < ni; i++) {
+        float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
+        float d = e - prev;
+        float x = e * (1.0f - blend) + d * blend;
+        x += 0.6f * fm_sinf(6.28318530718f * (float)i / (float)ni);
+        prev = e;
+        v->line[i] = (int16_t)(fm_clampf(x * vel, -1.0f, 1.0f) * 32767.0f);
+    }
+    for (; i < KOMP_LINE; i++)
+        v->line[i] = 0;
+    {
+        float t60 = pr->t60 * (1.0f - 0.55f * s->damp) * (1.0f - 0.3f * pr->damp);
+        if (t60 < 0.15f)
+            t60 = 0.15f;
+        v->g = fm_expf(-6.907755279f / (f * t60));
+    }
+    if (v->g < 0.90f)
+        v->g = 0.90f;
+    if (v->g > 0.9995f)
+        v->g = 0.9995f;
+    v->env = 0.0f;
+    v->active = 1;
+}
+
+void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float velocity, int up)
+{
+    int v;
+    float vel;
+    if (!s || !notes || s->level <= 0.0f)
+        return;
+    vel = 0.35f + 0.55f * fm_clampf(velocity, 0.0f, 1.0f);
+    for (v = 0; v < KOMP_VOICES; v++) {
+        komp_voice_t *pv = &s->voice[v];
+        int order = up ? (KOMP_VOICES - 1 - v) : v;   /* the strum's direction */
+        pv->note = notes[v];
+        excite(s, pv, vel * (v == 0 ? 1.0f : 0.85f));
+        pv->delay_left = order * 220;                 /* ~5 ms between strings */
+        /* the palm: the chord rings, then is damped. DAMP shortens both. */
+        pv->gate_left = (int32_t)((0.30f - 0.22f * s->damp) * KOMP_SR);
+    }
+}
+
+void kompania_all_off(kompania_t *s)
+{
+    int v;
+    if (!s)
+        return;
+    for (v = 0; v < KOMP_VOICES; v++)
+        s->voice[v].gate_left = 0;      /* the palm comes down: a fast fade */
+}
+
+int kompania_active(const kompania_t *s)
+{
+    int v;
+    if (!s)
+        return 0;
+    for (v = 0; v < KOMP_VOICES; v++)
+        if (s->voice[v].active)
+            return 1;
+    return 0;
+}
+
+void kompania_render_add(kompania_t *s, float *out, int n)
+{
+    int i, v;
+    float body_mix;
+    if (!s || !out || n <= 0 || s->level <= 0.0f)
+        return;
+    body_mix = PRESETS[s->instrument].body_mix;
+    for (i = 0; i < n; i++) {
+        float mix = 0.0f;
+        for (v = 0; v < KOMP_VOICES; v++) {
+            komp_voice_t *pv = &s->voice[v];
+            float x, ap, lp, y, body;
+            int ni, r;
+            if (!pv->active)
+                continue;
+            if (pv->delay_left > 0) {   /* the strum has not reached this string */
+                pv->delay_left--;
+                continue;
+            }
+            if (pv->gate_left > 0) {
+                pv->gate_left--;
+                if (pv->env < 1.0f) {
+                    pv->env += 1.0f / 110.0f;       /* ~2.5 ms attack: a chop, not a swell */
+                    if (pv->env > 1.0f)
+                        pv->env = 1.0f;
+                }
+            } else {
+                pv->env *= 0.994f;                  /* the palm: ~40 ms to silence */
+                if (pv->env < 0.0005f) {
+                    pv->env = 0.0f;
+                    pv->active = 0;
+                    continue;
+                }
+            }
+            ni = (int)pv->len_f;
+            r = pv->pos - ni;
+            if (r < 0)
+                r += KOMP_LINE;
+            x = (float)pv->line[r] * (1.0f / 32768.0f);
+            {
+                float frac = pv->len_f - (float)ni, a = (1.0f - frac) / (1.0f + frac);
+                ap = a * x + pv->ap_x - a * pv->ap_y;
+                pv->ap_x = x;
+                pv->ap_y = ap;
+            }
+            lp = 0.6f * ap + 0.4f * pv->ap_prev;
+            pv->ap_prev = ap;
+            y = lp * pv->g;
+            pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);
+            pv->pos++;
+            if (pv->pos >= KOMP_LINE)
+                pv->pos = 0;
+            body = pv->body_b0 * y + pv->body_b1 * pv->body_x1 + pv->body_b2 * pv->body_x2 -
+                   pv->body_a1 * pv->body_y1 - pv->body_a2 * pv->body_y2;
+            pv->body_x2 = pv->body_x1;
+            pv->body_x1 = y;
+            pv->body_y2 = pv->body_y1;
+            pv->body_y1 = body;
+            mix += (y * (1.0f - body_mix) + body * body_mix) * pv->env;
+        }
+        out[i] += mix * s->level * 1.2f;    /* three strings under one lead */
+    }
+}

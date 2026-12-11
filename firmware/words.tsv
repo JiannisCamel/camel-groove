@@ -1,7 +1,7 @@
-# X0X's words for the screen reader (fm1-reader): the screen's text <TAB> what to say. "#" a number, "*" a
+# CAMEL GROOVE's words for the screen reader (fm1-reader): the screen's text <TAB> what to say. "#" a number, "*" a
 # word left out. tools/gen_words.py makes web/words/<id>.json (published with the site) and the link the
 # FM-1 sends. Change a line and a new file is made: keep the old ones (devices in the wild point at them).
-# url: https://charlesvestal.github.io/fm1-x0x/words/
+# url: https://camel-x0x.netlify.app/words/
 BD	bass drum
 SD	snare
 LT	low tom
@@ -68,3 +68,21 @@ PAN L#	pan left #
 PAN R#	pan right #
 MIDI CH	MIDI channel
 CC OUT	control change out
+REBETIKO	reh-beh-tee-koh
+KOMPANIA	kom-pah-nee-ah
+Komp	kompania
+Chop Dens	chop density
+ZEIBEKKIKO	zeh-beh-kee-koh
+9/8	nine eight
+HIJ	hee-jahz
+PLUCK	pluck
+PERFX	performance effects
+Bouzouki	bouzouki
+Tzouras	tsoo-rahs
+Baglamas	bah-glah-mahs
+Kithara	kee-thah-rah
+VA	virtual analog
+FM	F M
+PWM	P W M
+OSCMIX	oscillator mix
+MARAC	maracas

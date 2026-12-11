@@ -118,11 +118,20 @@ int main(void)
         assert(p.bass[2].step[1].note == 54);
         assert(p.bass[2].gen.root == 2 && p.bass[2].gen.scale == 6);
         check_phrase(&p.bass[2], 2, 6, 18);
-        /* Bass: the root on the group starts, the fifth on the last push. */
+        /* Bass: Synth 1 follows the harmony — each group start is that
+         * group's chord root, the last push leans home on the fifth. */
         assert(p.bass[1].len == 18);
-        for (i = 0; i < 4; i++)
+        assert(p.komp & 1u);
+        assert(bstep_gate(&p.bass[1].step[0]) == G_NOTE && p.bass[1].step[0].note == 38);
+        for (i = 0; i < 4; i++) {
+            uint8_t notes[3], pc;
+            pattern_rebetiko_chord(&p, (int)i, notes, &pc);
+            assert(notes[0] >= 48 && notes[0] <= 59);
+            assert(notes[1] > notes[0] && notes[2] > notes[1] && notes[2] <= 67);
+            assert((notes[0] % 12) == pc);
             assert(bstep_gate(&p.bass[1].step[i * 4]) == G_NOTE &&
-                   p.bass[1].step[i * 4].note == 38);
+                   p.bass[1].step[i * 4].note == 36 + pc);
+        }
         assert(p.bass[1].step[16].note == 45);
         /* The 303 A lane is silenced. */
         for (i = 0; i < NSTEPS; i++)
@@ -145,12 +154,21 @@ int main(void)
         pattern_generate_rebetiko(&q, 9, 6, 0x12345678u, NULL, 0);
         assert(q.bass[2].gen.root == 9);
         check_phrase(&q.bass[2], 9, 6, 18);
-        /* Mutate: still Hijaz, still 18 steps, but different. */
+        /* Mutate: still Hijaz, still 18 steps, but different; the bass
+         * re-pitches to the mutated harmony, its rhythm kept. */
         q = p;
         pattern_mutate_rebetiko(&q, 0xDEADBEEFu);
         assert(q.bass[2].len == 18 && q.drum[0].len == 18);
         check_phrase(&q.bass[2], 2, 6, 18);
         assert(memcmp(&p, &q, sizeof p) != 0);
+        for (i = 0; i < 4; i++) {
+            uint8_t notes[3], pc;
+            pattern_rebetiko_chord(&q, (int)i, notes, &pc);
+            if (bstep_gate(&q.bass[1].step[i * 4]) == G_NOTE)
+                assert(q.bass[1].step[i * 4].note == 36 + pc);
+            assert(bstep_gate(&q.bass[1].step[i * 4]) ==
+                   bstep_gate(&p.bass[1].step[i * 4]));
+        }
     }
     puts("rebetiko pattern generator: zeibekiko, hijaz, seed, determinism, mutate OK");
     return 0;

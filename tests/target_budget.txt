@@ -17,3 +17,7 @@ master_process_st 6828
 # loop lowpass at 0.5/0.5 and at 0.6/0.4).
 engine_render 5849
 fm1_alnk0_irq 11
+# 2026-12-11: kompania accompaniment (0.2.7): three chop voices, only on a
+# rebetiko song while Synth 2 is PLUCK and only while a chop rings (303 A is
+# silent then). Deliberate DSP addition, reviewed with the feature.
+kompania_render_add 7372

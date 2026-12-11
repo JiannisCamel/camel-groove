@@ -1,0 +1,30 @@
+# Kompania: the rebetiko song's accompaniment. Generate a song on the
+# REBETIKO page, step to the KOMPANIA page beside it, check the pots, play.
+# Audio: build/scenarios/kompania/kompania.wav
+wait 300
+tap ARP
+tap ARP
+key w5 down
+wait 300
+key w5 up
+wait 100
+key b1 down
+wait 300
+key b1 up
+wait 200
+tap OCT+
+expect sound1.2.10 2
+expect sound1.2.12 80
+expect sound1.2.13 0
+expect sound1.2.14 48
+expect sound1.2.15 64
+tap ARP
+shot kompania-page.png
+turn K3 24
+expect sound1.2.14 >48
+wav kompania.wav
+tap PLAY
+wait 9000
+tap PLAY
+wavstop
+shot kompania.png

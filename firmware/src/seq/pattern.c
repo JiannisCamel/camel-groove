@@ -310,6 +310,164 @@ static uint8_t tb_to_melodic_scale(uint8_t tb)
     return tb < 7 ? map[tb] : 6;
 }
 
+/* The kompania's chords. In Hijaz the song moves the way rebetiko does:
+ * i, the flat-II colour, iv, the major dominant V and flat-VII. In the other
+ * scales the candidates are the scale's own triads. The chord of a group is
+ * the candidate the group's melody notes agree with most, with the song's
+ * gravity as a prior: it starts on i, and the last group leans to V or home. */
+typedef struct { int8_t root, third, fifth; } chord_t;
+static const chord_t HIJAZ_CHORDS[5] = {
+    {0, 3, 7},                      /* i */
+    {1, 5, 8},                      /* bII */
+    {5, 8, 12},                     /* iv */
+    {7, 11, 14},                    /* V (major: the hijaz dominant) */
+    {10, 14, 17},                   /* bVII */
+};
+
+static int rebetiko_chords(const pattern_t *p, chord_t out[5])
+{
+    uint8_t scale = tb_to_melodic_scale(p->bass[2].gen.scale);
+    int i, n = 0;
+    if (scale == 6) {
+        for (i = 0; i < 5; i++)
+            out[n++] = HIJAZ_CHORDS[i];
+        return n;
+    }
+    {
+        uint16_t mask = melodic_scales[scale];
+        uint8_t deg[12];
+        int d, ndeg = 0;
+        static const uint8_t want[5] = {0, 1, 3, 4, 6};
+        for (d = 0; d < 12; d++)
+            if ((mask >> d) & 1u)
+                deg[ndeg++] = (uint8_t)d;
+        for (i = 0; i < 5; i++) {
+            int k = want[i];
+            if (k >= ndeg)
+                continue;
+            out[n].root = (int8_t)deg[k];
+            out[n].third = (int8_t)(deg[(k + 2) % ndeg] + (k + 2 >= ndeg ? 12 : 0));
+            out[n].fifth = (int8_t)(deg[(k + 4) % ndeg] + (k + 4 >= ndeg ? 12 : 0));
+            n++;
+        }
+    }
+    return n;
+}
+
+void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uint8_t *bass_pc)
+{
+    chord_t cand[5];
+    int nc, g, prev = 0, chosen = 0;
+    uint8_t root;
+    if (!p || !notes)
+        return;
+    if (group < 0)
+        group = 0;
+    if (group > 3)
+        group = 3;
+    root = (uint8_t)(p->bass[2].gen.root % 12);
+    nc = rebetiko_chords(p, cand);
+    /* all four groups in order, so the repeat bonus has a previous chord */
+    for (g = 0; g <= group; g++) {
+        int from = g * 4, to = g == 3 ? 18 : from + 4, c, s, best = -1000;
+        chosen = prev;
+        for (c = 0; c < nc; c++) {
+            int score = 0, first = 1;
+            if (g == 0 && c == 0)
+                score += 8;                     /* the song starts at home */
+            if (g == 3 && c == 3)
+                score += 4;                     /* the last group leans to the dominant */
+            if (g == 3 && c == 0)
+                score += 2;
+            if (g > 0 && c == prev)
+                score += 2;                     /* harmony does not jump every group */
+            for (s = from; s < to && s < NSTEPS; s++) {
+                int rel, w;
+                if (bstep_gate(&p->bass[2].step[s]) != G_NOTE)
+                    continue;
+                rel = ((int)p->bass[2].step[s].note - (int)root) % 12;
+                if (rel < 0)
+                    rel += 12;
+                w = first ? 2 : 1;
+                first = 0;
+                if (rel == cand[c].root % 12)
+                    score += 3 * w;
+                else if (rel == cand[c].third % 12)
+                    score += 3 * w;
+                else if (rel == cand[c].fifth % 12)
+                    score += 2 * w;
+                else if (rel == (cand[c].root + 1) % 12 || rel == (cand[c].third + 1) % 12)
+                    score -= w;                 /* a semitone rub against a chord tone */
+            }
+            if (score > best) {
+                best = score;
+                chosen = c;
+            }
+        }
+        prev = chosen;
+    }
+    {
+        int rpc = (root + cand[chosen].root) % 12;
+        int base = 48 + rpc;                    /* the kompania's register */
+        notes[0] = (uint8_t)base;
+        notes[1] = (uint8_t)(base + (cand[chosen].third - cand[chosen].root));
+        notes[2] = (uint8_t)(base + (cand[chosen].fifth - cand[chosen].root));
+        if (bass_pc)
+            *bass_pc = (uint8_t)rpc;
+    }
+}
+
+/* The Synth 1 bass follows the song: each group's chord root on the group
+ * start, the fifth on the last group's tail and push (the push leans back
+ * home), and sometimes an octave pop in the second group. The same chord
+ * derivation as the kompania, so bass, accompaniment and melody move as one
+ * song. rewrite = 1 writes the whole line (a new song); rewrite = 0 only
+ * re-pitches the notes already there (a mutate: the user's rhythm edits to
+ * the bass line stay, the harmony follows the mutated melody). */
+static void rebetiko_bass_line(pattern_t *p, uint32_t *r, int rewrite)
+{
+    bpart_t *bas = &p->bass[1];
+    uint8_t pc[4], notes[3];
+    int g, i;
+    for (g = 0; g < 4; g++)
+        pattern_rebetiko_chord(p, g, notes, &pc[g]);
+    if (rewrite) {
+        bas->len = 18;
+        bas->rate = RATE_16;
+        bas->dir = DIR_FWD;
+        bas->transpose = 24;
+        for (i = 0; i < NSTEPS; i++) {
+            bas->step[i].note = (uint8_t)(36 + pc[0]);
+            bas->step[i].flags = G_REST;
+        }
+        for (g = 0; g < 4; g++) {
+            bas->step[g * 4].note = (uint8_t)(36 + pc[g]);
+            bas->step[g * 4].flags = G_NOTE | (g == 0 ? BS_ACCENT : 0);
+        }
+        bas->step[14].note = (uint8_t)(36 + pc[3] + 7 > 50 ? 36 + pc[3] - 5 : 36 + pc[3] + 7);
+        bas->step[14].flags = G_NOTE;
+        bas->step[16].note = (uint8_t)(36 + pc[0] + 7 > 50 ? 36 + pc[0] - 5 : 36 + pc[0] + 7);
+        bas->step[16].flags = G_NOTE;
+        if (r && (melodic_rng(r) % 100u) < 40u) {   /* an octave pop, sometimes */
+            bas->step[6].note = (uint8_t)(48 + pc[1]);
+            bas->step[6].flags = G_NOTE;
+        }
+    } else {
+        static const uint8_t at[6] = {0, 4, 8, 12, 14, 16};
+        for (i = 0; i < 6; i++) {
+            int s = at[i];
+            if (bstep_gate(&bas->step[s]) != G_NOTE)
+                continue;
+            if (s <= 12)
+                bas->step[s].note = (uint8_t)(36 + pc[s / 4]);
+            else if (s == 14)
+                bas->step[s].note = (uint8_t)(36 + pc[3] + 7 > 50 ? 36 + pc[3] - 5 : 36 + pc[3] + 7);
+            else
+                bas->step[s].note = (uint8_t)(36 + pc[0] + 7 > 50 ? 36 + pc[0] - 5 : 36 + pc[0] + 7);
+        }
+    }
+}
+
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed)
 {
@@ -334,6 +492,7 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
     }
     /* Drums: zeibekiko. */
     pattern_generate_zeibekiko_drums(&p->drum[0], r);
+    p->komp = 1;                        /* a rebetiko song: the kompania may accompany it */
     /* Melody: Hijaz on the Synth 2 lane (bass[2]). */
     {
         bpart_t *mel = &p->bass[2];
@@ -354,22 +513,10 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
         mel->gen.seed = r;
         rebetiko_tremolo(mel, &r);
     }
-    /* Bass: the root on the group starts, the fifth on the last group's push. */
+    /* Bass: Synth 1 follows the harmony, group by group (rebetiko_bass_line). */
     {
         bpart_t *bas = &p->bass[1];
-        static const uint8_t at[5] = {0, 4, 8, 12, 16};
-        bas->len = 18;
-        bas->rate = RATE_16;
-        bas->dir = DIR_FWD;
-        bas->transpose = 24;
-        for (i = 0; i < NSTEPS; i++) {
-            bas->step[i].note = (uint8_t)(36 + root);
-            bas->step[i].flags = G_REST;
-        }
-        for (i = 0; i < 5; i++) {
-            bas->step[at[i]].note = (uint8_t)(36 + root + (i == 4 ? 7 : 0));
-            bas->step[at[i]].flags = G_NOTE | (i == 0 ? BS_ACCENT : 0);
-        }
+        rebetiko_bass_line(p, &r, 1);
         bas->gen.root = root;
         bas->gen.scale = scale;
         bas->gen.seed = r;
@@ -420,4 +567,6 @@ void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed)
     }
     pattern_mutate_drums(&p->drum[0], seed, 18);
     rebetiko_tremolo(&p->bass[2], &r);
+    rebetiko_bass_line(p, &r, 0);       /* the bass follows the mutated harmony */
+    p->komp |= 1u;
 }

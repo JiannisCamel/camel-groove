@@ -11,6 +11,7 @@
 #include "../dsp/synthva.h"
 #include "../dsp/synthfm.h"
 #include "../dsp/pluck.h"
+#include "../dsp/kompania.h"
 
 #define POOL X0X_POOL
 
@@ -45,6 +46,11 @@ static synthfm_t camel2_fm POOL;
 /* Synth 2's third engine, plucked strings: NOT in the pool (the pool must keep
  * 8 KiB spare and has ~1.2 KiB; the two delay lines are 2,800 B in .bss). */
 static pluck_t camel2_pluck;
+/* The kompania: the rebetiko song's accompaniment strings (dsp/kompania.h),
+ * also .bss, also not in the pool. It sounds only on a rebetiko pattern
+ * while Synth 2 is the plucked strings; its pots are Synth 2's 12..15. */
+static kompania_t komp;
+#define KOMP_POT0 12                    /* Synth 2 sound pots 12..15: the kompania's */
 static volatile uint8_t camel2_engine;    /* 0 = VA, 1 = FM, 2 = plucked strings */
 static uint8_t camel2_preset;
 static uint8_t camel_synth_preset;
@@ -133,6 +139,12 @@ static const x0x_param_t PLUCK_P[PLUCK_NPARAMS] = {
     {"Body", 127, 90, 0}, {"Pick", 127, 108, 0}, {"Damp", 127, 70, 0},
     {"Sustain", 127, 88, 0}, {"Volume", 127, 110, 0}
 };
+/* the kompania's pots (Synth 2's 12..15, whatever engine Synth 2 runs) */
+static const char *const KOMP_INSTR_NAMES[] = {"Kithara", "Baglamas"};
+static const x0x_param_t KOMP_P[KOMP_NPARAMS] = {
+    {"Komp Lev", 127, 80, 0}, {"Komp Ins", 1, 0, KOMP_INSTR_NAMES},
+    {"Chop Dens", 127, 48, 0}, {"Komp Damp", 127, 64, 0}
+};
 static const x0x_param_t VA_P[SYNTHVA_NPARAMS] = {
     {"Cutoff",127,92,0}, {"Reso",127,24,0}, {"Attack",127,8,0},
     {"Decay",127,48,0}, {"Sustain",127,88,0}, {"Release",127,35,0},
@@ -202,7 +214,7 @@ int engine_nparams(int t, int v)
 {
     switch (t) {
     case T_808: return drum808_nparams(v);
-    case T_303: return v == 0 ? bass303_nparams() : v == 1 ? SYNTHFM_NPARAMS + 1 : SYNTHVA_NPARAMS + 2;
+    case T_303: return v == 0 ? bass303_nparams() : v == 1 ? SYNTHFM_NPARAMS + 1 : NPARAMS_MAX;
     case T_BRK: return 3;                                /* Level, Pitch, Filter (sends: the mixer's; the rest: the pattern's) */
     case T_FX: {
         const int n = fxbus_nparams() - v * NPARAMS_MAX;
@@ -229,6 +241,7 @@ const x0x_param_t *engine_param(int t, int v, int i)
             if (camel2_engine == 2) return &PLUCK_PRESET_P;
             return camel2_engine ? &FM_PRESET_P : &VA_PRESET_P;
         }
+        if (i >= KOMP_POT0 && i < KOMP_POT0 + KOMP_NPARAMS) return &KOMP_P[i - KOMP_POT0];
         if (i < 0 || i >= SYNTHVA_NPARAMS) return 0;
         if (camel2_engine == 2) return i < PLUCK_NPARAMS ? &PLUCK_P[i] : &FM_RESERVED_P;
         if (camel2_engine) return i < SYNTHFM_NPARAMS ? &FM_P[i] : &FM_RESERVED_P;
@@ -271,9 +284,12 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
                 synthfm_set(&camel_fm, i, (uint8_t)val);
             }
         } else if (v == 2) {
-            if (i == SYNTHVA_NPARAMS) {
+            if (i >= KOMP_POT0 && i < KOMP_POT0 + KOMP_NPARAMS) {
+                kompania_set(&komp, i - KOMP_POT0, (uint8_t)val);
+            } else if (i == SYNTHVA_NPARAMS) {
                 camel2_engine = (uint8_t)(val > 2 ? 2 : val);
                 synthva_all_off(&camel2_va); synthfm_all_off(&camel2_fm); pluck_all_off(&camel2_pluck);
+                kompania_all_off(&komp);
                 if (camel2_engine == 2) pluck_load_instrument(&camel2_pluck, camel2_preset > 3 ? 0 : camel2_preset);
                 else if (camel2_engine) synthfm_load_preset(&camel2_fm, camel2_preset);
                 else synthva_load_preset(&camel2_va, camel2_preset);
@@ -601,10 +617,52 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
     (void)x;
     plat_midi_out(cin | ((uint32_t)st << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24));
 }
+/* the kompania's chop on a melody-lane step: only on a rebetiko song (the
+ * pattern's komp flag, an 18-step melody) while Synth 2 is the plucked
+ * strings and the part is not muted. The chops sit on the zeibekiko groups
+ * (2+2+2+3 eighths = steps 0,4,8,12, and the last group's push at 16);
+ * Chop Dens adds the tail, the offbeats and the pushes. The chord is the
+ * group's harmony, derived from the melody itself (pattern.c), so the
+ * accompaniment follows the song and the user's edits to it. */
+static void kompania_step(int p)
+{
+    const pattern_t *pat;
+    uint8_t notes[KOMP_VOICES];
+    float vel;
+    int up = 0;
+    if (camel2_engine != 2 || kompania_get(&komp, KOMP_LEVEL) == 0 || !seq.playing)
+        return;
+    if ((seq.mute | seq.vmute) & (1u << (MUTE_BASS0 + 2)))
+        return;
+    if ((seq.perf & PERF_HALF) && seq.t[TRK_BASS0 + 2].odd)
+        return;
+    pat = &seq.pat[seq.ppat[TRK_BASS0 + 2]];
+    if (!(pat->komp & 1u) || pat->bass[2].len != 18)
+        return;
+    if (p == 0 || p == 4 || p == 8 || p == 12)
+        vel = 0.95f;                                /* the group starts: down-strum */
+    else if (p == 16)
+        vel = 0.85f;                                /* the last group's push */
+    else if (p == 14 && komp.dens >= 32)
+        vel = 0.6f;                                 /* the tail */
+    else if ((p == 2 || p == 6 || p == 10) && komp.dens >= 56) {
+        vel = 0.55f;                                /* the offbeats: up-strum */
+        up = 1;
+    } else if ((p == 7 || p == 11 || p == 15) && komp.dens >= 88) {
+        vel = 0.5f;                                 /* the pushes into the next group */
+        up = 1;
+    } else
+        return;
+    pattern_rebetiko_chord(pat, p / 4, notes, 0);
+    kompania_chop(&komp, notes, vel, up);
+}
+
 static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
+    if (t == TRK_BASS0 + 2)
+        kompania_step(p);
     if (mot_on)
         motion_step(&mot, t, seq.ppat[t], p, seq_next_step(&seq, t, p), seq_part_len(&seq, t));
 }
@@ -1115,6 +1173,11 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (camel2_engine == 2) pluck_render(&camel2_pluck, synth2_buf, (int)n);
         else if (camel2_engine) synthfm_render(&camel2_fm, synth2_buf, (int)n);
         else synthva_render(&camel2_va, synth2_buf, (int)n);
+        if (kompania_active(&komp)) {
+            if (!seq.playing)
+                kompania_all_off(&komp);    /* stopped: the palm comes down */
+            kompania_render_add(&komp, synth2_buf, (int)n);
+        }
         PROF_ADD(PR_SYNTH2, ps2);
     }
     pt = plat_cycles();
@@ -1421,6 +1484,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     synthfm_init(&camel2_fm);
     synthfm_load_preset(&camel2_fm, 1);
     pluck_init(&camel2_pluck);
+    kompania_init(&komp);
     camel2_engine = 0;
     camel2_preset = 1;
     camel_synth_preset = 0;

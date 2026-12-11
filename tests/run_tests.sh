@@ -49,6 +49,7 @@ run drum-pattern-generator sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -Ifirmw
 run synthva sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synthva_test tests/host/synthva_test.c firmware/src/dsp/synthva.c && $OUT/synthva_test"
 run synthfm sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synthfm_test tests/host/synthfm_test.c firmware/src/dsp/synthfm.c && $OUT/synthfm_test"
 run pluck sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/pluck_test tests/host/pluck_test.c firmware/src/dsp/pluck.c -lm && $OUT/pluck_test"
+run kompania sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/kompania_test tests/host/kompania_test.c firmware/src/dsp/kompania.c -lm && $OUT/kompania_test"
 run synth-pair sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_pair_test tests/host/synth_pair_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_pair_test"
 run synth-preset-bank sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_preset_bank_test tests/host/synth_preset_bank_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_preset_bank_test"
 run synth-independence sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_independence_test tests/host/synth_independence_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_independence_test"
@@ -139,7 +140,7 @@ run host-build sh host/build_host.sh
 # back in unchanged (after the host build: the engine needs its generated tables)
 ENG_U="$(echo firmware/src/dsp/shared_tables.c firmware/src/dsp/drum808.c firmware/src/dsp/bass303.c firmware/src/dsp/breaks.c \
     firmware/src/dsp/fxbus.c firmware/src/dsp/master.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c \
-    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c firmware/src/dsp/pluck.c firmware/src/app/engine.c)"
+    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c firmware/src/dsp/pluck.c firmware/src/dsp/kompania.c firmware/src/app/engine.c)"
 run midicc sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL \
     -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen -o $OUT/midicc_test tests/host/midicc_test.c $ENG_U -lm && $OUT/midicc_test"
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # the browser build, when it can be built

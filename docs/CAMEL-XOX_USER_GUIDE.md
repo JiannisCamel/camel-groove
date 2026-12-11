@@ -2,6 +2,8 @@
 
 ## A groovebox for the M-VAVE FM-1
 
+**Version:** 0.2.7-beta
+
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
 | Part | Role | Notes |
@@ -14,7 +16,7 @@ CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
 The 909 is not an active instrument in CAMEL GROOVE. Legacy 909 DSP code remains only in the offline process that renders the factory break loops; it is not the live drum machine. The 808 is the active drum machine and the bar/swing clock source.
 
-Version 0.2-beta adds REBETIKO zeibekiko generation, the PLUCK string engine on Synth 2, and PERFX performance effects — see the sections below.
+Camel Groove includes REBETIKO zeibekiko generation with the KOMPANIA accompaniment, the PLUCK string engine on Synth 2, and PERFX performance effects — see the sections below.
 
 ## Synth 1 — dedicated bass bank
 
@@ -41,25 +43,33 @@ The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, I
 
 ## Sequencing and patterns
 
-The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The three melodic lanes are 303 A, Synth 1 and Synth 2; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz, was added in 0.2-beta, and the REBETIKO page (from the 808, ARP twice) generates complete zeibekiko songs — see the REBETIKO section below.
+The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The three melodic lanes are 303 A, Synth 1 and Synth 2; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
 
 Patterns can be arranged into a song. The BREAK part has its own step pattern and slice choices. Each part has its own mixer channel; the shared effects and master processing act on the combined output.
 
-## REBETIKO generation (0.2-beta)
+## REBETIKO generation
 
-REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP to open TB-3PO, then press ARP again to reach the REBETIKO page.
+REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP to open TB-3PO, then press ARP again to reach the REBETIKO page, and ARP once more for the KOMPANIA page.
 
-The rhythm is zeibekiko 9/8 (2+2+2+3), 18 steps: kick on the group starts (steps 1, 3, 5, 7), snare on the push, closed hi-hat in between, tom at the end. The mode is Hijaz (a new seventh scale, also available in TB-3PO). The melody plays on Synth 2 (bouzouki); root bass on the group starts plays on Synth 1.
+The rhythm is zeibekiko 9/8 (2+2+2+3), 18 steps: kick on the group starts (steps 1, 5, 9, 13), snare on steps 11 and 17, closed hi-hat on the even steps, open hi-hat on step 18 and a tom run at the end (steps 15–17). The mode is Hijaz (`HIJ`, the seventh scale, also available in TB-3PO). The melody plays on Synth 2 (bouzouki) with the kompania accompaniment underneath; the Synth 1 bass follows the harmony, playing the root of each group and the fifth at the tail/push (step 17).
 
-OCT+ writes a new song; OCT− continues/mutates it, changing some notes and drums while keeping the start of the phrase. If the 303A line has notes, OCT+ asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, OCT+ writes a new song immediately. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and the phrase starts from those notes — the same input always gives the same song. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (density), ROOT (key), SCALE (scale) and MUT (how much it changes); the first song in an empty melody uses Hijaz.
+OCT+ writes a new song; OCT− continues/mutates it — it never asks and never touches the 303A line. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm. If the 303A line has notes, OCT+ asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, OCT+ writes a new song immediately. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and becomes the new root; the phrase starts from those notes, and each generation still varies. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (melody density), ROOT (key), SCALE (scale) and MUTATE (OFF, or auto-mutate the melody every 1–16 bars). The first song in an empty melody uses Hijaz and leaves HIJ selected. The scale on screen is the scale that plays (MIN is natural minor, MAJ is major; HARM plays as natural minor in REBETIKO).
 
 Pressing OCT+ automatically switches Synth 2 to PLUCK / Bouzouki so the song sounds as intended; you can change instrument afterwards from Synth 2. The 303A line is cleared when a new rebetiko song is generated (after confirmation, see above). If you change your mind after generating, HOME + REC (Undo) brings the old line back. Generation changes the open pattern — press SAVE to keep it.
 
-## PLUCK string instruments (0.2-beta)
+### KOMPANIA accompaniment and the following bass
 
-Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no samples (Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo). Go to Synth 2, open the ENGINE page, turn the first knob to PLUCK, and the second knob picks the instrument: Bouzouki (the default — medium body, long decay), Tzouras (one octave up, sharper), Baglamas (one octave up, tighter and shorter), or Kithara (one octave down, deep and long). The PLUCK and STRING pages hold the five settings: Body, Pick, Damp, Sustain and Volume.
+New in 0.2.7-beta, a rebetiko song gets a kompania: a second synthesized voice — no samples — playing short chord chops under the bouzouki in the zeibekiko 9/8 rhythm, following the song's Hijaz harmony and melody live. Its page, KOMPANIA, sits next to REBETIKO: from the 808, press ARP for TB-3PO, ARP again for REBETIKO, and ARP once more for KOMPANIA. The keys (1–2 seed notes) and OCT+/OCT− work there exactly as on the REBETIKO page.
 
-## PERFX performance effects (0.2-beta)
+Its four knobs are Komp Lev (the accompaniment's level; 0 switches it off), Komp Ins (Kithara, warm and the default, or Baglamas, brighter with a shorter chop), Chop Dens (how busy the chops are) and Komp Damp (how much each chord is damped and cut short). The kompania plays only on a rebetiko song and only while Synth 2 is set to PLUCK; outside a rebetiko song it stays silent. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania without regenerating, and the kompania settings are saved with the project.
+
+The Synth 1 bass follows the harmony too: the root of each group's harmony, with the fifth at the tail/push of the bar. Continuing the song with OCT− retunes the bass to the new harmony while keeping its rhythm; outside a rebetiko song, Synth 1 is unchanged.
+
+## PLUCK string instruments
+
+Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no samples (Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo). Go to Synth 2 and turn the first knob (Engine) to PLUCK; the page becomes PLUCK and the second knob (Instrument) picks the instrument: Bouzouki (the default — medium body, long decay), Tzouras (one octave up, sharper), Baglamas (one octave up, tighter and shorter), or Kithara (one octave down, deep and long). Body and Pick are on the PLUCK page; Damp, Sustain and Volume are on the STRING page. Your PLUCK tweaks are saved with the project and restored when it loads.
+
+## PERFX performance effects
 
 Press FX three times — REVERB, DELAY, PERFX. On the PERFX page the eight white keys are effects (their names are shown on screen) and the black keys play one-shot drums. PERFX works everywhere, on everything playing at the time (rebetiko, techno, 303, break, all together), in all parts and on all pages.
 
@@ -79,17 +89,31 @@ The default part MIDI channels are:
 
 The channels can be changed in the firmware's global MIDI settings. A channel can be set to OFF to disable MIDI notes and control changes for that part. The mixer has its own configurable MIDI channel.
 
+## Screen reader announcements
+
+CAMEL GROOVE has no voice of its own. It sends short text messages over USB-MIDI to the external [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) page, which speaks them aloud through the computer — useful if the screen is hard to read, or to hear changes while playing.
+
+Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the page in Chrome, Edge or Opera, and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Choose a voice on the page, or use your own screen reader if the page offers that option, and keep the page open while you play; the voice comes from the computer, not the FM-1. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
+
+Announcements cover the page name when you move to another page, the parameter name and value when you turn a knob, and other on-screen changes — for example, the REBETIKO, KOMPANIA and PLUCK pages are announced by name. They are in English, using the same words as the screen. In the browser emulator, choose **Your own screen reader** if you already use one; **This page's voice** is not included, so the emulator does not speak by itself. If you hear nothing from the real FM-1, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and check the computer's volume.
+
+## Screen colour (THEME)
+
+A new project, a factory reset and a first visit to the emulator start in `CYAN` (the boot logo is cyan too). If a theme is already saved on your FM-1 — or in the emulator's saved browser project — it is kept after upgrading; switch it once under `GLO → KEYS AND SCREEN → THEME → CYAN` and it will be remembered. The five themes are `GREEN`, `AMBER`, `CYAN`, `RED` and `MONO`. The 808 accent follows the theme: in `CYAN` the whole 808 page (and the 808 on HOME, SONG, FX and MIX) is cyan, with red kept only for indicators such as REC and warnings; `AMBER` keeps the original look (amber text, red grid).
+
 ## Project compatibility
 
 Flash compatibility: CAMEL GROOVE supports FM-1 units with Puya P25Q80 (JEDEC ID 0x856014) or UCUN UC25HQ80 (JEDEC ID 0xB36014). Other flash IDs are not confirmed as compatible.
 
+If the saved settings are damaged, Camel Groove falls back to its default settings (including the `CYAN` theme) and your 32 patterns stay exactly as saved. Only a project that itself cannot be read resets everything.
+
 Sound revision 9 changes Synth 1 from its former selectable VA/FM parameter layout to the dedicated bass layout. When an older supported sound block is loaded, migration resets only Synth 1's incompatible sound parameters to the new bass defaults; the other parts' sound settings are retained. This sound-block migration is covered by a dedicated host scenario.
 
-## Emulator, installer and publication status
+## Emulator and installer
 
-The browser emulator is built from the same application, sequencer and DSP sources as the host simulator, compiled to WebAssembly with Emscripten. The Web MIDI installer, break-loop uploader, project backup page, user guide and release package are assembled by `tools/make_pages.py` after a release `.fwsc` and `build/emu/x0x.wasm` exist.
+The browser emulator shows the blue transparent FM-1 with a large screen that fills its square, running the same firmware. A first visit starts in `CYAN`; a saved browser project keeps its saved theme. For the screen reader options see the screen reader section above: use your own screen reader — this page's voice is not included.
 
-A successful host simulator test is not a device build. Do not install an old `build/x0x.fwsc` as if it contained the Synth 1 bass change. A release candidate must first pass the target build, target resource checks, package validation and physical FM-1 playback/install tests.
+Use the web installer, or the command-line installer below, only with the matching release package. Back up your project before installing firmware.
 
 ## Recovery
 
@@ -97,14 +121,14 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 
 ## Installing a verified release
 
-Only install a release `.fwsc` that was built from the matching CAMEL GROOVE source and passed target resource checks. From the project directory, the command-line installer is:
+Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py build/x0x.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.7-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 
-The installer needs `mido` and `python-rtmidi`. The generated Web MIDI installer is served from the CAMEL GROOVE publication site and requires Chrome or Edge, a secure page context (HTTPS or localhost), and the FM-1 connected over a USB data cable. Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`. Do not install the historical `build/x0x.fwsc` included in an old development backup as if it contained the current Synth 1 bass source.
+The command-line installer needs `mido` and `python-rtmidi`. The Web MIDI installer is served from the CAMEL GROOVE site and requires Chrome or Edge, a secure page context (HTTPS or localhost), and the FM-1 connected over a USB data cable. Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`.
 
 ## Project backup and break loops
 

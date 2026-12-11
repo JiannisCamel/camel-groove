@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.5-beta
+**Version:** 0.2.7-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -13,7 +13,7 @@
 2. Panel controls
 3. Sequencer and patterns
 4. TB-3PO melodic generation
-5. REBETIKO generation
+5. REBETIKO generation and KOMPANIA accompaniment
 6. PLUCK string instruments
 7. BREAK loops and groove
 8. MIDI
@@ -21,7 +21,8 @@
 10. PERFX performance effects
 11. SONG and PERF
 12. Saving, compatibility and notes
-13. Reference and attribution
+13. Screen reader announcements
+14. Reference and attribution
 
 ---
 
@@ -185,7 +186,7 @@ The panel labels are:
 - **HOME:** returns to the HOME screen. From HOME it opens SONG. In a list or question, it acts as Back/Cancel.
 - **SEL:** opens the current screen as a list. In a list, it executes the selected action; in a question, it selects Yes.
 - **EDIT:** on PART, advances to the next sound page. From other screens, it selects the PART view; from MIX, it first selects the current mix part.
-- **ARP:** opens TB-3PO. If already there, it advances to the next page — from the 808, pressing ARP again from TB-3PO opens the REBETIKO page (section 5). It is available on the 808 and melodic parts.
+- **ARP:** opens TB-3PO. If already there, it advances to the next page — from the 808, pressing ARP again from TB-3PO opens the REBETIKO page, and pressing ARP once more opens the KOMPANIA page (section 5). It is available on the 808 and melodic parts.
 - **FX:** opens the FX pages, including `REVERB`, `DELAY` and `PERFX` (press FX three times for PERFX, section 10).
 - **GLO:** opens or closes GLOBAL.
 - **SEQ:** opens SEQ settings or advances to the next page.
@@ -252,7 +253,7 @@ Available directions are:
 - `PING`
 - `RND`
 
-**Length note:** `LENGTH` ranges from 1 to 16 per step page. The checkpoint also refers to multiple pages and a possible total extension to 64 steps, but the exact page-navigation behaviour is not documented here as definitive.
+**Length note:** `LENGTH` ranges from 1 to 64 steps, shown in 16-step pages.
 
 ### 3.2 Editing melodic steps
 
@@ -284,7 +285,7 @@ The `GENERATE` page includes:
 - `DENS`: note density, 0–100.
 - `ACCENT`: Accent probability, 0–100.
 - `SLIDE`: Slide probability, 0–100.
-- `OCTS`: octave range, with a maximum displayed value of 2.
+- `OCTS`: octave range, 1–3.
 
 Generation follows the selected density and scale. Root notes are favoured on some strong beats.
 
@@ -294,10 +295,10 @@ The `SCALE` page includes:
 
 - `ROOT`: root note, C through B.
 - `SCALE`: scale selection.
-- `OCTAVE`: base octave, with a maximum value of 4.
-- `MUTATE`: mutation setting, 0–16.
+- `OCTAVE`: base octave, 1–5.
+- `MUTATE`: auto-mutate every 1–16 bars, or `OFF`.
 
-The recorded starting values are `DENS` 70, `ACCENT` 40, `SLIDE` 25, `OCTS` 2, `ROOT` A, `SCALE` Minor and `OCTAVE` 1.
+The recorded starting values are `DENS` 70, `ACCENT` 40, `SLIDE` 25, `ROOT` A and `SCALE` Minor.
 
 Available scales are:
 
@@ -309,28 +310,30 @@ Available scales are:
 | `MPEN` | Minor Pentatonic |
 | `DOR` | Dorian |
 | `MAJ` | Major |
+| `HIJ` | Hijaz |
 
-0.2-beta adds a seventh scale, **Hijaz**, also used by the REBETIKO generator (section 5).
+The seventh scale, **Hijaz** (`HIJ`), is also used by the REBETIKO generator (section 5).
 
 ### 4.3 Generate and Mutate
 
 `Generate` creates a new line using the current settings. `Mutate` re-evaluates about 25% of the steps, potentially changing whether a step plays or changing its note. The operation preserves the selected `ROOT` and `SCALE`. If generation produces no active note, the first step is forced to be a note.
 
-The approximately 25% figure describes internal algorithm behaviour; it is not a selectable UI value. The `MUTATE` screen setting ranges from 0 to 16.
+The approximately 25% figure describes internal algorithm behaviour; it is not a selectable UI value. `MUTATE` sets how often TB-3PO mutates the line by itself: every 1–16 bars, or `OFF`.
 
 ---
 
-## 5. REBETIKO generation
+## 5. REBETIKO generation and KOMPANIA accompaniment
 
-REBETIKO is the 0.2-beta addition: it writes a complete zeibekiko song by itself, or continues from notes you play. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` to open TB-3PO, then press `ARP` again to reach the REBETIKO page.
+REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` to open TB-3PO, then press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
-- **Rhythm:** zeibekiko 9/8 (2+2+2+3), 18 steps. Kick on the group starts (steps 1, 3, 5, 7), snare on the push, closed hi-hat in between, tom at the end.
-- **Mode:** Hijaz (new seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz.
-- **Melody:** plays on Synth 2 (bouzouki); **bass:** the root on the group starts, on Synth 1.
+- **Rhythm:** zeibekiko 9/8 (2+2+2+3), 18 steps. Kick on the group starts (steps 1, 5, 9, 13), snare on steps 11 and 17, closed hi-hat on the even steps, open hi-hat on step 18 and a tom run at the end (steps 15–17).
+- **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected.
+- **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, following the harmony — the root of each group and the fifth at the tail/push (step 17).
 - **OCT+:** new song. If the 303A line has notes, `OCT+` asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, `OCT+` writes a new song immediately.
-- **OCT-:** continue/mutate — changes some notes and drums, keeps the start of the phrase.
-- **Seed:** play 1–2 notes on the keys before generating. The first note sets the key (for example D gives a song in D), and the phrase starts from those notes; the same input always gives the same song. With no notes played, it creates on its own.
-- **Knobs on the REBETIKO page:** `DENS` (density), `ROOT` (key), `SCALE` (scale), `MUT` (how much it changes).
+- **OCT-:** continue/mutate — never asks and never touches the 303A line. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm.
+- **Seed:** play 1–2 notes on the keys before generating. The first note sets the key (for example D gives a song in D) and becomes the new root; the phrase starts from those notes, and each generation still varies. With no notes played, it creates on its own.
+- **Knobs on the REBETIKO page:** `DENS` (melody density), `ROOT` (key), `SCALE` (scale), `MUTATE` (`OFF`, or auto-mutate the melody every 1–16 bars).
+- **Scale:** the scale on screen is the scale that plays (`MIN` is natural minor, `MAJ` is major; `HARM` plays as natural minor in REBETIKO).
 
 **Notes:**
 
@@ -338,13 +341,30 @@ REBETIKO is the 0.2-beta addition: it writes a complete zeibekiko song by itself
 - The **303A line is cleared** when a new rebetiko song is generated (after confirmation, see above) — the rebetiko is its own song, not a layer over an acid line. If you change your mind after generating, `HOME + REC` (Undo) brings the old line back.
 - Generation changes the open pattern. Press `SAVE` to keep it.
 
+### 5.1 KOMPANIA accompaniment and the following bass
+
+New in 0.2.7-beta, a rebetiko song gets a **kompania**: a second synthesized voice — no samples — that plays short chord chops under the bouzouki, in the zeibekiko 9/8 rhythm. The chords follow the song's Hijaz harmony and melody live, so if you edit the melody, the accompaniment follows it.
+
+The kompania has its own page, **KOMPANIA**, next to REBETIKO: from the 808, press `ARP` to open TB-3PO, `ARP` again for the REBETIKO page, and `ARP` once more for KOMPANIA. The keys and `OCT+`/`OCT-` work there exactly as on the REBETIKO page: play 1–2 notes to seed, `OCT+` for a new song, `OCT-` to continue it.
+
+The four knobs on the KOMPANIA page:
+
+- **Komp Lev:** the accompaniment's level. `0` switches the kompania off.
+- **Komp Ins:** the instrument — `Kithara` (warm, the default) or `Baglamas` (brighter, with a shorter chop).
+- **Chop Dens:** how busy the chops are — higher values add more chops between the group starts.
+- **Komp Damp:** how much each chord is damped — higher values cut the chord shorter, like a palm coming down on the strings.
+
+The kompania plays only on a rebetiko song and only while Synth 2 is set to `PLUCK`; outside a rebetiko song it stays silent. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania right away, with no need to regenerate them. The kompania settings are saved with the project.
+
+The **Synth 1 bass follows the harmony** too: it plays the root of each group's harmony, with the fifth at the tail/push of the bar. When you continue the song with `OCT-`, the bass is retuned to the new harmony while keeping its rhythm. Outside a rebetiko song, Synth 1 is unchanged.
+
 ---
 
 ## 6. PLUCK string instruments
 
 Synth 2 has a third engine, `PLUCK`: four synthesized string instruments — no samples. The sound is a Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo.
 
-To select an instrument, go to Synth 2 → `ENGINE` page → turn the first knob to `PLUCK` → the second knob picks the instrument:
+To select an instrument, go to Synth 2 and turn the first knob (`Engine`) to `PLUCK`; the page becomes `PLUCK` and the second knob (`Instrument`) picks the instrument:
 
 | Instrument | Sound |
 |---|---|
@@ -353,7 +373,7 @@ To select an instrument, go to Synth 2 → `ENGINE` page → turn the first knob
 | Baglamas | one octave up, tighter and shorter |
 | Kithara | one octave down, deep and long |
 
-Five settings, on the `PLUCK` and `STRING` pages: `Body`, `Pick`, `Damp`, `Sustain`, `Volume`.
+Five settings: `Body` and `Pick` on the `PLUCK` page, `Damp`, `Sustain` and `Volume` on the `STRING` page. Your PLUCK tweaks are saved with the project and restored when it loads.
 
 ---
 
@@ -416,16 +436,18 @@ The `GLOBAL` groups are:
 
 - `MIDI`
 - `AUDIO`
-- `KEYS`
+- `KEYS AND SCREEN`
 - `PROJECT`
 - `SYSTEM`
 
 Recorded options:
 
 - **AUDIO:** `OUTPUT` (`NORMAL`/`LOUD`), `USB AUDIO` (`FOLLOWS KNOB`/`FULL`)
-- **SYSTEM:** `2ND CORE` (`ON`/`OFF`, takes effect on next power-on), `ABOUT CAMEL GROOVE`, `BATTERY`
-- **KEYS:** `LIGHTS` (`OFF`/`ON`/`KEYS`), `KEY SOUND` (`STOPPED`/`ALWAYS`), `THEME` (`GREEN`/`AMBER`/`CYAN`/`RED`/`MONO`)
+- **SYSTEM:** `PERFORMANCE` (section 11.2), `2ND CORE` (`ON`/`OFF`, takes effect on next power-on), `ABOUT CAMEL GROOVE` (version, memory and CPU), `BATTERY`
+- **KEYS AND SCREEN:** `LIGHTS` (`OFF`/`ON`/`KEYS`), `KEY SOUND` (`STOPPED`/`ALWAYS`), `THEME` (`GREEN`/`AMBER`/`CYAN`/`RED`/`MONO`, default `CYAN`)
 - **PROJECT:** `SAVE PROJECT`, `AUTOSAVE` (`ON`/`OFF`), `CLEAR PATTERN`, `FACTORY RESET`
+
+**Screen colour:** A new project, a factory reset and a first visit to the emulator start in `CYAN` (the boot logo is cyan too). If a theme is already saved on your FM-1 — or in the emulator's saved browser project — it is kept after upgrading; switch it once under `GLO → KEYS AND SCREEN → THEME → CYAN` and it will be remembered. The 808 accent follows the theme: in `CYAN` the whole 808 page (and the 808 on HOME, SONG, FX and MIX) is cyan, with red kept only for indicators such as REC and warnings; `AMBER` keeps the original look (amber text, red grid).
 
 Use destructive clear or reset actions only when you are certain you intend to change project data.
 
@@ -485,11 +507,38 @@ Flash compatibility: CAMEL GROOVE supports FM-1 units with Puya P25Q80 (JEDEC ID
 
 Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`.
 
-This is the English beta working manual. It does not include firmware installation instructions and does not claim to document every function. BREAK live slicing, the complete SONG BAR-page layout and detailed FX/MIX parameters remain candidates for later additions after confirmation. Sections 5, 6 and 10 cover the 0.2-beta additions (REBETIKO generation, PLUCK string instruments and PERFX performance effects).
+If the saved settings are damaged, Camel Groove falls back to its default settings (including the `CYAN` theme) and your 32 patterns stay exactly as saved. Only a project that itself cannot be read resets everything.
+
+**Emulator:** The browser emulator shows the blue transparent FM-1 with a large screen that fills its square, running the same firmware. A first visit starts in `CYAN`; a saved browser project keeps its saved theme. For the screen reader options see section 13: use your own screen reader — this page's voice is not included.
+
+This is the English beta working manual. It does not include firmware installation instructions and does not claim to document every function. BREAK live slicing, the complete SONG BAR-page layout and detailed FX/MIX parameters remain candidates for later additions after confirmation. Sections 5, 6 and 10 cover REBETIKO generation with the KOMPANIA accompaniment, PLUCK string instruments and PERFX performance effects; section 13 covers the screen reader.
 
 ---
 
-## 13. Reference and attribution
+---
+
+## 13. Screen reader announcements
+
+CAMEL GROOVE has no voice of its own. Instead, it sends short text messages over USB-MIDI to the external **FM-1 Screen Reader** page, which speaks them aloud through your computer. This helps if the screen is hard to read, or if you want to hear what changes while you play.
+
+You need a computer, a USB data cable, and Chrome, Edge or Opera. This does not work on a phone or in Safari, because they do not support Web MIDI for this use.
+
+1. Connect the FM-1 to the computer with a USB data cable (not a charge-only cable) and switch it on.
+2. Open the FM-1 Screen Reader page in Chrome, Edge or Opera: <https://charlesvestal.github.io/fm1-reader/>
+3. Press **Connect** on the page.
+4. If the browser asks for permission to use MIDI devices, allow it. If it asks which device, choose `Camel Groove FM-1`.
+5. Choose a voice on the page, if it offers one, or use your own screen reader if the page offers that option.
+6. Keep the page open while you play. The voice comes from the computer's speakers or headphones, not from the FM-1.
+
+What you hear: the name of the page when you move to another page, the parameter name and value when you turn a knob, and other changes shown on the screen — for example, the REBETIKO, KOMPANIA and PLUCK pages are announced by name. The announcements are in English, using the same words as the screen.
+
+In the browser emulator, choose **Your own screen reader** if you already use one. **This page's voice** is not included, so the emulator does not speak by itself.
+
+If you hear nothing: check that the cable is a data cable and the FM-1 is switched on; reload the page and press **Connect** again; make sure the MIDI permission is allowed and `Camel Groove FM-1` is the selected device; and check the computer's volume.
+
+---
+
+## 14. Reference and attribution
 
 This is an independently written user guide for **CAMEL GROOVE by JiannisCamel**. It describes the CAMEL GROOVE instrument layout and controls recorded for this build; it is not the upstream X0X manual and should not be used as a substitute for documentation matching another firmware version.
 

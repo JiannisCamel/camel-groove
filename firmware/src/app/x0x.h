@@ -18,7 +18,8 @@
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
 #define PROJ_FORMAT 3u
 #define PROJ_STEREO 2u
-#define PROJ_SND_REV 9u                  /* revision 9: Synth 1 changed from selectable VA/FM to a dedicated bass bank;
+#define PROJ_SND_REV 10u                 /* revision 10: the kompania's pots (Synth 2's 12..15);
+                                          * revision 9: Synth 1 changed from selectable VA/FM to a dedicated bass bank;
                                           * revision 8: 909 removed; 808 + 303A + Synth 1 + Synth 2 + break;
                                           * 2: the master's one-knob COMP and FILTER, the delay's TAPE;
                                           * 3: the former 909 BD had sends (REV, DLY at 8, 9; PAN moved to 10);

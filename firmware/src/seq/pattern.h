@@ -74,7 +74,8 @@ typedef struct {
     bpart_t bass[NSEQ_BASS];
     brkpart_t brk;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
-    uint8_t rsv[3];
+    uint8_t komp;                     /* bit 0: a rebetiko song (the kompania may accompany it) */
+    uint8_t rsv[2];
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
@@ -119,3 +120,11 @@ void pattern_generate_zeibekiko_drums(dpart_t *part, uint32_t seed);
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed);
 void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed);
+/* The kompania's harmony: the chord of one zeibekiko group (0..3, the groups
+ * are steps 0-3, 4-7, 8-11, 12-17), derived from the melody lane's notes in
+ * that group and the song's root/scale, so the accompaniment (engine.c) and
+ * the following bass (below) always agree, and both follow the user's edits
+ * to the melody. notes[3] is the chord voiced for the kompania strings
+ * (root around MIDI 48-59, third and fifth above); *bass_pc, when given, is
+ * the chord root's pitch class for the Synth 1 bass. */
+void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uint8_t *bass_pc);

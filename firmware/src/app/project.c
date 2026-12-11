@@ -477,6 +477,18 @@ static void sanitize_patterns(void)
             if (bp->gen.scale > 6) bp->gen.scale = 6;
         }
         if (p->swing > 100) p->swing = 100;
+        /* a rebetiko song saved before the kompania existed has no komp flag:
+         * recognise its shape (zeibekiko lengths, Hijaz melody, 303A cleared)
+         * so the accompaniment joins it without regenerating the song */
+        if (!(p->komp & 1u) && p->drum[0].len == 18 && p->bass[2].len == 18 &&
+            p->bass[1].len == 18 && p->bass[2].gen.scale == 6) {
+            int s, clear = 1;
+            for (s = 0; s < NSTEPS; s++)
+                if (bstep_gate(&p->bass[0].step[s]) != G_REST)
+                    clear = 0;
+            if (clear)
+                p->komp |= 1u;
+        }
     }
     for (i = 0; i < proj.arr.song.len && i < NSONG; i++)
         for (k = 0; k < NTRACKS; k++)
@@ -550,6 +562,13 @@ int project_load(void)
             proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
     if (sound_ok && proj.set.snd_rev < 9)             /* Synth 1 is now a dedicated bass synth */
         sound_rev9();
+    if (sound_ok && proj.set.snd_rev < 10) {          /* the kompania's pots were unused (0) */
+        int i;
+        for (i = 12; i < NPARAMS_MAX; i++) {
+            const x0x_param_t *p = engine_param(T_303, 2, i);
+            proj.sound.v[T_303][2][i] = p ? p->def : 0;
+        }
+    }
     proj.set.snd_rev = PROJ_SND_REV;
     return bad ? -1 : 0;
 }

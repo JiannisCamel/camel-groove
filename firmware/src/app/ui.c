@@ -90,6 +90,8 @@ static uint8_t any_button;             /* a button has been pressed since power-
 #define FOOT_GAP 7                     /* between the footer's parts */
 static uint16_t footer_text(const char **a, const char **b, const char **c);
 static int reb_page(void);              /* the REBETIKO page of V_GEN (defined before key_event) */
+static int komp_page(void);             /* the KOMPANIA page beside it */
+static int reb_or_komp(void) { return reb_page() || komp_page(); }
 static int perf_fx_page(void);          /* the PERFX page of V_FX (defined before key_event) */
 
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
@@ -943,6 +945,8 @@ static void build_pages(void)
             add_page("808 GROOVE", NONE, NONE, NONE, NONE);
             add_page("REBETIKO", PR(R_GEN, 2, 0, G_DENS), PR(R_GEN, 2, 0, G_ROOT),
                      PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));   /* the melody lane's knobs */
+            add_page("KOMPANIA", PR(R_ENG, T_303, 2, 12), PR(R_ENG, T_303, 2, 13),
+                     PR(R_ENG, T_303, 2, 14), PR(R_ENG, T_303, 2, 15));  /* the accompaniment */
         } else if (is_303()) {
             add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
                      PR(R_GEN, b, 0, G_OCTS));
@@ -1285,9 +1289,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
     }
     case B_ARP:
         if (is_drum()) {
-            if (reb_page()) {
+            if (komp_page()) {
+                L("KOMPANIA: THE ACCOMPANIMENT"); L("LEVEL 0: OFF"); L("INSTR: KITHARA / BAGLAMAS");
+                L("CHOP DENS: HOW BUSY"); L("DAMP: HOW SHORT"); L("OCT+: A NEW SONG");
+            } else if (reb_page()) {
                 L("REBETIKO: ZEIBEKKIKO 9/8"); L("OCT+: A NEW SONG"); L("303A LINE: ASKED FIRST");
-                L("OCT-: CONTINUE IT"); L("KEYS: SEED NOTES, 1-2"); L("AGAIN: THE NEXT PAGE");
+                L("OCT-: CONTINUE IT"); L("KEYS: SEED NOTES, 1-2"); L("AGAIN: KOMPANIA");
             } else {
                 L("808 GROOVE GENERATOR"); L("OCT+: GENERATE GROOVE"); L("OCT-: MUTATE GROOVE");
                 L("AGAIN: REBETIKO");
@@ -1309,7 +1316,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (gen && is_drum() && reb_page()) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
+        if (gen && is_drum() && reb_or_komp()) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
         else if (gen && is_drum()) L(b == B_OCTUP ? "GENERATE 808 GROOVE" : "MUTATE 808 GROOVE");
         else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
@@ -2245,6 +2252,14 @@ static int reb_page(void)
     return ui.view == V_GEN && is_drum() && t[0] == 'R' && t[1] == 'E' && t[2] == 'B';
 }
 
+/* the KOMPANIA page beside it: the accompaniment's knobs; the keys and OCT
+ * behave as on the REBETIKO page (seed notes, new song, continue) */
+static int komp_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_GEN && is_drum() && t[0] == 'K' && t[1] == 'O' && t[2] == 'M';
+}
+
 /* the PERFX page of V_FX (the third FX page): the performance effects, on the
  * keys, over the whole system */
 static int perf_fx_page(void)
@@ -2405,7 +2420,7 @@ static void key_event(int k, int down)
             mute_track(ui.part, bl);
         return;
     }
-    if (reb_page()) {                       /* the REBETIKO page: the keys play notes, not drums */
+    if (reb_or_komp()) {                    /* the REBETIKO/KOMPANIA pages: keys play notes, not drums */
         reb_key(k, down);
         return;
     }
@@ -2652,7 +2667,7 @@ static void button_tap(int b)
         } else if (ui.view == V_GEN) {
             if (is_drum()) {
                 uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
-                if (reb_page()) {
+                if (reb_or_komp()) {
                     pattern_t *p = cur_pat();
                     if (up) {
                         if (part_used(p, PART_303A)) {
@@ -4141,6 +4156,11 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
     } else if (ui.view == V_GEN) {
+        if (is_drum() && reb_or_komp()) {
+            *a = "OCT+: NEW SONG";
+            *b = "OCT-: CONTINUE";
+            return C_AMB;
+        }
         if (is_drum()) {
             *a = "OCT+: NEW GROOVE";
             *b = "OCT-: MUTATE";
