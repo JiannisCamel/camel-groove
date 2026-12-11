@@ -1,0 +1,10 @@
+{
+  "what": "Techno meets rebetiko: a five-part groovebox (808, 303A acid, two synths, break slicer) with a REBETIKO generator: zeibekiko 9/8 in Hijaz, synthesized bouzouki, baglamas, tzouras and guitar with kompania accompaniment. Browser emulator, screen reader support. Built on X0X/Felucca.",
+  "author": "JiannisCamel",
+  "kinds": ["groove"],
+  "play": "https://camel-x0x.netlify.app/emu/",
+  "cheat": "https://camel-x0x.netlify.app/manual/en/",
+  "image": "docs/card.png",
+  "color": "#FF7A00",
+  "sounds": "licensed: 909 hi-hat/ride/crash samples and built-in break loops rendered from them, ER-99 via 9W9, GPL-3.0; all other sounds synthesized"
+}

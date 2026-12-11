@@ -1,7 +1,11 @@
 # CAMEL GROOVE by JiannisCamel
 
+**Techno meets rebetiko. One compact groovebox.**
+
+![CAMEL GROOVE on a blue transparent M-VAVE FM-1](https://camel-x0x.netlify.app/img/fm1-blue-hero.webp)
+
 CAMEL GROOVE by JiannisCamel turns the M-VAVE FM-1 into a five-part groovebox: an **808 drum machine**,
-a **303 A acid bassline**, a dedicated **Synth 1 FM bass synth**, an independent **Synth 2 VA/FM synth**,
+a **303 A acid bassline**, a dedicated **Synth 1 bass synth** (eleven presets, including three clean basses — Clean Sub, Dub Round and Analog Punch), an independent **Synth 2 VA/FM synth**,
 and a **breakbeat player**. All five parts play at once, each with its own pattern and sequencer lane.
 Patterns can be chained into songs, knob moves can be recorded, and the whole mix runs in stereo
 with shared reverb, delay and master processing. Over USB, the FM-1 is both a MIDI device and an
@@ -45,7 +49,7 @@ indication showing whether the accompaniment will play, and why not when it won'
 |---|---|---|
 | 808 | 11 drum tracks with selectable percussion models and per-voice mixing | [8W8](https://github.com/charlesvestal/schwung-8W8) |
 | 303 A | Acid voice with its own TB-3PO melodic line generator | [schwung-303](https://github.com/charlesvestal/schwung-303), [schwung-tb3po](https://github.com/charlesvestal/schwung-tb3po) |
-| Synth 1 | Dedicated FM bass synth with eight bass presets and its own sequencer lane | CAMEL GROOVE by JiannisCamel |
+| Synth 1 | Dedicated bass synth with eleven presets, including three clean basses (Clean Sub, Dub Round, Analog Punch) and its own sequencer lane | CAMEL GROOVE by JiannisCamel |
 | Synth 2 | Independent VA/FM synth, with its own presets, note allocation, MIDI and mixer channel; ENGINE → PLUCK gives the four synthesized string instruments | CAMEL GROOVE by JiannisCamel |
 | Break | A loop cut into eight slices and rearranged as it plays | [BB Gen](https://github.com/mestela/schwung-breakbeat) |
 | REBETIKO | Auto-generation page: zeibekiko 9/8, Hijaz; writes a song on its own or continues from your notes | CAMEL GROOVE by JiannisCamel |
@@ -138,7 +142,7 @@ by M-VAVE, Roland or Hügelton Instruments.
 ## CAMEL GROOVE development work
 
 The former 909 part has been removed from the live instrument. Synth 2 is the independent second synth part. The active part layout is now 808, 303 A, Synth 1, Synth 2 and Break. The sequencer has
-three melodic lanes; Synth 1 has a dedicated eight-patch FM bass bank, while Synth 2 retains
+three melodic lanes; Synth 1 has a dedicated eleven-preset bass bank, while Synth 2 retains
 independent VA/FM engines. Both have separate voice allocation, MIDI note handling, mixer channels
 and CPU profiling.
 
