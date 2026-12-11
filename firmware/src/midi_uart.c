@@ -30,7 +30,14 @@ static void uart_midi_init(void)                   /* before TIMER5 starts: PORT
     fm1_uart1_midi_init(um_ring, UM_RING);
 }
 
-static uint32_t um_len(uint32_t s) { return (s & 0xE0u) == 0xC0u ? 1u : 2u; }   /* Cx Dx: 1, else 2 */
+/* Channel voices: Cx Dx take 1 data byte, the rest 2. System common: F1 (MTC
+ * quarter frame) and F3 (song select) take 1, F6 (tune request) takes 0. */
+static uint32_t um_len(uint32_t s)
+{
+    if (s == 0xF1u || s == 0xF3u) return 1u;
+    if (s == 0xF6u) return 0u;
+    return (s & 0xE0u) == 0xC0u ? 1u : 2u;
+}
 
 static void um_byte(uint32_t b)
 {

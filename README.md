@@ -12,13 +12,16 @@ On top of that, **0.2-beta added one rebetiko capability**: a **REBETIKO** auto-
 play), four **synthesized string instruments** on Synth 2 (bouzouki, tzouras, baglamas, guitar —
 no samples, every sound is synthesized), and a **PERFX** page of eight performance effects that
 work across the whole groovebox. **0.2.1-beta** renamed the project from CAMEL-XOX to CAMEL GROOVE
-and gave it its own boot logo; the program is otherwise unchanged.
+and gave it its own boot logo. **0.2.5-beta** makes CYAN the default screen theme (matching
+the blue transparent case; the 808 accent follows the theme), instead of the amber inherited
+from X0X — all five themes remain under GLOBAL → THEME, and a saved theme is kept on upgrade.
 
 - **Website, browser emulator, installer and user guide:** <https://camel-x0x.netlify.app/>
   (the site address keeps the old `camel-x0x` name; the project itself is CAMEL GROOVE).
-- **Current release:** 0.2.1-beta (10 December 2026), package identity `FM-1_9000201`.
-  It was built from this exact source and installed on a real FM-1. Upgrading from 0.2-beta
-  keeps your patterns and settings.
+- **Current release:** 0.2.5-beta (11 December 2026), package identity `FM-1_9000205`,
+  built from this exact source. Upgrading from an earlier beta keeps your patterns and
+  settings. Do not install 0.2.2-beta (its USB product name is truncated); see
+  [docs/NEW.md](docs/NEW.md).
 - **Browser emulator, installer, current user guide and release downloads** are assembled together
   from the matching release package by `tools/make_pages.py`.
 
@@ -92,6 +95,9 @@ is needed to build. To regenerate the headers from their inputs:
 | The JC boot-logo artwork (`assets/jc-logo.png`) | `assets/` | The user's personal monogram; the generated `firmware/src/bootlogo.h` is committed, and `tools/gen_bootlogo.py` remakes it from the artwork |
 | `web/fukiai.ttf` (icon font, web pages only) | `web/` | MIT; `web/FUKIAI-LICENSE.txt` |
 | Documentation screenshots (`docs/img/*.png`) | `docs/img/` | Screen captures of the device; the manuals' image links point at the published site, which has them |
+| The blue FM-1 panel photo (`web/emu/fm1-blue.jpg`, 222,456 B, SHA-256 `759422b7cb91bc5e26aba16113a1a84b8ecd898d4b078f679f33671b3f2b5c93`) | `web/emu/` | The user's own photograph of his FM-1 in its blue transparent case, cropped to the device; the emulator page (`web/emu/index.html`) draws its controls over it. Obtain the exact file from the published site: <https://camel-x0x.netlify.app/emu/fm1-blue.jpg> |
+| The homepage hero image (`web/img/fm1-blue-hero.webp`, 175,776 B, SHA-256 `ea9c5dff2f5608dffb2fd289b05fe0b367b2c3c33f9f95ae4e826fd4bbc1fc79`) | `web/img/` | Cut-out of the same blue FM-1 photograph with a CAMEL GROOVE screen composited into the display; made for this project. Obtain the exact file from the published site: <https://camel-x0x.netlify.app/img/fm1-blue-hero.webp> |
+| The JC brand mark (`web/img/jc-logo.png`, 178,465 B, SHA-256 `432bd040daebe9b8d58989927cdadc66ce6fb8d629b8100b81032d752b261cff`) | `web/img/` | The user's personal monogram (same artwork as `assets/jc-logo.png` above). Obtain the exact file from the published site: <https://camel-x0x.netlify.app/img/jc-logo.png> |
 
 The Terminus BDF fonts (`assets/fonts/ter-u*.bdf`, SIL OFL 1.1) are text and are in the tree;
 they are used by the `terminus` font set (`X0X_FONTSET=terminus`).

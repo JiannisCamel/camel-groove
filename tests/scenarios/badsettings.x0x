@@ -1,0 +1,59 @@
+# Bad settings must not wipe the project: the settings alone fall back to the
+# defaults, the 32 patterns stay as saved. Only a failed load of the project
+# itself (sound, patterns, song) resets everything — a flash with nothing
+# stored still boots to full defaults.
+wait 300
+# a kick pattern and a non-default tempo (140), saved
+press HOME
+turn SELECT 15
+release HOME
+expect tempo 140
+tapkey b0
+tapkey w0
+tapkey w8
+tap SAVE
+wait 300
+snapproj
+reboot
+wait 300
+expect tempo 140
+expect hit0.0.0 1
+expect hit0.0.8 1
+expect projsame 1
+# (1) the saved settings' magic broken: the load falls back to the defaults,
+# the patterns stay
+setbad
+reboot
+wait 300
+expect tempo 125
+expect hit0.0.0 1
+expect hit0.0.8 1
+expect projsame 1
+# (2) the saved settings cut short (load_settings fails): the same — defaults
+# for the settings, the patterns stay. (The magic is already broken from (1);
+# the short length fails first, so this still exercises the other path.)
+settrunc 10
+reboot
+wait 300
+expect tempo 125
+expect hit0.0.0 1
+expect hit0.0.8 1
+expect projsame 1
+# the next save repairs the settings in the flash (as defaults) and keeps the patterns
+tap SAVE
+wait 300
+reboot
+wait 300
+expect tempo 125
+expect hit0.0.0 1
+expect hit0.0.8 1
+expect projsame 1
+# negative: nothing stored at all (a fresh device) still loads full defaults
+storeload tests/fixtures/empty_store.bin
+wait 300
+expect pattern 1
+expect tempo 125
+expect hit0.0.0 0
+expect hit0.0.8 0
+expect lanes 0
+expect songlen 0

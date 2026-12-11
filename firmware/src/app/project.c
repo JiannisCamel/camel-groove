@@ -49,7 +49,7 @@ void project_defaults(void)
     int i;
     proj.set.magic = PROJ_MAGIC;
     proj.set.format = PROJ_FORMAT;
-    proj.set.palette = 1;                /* amber */
+    proj.set.palette = 2;                /* cyan (Camel Groove default) */
     proj.set.keyled = 1;
     proj.set.keysound = 0;
     proj.set.autosave_off = 0;
@@ -446,6 +446,44 @@ void project_flash_changed(void)
 }
 
 /* each object is read straight into its place in proj: a load copies only a valid payload */
+/* A stored project is bytes from flash, not a promise: clamp every pattern
+ * field the sequencer trusts (len, rate, direction, transpose, the generator
+ * settings) and every song bar's pattern, so a corrupt or hand-edited project
+ * cannot run the sequencer off the end of a pattern. Runs after every load
+ * path in project_load, before the project is used. */
+static void sanitize_patterns(void)
+{
+    int i, k;
+    for (i = 0; i < NPAT; i++) {
+        pattern_t *p = &proj.pat[i];
+        for (k = 0; k < NKIT; k++) {
+            if (p->drum[k].len < 1) p->drum[k].len = 1;
+            if (p->drum[k].len > NSTEPS) p->drum[k].len = NSTEPS;
+            p->drum[k].rate &= 3u;
+        }
+        for (k = 0; k < NSEQ_BASS; k++) {
+            bpart_t *bp = &p->bass[k];
+            if (bp->len < 1) bp->len = 1;
+            if (bp->len > NSTEPS) bp->len = NSTEPS;
+            bp->rate &= 3u;
+            bp->dir &= 3u;
+            if (bp->transpose > 48) bp->transpose = 48;
+            if (bp->gen.density > 100) bp->gen.density = 100;
+            if (bp->gen.accent > 100) bp->gen.accent = 100;
+            if (bp->gen.slide > 100) bp->gen.slide = 100;
+            if (bp->gen.oct_range < 1) bp->gen.oct_range = 1;
+            if (bp->gen.oct_range > 3) bp->gen.oct_range = 3;
+            if (bp->gen.root > 11) bp->gen.root = 0;
+            if (bp->gen.scale > 6) bp->gen.scale = 6;
+        }
+        if (p->swing > 100) p->swing = 100;
+    }
+    for (i = 0; i < proj.arr.song.len && i < NSONG; i++)
+        for (k = 0; k < NTRACKS; k++)
+            if (proj.arr.song.bar[i].pat[k] >= NPAT)
+                proj.arr.song.bar[i].pat[k] = 0;
+}
+
 int project_load(void)
 {
     int bad = 0, i, sound_ok, n;
@@ -455,8 +493,10 @@ int project_load(void)
     set = proj.set;
     if (load_settings(&set) == 0 && set.magic == PROJ_MAGIC)
         proj.set = set;
-    else
-        bad = 1;
+    /* else: the settings alone are bad (short, or another magic) — proj.set already holds the defaults
+     * project_defaults() put there, so nothing more is needed here, and this is NOT a failed project:
+     * bad stays 0, the sound and the patterns below still load, and no caller resets them. Only a
+     * failed load of the project itself (sound, patterns/stream, arrangement) sets bad. */
     sound_ok = load_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound) == 0;
     if (!sound_ok)
         bad = 1;
@@ -489,6 +529,7 @@ int project_load(void)
             arrange_defaults();
         stored_known[OBJ_PAT0] = stored_known[OBJ_PAT1] = 0;
     }
+    sanitize_patterns();
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;
     /* Format 3 starts with the new part layout; projects from earlier formats are rejected. */

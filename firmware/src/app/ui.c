@@ -26,6 +26,8 @@ static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
 enum { V_HOME, V_PART, V_GEN, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
 static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
+/* The other parts keep their identity colours; the 808 accent comes from the theme palette
+ * (gfx.c C_ACCENT), so the first page follows THEME instead of staying X0X red. */
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
                                           RGB(180, 150, 255), RGB(214, 120, 255)};
 static const char *const PART_N[NPARTS] = {"808", "303A", "SYNTH 1", "SYNTH 2", "BREAK"};
@@ -34,7 +36,7 @@ static const char *const PART_S[NPARTS] = {"808", "303A", "SYNTH", "SYN2", "BRK"
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
 enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_SONG_INS,
-       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST };
+       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST, ACT_REBETIKO };
 
 typedef struct {
     uint8_t view, part, prev_view;
@@ -62,7 +64,7 @@ typedef struct {
     int8_t chain_first;
     uint32_t enc_t[NE];
     uint8_t enc_run[NE];               /* quick detents in a row (acceleration waits for a spin) */
-    char msg[28];
+    char msg[40];                      /* say_as: prefix (up to 16) + a name (up to ~14) + NUL = 31 */
     uint32_t msg_until;
     int8_t touched;                    /* knob cell being turned (4 = tempo), -1 none */
     uint32_t touch_until;
@@ -137,6 +139,9 @@ static int held_note_of(const bpart_t *bp, int s);
 static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
 /* ============================================================ text helpers === */
+/* NOTE: put_s/put_i are unbounded: every caller must size its buffer for the
+ * longest text it can write (see msg[40] and run_action's t[48]). Low priority
+ * leftover: bounding these helpers themselves is a wider change, not done here. */
 static char *put_s(char *b, const char *s)
 {
     while (*s)
@@ -221,7 +226,7 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t SEQ_P[NSQ] = {
     {"SWING", 100, 0, 0}, {"LENGTH", NSTEPS - 1, 15, 0}, {"RATE", 3, 0, RATE_N}, {"LENGTH", NSTEPS - 1, 15, 0},
     {"RATE", 3, 0, RATE_N}, {"DIR", 3, 0, DIR_N}, {"TRANSP", 48, 24, 0}, {"TEMPO", 255, 105, 0},
-    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 1, THEME_N},
+    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 2, THEME_N},
     {"LIGHTS", 2, 1, LIGHTS_N}, {"KEY SOUND", 1, 0, KEYSOUND_N},
     {"AUTOSAVE", 1, 1, ONOFF_N},
 };
@@ -229,6 +234,7 @@ static const x0x_param_t ACT_P[] = {
     {"", 0, 0, 0}, {"SAVE PROJECT", 0, 0, 0}, {"CLEAR THIS PART", 0, 0, 0}, {"CLEAR PATTERN", 0, 0, 0},
     {"COPY PATTERN", 0, 0, 0}, {"FACTORY RESET", 0, 0, 0}, {"ABOUT CAMEL GROOVE", 0, 0, 0}, {"INSERT BAR", 0, 0, 0},
     {"DELETE BAR", 0, 0, 0}, {"CLEAR SONG", 0, 0, 0}, {"PERFORMANCE", 0, 0, 0}, {"RUN PERF TEST", 0, 0, 0},
+    {"REBETIKO SONG", 0, 0, 0},
 };
 static const x0x_param_t STALLS_P = {"STALLS", 1, 0, ONOFF_N};
 static const x0x_param_t MIDICH_P[NPARTS] = {   /* 0 = OFF (no notes in or out), 1-16 */
@@ -416,6 +422,18 @@ static void pref_set(pref_t r, int v)
                 engine_set(T_303, 2, k, pv);
             }
         }
+        if (r.a == T_303 && r.b == 2 && r.c == SYNTHVA_NPARAMS && v == 2) {
+            int k, preset = proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1];
+            /* The engine just changed to the plucked strings: the live pots are
+             * the new instrument's preset defaults, so the saved mirror must
+             * follow them too (it kept the old engine's values, which a later
+             * save/load would have restored over the preset). */
+            for (k = 0; k < PLUCK_NPARAMS; k++) {
+                int pv = pluck_preset_value(preset, k);
+                proj.sound.v[T_303][2][k] = (uint8_t)pv;
+                engine_set(T_303, 2, k, pv);
+            }
+        }
         if (r.a == T_303 && r.b == 2 && r.c == SYNTHVA_NPARAMS)
             build_pages();                    /* Synth 2 VA/FM parameter pages change with the engine */
         if (r.a == T_MST && r.c == MST_COMP1)          /* the macros: the details they set, for the list */
@@ -469,8 +487,10 @@ static void pref_set(pref_t r, int v)
     case R_AUTOSAVE: proj.set.autosave_off = (uint8_t)!v; ui.last_autosave = (uint8_t)!v; break;
     case R_SBAR: ui.song_sel = (uint8_t)v; break;
     case R_SPAT:
-        song_fill(ui.song_sel);
-        song()->bar[ui.song_sel].pat[r.a] = (uint8_t)v;
+        if (ui.song_sel < NSONG) {           /* a stale selection must not write past the song */
+            song_fill(ui.song_sel);
+            song()->bar[ui.song_sel].pat[r.a] = (uint8_t)v;
+        }
         break;
     case R_MIDICH: seq.ch[r.a % NPARTS] = (uint8_t)(v ? v - 1 : (int)SEQ_CH_OFF); break;
     case R_OUTLOUD: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
@@ -1266,8 +1286,8 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ARP:
         if (is_drum()) {
             if (reb_page()) {
-                L("REBETIKO: ZEIBEKKIKO 9/8"); L("OCT+: A NEW SONG"); L("OCT-: CONTINUE IT");
-                L("KEYS: SEED NOTES, 1-2"); L("AGAIN: THE NEXT PAGE");
+                L("REBETIKO: ZEIBEKKIKO 9/8"); L("OCT+: A NEW SONG"); L("303A LINE: ASKED FIRST");
+                L("OCT-: CONTINUE IT"); L("KEYS: SEED NOTES, 1-2"); L("AGAIN: THE NEXT PAGE");
             } else {
                 L("808 GROOVE GENERATOR"); L("OCT+: GENERATE GROOVE"); L("OCT-: MUTATE GROOVE");
                 L("AGAIN: REBETIKO");
@@ -1669,10 +1689,12 @@ static void perf_test_tick(void)
 }
 
 static void set_view(int v);
+static void perf_apply_fx(void);
+static void rebetiko_generate(void);    /* OCT+ on the REBETIKO page, and its SEL answer */
 
 static void run_action(int act, int arg)
 {
-    char t[28], *q;
+    char t[48], *q;                    /* ABOUT: "CAMEL GROOVE " + version + "  MEM " + pct + "%  CPU " + pct + "%" is ~44 bytes */
     switch (act) {
     case ACT_SAVE: save_project(); break;
     case ACT_CLEAR_PART:
@@ -1748,6 +1770,10 @@ static void run_action(int act, int arg)
         perf_test_start();
         say("PERF TEST: 15 SECONDS", 0);
         break;
+    case ACT_REBETIKO:                       /* the answer was yes: the song, 303A line and all */
+        rebetiko_generate();
+        mark_dirty();
+        break;
     case ACT_ABOUT:
         q = put_s(t, "CAMEL GROOVE " X0X_VERSION "  MEM ");
         q = put_s(put_i(q, project_mem_pct()), "%  CPU ");
@@ -1784,6 +1810,8 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void set_view(int v)
 {
+    int was_perf = perf_fx_page();      /* leaving the PERFX page with a key held: the */
+    int old_view = ui.view;             /* effects must not stick (perf_key only clears on release) */
     if (v != ui.view)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
@@ -1791,6 +1819,10 @@ static void set_view(int v)
     ui.brk_held = -1;
     ui.hold_step = -1;
     ui.overlay = O_NONE;
+    if (was_perf && v != old_view) {
+        seq.perf = 0;
+        perf_apply_fx();
+    }
     build_pages();
 }
 
@@ -2468,6 +2500,31 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
+/* REBETIKO OCT+: a new song on the pattern on screen. Apart from button_tap so the question
+ * (ask/ACT_REBETIKO) can run it too: the seed is spent here, and Synth 2 goes to the plucked
+ * strings. pattern_generate_rebetiko clears the 303A lane, so this runs only with an empty
+ * lane or after the user said yes to the question. The whole step (song, 303A clear, Synth 2
+ * switch) is one undo step: HOME + REC brings the line back. */
+static void rebetiko_generate(void)
+{
+    pattern_t *p = cur_pat();
+    bpart_t *mel = &p->bass[2];
+    uint8_t scale = mel->gen.scale;
+    uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
+    const uint8_t *seed_notes = ui.reb_nseed ? &ui.reb_seed[2 - ui.reb_nseed] : 0;
+    int i, empty = 1;
+    for (i = 0; i < NSTEPS; i++)
+        if (bstep_gate(&mel->step[i]) == G_NOTE) { empty = 0; break; }
+    if (empty && scale != 6)
+        scale = 6;                    /* the first song: Hijaz */
+    pattern_generate_rebetiko(p, mel->gen.root, scale, seed, seed_notes, ui.reb_nseed);
+    ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
+    /* the rebetiko plays on the plucked strings */
+    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
+    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), 0);
+    say("REBETIKO GENERATED", 0);
+}
+
 static void button_tap(int b)
 {
     if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
@@ -2552,9 +2609,13 @@ static void button_tap(int b)
             set_view(V_GEN);
         break;
     case B_FX:
-        if (ui.view == V_FX && ui.overlay == O_NONE)
+        if (ui.view == V_FX && ui.overlay == O_NONE) {
+            if (perf_fx_page()) {       /* leaving PERFX for the next FX page: same as set_view */
+                seq.perf = 0;
+                perf_apply_fx();
+            }
             *page_of(V_FX) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
+        } else
             set_view(V_FX);
         break;
     case B_LFO:
@@ -2593,21 +2654,15 @@ static void button_tap(int b)
                 uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
                 if (reb_page()) {
                     pattern_t *p = cur_pat();
-                    bpart_t *mel = &p->bass[2];
-                    uint8_t scale = mel->gen.scale;
-                    const uint8_t *seed_notes = ui.reb_nseed ? &ui.reb_seed[2 - ui.reb_nseed] : 0;
-                    int i, empty = 1;
-                    for (i = 0; i < NSTEPS; i++)
-                        if (bstep_gate(&mel->step[i]) == G_NOTE) { empty = 0; break; }
-                    if (empty && scale != 6)
-                        scale = 6;                    /* the first song: Hijaz */
                     if (up) {
-                        pattern_generate_rebetiko(p, mel->gen.root, scale, seed,
-                                                  seed_notes, ui.reb_nseed);
-                        /* the rebetiko plays on the plucked strings */
-                        pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
-                        pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), 0);
-                        say("REBETIKO GENERATED", 0);
+                        if (part_used(p, PART_303A)) {
+                            /* the song clears the 303A line: ask first, so a line is never
+                             * lost to one press. SEL runs it (ACT_REBETIKO), HOME says no
+                             * and the seed notes stay, so the user can answer again. */
+                            ask(ACT_REBETIKO, 0, "NEW REBETIKO SONG?", "CLEARS THE 303A LINE");
+                            break;   /* nothing changed: no dirty mark */
+                        }
+                        rebetiko_generate();
                     } else {
                         pattern_mutate_rebetiko(p, seed);
                         say("REBETIKO MUTATED", 0);
@@ -2942,7 +2997,8 @@ static uint16_t blend(uint16_t a, uint16_t b, int t)  /* a..b, t of 16 */
         bl = ((a & 31) * (16 - t) + (b & 31) * t) >> 4;
     return (uint16_t)((r << 11) | (g << 5) | bl);
 }
-static uint16_t part_col(void) { return PART_COL[ui.part]; }
+static uint16_t part_color(int p) { return p == PART_808 ? C_ACCENT : PART_COL[p]; }
+static uint16_t part_col(void) { return part_color(ui.part); }
 static uint16_t dim(uint16_t c, int t) { return blend(C_BLACK, c, t); }
 
 static int32_t tw(const felucca_font_t *f, const char *s) { return text_w(f, s); }
@@ -3234,7 +3290,7 @@ static void draw_header(void)
         x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_HI) + 6;
         if (drum_mix_page() >= 0)                     /* MIX: 808 (whose tracks these are) */
             x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, ": 808",
-                        PART_COL[drum_mix_page()]) + 6;
+                        part_color(drum_mix_page())) + 6;
     }
     {   /* the pattern of the part on screen (else the 808's), its cue; in SONG mode the bar */
         int part = part_view() ? ui.part : PART_808, cue = seq_cue_of(&seq, part);
@@ -3482,9 +3538,9 @@ static void draw_break(int band)
 static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
 {
     int c, muted = part_muted(p);
-    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : PART_COL[p]);
+    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : part_color(p));
     for (c = 0; c < 16 && base + c < len; c++) {
-        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : PART_COL[p]) : C_LINE;
+        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : part_color(p)) : C_LINE;
         box(col_x(c), y + 2, 12, 9, fc);
         if (seq.playing && (ph & 15) == c)
             rbox(col_x(c) + 2, y + 12, 8, 2, 1, C_WHITE);
@@ -3505,8 +3561,8 @@ static void draw_home(int band)
             for (p = 0; p < NPARTS; p++) {               /* a line per part with notes here: bright where it */
                 int used = part_used(&proj.pat[c], p);   /* plays now; a part playing it empty, a faint one */
                 if (used || seq.ppat[p] == c)
-                    rbox(x + 2, 5 + p * 3, 8, 2, 1, seq.ppat[p] == c ? (used ? PART_COL[p] : dim(PART_COL[p], 4))
-                                                                     : dim(PART_COL[p], 7));
+                    rbox(x + 2, 5 + p * 3, 8, 2, 1, seq.ppat[p] == c ? (used ? part_color(p) : dim(part_color(p), 4))
+                                                                     : dim(part_color(p), 7));
             }
             if (c == cue && c != seq.ppat[PART_808] && (ui.frame & 16u))
                 frame(x - 1, 2, 14, 20, C_WHITE);
@@ -3555,7 +3611,7 @@ static void draw_song(int band)
         if (row == 0) {                                /* the heading */
             cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, "BAR", C_GRAY);
             for (p = 0; p < NPARTS; p++)
-                text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, PART_S[p], PART_COL[p]);
+                text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, PART_S[p], part_color(p));
             continue;
         }
         if (k > sg->len || k >= NSONG)
@@ -3574,7 +3630,7 @@ static void draw_song(int band)
             int muted = sg->bar[k].mute >> p & 1u;
             t[0] = 'P';
             put_i(t + 1, sg->bar[k].pat[p] + 1);
-            text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, muted ? "-" : t, muted ? C_DIM : PART_COL[p]);
+            text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, muted ? "-" : t, muted ? C_DIM : part_color(p));
         }
         if (SONG_REP(&sg->bar[k]) > 1) {               /* a bar played more than once: x2 .. x8 */
             t[0] = 'x';
@@ -3611,13 +3667,13 @@ static void draw_fx(int band)
         cv_text(148, 0, &FONT_XS, "DELAY", C_GRAY);
         for (p = 0; p < NPARTS; p++) {
             int y = 14 + p * 11, rv = proj.sound.v[T_MIX][p][1], dl = proj.sound.v[T_MIX][p][2];
-            cv_text(3, y - 2, &FONT_XS, PART_S[p], PART_COL[p]);
+            cv_text(3, y - 2, &FONT_XS, PART_S[p], part_color(p));
             rbox(52, y + 2, 88, 6, 3, C_LINE);
             if (rv)
-                rbox(52, y + 2, 6 + rv * 82 / 127, 6, 3, PART_COL[p]);
+                rbox(52, y + 2, 6 + rv * 82 / 127, 6, 3, part_color(p));
             rbox(148, y + 2, 88, 6, 3, C_LINE);
             if (dl)
-                rbox(148, y + 2, 6 + dl * 82 / 127, 6, 3, PART_COL[p]);
+                rbox(148, y + 2, 6 + dl * 82 / 127, 6, 3, part_color(p));
         }
     } else {
         char a[16], u[8], t[40], *q;
@@ -3640,7 +3696,7 @@ static void draw_fx(int band)
 static void draw_drum_mix(int band, int k)
 {
     int t = T_808, v, o = band * BAND_H;
-    uint16_t col = PART_COL[k];
+    uint16_t col = part_color(k);
     for (v = 0; v < NDRUM; v++) {
         int x = 4 + v * 21, sel = v == ui.sel[k];
         pref_t lv = find_ref(t, v, "Level"), pn = find_ref(t, v, "Pan");
@@ -3685,10 +3741,10 @@ static void draw_mix(int band)
         for (p = 0; p < NPARTS; p++) {
             int x = 6 + p * 38, lvl = proj.sound.v[T_MIX][p][0], pk = eng_peak[p] * 64 / 32768;
             if (cur_page() == 0 && p == ui.mixsel)       /* PARTS: the part the knobs set */
-                box(x - 2, 0, 30, BAND_H, dim(PART_COL[p], 3));
+                box(x - 2, 0, 30, BAND_H, dim(part_color(p), 3));
             rbox(x + 10, 4, 6, 64, 3, C_LINE);
             if (pk > 1)
-                rbox(x + 10, 68 - pk, 6, pk, 3, part_muted(p) ? C_DIM : PART_COL[p]);
+                rbox(x + 10, 68 - pk, 6, pk, 3, part_muted(p) ? C_DIM : part_color(p));
             rbox(x + 4, 67 - lvl * 64 / 127, 18, 3, 1, C_WHITE);
         }
     }
@@ -3704,7 +3760,7 @@ static void draw_mix(int band)
     } else {
         char t[24], a[12], u[8], *q;
         for (p = 0; p < NPARTS && cur_page() != pg.n - 1; p++)   /* the strips' names (not on MASTER) */
-            text_c(6 + p * 38 + 13, 0, &FONT_XS, PART_N[p], part_muted(p) ? C_LINE : PART_COL[p]);
+            text_c(6 + p * 38 + 13, 0, &FONT_XS, PART_N[p], part_muted(p) ? C_LINE : part_color(p));
         if ((int)(engine_gr_db() + 0.5f))
             put_s(put_i(put_s(t, "COMP -"), (int)(engine_gr_db() + 0.5f)), "dB");
         else
@@ -4306,7 +4362,7 @@ static void draw_knobs(void)
         const x0x_param_t *d = pref_desc(r);
         char num[24], unit[8];
         int cx = i * 60 + 30, val, touched = ui.touched == i;
-        uint16_t col = drum_mix_page() >= 0 ? PART_COL[drum_mix_page()] : part_col();   /* MIX: 808 drum voices */
+        uint16_t col = drum_mix_page() >= 0 ? part_color(drum_mix_page()) : part_col();   /* MIX: 808 drum voices */
         if (i)
             cv_rect(i * 60, 14, 1, 50, C_LINE);
         if (!d)
@@ -4982,6 +5038,9 @@ void app_restored(void)
     if (project_load() != 0)
         project_defaults();                      /* (as at power-on: a project that does not load whole) */
     engine_apply_sound(&proj.sound);
+    /* As at power-on (main_fm1.c): a restored project is not trusted either. */
+    proj.set.bpm_x10 = proj.set.bpm_x10 < 200 ? 200 : proj.set.bpm_x10 > 3000 ? 3000 : proj.set.bpm_x10;
+    proj.set.accent_q7 = proj.set.accent_q7 > 127 ? 127 : proj.set.accent_q7;
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();

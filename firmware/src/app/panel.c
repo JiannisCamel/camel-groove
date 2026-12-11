@@ -71,7 +71,8 @@ static void panel_setup(void)
         for (id = 0; id < 14u; id++)
             if (((p & ~used) >> id) & 1u)
                 break;
-        panel.btn[i] = (uint8_t)id;
+        if (id < 14u)                          /* a bit at 14+ is not a button: keep the old mapping */
+            panel.btn[i] = (uint8_t)id;
         used |= 1u << id;
     }
     used = 0;

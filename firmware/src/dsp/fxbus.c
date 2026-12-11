@@ -71,7 +71,7 @@ static void fx_retime(fxbus_t *f)
     int32_t i = f->dl_div;
     if (i < 0) i = 0;
     if (i > 12) i = 12;
-    const float bpm = f->bpm > 20.0f ? f->bpm : 120.0f;
+    const float bpm = f->bpm >= 20.0f ? f->bpm : 120.0f;
     float ms = fx_beats[i] * 60000.0f / bpm;
     const float max_ms = (float)(f->dlen - 256) / D9_SR * 1000.0f;
     while (ms > max_ms)                 /* longer than the line (1/2. under 90 BPM): half of it, */
@@ -149,7 +149,7 @@ void fxbus_set(fxbus_t *f, int i, int value)
 
 void fxbus_set_bpm(fxbus_t *f, float bpm)
 {
-    if (bpm > 20.0f && bpm != f->bpm) {
+    if (bpm >= 20.0f && bpm != f->bpm) {   /* at exactly 20 BPM the delay never resynced */
         f->bpm = bpm;
         fx_retime(f);
     }
@@ -284,11 +284,18 @@ D9_INLINE int fx_rm_commit(fx_room_t *rm, int j)
         rm->exp[blk] = 0;
         return 0;
     }
+    if (D9_UNLIKELY(peak >= 0x7F800000u)) {   /* Inf/NaN: no finite exponent exists (e would be 129 */
+        for (int k = 0; k < FX_RM_BLK; ++k)   /* and wrap the int8 to -127); store silence instead */
+            m[k] = 0;
+        rm->exp[blk] = 0;
+        return 0;
+    }
     /* Take e from the peak's exponent field: 2^(e-1) <= peak < 2^e puts the peak at 64 .. 128 steps.
      * A peak of 127.5 steps or more would round to 128, so it takes the next e: that is a mantissa
      * field of 0x7F0000 or more (127.5 / 64 = 1 + 0x7F0000 / 2^23), which the added 2^16 carries into
      * the exponent field. */
-    const int32_t e = (int32_t)((peak + (1u << 16)) >> 23) - 126;
+    const int32_t e0 = (int32_t)((peak + (1u << 16)) >> 23) - 126;
+    const int32_t e = e0 > 127 ? 127 : e0 < -126 ? -126 : e0;   /* keep e (and the int8) in range */
     /* Round to the nearest step: the last mantissa bit of 1.5 2^(e+16) is worth one step, so the
      * low byte of v[k] + magic is the rounded mantissa. */
     const fm_bits_t magic = { .u = FX_MAGIC_BITS(e + 16) };

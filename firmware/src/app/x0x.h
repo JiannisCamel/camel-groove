@@ -62,7 +62,8 @@ typedef struct {
 extern project_t proj;
 
 void project_defaults(void);
-int project_load(void);                  /* 0 = loaded; else defaults are in place */
+int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);
+                                          * -1 = the project itself did not load: the caller resets to defaults */
 int project_save(void);                  /* 0 = saved and verified; -7 = too much to fit (nothing written) */
 int project_save_settings(void);         /* the settings alone (proj.set as it is): 0 = saved */
 void project_apply_io(void);             /* the settings into the sequencer and the engine: MIDI, the output */

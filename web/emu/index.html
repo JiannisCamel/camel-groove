@@ -1,5 +1,40 @@
+<style id="camel-xox-shared-theme">
+:root { color-scheme:dark; --cx-ink:#edf6ff; --cx-muted:#b7c9dc; --cx-cyan:#43e4ee; --cx-blue:#438bff; --cx-purple:#ae83ff; }
+html { min-height:100%; background:#080d18 !important; }
+body {
+ min-height:100vh; color:var(--cx-ink) !important;
+ background:
+  radial-gradient(ellipse at 0% 0%,#07556a88 0,transparent 34rem),
+  radial-gradient(ellipse at 100% 8%,#44236f77 0,transparent 38rem),
+  radial-gradient(ellipse at 65% 100%,#102f6177 0,transparent 42rem),
+  linear-gradient(135deg,#070c16,#101a2c 52%,#090f20) !important;
+ background-attachment:fixed !important;
+ font-family:"Barlow","Segoe UI",Arial,sans-serif !important;
+ isolation:isolate; position:relative;
+}
+body:before {
+ content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.42;
+ background:
+  radial-gradient(ellipse at 50% 50%,transparent 40%,#02061166 100%),
+  repeating-linear-gradient(132deg,transparent 0 150px,#53ddeb0d 151px 152px,transparent 153px 300px),
+  linear-gradient(90deg,transparent 0 49.9%,#59d8e90a 50%,transparent 50.1%);
+}
+h1,h2,h3,h4 { color:#f1f8ff !important; text-shadow:0 0 20px #43d9e822; }
+p,li,label,small { color:var(--cx-muted); }
+a { color:var(--cx-cyan) !important; text-decoration-color:#43e4ee88; }
+a:hover { color:#fff !important; text-shadow:0 0 12px #43e4ee55; }
+hr { border:0; height:1px; background:linear-gradient(90deg,transparent,#43e4ee88,#ae83ff88,transparent); }
+pre,code,kbd { color:#dffaff; border-color:#43d9e855 !important; }
+pre { background:linear-gradient(120deg,#081827ef,#17152cef) !important; border:1px solid #42617b !important; border-radius:12px; box-shadow:0 12px 30px #0005; }
+table { border-color:#42617b !important; }
+th { color:#eafaff; background:#123348 !important; }
+td { border-color:#34516c !important; }
+:focus-visible { outline:2px solid var(--cx-cyan) !important; outline-offset:3px; }
+@media(max-width:700px) { body { background-attachment:scroll !important; } }
+</style>
+
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,29 +59,34 @@ header nav { margin-left: auto; display: flex; gap: 1rem; }
 a { color: var(--accent); }
 /* at phone width the drawn panel keeps its controls 24 px or more (WCAG 2.5.8): it keeps a minimum width and
    scrolls sideways in its own box, not the page */
-.devicebox { overflow-x: auto; overscroll-behavior-x: contain; }
-.device { position: relative; width: 100%; min-width: 560px; aspect-ratio: 1000 / 640; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.devicebox {
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+.device { position: relative; isolation: isolate; width: 85%; min-width: 0; margin-inline: auto; aspect-ratio: 1000 / 640; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .device svg { pointer-events: none; }
 #panel { z-index: 0; }
 /* The audio-reactive waveform: a plain layer inside .device, above the panel
    artwork, below the screen and the controls (background < artwork < waveform
    < controls). It used to live in an SVG foreignObject, which mobile browsers
-   reflow unreliably across rotation/fullscreen. Geometry matches the
-   foreignObject it used to occupy (x 4..996, y 4..636 of the 1000x640
-   viewBox). This rule overrides the generic .device canvas rule (the
-   screen's rect) by ID specificity. */
-#audio-visual { position: absolute; left: 0.4%; top: 0.625%; width: 99.2%; height: 98.75%; z-index: 1; pointer-events: none; background: transparent; image-rendering: auto; border-radius: 0; }
-.device #screen { z-index: 2; background: transparent; }
-.controls { position: absolute; inset: 0; pointer-events: none; z-index: 3;}
+   reflow unreliably across rotation/fullscreen. Geometry matches the band the
+   canvas used to occupy inside that foreignObject (x 4..996, y 221.25..418.75
+   of the 1000x640 viewBox). This rule overrides the generic .device canvas
+   rule (the screen's rect) by ID specificity. */
+#audio-visual { position: absolute; left: 0.4%; top: 34.57%; width: 99.2%; height: 30.86%; z-index: 1; pointer-events: none; background: transparent; image-rendering: auto; border-radius: 0; }
+.device #screen { z-index: 2; background: #000; }
+.controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .hit { position: absolute; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 12px;
        pointer-events: auto; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; appearance: none; }
 .hit.knob { cursor: ns-resize; border-radius: 50%; }
 .hit:focus-visible { outline: 3px solid #f0a043; outline-offset: 2px; }
-.device:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 4.4% / 6.9%; }
+.device:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 5.9% / 9.2%; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .device svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.device canvas { position: absolute; left: 31.8%; top: 9.6875%; width: 20%; height: 31.25%; image-rendering: pixelated; background: #000; border-radius: 2px; }
+/* The screen fills the photo's whole screen square (panel x 265..495, y 51..297):
+   no black frame around it, so the content is as large as the square allows. */
+.device canvas { position: absolute; left: 26.5%; top: 7.97%; width: 23%; height: 38.44%; image-rendering: pixelated; background: #000; border-radius: 8.7% / 8.1%; }
 .ctl { cursor: pointer; }
 .ctl.knob { cursor: ns-resize; }
 .btnface { transition: fill .06s; }
@@ -59,7 +99,7 @@ a { color: var(--accent); }
 .lit .keyface.black { fill: #e0902c; }
 .dim .keyface.white { fill: #f6dcb6; }
 .dim .keyface.black { fill: #7a5326; }
-.start { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 11, 13, .55); border-radius: 4.4% / 6.9%; z-index: 4;}
+.start { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgba(10, 11, 13, .55); border-radius: 5.9% / 9.2%; }
 .start button { font: 600 1.25rem "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .04em; padding: .7em 1.6em;
                 border-radius: 999px; border: 0; background: #f0a043; color: #1b1205; cursor: pointer; }
 .start[hidden] { display: none; }
@@ -107,6 +147,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .help p, .help ul { margin: 0; color: var(--muted); max-width: 60ch; }
 .help ul { padding-left: 1.1rem; }
 .help .row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: .65rem; }
+.help button { font: inherit; font-size: .92rem; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: .3em .8em; cursor: pointer; }
+.help .now { margin-top: .6rem; padding: .45rem .8rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); min-height: 1.55em; }
 .help label { display: inline-flex; gap: .4rem; align-items: center; margin: .5rem 0 0; color: var(--ink); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .btnface, .keyface { transition: none; } }
 kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .3em; color: var(--ink); }
@@ -212,8 +254,6 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
       <input id="project-import" type="file" accept=".x0b,application/octet-stream" hidden>
     </div>
     <p id="project-transfer-status" class="now" role="status" aria-live="polite">Projects can move between this browser and the FM-1 through the USB backup page.</p>
-    <p>It is the firmware, not a recording: what you hear is CAMEL GROOVE running, at the FM-1's 44.1 kHz.
-      The idea of running FM-1 firmware in the browser comes from <a href="https://www.groove-os.com/">Groove OS</a>'s emulator.</p>
   </div>
 </section>
 </main>
@@ -232,7 +272,7 @@ const ENC = { SELECT: 0, ALGORITHM: 1, PRESETS: 2, KNOB1: 3, KNOB2: 4, KNOB3: 5,
 const WHITE_K = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
 const BLACK_K = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 const BLACK_AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14];
-const BODY = "#3a3d42", TRAY = "#26282c", KEY_W = "#d9dadc", KEY_B = "#c9cacd", KNOB = "#1f2124", BTNC = "#2e3135", LABEL = "#e8e8ea";
+const BODY = "#3a3d42", TRAY = "#26282c", KEY_W = "#191a1c", KEY_B = "#232426", KNOB = "#1f2124", BTNC = "#2e3135", LABEL = "#e8e8ea";
 const STORE_KEY = "x0x-emu-store", PREFS_KEY = "x0x-emu-prefs";
 // what each control does (the manual's panel drawing), for its description
 const DOES = { MASTER: "Volume.", SELECT: "Page.", PRESETS: "Pattern.", ALGORITHM: "Part.", KNOB: "One of the page's four values.",
@@ -261,27 +301,41 @@ function text(parent, x, y, s, size, fill = LABEL, weight = 600) {
 }
 
 // ---------------------------------------------------------------- the panel (a picture: the controls are over it)
-el("rect", { x: 4, y: 4, width: 992, height: 632, rx: 44, fill: BODY });
-// Existing CAMEL GROOVE artwork and existing audio visualizer: background < artwork < waveform < controls.
-// The visualizer's canvas now lives in the page markup (<canvas id="audio-visual">
-// inside .device, above the panel, below the screen).
-el("image", { x: 4, y: 4, width: 992, height: 632, href: "../img/camelxox-page-wave.svg", preserveAspectRatio: "xMidYMid slice", opacity: 0.82, "pointer-events": "none" });
+// The panel is a photo of the FM-1 in its blue transparent case (fm1-blue.jpg,
+// cropped to the device): the case, the green PCB, the printed labels. The drawn
+// controls below sit on top of the photo's knobs, buttons and keys, so their
+// positions are measured from the photo. The LCD is covered by the opaque #screen
+// canvas, and the waveform canvas stays behind the screen and the controls.
+const defs = el("defs", {});
+const clip = el("clipPath", { id: "panel-clip" }, defs);
+el("rect", { x: 4, y: 4, width: 992, height: 632, rx: 59 }, clip);
+el("image", { x: 4, y: 4, width: 992, height: 632, href: "fm1-blue.jpg", preserveAspectRatio: "none", "clip-path": "url(#panel-clip)", "pointer-events": "none" });
+el("rect", {
+  x: 4, y: 4, width: 992, height: 632, rx: 59,
+  fill: "none", stroke: "#71838c", "stroke-width": 2
+});
+// The audio-reactive visualizer's canvas now lives in the page markup
+// (<canvas id="audio-visual"> inside .device, above the panel, below the
+// screen); it is drawn before every knob, button and key, and the LCD is an
+// independent opaque canvas.
 const knobs = {};
 function knob(x, y, r, label, role) {
   const g = el("g", { class: "ctl knob" });
-  el("circle", { cx: x, cy: y, r: r + 5, fill: TRAY }, g);
+  // No tray disc and no printed label: the photo already shows the PCB around
+  // the knob and the label above it; the drawn knob only covers the photo's knob.
   el("circle", { cx: x, cy: y, r, fill: KNOB, stroke: "#44474c", "stroke-width": 2 }, g);
   const ind = el("line", { x1: x, y1: y - r + 5, x2: x, y2: y - r + 15, stroke: LABEL, "stroke-width": 3, "stroke-linecap": "round" }, g);
-  text(g, x, y - r - 12, label, 17);
   el("circle", { cx: x, cy: y, r: r + 14, fill: "transparent" }, g);
   knobs[label] = { g, ind, x, y, angle: 0, role, label };
   return knobs[label];
 }
-knob(105, 100, 24, "MASTER", "master");
-knob(215, 100, 24, "SELECT", ENC.SELECT);
-knob(105, 205, 24, "PRESETS", ENC.PRESETS);
-knob(215, 205, 24, "ALGORITHM", ENC.ALGORITHM);
-for (let i = 0; i < 4; i++) knob(610 + i * 104, 100, 22, `KNOB${i + 1}`, ENC[`KNOB${i + 1}`]);
+// Positions measured from the photo (fm1-blue.jpg), in panel coordinates.
+knob(96, 102, 24, "MASTER", "master");
+knob(199, 102, 24, "SELECT", ENC.SELECT);
+knob(96, 212, 24, "PRESETS", ENC.PRESETS);
+knob(199, 212, 24, "ALGORITHM", ENC.ALGORITHM);
+const KNOBX = [564, 673, 782, 890];
+for (let i = 0; i < 4; i++) knob(KNOBX[i], 102, 22, `KNOB${i + 1}`, ENC[`KNOB${i + 1}`]);
 
 const buttons = {};
 function button(x, y, w, h, label, two) {
@@ -291,31 +345,42 @@ function button(x, y, w, h, label, two) {
   else text(g, x + w / 2, y + h / 2 + 5, label, 15);
   buttons[label] = { g, bit: BTN[label], label };
 }
-el("rect", { x: 58, y: 258, width: 210, height: 58, rx: 14, fill: TRAY });
-button(72, 268, 82, 38, "OCT-"); button(170, 268, 82, 38, "OCT+");
-el("rect", { x: 300, y: 44, width: 236, height: 236, rx: 26, fill: "#111214" });
-el("rect", { x: 568, y: 160, width: 400, height: 140, rx: 18, fill: TRAY });
+el("rect", { x: 28, y: 267, width: 208, height: 58, rx: 14, fill: TRAY });
+button(42, 277, 82, 38, "OCT-"); button(140, 277, 82, 38, "OCT+");
+// No drawn bezel/frame around the screen: the #screen canvas fills the
+// photo's screen square itself (see the .device canvas rule).
+// Tray right edge at x 920, where the photo's button block ends: wider would
+// cover the blue case/PCB right of the GLO/REC column.
+el("rect", { x: 539, y: 179, width: 381, height: 143, rx: 18, fill: TRAY });
 const ROW1 = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO"], ROW2 = ["HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"];
 for (let i = 0; i < 6; i++) {
-  button(582 + i * 63, 174, 54, 48, ROW1[i]);
-  if (ROW2[i] === "PLAY") button(582 + i * 63, 236, 54, 48, "PLAY", "STOP"); else button(582 + i * 63, 236, 54, 48, ROW2[i]);
+  button(560 + i * 59.2, 194, 46, 50, ROW1[i]);
+  if (ROW2[i] === "PLAY") button(560 + i * 59.2, 260, 46, 50, "PLAY", "STOP"); else button(560 + i * 59.2, 260, 46, 50, ROW2[i]);
 }
 
 const keys = [];
 (function keybed(x0, y0, w, h) {
   el("rect", { x: x0, y: y0, width: w, height: h, rx: 18, fill: TRAY });
-  const pitch = (w - 24) / 16, kw = pitch * 0.78;
+  // Measured from the photo (fm1-blue.jpg), in panel coordinates: pitch 55,
+  // white keys 44 wide, black keys 41 wide; white row y 478..576, black row
+  // y 375..471 (tray y 364..579). The keys are rounded rectangles, not pills.
+  const pitch = (w - 24) / 16, kwW = pitch * 0.80, kwB = pitch * 0.745;
   for (let i = 0; i < 16; i++) {
     const g = el("g", { class: "ctl" });
-    el("rect", { x: x0 + 12 + i * pitch + (pitch - kw) / 2, y: y0 + h * 0.43, width: kw, height: h * 0.52, rx: kw / 2, fill: KEY_W, class: "keyface white" }, g);
+    const kx = x0 + 12 + i * pitch + pitch / 2, ky = y0 + h * 0.53, kh = h * 0.456;
+    el("rect", { x: kx - kwW / 2, y: ky, width: kwW, height: kh, rx: 16, fill: KEY_W, class: "keyface white" }, g);
+    // The photo's keys carry a white dash: keep it, so the key still reads as the photo's key.
+    el("line", { x1: kx, y1: ky + kh * 0.21, x2: kx, y2: ky + kh * 0.78, stroke: "#e8e8ea", "stroke-width": 5, "stroke-linecap": "round" }, g);
     keys[WHITE_K[i]] = { g, label: `White key ${i + 1}`, does: `Step ${i + 1} (on HOME, pattern ${i + 1}).` };
   }
   BLACK_AFTER.forEach((a, k) => {
     const g = el("g", { class: "ctl" });
-    el("rect", { x: x0 + 12 + (a + 1) * pitch - kw / 2, y: y0 + h * 0.06, width: kw, height: h * 0.33, rx: kw / 2, fill: KEY_B, class: "keyface black" }, g);
+    const kx = x0 + 12 + (a + 1) * pitch, ky = y0 + h * 0.051, kh = h * 0.447;
+    el("rect", { x: kx - kwB / 2, y: ky, width: kwB, height: kh, rx: 16, fill: KEY_B, class: "keyface black" }, g);
+    el("line", { x1: kx, y1: ky + kh * 0.25, x2: kx, y2: ky + kh * 0.56, stroke: "#e8e8ea", "stroke-width": 5, "stroke-linecap": "round" }, g);
     keys[BLACK_K[k]] = { g, label: `Black key ${k + 1}`, does: `Drum track ${k + 1}, ${TRACKS[k]}; on the break, slice ${k + 1}.` };
   });
-})(36, 340, 928, 270);
+})(50, 364, 904, 215);
 
 // ---------------------------------------------------------------- the controls
 // The drawing is only a picture (pointer-events: none). Each control gets an invisible HTML control over it, in
@@ -382,28 +447,30 @@ function send(m) { if (node) node.port.postMessage(m); }
 // actions on release, so ARP must be tapped and released before OCT+/OCT-.
 let grooveBusy = false;
 function grooveAction(octBit) {
-  if (grooveBusy || !node) return;
+  if (grooveBusy || !node) return Promise.resolve(false);
   grooveBusy = true;
   const gen = document.getElementById("groove-generate");
   const mut = document.getElementById("groove-mutate");
   gen.disabled = mut.disabled = true;
-
-  btnHeldBy.set("groove-arp", BTN.ARP);
-  syncButtons();
-  window.setTimeout(() => {
-    btnHeldBy.delete("groove-arp");
+  const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  const tapFirmwareButton = async (id, bit) => {
+    btnHeldBy.set(id, bit);
     syncButtons();
-    window.setTimeout(() => {
-      btnHeldBy.set("groove-oct", octBit);
-      syncButtons();
-      window.setTimeout(() => {
-        btnHeldBy.delete("groove-oct");
-        syncButtons();
-        grooveBusy = false;
-        gen.disabled = mut.disabled = false;
-      }, 140);
-    }, 100);
-  }, 140);
+    await wait(140);
+    btnHeldBy.delete(id);
+    syncButtons();
+  };
+  return (async () => {
+    try {
+      await tapFirmwareButton("groove-arp", BTN.ARP);
+      await wait(100);
+      await tapFirmwareButton("groove-oct", octBit);
+      return true;
+    } finally {
+      grooveBusy = false;
+      gen.disabled = mut.disabled = false;
+    }
+  })();
 }
 document.getElementById("groove-generate").addEventListener("click", () => grooveAction(BTN["OCT+"]));
 document.getElementById("groove-mutate").addEventListener("click", () => grooveAction(BTN["OCT-"]));
@@ -647,7 +714,9 @@ function drawScreen(fb) {
     d[i * 4] = ((p >> 11) & 31) * 255 / 31;
     d[i * 4 + 1] = ((p >> 5) & 63) * 255 / 63;
     d[i * 4 + 2] = (p & 31) * 255 / 31;
-    d[i * 4 + 3] = 255;
+    // Let the audio-reactive display glow show through the LCD's black pixels;
+    // keep every lit pixel and every character fully legible above it.
+    d[i * 4 + 3] = p === 0 ? 0 : 255;
   }
   ctx.putImageData(img, 0, 0);
 }
@@ -762,6 +831,55 @@ function saveStore(store) {
     localStorage.setItem(STORE_KEY, JSON.stringify(raw));
   } catch { /* storage unavailable: this session only */ }
 }
+function encodeBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+function decodeBase64(value) { return Uint8Array.from(atob(value), (c) => c.charCodeAt(0)); }
+function transferStatus(message, error = false) {
+  const p = $("project-transfer-status");
+  p.textContent = message;
+  p.style.color = error ? "#b33a32" : "";
+}
+$("project-export").addEventListener("click", () => {
+  try {
+    const saved = loadStore();
+    if (!PROJECT_OBJECT_IDS.some((id) => saved[id] && saved[id].byteLength))
+      throw new Error("There is no saved project yet. Switch on the emulator, create or load a pattern, then press SAVE first.");
+    const image = encodeProjectBackup(saved);
+    const url = URL.createObjectURL(new Blob([image], { type: "application/octet-stream" }));
+    const a = document.createElement("a"), d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    a.href = url;
+    a.download = `camel-groove-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.x0b`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    transferStatus("Project exported. Open USB backup, choose this .x0b file under Restore, then confirm on the FM-1.");
+  } catch (err) { transferStatus(err.message || String(err), true); }
+});
+$("project-import-trigger").addEventListener("click", () => $("project-import").click());
+$("project-import").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try {
+    const { flags, store } = decodeProjectBackup(await file.arrayBuffer());
+    if (!confirm("Import this .x0b project into the browser? It replaces the saved project in this browser and reloads the emulator. Export a backup of the current project first if you want to keep it.")) return;
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { raw = {}; }
+    for (const id of PROJECT_OBJECT_IDS) delete raw[id];
+    for (const [id, bytes] of Object.entries(store)) raw[id] = encodeBase64(bytes);
+    localStorage.setItem(STORE_KEY, JSON.stringify(raw));
+    const note = flags & 1 ? " The source backup was made with unsaved changes left out." : "";
+    transferStatus("Project imported. Reloading the emulator now." + note);
+    location.reload();
+  } catch (err) {
+    transferStatus(err.message || String(err), true);
+  } finally {
+    event.target.value = "";
+  }
+});
 
 // ---------------------------------------------------------------- your breaks
 // A file becomes mono 22050 Hz 16-bit here (the browser decodes and resamples it), peak 0.95 as
@@ -871,10 +989,14 @@ $("mute").addEventListener("click", () => {
   if (gain) gain.gain.value = muted ? 0 : 1;
 });
 function firstVisitNeedsDemo() {
+  // Only a genuinely new browser profile gets the demo. Any existing key, even an
+  // empty/corrupt one, belongs to the visitor and must never be silently replaced.
   try { return localStorage.getItem(STORE_KEY) === null; }
   catch (_) { return false; }
 }
 async function firstVisitDemo() {
+  // Boot defaults select the 808. Use the same firmware controls as the on-page
+  // 808 Groove Generator, then SAVE so the demo becomes an ordinary browser project.
   const made = await grooveAction(BTN["OCT+"]);
   if (!made) throw new Error("The first-visit demo groove could not be generated.");
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -883,7 +1005,7 @@ async function firstVisitDemo() {
   await wait(140);
   btnHeldBy.delete("first-demo-save");
   syncButtons();
-  await wait(350);
+  await wait(350); // let the worklet publish the saved project to localStorage
 }
 async function switchOn() {
   const go = $("go");
@@ -921,9 +1043,12 @@ async function switchOn() {
     });
     node.port.postMessage({ type: "load", wasm, store: loadStore(), master }, [wasm]);
     await ready;
-    [0, 1, 2].forEach((k) => { if (slots[k]) slotSend(k); });   // the loops kept in this browser
+    // Start the AudioWorklet before sending timed firmware button presses. A newly
+    // created AudioContext may still be suspended; otherwise the demo's press/release
+    // sequence can collapse before web_render() gets a chance to process it.
     await ac.resume();
     if (needsDemo) await firstVisitDemo();
+    [0, 1, 2].forEach((k) => { if (slots[k]) slotSend(k); });   // the loops kept in this browser
     $("start").hidden = true;
     controls.inert = false;
     device.focus({ preventScroll: true });          // the Switch on button is gone: the FM-1 has the focus
@@ -988,59 +1113,6 @@ fsBtn.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", fsLabel);
 fsLabel();
-
-// ---------------------------------------------------------------- project transfer
-// Export the saved project as a .x0b file (USB backup page restores it on the FM-1)
-// and import one back. project-transfer.js holds the backup format.
-function encodeBase64(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
-function decodeBase64(value) { return Uint8Array.from(atob(value), (c) => c.charCodeAt(0)); }
-function transferStatus(message, error = false) {
-  const p = $("project-transfer-status");
-  p.textContent = message;
-  p.style.color = error ? "#b33a32" : "";
-}
-$("project-export").addEventListener("click", () => {
-  try {
-    const saved = loadStore();
-    if (!PROJECT_OBJECT_IDS.some((id) => saved[id] && saved[id].byteLength))
-      throw new Error("There is no saved project yet. Switch on the emulator, create or load a pattern, then press SAVE first.");
-    const image = encodeProjectBackup(saved);
-    const url = URL.createObjectURL(new Blob([image], { type: "application/octet-stream" }));
-    const a = document.createElement("a"), d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    a.href = url;
-    a.download = `camel-groove-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.x0b`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    transferStatus("Project exported. Open USB backup, choose this .x0b file under Restore, then confirm on the FM-1.");
-  } catch (err) { transferStatus(err.message || String(err), true); }
-});
-$("project-import-trigger").addEventListener("click", () => $("project-import").click());
-$("project-import").addEventListener("change", async (event) => {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  try {
-    const { flags, store } = decodeProjectBackup(await file.arrayBuffer());
-    if (!confirm("Import this .x0b project into the browser? It replaces the saved project in this browser and reloads the emulator. Export a backup of the current project first if you want to keep it.")) return;
-    let raw = {};
-    try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { raw = {}; }
-    for (const id of PROJECT_OBJECT_IDS) delete raw[id];
-    for (const [id, bytes] of Object.entries(store)) raw[id] = encodeBase64(bytes);
-    localStorage.setItem(STORE_KEY, JSON.stringify(raw));
-    const note = flags & 1 ? " The source backup was made with unsaved changes left out." : "";
-    transferStatus("Project imported. Reloading the emulator now." + note);
-    location.reload();
-  } catch (err) {
-    transferStatus(err.message || String(err), true);
-  } finally {
-    event.target.value = "";
-  }
-});
 </script>
 </body>
 </html>

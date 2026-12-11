@@ -8,6 +8,7 @@
 #include "../../firmware/src/app/plat.h"
 #include "../../firmware/src/dsp/synthva.h"
 #include "../../firmware/src/dsp/synthfm.h"
+#include "../../firmware/src/dsp/pluck.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -156,6 +157,25 @@ int main(void)
             CHECK(engine_host_synth1_param(j) == custom[j],
                   "Synth 1 restore param %d: expected %u, got %u",
                   j, custom[j], engine_host_synth1_param(j));
+
+        /* Project restore must preserve Synth 2's saved PLUCK tweaks after
+         * loading its engine and instrument (the preset load resets the pots). */
+        {
+            uint8_t pluck_custom[PLUCK_NPARAMS];
+            engine_sound_defaults(&saved);
+            saved.v[T_303][2][SYNTHVA_NPARAMS] = 2;       /* plucked strings */
+            saved.v[T_303][2][SYNTHVA_NPARAMS + 1] = 0;   /* bouzouki */
+            for (j = 0; j < PLUCK_NPARAMS; j++) {
+                pluck_custom[j] = (uint8_t)((pluck_preset_value(0, j) + 37u) & 127u);
+                saved.v[T_303][2][j] = pluck_custom[j];
+            }
+            engine_apply_sound(&saved);
+            engine_render(audio, 1);
+            for (j = 0; j < PLUCK_NPARAMS; j++)
+                CHECK(engine_host_synth2_pluck_param(j) == pluck_custom[j],
+                      "Synth 2 pluck restore param %d: expected %u, got %u",
+                      j, pluck_custom[j], engine_host_synth2_pluck_param(j));
+        }
     }
 
     printf(fails ? "midicc: %d FAILED\n" : "midicc: all ok\n", fails);

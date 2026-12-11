@@ -110,9 +110,11 @@ void pattern_mutate_drums(dpart_t *part, uint32_t seed, uint8_t amount);
  * (18 sixteenths, groups 4+4+4+6), a melody on the Synth 2 lane in the given
  * scale (6 = Hijaz, the rebetiko scale), and a
  * root bass line on the Synth 1 lane; the 303 A lane is silenced (the rebetiko
- * is its own song). seed_notes, when given, are the phrase's first notes and
- * set its root: the user plays 1-2 notes, the generator continues from them.
- * The same seed notes always continue the same way. */
+ * is its own song). The UI asks first when that lane has notes (ui.c: OCT+ on
+ * the REBETIKO page), so this only clears it with an empty lane or a yes.
+ * seed_notes, when given, are the phrase's first notes and set its root: the
+ * user plays 1-2 notes, the generator continues from them. The same seed
+ * notes always continue the same way. */
 void pattern_generate_zeibekiko_drums(dpart_t *part, uint32_t seed);
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed);

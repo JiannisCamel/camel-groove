@@ -472,6 +472,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     }
     s->clk_to_next = 0;
     s->playing = 1;
+    s->rep_step = 0;                    /* REPEAT: the first step after a start is no replay of an old step */
     if (!s->ext && s->send_clock)
         midi(o, from_top ? 0xFA : 0xFB, 0, 0);
 }
@@ -557,6 +558,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
 {
     int b, t;
     s->playing = 0;
+    s->perf = (uint8_t)(s->perf & ~PERF_FILL);   /* a fill lasts one bar while playing; stopped, it ends now */
     for (b = 0; b < NSEQ_BASS; b++)
         bass_release(s, b, o);
     if (o->brk_stop)
@@ -577,7 +579,8 @@ static void ext_ticks(seq_t *s)
         if (s->ext_since > 0 && s->ext_since < FS) {  /* tempo: smoothed tick period */
             uint32_t q = s->ext_since << 8;
             s->ext_period = s->ext_period ? s->ext_period - (s->ext_period >> 3) + (q >> 3) : q;
-            s->ext_bpm = (float)FS * 60.0f * 256.0f / (24.0f * (float)s->ext_period);
+            if (s->ext_period)                /* a zero period would divide by zero below */
+                s->ext_bpm = (float)FS * 60.0f * 256.0f / (24.0f * (float)s->ext_period);
         }
         if (s->ext_since < FS) {                      /* the beat's tempo (seq_tempo_steady; two clocks in one block:
                                                        * the second's 0 samples still count as a clock) */
@@ -741,6 +744,8 @@ int seq_cue_of(const seq_t *s, int t) { return s->pcue[t] < NPAT ? s->pcue[t] : 
 int seq_next_step(seq_t *s, int t, int p) { return next_pos(s, t, p, 0); }
 void seq_chain(seq_t *s, int a, int b)
 {
+    a = a < 0 ? 0 : a > NPAT - 1 ? NPAT - 1 : a;   /* a == b is already "no chain" (sequencer.h) */
+    b = b < 0 ? 0 : b > NPAT - 1 ? NPAT - 1 : b;
     s->chain_a = (uint8_t)a;
     s->chain_b = (uint8_t)b;
 }

@@ -52,7 +52,14 @@ them. The binary inputs they are made from are not in this repository:
   `firmware/src/bootlogo.h` is committed, and `tools/gen_bootlogo.py` remakes it from the
   artwork;
 - the Fukiai icon font (`web/fukiai.ttf`, MIT) and the documentation screenshots
-  (`docs/img/*.png`).
+  (`docs/img/*.png`);
+- the blue FM-1 panel photo (`web/emu/fm1-blue.jpg`), the homepage hero image
+  (`web/img/fm1-blue-hero.webp`, a cut-out of the same photograph with a CAMEL GROOVE screen
+  composited in) and the JC brand mark (`web/img/jc-logo.png`): the user's own photograph and
+  monogram, made for this project. The exact files (with sizes and SHA-256) are listed in
+  README.md, "Binary inputs not in this tree", and can be obtained from the published site
+  (https://camel-x0x.netlify.app/emu/fm1-blue.jpg, /img/fm1-blue-hero.webp, /img/jc-logo.png).
+  They are website artwork only; the firmware does not contain them.
 
 To regenerate the headers, delete `build/gen/*.h` and provide the inputs above; see
 README.md. The Terminus BDF fonts are text and are in the tree.

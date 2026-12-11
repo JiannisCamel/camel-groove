@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Plucked-string voice for CAMEL GROOVE: a Karplus-Strong string with a body.
+/* Plucked-string voice for CAMEL XOX: a Karplus-Strong string with a body.
  *
  * A plain Karplus-Strong line (what REBTECH's bouzouki was) sounds thin: no
  * body, no pick, one string. This one adds what makes a bouzouki sound like a

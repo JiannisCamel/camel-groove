@@ -145,7 +145,7 @@ const uint8_t *plat_slot(int k, int z, uint32_t *nsamples, uint32_t *rate, char 
         name[i] = h->name[i] >= 32 && h->name[i] < 127 ? h->name[i] : 0;
     name[8] = 0;
     *nsamples = h->zone[z].n;
-    *rate = (h->zone[z].rate * 44100u + 32768u) >> 16;
+    *rate = (uint32_t)(((uint64_t)h->zone[z].rate * 44100u + 32768u) >> 16);   /* 64-bit: a Q16 rate over ~97 kHz wrapped the 32-bit product */
     return smp_user_xip((uint32_t)k) + SMP_USER_DATA + h->zone[z].off;
 }
 

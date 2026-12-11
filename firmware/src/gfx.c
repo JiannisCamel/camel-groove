@@ -24,34 +24,38 @@ static int32_t cv_y0, cv_y1;     /* X0X: the rows drawing may touch (cv_band) */
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 #define C_BLACK 0x0000u
 #define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
-/* The screen's five steps, darkest to brightest, plus white; picked as THEME in GLOBAL. */
+/* The screen's five steps, darkest to brightest, plus the 808 accent and white; picked as
+ * THEME in GLOBAL. */
 typedef struct {
     const char *name;
-    uint16_t c[5];
+    uint16_t c[6];
 } palette_t;
 /* X0X: the first three steps are neutral greys in every theme (structure: rules, empty cells,
  * labels); only the two brightest carry the theme's hue (values, highlights). Colour on the
- * screen then means something: a part, a value, an alarm. */
+ * screen then means something: a part, a value, an alarm. Camel Groove: the 808's accent is
+ * part of the palette too, so its grid follows the theme instead of staying X0X red; AMBER
+ * keeps that original red accent. Semantic reds (REC, warnings) are drawn separately. */
 #define NEUTRALS RGB(34, 34, 40), RGB(74, 74, 82), RGB(150, 150, 158)
 static const palette_t PALETTES[] = {
-    {"GREEN", {NEUTRALS, RGB(80, 220, 120), RGB(150, 255, 175)}},
-    {"AMBER", {NEUTRALS, RGB(232, 136, 30), RGB(255, 184, 70)}},
-    {"CYAN", {NEUTRALS, RGB(60, 180, 235), RGB(150, 225, 255)}},
-    {"RED", {NEUTRALS, RGB(232, 76, 60), RGB(255, 132, 112)}},
-    {"MONO", {NEUTRALS, RGB(196, 196, 202), RGB(236, 236, 240)}},
+    {"GREEN", {NEUTRALS, RGB(80, 220, 120), RGB(150, 255, 175), RGB(130, 240, 90)}},
+    {"AMBER", {NEUTRALS, RGB(232, 136, 30), RGB(255, 184, 70), RGB(255, 72, 64)}},
+    {"CYAN", {NEUTRALS, RGB(60, 180, 235), RGB(150, 225, 255), RGB(70, 205, 255)}},
+    {"RED", {NEUTRALS, RGB(232, 76, 60), RGB(255, 132, 112), RGB(255, 72, 64)}},
+    {"MONO", {NEUTRALS, RGB(196, 196, 202), RGB(236, 236, 240), RGB(214, 214, 220)}},
 };
 #define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
-static uint16_t pal[5];
+static uint16_t pal[6];
 #define C_LINE pal[0]                /* 1 rules, separators */
 #define C_DIM pal[1]                 /* 2 inactive, empty steps, units */
 #define C_GRAY pal[2]                /* 3 labels */
 #define C_AMB pal[3]                 /* 4 secondary text */
 #define C_HI pal[4]                  /* 5 values, curves */
+#define C_ACCENT pal[5]              /* 6 the 808 accent, following the theme */
 
 static void palette_set(uint32_t i)
 {
     uint32_t k;
-    for (k = 0; k < 5u; k++)
+    for (k = 0; k < 6u; k++)
         pal[k] = PALETTES[i % NPALETTES].c[k];
 }
 

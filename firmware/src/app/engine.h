@@ -41,6 +41,7 @@ typedef struct {
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
 #ifdef X0X_HOST
 uint8_t engine_host_synth1_param(int i);   /* host-test inspection only */
+uint8_t engine_host_synth2_pluck_param(int i);   /* host-test inspection only */
 #endif
 /* render stages (the PERF screen): 808, 303 A, Synth 1, Synth 2, BREAK, FX, MASTER, SEQ */
 enum { PR_808, PR_303A, PR_303B, PR_SYNTH2, PR_BRK, PR_FX, PR_MST, PR_SEQ, ENG_PROF_N };

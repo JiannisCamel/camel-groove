@@ -54,6 +54,10 @@ uint8_t engine_host_synth1_param(int i)
 {
     return synthfm_get(&camel_fm, i);
 }
+uint8_t engine_host_synth2_pluck_param(int i)
+{
+    return pluck_get(&camel2_pluck, i);
+}
 #endif
 static breaks_t brk POOL;
 static fxbus_t fx POOL;
@@ -288,6 +292,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
     case T_MIX:
         if (v < 0 || v >= NPARTS)
             break;
+        val = val < 0 ? 0 : val > 127 ? 127 : val;   /* a project holds up to 255, the CQ up to 4095 */
         if (i == MX_LEVEL)
             mix_level[v] = (float)val * (float)val / (100.0f * 100.0f);     /* 100 = unity, square law */
         else if (i == MX_REV)
@@ -422,11 +427,19 @@ void engine_apply_sound(const sound_t *s)
      * The preset command loads factory values and would otherwise overwrite edits. */
     engine_set(T_303, 1, SYNTHFM_NPARAMS, s->v[T_303][1][SYNTHFM_NPARAMS]);
 
+    /* The same for Synth 2: its engine and preset first (the preset load resets
+     * the pots to factory defaults), then its saved parameter values. Before this
+     * fix the pots were sent before the engine/preset, so a saved PLUCK tweak
+     * was lost on every load. */
+    engine_set(T_303, 2, SYNTHVA_NPARAMS, s->v[T_303][2][SYNTHVA_NPARAMS]);
+    engine_set(T_303, 2, SYNTHVA_NPARAMS + 1, s->v[T_303][2][SYNTHVA_NPARAMS + 1]);
+
     for (t = 0; t < NTARGETS; t++)
         for (v = 0; v < engine_nvoices(t) && v < NVOICES_MAX; v++)
             for (i = 0; i < engine_nparams(t, v) && i < NPARAMS_MAX; i++)
                 if ((t != T_MST || i < MST_COMP1) &&
-                    !(t == T_303 && v == 1 && i == SYNTHFM_NPARAMS))
+                    !(t == T_303 && v == 1 && i == SYNTHFM_NPARAMS) &&
+                    !(t == T_303 && v == 2 && (i == SYNTHVA_NPARAMS || i == SYNTHVA_NPARAMS + 1)))
                     engine_set(t, v, i, s->v[t][v][i]);
 }
 
@@ -481,6 +494,8 @@ static void s_drum(void *x, int kit, int v, float vel)
 }
 static void camel_bass_on(int p, int note, int acc, int sl)
 {
+    if (p < 0 || p > 1)                          /* b303 has two slots (0, 1); p == 2 is Synth 2's */
+        return;
     if (p == 1) {
         synthfm_note_on(&camel_fm, (uint8_t)note, (uint8_t)(acc ? 120 : 100));
     }
@@ -489,6 +504,8 @@ static void camel_bass_on(int p, int note, int acc, int sl)
 }
 static void camel_bass_note_off(int p, int note)
 {
+    if (p < 0 || p > 1)
+        return;
     if (p == 1) {
         synthfm_note_off(&camel_fm, (uint8_t)note);
     }
@@ -497,6 +514,8 @@ static void camel_bass_note_off(int p, int note)
 }
 static void camel_bass_off(int p)
 {
+    if (p < 0 || p > 1)
+        return;
     if (p == 1) {
         synthfm_all_off(&camel_fm);
     }
@@ -926,8 +945,8 @@ static void midi_in(uint32_t pkt)
 static void drain(void)
 {
     uint32_t r = cq_r, pkt;
-    int guard = 64;
-    while (r != cq_w) {
+    int guard = 64, cguard = CQ;              /* the CQ loop had no bound (the MIDI loop has 64) */
+    while (r != cq_w && cguard-- > 0) {
         uint32_t c = cq[r % CQ], type = c >> 28, a = (c >> 20) & 0xFFu, b = (c >> 12) & 0xFFu, v = c & 0xFFFu;
         r++;
         if (type < 8u)
@@ -1327,6 +1346,7 @@ int engine_brk_outline(int which, uint8_t *peaks, int n)
     uint32_t per;
     if (!bk->adpcm || !ns || n <= 0)
         return 0;
+    brk_hold = 1;                              /* as in engine_brk_loops: the ISR skips the break while we decode */
     per = (ns + (uint32_t)n - 1u) / (uint32_t)n;       /* samples per column (32-bit: no __udivdi3) */
     for (i = 0; i < ns; i++) {
         uint32_t code = (bk->adpcm[i >> 1] >> ((i & 1u) * 4u)) & 15u;
@@ -1350,6 +1370,7 @@ int engine_brk_outline(int which, uint8_t *peaks, int n)
     peaks[col] = (uint8_t)(pk >> 7);
     for (col++; col < n; col++)
         peaks[col] = 0;
+    brk_hold = 0;
     return 1;
 }
 float engine_gr_db(void) { return mst.gr_view; }

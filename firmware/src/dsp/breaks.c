@@ -242,7 +242,7 @@ void breaks_set_loop(breaks_t *b, int which, const brk_loop_t *loop)
     if (!loop || !loop->adpcm || loop->nsamples < 64 || !loop->bars)
         return;
     n = loop->nsamples;
-    for (sh = 6; ((n + (1u << sh) - 1u) >> sh) > BRK_NCK; sh++)
+    for (sh = 6; sh < 31 && ((n + (1u << sh) - 1u) >> sh) > BRK_NCK; sh++)   /* sh < 31: 1u << 32 is UB */
         ;
     k->ck_shift = (uint8_t)sh;
     k->adpcm = loop->adpcm;

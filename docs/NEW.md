@@ -4,6 +4,81 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.5-beta · 11 December 2026
+
+New default screen colour: Camel Groove now starts in **cyan**, matching the blue transparent
+case, instead of the amber it inherited from X0X. The boot logo is cyan too. Nothing else
+changed — no new music, no new features, nothing replaced — and upgrading keeps your patterns
+and settings.
+
+- Default THEME is now CYAN for a new project, a factory reset and a first visit to the
+  emulator. All five themes (GREEN, AMBER, CYAN, RED, MONO) are still there under
+  GLOBAL → THEME.
+- Your saved theme is kept: if your FM-1 (or your browser's saved emulator project) already
+  has a theme saved, it stays as it is after upgrading — switch it once under
+  GLOBAL → THEME → CYAN and it will be remembered.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.5-beta.fwsc` with the file below.
+
+## 0.2.4-beta · 11 December 2026
+
+Bug-fix release: no new music, no new features, nothing replaced, and upgrading from any
+earlier beta keeps your patterns and settings.
+
+- Damaged saved settings no longer wipe the project: if the settings stored on the FM-1 are
+  broken, the instrument now falls back to its default settings and your 32 patterns stay
+  exactly as saved. Only a project that itself cannot be read still resets everything.
+- On the REBETIKO page, OCT+ now asks first before it clears a 303A line: the screen shows
+  "NEW REBETIKO SONG? CLEARS THE 303A LINE" — SEL says yes and generates the song, HOME says
+  no and nothing is lost. If the 303A line is empty, OCT+ still generates a song at once, with
+  no question. OCT- (continue the song) never asks and never touches the 303A line.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.4-beta.fwsc` with the file below.
+
+## 0.2.3-beta · 11 December 2026
+
+Bug-fix release: no new music, no new features, nothing replaced, and upgrading from any
+earlier beta keeps your patterns and settings. **Do not install 0.2.2-beta:** its USB product
+name is cut off ("Camel Groove FM-"), so installers cannot find the FM-1 reliably. 0.2.3-beta
+fixes that. If you already run 0.2.2-beta, install 0.2.3-beta to get the correct USB name; the
+music is unchanged.
+
+- USB product name: over USB the FM-1 now shows up in full as "Camel Groove FM-1" (was cut off
+  at "Camel Groove FM-").
+- Rebetiko scales: the scale on screen is now the scale that plays — MIN really plays natural
+  minor and MAJ really plays major (Hijaz, the first song's scale, is unchanged).
+- Rebetiko DENS knob now works (it was ignored; the density was fixed).
+- Synth 2 PLUCK tweaks are no longer lost when a project loads, and changing the engine to
+  PLUCK by hand now keeps the saved pots in sync.
+- Performance effects (PERFX) no longer stick when you leave the page with a key held, and
+  FILL no longer sticks when the sequencer is stopped. The first step after stop/start no
+  longer replays an old drum step.
+- Mixer levels, tempo and accent from a stored project are now clamped to their valid ranges,
+  and stored patterns are checked as they load.
+- Small robustness fixes: plucked-string notes stay in range, the delay resyncs at exactly
+  20 BPM, and the break outline no longer races the break player.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.3-beta.fwsc` with the file below.
+
+## 0.2.2-beta · 11 December 2026
+
+Small release: the FM-1 now identifies itself as Camel Groove over USB, the homepage carries
+the JC monogram, and the licence notices name the JieLi SDK copyright holder. The program is
+unchanged apart from the USB product name; nothing was replaced, and upgrading from 0.2.1-beta
+keeps your patterns and settings. 0.2.1-beta was installed on a real FM-1 and works.
+
+- USB product name: over USB the FM-1 now shows up as "Camel Groove FM-1" (was "X0X FM-1").
+  The web installer and the command-line installer find it the same way as before.
+- Homepage: the JC monogram is now the brand mark on the homepage.
+- Licence notices: the JieLi AC79 SDK attribution is complete — copyright holder Zhuhai Jieli
+  Technology Co., Ltd. and the pinned SDK version are now named on the licences page.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.2-beta.fwsc` with the file below.
+
 ## 0.2.1-beta · 10 December 2026
 
 CAMEL GROOVE: the project is renamed, with its own boot logo. The program is unchanged apart from

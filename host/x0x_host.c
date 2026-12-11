@@ -34,6 +34,8 @@
  *   midiclear                    forget the CCs sent (expect ccCH.N, ccouts, ccblockmax, notedrops)
  *   midirate N                   the computer takes N MIDI packets a second (0: as fast as they come)
  *   settrunc N                   the saved settings cut to N bytes (as an older firmware saved them)
+ *   setbad                       the saved settings' magic broken (a torn or hand-edited settings
+ *                                object: the load falls back to the defaults, the patterns stay)
  *   snapline B                   remember SYNTH's line on the pattern shown (expect linechgB: 1 = it changed since)
  *   projimg FILE                 a project as the FM-1 holds it in RAM (fm1_debug peek of proj): saved
  *                                to the simulated flash and booted, as if it had been made here
@@ -335,7 +337,7 @@ void plat_stalls_enable(int on) { (void)on; }
 
 /* -------------------------------------------------------------- app --- */
 #include "../firmware/src/app/x0x.h"
-#define ANN_NAME "X0X " X0X_VERSION
+#define ANN_NAME "CAMEL GROOVE " X0X_VERSION
 #include "ann_words.h"                                  /* the words file's link (tools/gen_words.py) */
 #include "../firmware/src/announce.c"
 /* what the reader is told: the last SAY (expect said), every one to stdout with "said:" (listen) */
@@ -763,7 +765,7 @@ static int load_slot(int k, int z, const char *path)
     return 0;
 }
 
-static bpart_t line_snap[NBASS];                  /* "snapline" */
+static bpart_t line_snap[NSEQ_BASS];            /* "snapline" */
 static pattern_t pat_snap[NPAT];                  /* "snapproj": the patterns, for "expect projsame" */
 /* ------------------------------------------- backup / restore over USB --- */
 /* backup.c's image, made and taken from the simulated store (the device's side and its safety: tests/backup_test.c) */
@@ -887,7 +889,7 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "perfsynth2"))
         got = perf.res_synth2[2];
     else if (!strncmp(what, "linechg", 7)) {       /* linechgB: SYNTH's steps differ from snapline B */
-        int b = atoi(what + 7) % NBASS;
+        int b = atoi(what + 7) % NSEQ_BASS;
         got = memcmp(cur_pat()->bass[b].step, line_snap[b].step, sizeof line_snap[b].step) != 0;
     } else if (!strcmp(what, "guard"))               /* the overload guard: 1 engaged */
         got = engine_guard_active();
@@ -1200,6 +1202,10 @@ int main(int argc, char **argv)
                                                        * the last ones were added saved them */
             if (store_len[OBJ_SET] > atoi(a))
                 store_len[OBJ_SET] = atoi(a);
+        } else if (!strcmp(cmd, "setbad")) {          /* the saved settings' magic broken: load_settings
+                                                       * reads it, the magic check fails, the defaults load */
+            if (store_len[OBJ_SET] > 4)
+                store[OBJ_SET][4] ^= 0xFF;            /* the magic's first byte (after the format word) */
         } else if (!strcmp(cmd, "midi")) {
             uint32_t s = (uint32_t)strtoul(a, 0, 16), d1 = (uint32_t)strtoul(b, 0, 16), d2 = (uint32_t)strtoul(c, 0, 16);
             uint32_t cin = s >= 0xF0 ? 0x0F : s >> 4;
@@ -1208,7 +1214,7 @@ int main(int argc, char **argv)
             snprintf(out, sizeof out, "%s/%s", dir, a);
             wav_open(out);
         } else if (!strcmp(cmd, "snapline")) {
-            int b = atoi(a) % NBASS;
+            int b = atoi(a) % NSEQ_BASS;
             line_snap[b] = cur_pat()->bass[b];
         } else if (!strcmp(cmd, "load"))              /* load N: every block costs N% (the guard's input) */
             load_force = atoi(a);

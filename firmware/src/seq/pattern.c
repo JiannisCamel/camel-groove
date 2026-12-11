@@ -298,6 +298,18 @@ static void rebetiko_tremolo(bpart_t *mel, uint32_t *r)
     }
 }
 
+/* TB-3PO and melodic scale numbering differ, and gen.scale is stored in TB-3PO
+ * numbering (so the screen shows it right with TB3PO_SCALE_NAMES):
+ *   TB-3PO:  0=MIN 1=PHRY 2=HARM 3=MPEN 4=DOR 5=MAJ 6=HIJ
+ *   melodic: 0=Major 1=nat.minor 2=Dorian 3=Phrygian 4=min.pent 5=maj.pent 6=Hijaz
+ * HARM has no melodic twin, so it maps to natural minor (the closest). An
+ * out-of-range value falls back to Hijaz, as the rebetiko path did before. */
+static uint8_t tb_to_melodic_scale(uint8_t tb)
+{
+    static const uint8_t map[7] = {1, 3, 1, 4, 2, 0, 6};
+    return tb < 7 ? map[tb] : 6;
+}
+
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed)
 {
@@ -329,7 +341,9 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
         mel->rate = RATE_16;
         mel->dir = DIR_FWD;
         mel->transpose = 24;
-        pattern_generate_melodic(mel, root, scale, 72, 60, 2, r);
+        /* The REBETIKO page's DENS knob: a fresh pattern's default is 70
+         * (tb3po_defaults), so the default density moves 72 -> 70. */
+        pattern_generate_melodic(mel, root, tb_to_melodic_scale(scale), mel->gen.density, 60, 2, r);
         /* The phrase starts with the user's notes. */
         for (i = 0; i < n_seed; i++) {
             mel->step[i].note = seed_notes[i];
@@ -361,7 +375,9 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
         bas->gen.seed = r;
     }
     /* The 303 A lane is silenced: the rebetiko is its own song, not a layer
-     * over whatever acid line the pattern had. */
+     * over whatever acid line the pattern had. The UI asks first (ui.c: OCT+ on
+     * the REBETIKO page), so this only runs with an empty lane or a yes; the
+     * whole generation is one undo step, so HOME + REC brings the line back. */
     for (i = 0; i < NSTEPS; i++)
         p->bass[0].step[i].flags = G_REST;
 }
@@ -381,7 +397,7 @@ void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed)
         int i, len = mel->len, d, ndeg = 0;
         uint8_t root = (uint8_t)(mel->gen.root % 12);
         uint8_t deg[12];
-        uint16_t mask = melodic_scales[mel->gen.scale < 7 ? mel->gen.scale : 6];
+        uint16_t mask = melodic_scales[tb_to_melodic_scale(mel->gen.scale)];
         for (d = 0; d < 12; d++)
             if ((mask >> d) & 1u)
                 deg[ndeg++] = (uint8_t)d;

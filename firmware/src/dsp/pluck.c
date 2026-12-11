@@ -209,20 +209,27 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
         return;
     }
     vel = 0.45f + 0.55f * norm(velocity);
+    /* The transposed note, clamped: Kithara -12 on a note under 12 (or
+     * Tzouras/Baglamas +12 over 115) wrapped a uint8 (244-255 / 128+). */
+    {
+        int tn = (int)note + PRESETS[s->instrument].transpose;
+        tn = tn < 0 ? 0 : tn > 127 ? 127 : tn;
+        note = (uint8_t)tn;
+    }
     /* a slide: the sounding string glides to the new note, no new pluck */
     if (slide && s->voice[0].active && s->voice[0].gate) {
         for (v = 0; v < PLUCK_VOICES; v++) {
             pluck_voice_t *pv = &s->voice[v];
-            float f = pluck_line_hz((uint8_t)(note + PRESETS[s->instrument].transpose)) *
+            float f = pluck_line_hz(note) *
                       (v ? 1.0040f : 1.0f);
             pv->target_len_f = clamp_len(PLUCK_SR / f);
-            pv->note = (uint8_t)(note + PRESETS[s->instrument].transpose);
+            pv->note = note;
         }
         return;
     }
     for (v = 0; v < PLUCK_VOICES; v++) {
         pluck_voice_t *pv = &s->voice[v];
-        pv->note = (uint8_t)(note + PRESETS[s->instrument].transpose);
+        pv->note = note;
         excite(s, pv, vel, v ? 1.0040f : 1.0f);
     }
 }
@@ -230,11 +237,15 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
 void pluck_note_off(pluck_t *s, uint8_t note)
 {
     int v;
+    int tn;
     if (!s)
         return;
+    tn = (int)note + PRESETS[s->instrument].transpose;   /* clamped, as in note_on */
+    tn = tn < 0 ? 0 : tn > 127 ? 127 : tn;
+    note = (uint8_t)tn;
     for (v = 0; v < PLUCK_VOICES; v++) {
         pluck_voice_t *pv = &s->voice[v];
-        if (pv->active && pv->note == (uint8_t)(note + PRESETS[s->instrument].transpose))
+        if (pv->active && pv->note == note)
             pv->gate = 0;
     }
 }

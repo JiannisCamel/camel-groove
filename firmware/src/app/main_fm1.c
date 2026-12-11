@@ -402,7 +402,7 @@ static void fm1_main(void)
         }
     }
     lcd_init();
-    palette_set(1);
+    palette_set(2);                /* cyan boot logo (Camel Groove default) */
     draw_bitmap(0, 56, BOOTLOGO_W, BOOTLOGO_H, BOOTLOGO_BITS, C_HI);
     if (x0x_dbg.magic != DBG_MAGIC) {
         memset(&x0x_dbg, 0, sizeof x0x_dbg);
@@ -435,6 +435,10 @@ static void fm1_main(void)
     if (project_load() != 0)
         project_defaults();                         /* nothing saved yet (or another format) */
     engine_apply_sound(&proj.sound);
+    /* A stored project is not trusted here: bpm_x10 is a uint16 (up to 6553.5 BPM),
+     * accent_q7 a uint8 (up to 255 -> velocity 2.0, MIDI velocity 254 with bit 7). */
+    proj.set.bpm_x10 = proj.set.bpm_x10 < 200 ? 200 : proj.set.bpm_x10 > 3000 ? 3000 : proj.set.bpm_x10;
+    proj.set.accent_q7 = proj.set.accent_q7 > 127 ? 127 : proj.set.accent_q7;
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */

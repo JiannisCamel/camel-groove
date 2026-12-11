@@ -1,0 +1,34 @@
+# Undo brings back a 303A line the rebetiko generation cleared: the generation (the song,
+# the 303A clear, the Synth 2 switch to the plucked strings) is one undo step, and HOME + REC
+# restores the pattern as it was. The step is called "CHANGES": it spans the sound (Synth 2)
+# as well as the pattern, so the undo name is not one part's.
+wait 300
+listen
+# a 303A line: one note on step 1 (SEQ, white key 1)
+turn ALGO 1
+expect part 1
+tap SEQ
+tapkey w0
+expect gate0.0 1
+wait 600
+# to the REBETIKO page (808 part, V_GEN, second page)
+turn ALGO -1
+expect part 0
+tap ARP
+tap ARP
+snapline 2
+# OCT+ asks (the line has notes); SEL says yes: the song is generated, the line is cleared
+tap OCT+
+expect gate0.0 1
+tap SEL
+said REBETIKO GENERATED
+expect gate0.0 0
+expect linechg2 1
+# one quiet moment commits the step; HOME + REC undoes it whole: the line and the old melody
+wait 600
+press HOME
+tap REC
+release HOME
+said UNDO CHANGES
+expect gate0.0 1
+expect linechg2 0

@@ -19,13 +19,13 @@ body {
 }
 /* page-wide electronic waveform ambience — behind the original cards */
 body:before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:1;
- background-image:radial-gradient(ellipse at 14% 78%,#24d9ef18,transparent 36%),radial-gradient(ellipse at 88% 24%,#a77cff20,transparent 38%);
- background-size:cover,cover; background-position:center; background-repeat:no-repeat; }
+ background-image:radial-gradient(ellipse at 14% 78%,#24d9ef18,transparent 36%),radial-gradient(ellipse at 88% 24%,#a77cff20,transparent 38%),url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAwIiBoZWlnaHQ9IjExMDAiIHZpZXdCb3g9IjAgMCAxODAwIDExMDAiPgo8ZGVmcz4KIDxsaW5lYXJHcmFkaWVudCBpZD0iYSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjAiPjxzdG9wIHN0b3AtY29sb3I9IiMzMWQ5ZWQiLz48c3RvcCBvZmZzZXQ9Ii41MiIgc3RvcC1jb2xvcj0iIzQzOGJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2IxN2NmZiIvPjwvbGluZWFyR3JhZGllbnQ+CiA8ZmlsdGVyIGlkPSJnIj48ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI3Ii8+PC9maWx0ZXI+CjwvZGVmcz4KPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KIDxwYXRoIGQ9Ik0tODAgNjQwIEMxMDAgNjQwIDEwMCA0MjAgMjUwIDQyMCBTNDAwIDg2MCA1NTAgODYwIFM3MDAgNTEwIDg1MCA1MTAgUzEwMDAgNzgwIDExNTAgNzgwIFMxMzAwIDM1MCAxNDUwIDM1MCBTMTYwMCA2NTAgMTg4MCA2NTAiIHN0cm9rZT0idXJsKCNhKSIgc3Ryb2tlLXdpZHRoPSIxMiIgb3BhY2l0eT0iLjE2IiBmaWx0ZXI9InVybCgjZykiLz4KIDxwYXRoIGQ9Ik0tODAgNjQwIEMxMDAgNjQwIDEwMCA0MjAgMjUwIDQyMCBTNDAwIDg2MCA1NTAgODYwIFM3MDAgNTEwIDg1MCA1MTAgUzEwMDAgNzgwIDExNTAgNzgwIFMxMzAwIDM1MCAxNDUwIDM1MCBTMTYwMCA2NTAgMTg4MCA2NTAiIHN0cm9rZT0idXJsKCNhKSIgc3Ryb2tlLXdpZHRoPSIzIiBvcGFjaXR5PSIuMzQiLz4KIDxwYXRoIGQ9Ik0tODAgNzIwIEM4MCA3MjAgMTIwIDU5MCAyNTAgNTkwIFM0MjAgNzkwIDU2MCA3OTAgUzcyMCA1NzAgODYwIDU3MCBTMTAyMCA3MDAgMTE2MCA3MDAgUzEzMjAgNTAwIDE0NjAgNTAwIFMxNjQwIDcyMCAxODgwIDcyMCIgc3Ryb2tlPSIjNmFkZmYyIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9Ii4yMiIvPgogPHBhdGggZD0iTS04MCAzMDAgQzEwMCAzMDAgMTIwIDE5MCAyNTAgMTkwIFM0MjAgMzkwIDU2MCAzOTAgUzcyMCAyMzAgODYwIDIzMCBTMTAyMCAzNjAgMTE2MCAzNjAgUzEzMjAgMTQwIDE0NjAgMTQwIFMxNjQwIDMxMCAxODgwIDMxMCIgc3Ryb2tlPSIjYTc3Y2ZmIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9Ii4xOCIvPgo8L2c+PC9zdmc+");
+ background-size:cover,cover,cover; background-position:center; background-repeat:no-repeat; }
 main { width:100%; max-width:112rem; margin:0 auto; }
 .hero {
  position:relative; isolation:isolate; overflow:hidden; display:grid; grid-template-columns:minmax(0, .78fr) minmax(420px,1.22fr); align-items:center; gap:clamp(18px,3vw,52px);
  min-height:390px; padding:clamp(24px,3.2vw,48px); margin:0 0 24px; border:1px solid #43d9e899; border-radius:24px;
- background:linear-gradient(112deg,#081a2beF 0%,#101b35ed 53%,#21183bed 100%);
+ background:linear-gradient(112deg,#081a2beF 0%,#101b35ed 53%,#21183bed 100%),url("img/camelxox-visual.svg") center/cover;
  box-shadow:0 24px 70px #0008,inset 0 0 55px #43d9e817;
 }
 .hero:before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(ellipse at 15% 85%,#43e4ee2b,transparent 42%),radial-gradient(ellipse at 88% 12%,#ae83ff38,transparent 40%); }
@@ -36,6 +36,7 @@ h1 { margin:0 0 18px; font:700 clamp(3.2rem,6vw,6.2rem)/.94 "Barlow Semi Condens
 .tagline { margin:0 0 24px; max-width:32rem; color:#e4edf8; font-size:clamp(1.2rem,2vw,1.75rem); line-height:1.25; font-weight:600; }
 .parts { display:flex; flex-wrap:wrap; gap:9px; max-width:34rem; }
 .parts span { border:1px solid #55dff0cc; border-radius:999px; padding:9px 15px; background:linear-gradient(120deg,#12445bcc,#30214dcc); color:#f3fcff; font-size:.98rem; font-weight:700; letter-spacing:.035em; box-shadow:inset 0 1px #ffffff20,0 0 16px #43d9e81c; text-shadow:0 0 10px #43d9e855; }
+.parts span.rebetiko { border-color:#ffb35c; background:linear-gradient(120deg,#8a4308e6,#c2660ae6); color:#fff6e8; box-shadow:inset 0 1px #ffffff33,0 0 18px #f0a04366; text-shadow:0 0 10px #f0a04388; }
 .brand-mark { position:absolute; top:20px; right:22px; width:clamp(66px,7vw,100px); height:auto; object-fit:contain; z-index:2; filter:drop-shadow(0 0 18px #43d9e899); }
 .hero-visual { display:flex; align-items:center; justify-content:center; min-width:0; min-height:330px; position:relative; overflow:visible; }
 .hero-visual:before { content:""; position:absolute; width:92%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,#43d9e82c 0,#438bff18 44%,transparent 70%); filter:blur(8px); }
@@ -77,15 +78,20 @@ p.small { color:#aebbd0; font-size:.88rem; margin-top:1.7rem; padding:16px 18px;
 .video { position:relative; aspect-ratio:16/9; max-width:100%; margin:1.5rem 0; border-radius:12px; overflow:hidden; background:#000; }
 .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
 a { color:var(--cyan); }
-@media(max-width:760px) { body { padding:16px 12px 44px; } .hero { grid-template-columns:1fr; gap:8px; padding:74px 19px 22px; min-height:0; } .hero-copy { text-align:center; } .tagline { margin-left:auto; margin-right:auto; } .parts { justify-content:center; margin:auto; } .hero-visual { min-height:250px; } .hero-image { width:min(112%,680px); height:clamp(260px,68vw,390px); transform:scale(1.12); } .brand-mark { top:12px; right:14px; width:62px; } .ways { grid-template-columns:1fr; gap:12px; } }
+@media(max-width:760px) { body { padding:16px 12px 44px; } .hero { grid-template-columns:1fr; gap:8px; padding:74px 19px 22px; min-height:0; } .hero-copy { text-align:center; } .tagline { margin-left:auto; margin-right:auto; } .parts { justify-content:center; margin:auto; } .hero-visual { min-height:250px; } .hero-image { width:min(112%,680px); height:clamp(260px,68vw,390px); transform:scale(1.04); } .brand-mark { top:12px; right:14px; width:62px; } .ways { grid-template-columns:1fr; gap:12px; } }
 </style>
 
 <style>
-/* CAMEL GROOVE V8 PHOTO REFINEMENT */
+/* CAMEL GROOVE blue FM-1 hero photo (transparent cutout, slight diagonal like the old hero) */
 @media (min-width: 761px) {
   .hero-image {
-    transform: scale(1.42) !important;
+    transform: rotate(-7deg) scale(1.02) translate(-14px,14px) !important;
     transform-origin: center center !important;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .hero-image {
+    transform: rotate(-7deg) scale(0.9) translate(0,10px) !important;
   }
 }
 </style>
@@ -94,27 +100,30 @@ a { color:var(--cyan); }
 <body>
 <main>
 <header class="hero">
-<img class="brand-mark" src="img/camelxox-jianniscamel-logo.png" alt="JiannisCamel logo">
+<img class="brand-mark" src="img/jc-logo.png" alt="JC logo">
 <div class="hero-copy">
 <p class="kicker">JIANNISCAMEL PRESENTS</p>
 <h1>CAMEL GROOVE</h1>
-<p class="tagline">Five instruments. One compact groovebox.</p>
-<div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM</span><span>BREAK PLAYER</span></div>
+<p class="tagline">Techno meets rebetiko. One compact groovebox.</p>
+<div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM</span><span>BREAK PLAYER</span><span class="rebetiko">REBETIKO</span></div>
 </div>
-<div class="hero-visual"><img class="hero-image" src="https://www.cuvave.com/images/productInfo/fm-1-3.webp" alt="Original M-VAVE FM-1 synthesizer product photograph"></div>
+<div class="hero-visual"><img class="hero-image" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer in transparent blue case running CAMEL GROOVE"></div>
 </header>
-<div class="status">CAMEL GROOVE project showcase. Project preview. Firmware downloads remain disabled until the corresponding source, firmware build and third-party licensing review are fully verified.</div>
+<div class="status">CAMEL GROOVE release 0.2.5-beta. Matching firmware package, Web MIDI installer, browser emulator and user guides.</div>
 <nav class="ways" aria-label="CAMEL GROOVE project">
-  <a href="emu/"><strong>Browser emulator · temporarily paused</strong><span>The interactive demo will return after the source and licensing review is complete.</span></a>
-  <div class="card"><strong>Firmware installation · temporarily paused <a class="new" href="new/">What's new?</a></strong><span>Public firmware distribution is paused while the corresponding source and third-party permissions are verified.</span></div>
+  <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span></a>
+  <div class="card"><strong><a href="install/">Install v0.2.5-beta</a> <a class="new" href="new/">What's new?</a></strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></div>
   <a href="manual/"><strong>User manuals · English / Ελληνικά</strong><span>Choose the English or Greek beta manual, or open the current general user guide.</span></a>
-  <a href="breaks/"><strong>BREAK tools · temporarily paused</strong><span>This feature is being reviewed before public distribution.</span></a>
-  <a href="backup/"><strong>Project transfer · temporarily paused</strong><span>The public transfer tools will return after the review is complete.</span></a>
+  <a href="breaks/"><strong>Your own breaks</strong><span>Drop in your own loops and send them to the BREAK part from Chrome or Edge.</span></a>
+  <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later. You can keep as many as you like.</span></a>
   <a href="licenses/"><strong>Licenses &amp; credits</strong><span>Open-source licenses, font notices and third-party attributions.</span></a>
   <a href="https://charlesvestal.github.io/fm1-reader/"><strong>Screen reader companion</strong><span>Optional external FM-1 screen-reader project; it is not part of this CAMEL GROOVE release bundle.</span></a>
+  <a href="firmware/camel-groove-0.2.5-beta.fwsc"><strong>Download CAMEL GROOVE camel-groove-0.2.5-beta.fwsc</strong><span>For the command-line installer: <code>python3 tools/fm1_install.py camel-groove-0.2.5-beta.fwsc</code></span></a>
+  <a href="https://github.com/JiannisCamel/camel-groove"><strong>Source code on GitHub</strong><span>The full source — firmware, emulator, manuals and build tools — under GPL-3.0-only.</span></a>
   
 </nav>
 <p class="small">To restore official firmware, use M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. For older versions, use "Back to the stock firmware" in the installer. M-VAVE and FM-1 are trademarks of their owners.</p>
+<p class="small">© 2026 JiannisCamel — <a href="licenses/">CAMEL GROOVE</a> is free software under GPL-3.0-only.</p>
 </main>
 </body>
 </html>

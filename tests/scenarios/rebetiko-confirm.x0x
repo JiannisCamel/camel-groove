@@ -1,0 +1,46 @@
+# Rebetiko OCT+ asks before it clears the 303A line: with notes on 303A, the first OCT+ only
+# asks (SEL = yes, HOME = no); without an answer nothing is generated and nothing is cleared.
+# SEL runs it (the song is generated, the 303A line is cleared). OCT- (mutate) never asks: it
+# leaves the 303A line alone. With an empty 303A line, OCT+ generates at once, no question.
+wait 300
+listen
+# a 303A line: one note on step 1 (SEQ, white key 1)
+turn ALGO 1
+expect part 1
+tap SEQ
+expect gate0.0 0
+tapkey w0
+expect gate0.0 1
+wait 600
+# to the REBETIKO page (808 part, V_GEN, second page)
+turn ALGO -1
+expect part 0
+tap ARP
+tap ARP
+snapline 2
+# OCT+ with a 303A line: only the question, nothing generated, nothing cleared
+tap OCT+
+expect gate0.0 1
+expect linechg2 0
+# HOME says no: still nothing
+tap HOME
+said CANCELLED
+expect gate0.0 1
+expect linechg2 0
+# OCT- needs no question and leaves the 303A line alone
+tap OCT-
+said REBETIKO MUTATED
+expect gate0.0 1
+# OCT+ again, SEL says yes: the song is generated and the 303A line is cleared
+tap OCT+
+tap SEL
+said REBETIKO GENERATED
+expect gate0.0 0
+expect linechg2 1
+# an empty 303A line: pattern 2, OCT+ generates at once, no question, no SEL
+turn PRESET 1
+expect ppat0 2
+snapline 2
+tap OCT+
+said REBETIKO GENERATED
+expect linechg2 1
