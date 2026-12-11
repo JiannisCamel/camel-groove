@@ -61,6 +61,7 @@ run usb-midi-out sh -c "$CC -O2 -w -ffunction-sections -fdata-sections -Wl,--gc-
 run undo sh -c "$CC -O2 -Wall -Wextra -Wno-unused-function -o $OUT/undo_test tests/host/undo_test.c && $OUT/undo_test"
 run lz sh -c "$CC $W -o $OUT/lz_test tests/host/lz_test.c && $OUT/lz_test"
 run mirror sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -o $OUT/mirror_test tests/host/mirror_test.c && $OUT/mirror_test"   # screen mirroring (mirror.c) vs a reference viewer
+command -v node >/dev/null 2>&1 && run mirror-viewer node tests/host/mirror_viewer_test.mjs   # the web viewer parser vs firmware-encoded chunks (pack7!)
 run motion sh -c "$CC $W -o $OUT/motion_test tests/host/motion_test.c firmware/src/seq/motion.c && $OUT/motion_test"
 # the drum tables the DSP tests below include (build/gen, as the host build makes them): a fresh checkout has none yet
 [ -f build/gen/x0x_drum_tables.h ] || { mkdir -p build/gen && python3 tools/gen_drum_samples.py build/gen/x0x_drum_samples.h >/dev/null; }
@@ -150,13 +151,6 @@ if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # 
         node tests/host/emu_test.mjs build/emu/x0x.wasm build/host/emu_ref.wav"
     run emu-slots node tests/host/emu_slots_test.mjs build/emu/x0x.wasm build/test_loops/loop1.wav
 fi
-# the legacy-format fixtures are binary store images, so they are committed as
-# base64 text (tests/fixtures/*.bin.b64) and decoded here when the .bin is missing
-for b in v1_store v0102_store; do
-    if [ ! -f "tests/fixtures/$b.bin" ] && [ -f "tests/fixtures/$b.bin.b64" ]; then
-        python3 -c "import base64; open('tests/fixtures/$b.bin','wb').write(base64.b64decode(open('tests/fixtures/$b.bin.b64').read()))"
-    fi
-done
 for s in tests/scenarios/*.x0x; do
     n=$(basename "$s" .x0x)
     mkdir -p "build/scenarios/$n"

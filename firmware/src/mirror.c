@@ -10,7 +10,8 @@
  *                      2 BYE             stop
  *                      3 RESYNC          the stream was lost: start over (below)
  *   device -> viewer   1 HELLO ver=1, name   "CAMEL GROOVE <version>", ASCII to the F7
- *                      16 DATA seq, pack7(stream)   seq 0..127 cyclic; <= 112 stream bytes a chunk,
+ *                      16 DATA seq, pack7(stream)   seq 0..127 cyclic; <= 112 stream bytes a chunk
+ *                                                   (a few more to swallow a 0xA7 run, below),
  *                                                   each chunk pack7 on its own (never split a
  *                                                   pack7 group between chunks)
  * The binary stream is records, cut anywhere between DATA chunks (the viewer reassembles; a
@@ -28,25 +29,41 @@
  * follows. That is the viewer's resync point: it ignores chunks until one starts with 0xA7,
  * then resets its parser and palette and takes the stream from there -- including when it
  * thought it was in sync (an internal overflow truncates the old stream mid-record). So a
- * chunk must start with 0xA7 only for a restart: mir_tick shortens a chunk by a byte rather
- * than let the next one start with a 0xA7 that is really stream data (a palette index, say).
+ * chunk must start with 0xA7 only for a restart: mir_tick takes a run of 0xA7 stream
+ * bytes whole into the current chunk rather than let the next one start with a 0xA7 that
+ * is really stream data (palette entry 167 is A6 A7 A7 A7).
  * (Chunks already handed to the USB queue cannot be taken back; the viewer ignores those
  * too, they do not start with 0xA7.)
  *
- * How it fits: the UI already redraws in three regions (header, main, knobs) and only what
- * changed (ui.c's blit hashes), so the lcd hooks encode each blit/fill as it happens, in
- * strips of at most 4 rows, into a 1536-byte ring; mir_tick sends one DATA chunk every 3 ms
- * (~37 KB/s of stream: a full frame is 13-21 KB, a playhead step a few hundred bytes). A
- * strip that does not fit the ring is dropped whole (tentative write, rolled back) and its
- * 2-row bands are marked dirty; when the ring has drained enough, mir_redraw() forces the
- * UI to draw all three regions again and the encoder takes only the dirty bands from that
- * frame, so each repair round fills the ring with bands the viewer still needs and the
- * screen converges band by band instead of re-sending the top and starving the bottom. A
- * clean band is skipped only if its content still hashes to what the viewer was sent: the
- * screen may have changed in a band since it was repaired, and that frame's blit is the
- * first news of it.
+ * How it fits: the UI redraws in three regions (header, main, knobs) and sends only the
+ * rectangles that changed (ui.c's row/column hashes: a playhead step is its old and new
+ * columns, a knob detent its arc and value), so the lcd hooks encode each blit/fill as it
+ * happens, in strips, into a 1024-byte ring; mir_tick sends one DATA chunk every 2 ms
+ * (~56 KB/s of stream: a full frame is 13-25 KB, a playhead step well under 1 KB). A
+ * chunk is 180 USB bytes and the SysEx queue sits ahead of MIDI notes/clock, so the rate
+ * is bounded by clock jitter, not the wire: mir_wire_send refuses while the USB queue
+ * still holds the last chunk, and ep1_tx lets MIDI out between SysEx chunks, so a clock
+ * packet waits behind at most one chunk (~3 ms at one 64-byte bulk packet per ms, less
+ * when the host polls faster) and a slow host simply slows the stream, seq intact.
+ * A strip that does not fit the ring is dropped whole (tentative write, rolled back) and
+ * its 2-row bands are marked dirty. Under a backlog the main area coalesces instead of
+ * queueing stale frames: a main blit that finds the ring busy is deferred (its bands
+ * dirty) and only the newest state is ever sent; header and knobs, the parts a hand is
+ * moving, encode first and ring room is reserved for them. When the ring has drained,
+ * mir_redraw() forces the UI to draw all three regions again and the encoder diffs that
+ * frame against what the viewer holds, in 60x2 segments (a hash each): only changed
+ * segments go out, merged down a column, so a repair round sends the playhead's segment
+ * column, not whole 240-wide bands, and the screen converges segment by segment. Repair
+ * yields to live playback (it waits for a lull, or for dirty bands to age) so it cannot
+ * starve the incremental updates it is repairing. A segment is skipped only if it still
+ * hashes to what the viewer was sent: the screen may have changed in it since, and that
+ * frame's blit is the first news of it.
  * While a repair frame is expected, only full-width blits are taken as that frame; anything
  * else (a fill, a one-shot text box) ends the repair and marks everything dirty.
+ * The palette never restarts the stream: past 256 colours (a tour of every page and theme
+ * accumulates them) a new colour takes its nearest palette entry, a shade off at most,
+ * instead of flushing everything for a full frame. RESYNC likewise cannot storm: one
+ * restart per 500 ms at most, the viewer's retry comes after that anyway.
  *
  * The includer supplies:
  *   mir_wire_send(p, n)   one complete F0..F7 message to the host; 0 = sent, else not sent
@@ -56,9 +73,8 @@
  * and calls mir_frame() with each received SysEx (the bytes between F0 and F7), mir_tick()
  * from its main loop, and mir_blit()/mir_fill() from its lcd hooks. Options before the
  * #include: MIR_NAME (the HELLO answer), MIR_DATA (a section for its RAM).
- * RAM: ring 1536 + palette 512 + band hashes 240 + MRU 48 + dirty bands 16 + state ~40
- * = ~2.4 KB,
- * all .bss (the pool's spare above its 8 KiB floor is only ~1.2 KB; .bss had ~2.9 KB free). */
+ * RAM: ring 1024 + palette 512 + segment hashes 960 + MRU 48 + dirty bands 16 + state ~64
+ * = ~2.6 KB, all .bss. */
 #ifndef MIR_NAME
 #define MIR_NAME "CAMEL GROOVE"
 #endif
@@ -71,12 +87,14 @@
 #define MIR_H2 0x52u
 #define MIR_GONE_MS 5000u
 #define MIR_CHUNK 112u                        /* stream bytes in one DATA chunk */
-#define MIR_RING 1536u
-#define MIR_REPAIR_FREE 640u                  /* ring room before a repair redraw is asked for:
-                                               * a 2-row strip is at most ~490 stream bytes, so
-                                               * a round always lands at least one whole band */
+#define MIR_CHUNK_MS 2u                       /* one chunk per 2 ms: ~56 KB/s of stream */
+#define MIR_RING 1024u
+#define MIR_REPAIR_FREE 512u                  /* ring room before a repair redraw is asked for */
 #define MIR_BANDS 120u                        /* dirty bands of 2 rows: 20, 158 and 240 are even,
                                                * so header/main/knobs never share a band */
+#define MIR_SEGS 4u                           /* segments across a band: 60x2 each, hashed */
+#define MIR_MAIN_BACKLOG 640u                 /* ring busier than this: main coalesces (defer) */
+#define MIR_KNOB_BACKLOG 896u                 /* header/knobs encode until the ring is this full */
 enum { MIR_HELLO = 1, MIR_BYE = 2, MIR_RESYNC = 3, MIR_DATA_CMD = 16 };
 
 static int mir_wire_send(const uint8_t *p, uint32_t n);
@@ -84,8 +102,12 @@ static void mir_redraw(void);
 
 static struct {
     uint32_t heard;                           /* the last HELLO */
-    uint32_t last_send;                       /* the last DATA chunk (the 3 ms rate limit) */
+    uint32_t last_send;                       /* the last DATA chunk (the rate limit) */
     uint32_t armed_t;                         /* when the repair redraw was asked for */
+    uint32_t now;                             /* the last mir_tick time (blits have no clock) */
+    uint32_t last_main;                       /* the last main-area blit offered (playback?) */
+    uint32_t dirty_since;                     /* when the dirty bands first appeared */
+    uint32_t restart_t;                       /* the last restart (RESYNC storm guard) */
     uint64_t dirty[2];                        /* bands the viewer may have stale (2 rows each) */
     uint16_t head, tail, used;                /* the ring, in MIR_RING */
     uint16_t pal_n;                           /* palette entries in use, 0..256 */
@@ -97,23 +119,34 @@ static uint16_t mir_mru_col[16] MIR_DATA;     /* the last colours used, newest f
                                                * pixels hit here, the rest scan the palette */
 static uint8_t mir_mru_idx[16] MIR_DATA;
 static uint8_t mir_mru_n MIR_DATA;
-static uint16_t mir_band_hash[MIR_BANDS] MIR_DATA;   /* what the viewer holds, per 2-row band */
+static uint16_t mir_seg_hash[MIR_BANDS][MIR_SEGS] MIR_DATA;  /* what the viewer holds, per 60x2 segment */
+static uint32_t mir_seg_valid[MIR_BANDS * MIR_SEGS / 32u] MIR_DATA;  /* ...and whether that is known */
+#ifdef MIR_STATS
+/* host/test only (never in the firmware build): what the streamer was offered, took,
+ * dropped and repaired, so playback load is measured, not guessed */
+static struct {
+    uint32_t blits, blit_px, enc_px, strips_ok, strips_drop, bytes_enc, repairs,
+        restarts, pal_full, chunks, ring_max, deferred, idx_calls, pal_approx, px_hdr, px_main, px_knob, n_hdr, n_main, n_knob, bytes_inc, bytes_rep, bytes_hdr, bytes_main, bytes_knob;
+} mir_stats;
+#define MIR_STAT(f, n) (mir_stats.f += (uint32_t)(n))
+#else
+#define MIR_STAT(f, n) ((void)0)
+#endif
 
 static void mir_dirty_all(void)
 {
+    if (!mir.dirty[0] && !mir.dirty[1])
+        mir.dirty_since = mir.now;
     mir.dirty[0] = ~(uint64_t)0;
     mir.dirty[1] = ((uint64_t)1 << (MIR_BANDS - 64u)) - 1u;   /* bands 64..119, no more */
 }
 static void mir_dirty_rows(uint32_t y, uint32_t h)
 {
     uint32_t b, b1 = (y + h - 1u) >> 1;
+    if (!mir.dirty[0] && !mir.dirty[1])
+        mir.dirty_since = mir.now;
     for (b = y >> 1; b <= b1; b++)
         mir.dirty[b >> 6] |= (uint64_t)1 << (b & 63u);
-}
-static int mir_band_dirty(uint32_t y)         /* the 2-row band starting at even y */
-{
-    uint32_t b = y >> 1;
-    return (int)((mir.dirty[b >> 6] >> (b & 63u)) & 1u);
 }
 static void mir_band_done(uint32_t y)
 {
@@ -130,6 +163,10 @@ static int mir_put(uint8_t b)
     if (++mir.tail >= MIR_RING)
         mir.tail = 0;
     mir.used++;
+#ifdef MIR_STATS
+    if (mir.used > mir_stats.ring_max)
+        mir_stats.ring_max = mir.used;
+#endif
     return 0;
 }
 
@@ -143,6 +180,13 @@ static void mir_restart(void)
     mir_mru_n = 0;
     mir.armed = 0;
     mir.halt = 1;
+    mir.restart_t = mir.now;
+    {   uint32_t i;
+        for (i = 0; i < MIR_BANDS * MIR_SEGS / 32u; i++)
+            mir_seg_valid[i] = 0;
+    }
+    mir.dirty[0] = mir.dirty[1] = 0;          /* dirty_all stamps dirty_since from now */
+    MIR_STAT(restarts, 1);
     mir_dirty_all();
     mir_put(0xA7u);                           /* the ring was just flushed: it fits */
 }
@@ -155,11 +199,13 @@ static void mir_stop(void)
     mir.dirty[0] = mir.dirty[1] = 0;
 }
 
-/* a colour's palette index, adding it (and its 0xA6 record) if new: -1 = the ring is full,
- * -2 = the palette is full (256 colours: the caller restarts the stream) */
+/* a colour's palette index, adding it (and its 0xA6 record) if new: -1 = the ring is full.
+ * Past 256 colours the nearest entry stands in (the MRU caches the mapping): a shade off,
+ * never a stream restart for one colour too many. */
 static int mir_index(uint16_t c)
 {
     uint32_t i;
+    MIR_STAT(idx_calls, 1);
     int idx = -1;
     if (mir_mru_n && mir_mru_col[0] == c)
         return mir_mru_idx[0];                /* a run of one colour: the common case */
@@ -179,9 +225,21 @@ static int mir_index(uint16_t c)
             idx = (int)i;
             break;
         }
+    if (idx < 0 && mir.pal_n >= 256u) {
+        uint32_t best = ~0u;
+        MIR_STAT(pal_approx, 1);
+        for (i = 0; i < 256u; i++) {          /* nearest in 565, green weighed as the eye does */
+            int dr = (int)(c >> 11) - (int)(mir_pal[i] >> 11);
+            int dg = (int)((c >> 5) & 63u) - (int)((mir_pal[i] >> 5) & 63u);
+            int db = (int)(c & 31u) - (int)(mir_pal[i] & 31u);
+            uint32_t d = (uint32_t)(dr * dr * 4 + dg * dg + db * db * 4);
+            if (d < best) {
+                best = d;
+                idx = (int)i;
+            }
+        }
+    }
     if (idx < 0) {
-        if (mir.pal_n >= 256u)
-            return -2;
         idx = mir.pal_n;
         if (mir_put(0xA6u) || mir_put((uint8_t)idx) || mir_put((uint8_t)c) || mir_put((uint8_t)(c >> 8)))
             return -1;
@@ -219,46 +277,55 @@ static int mir_rep(int idx, uint32_t run)
 }
 
 /* one strip of a blit (px byte-swapped, stride in pixels) or, px = 0, of a fill (colour c
- * unswapped), written tentatively: 0 = in the ring, -1 = did not fit (rolled back),
- * -2 = the palette filled (rolled back; the caller restarts). Palette additions go in first,
- * then the rect record: two passes over the pixels, so no index buffer is needed. */
+ * unswapped), written tentatively: 0 = in the ring, -1 = did not fit (rolled back).
+ * Palette additions go in first, then the rect record; the indices are buffered (a strip
+ * is at most 960 pixels, mir_rect sees to that) so the pixels are scanned once, not twice. */
 static int mir_strip(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px,
                      uint32_t stride, uint16_t c)
 {
     uint16_t tail0 = mir.tail, used0 = mir.used, pal0 = mir.pal_n;
-    uint32_t i, j, run = 0, lit = 0;
-    int idx, prev = -1, rc;
-    uint8_t litbuf[128];
-    if (MIR_RING - mir.used < 8u)
+    uint32_t i, j, run = 0, lit = 0, n = w * h;
+    int prev = -1, rc = -1;
+    uint8_t litbuf[128], idxbuf[960];
+    MIR_STAT(enc_px, n);
+    if (n > sizeof idxbuf || MIR_RING - mir.used < 8u) {
+        MIR_STAT(strips_drop, 1);
         return -1;                            /* no room for any rect: do not even scan */
-    if (!px) {                                /* pass 1, a fill: one colour */
-        rc = mir_index(c);
-        if (rc < 0)
+    }
+    if (!px) {                                /* a fill: one colour, runs of 128 */
+        int idx = mir_index(c);
+        if (idx < 0)
             goto fail;
-    } else
-        for (j = 0; j < h; j++)               /* pass 1: every colour in the palette */
+        if (mir_put(0xA5u) || mir_put((uint8_t)x) || mir_put((uint8_t)y) ||
+            mir_put((uint8_t)(w - 1u)) || mir_put((uint8_t)(h - 1u)))
+            goto fail;
+        while (n) {
+            uint32_t k = n > 128u ? 128u : n;
+            if (mir_rep(idx, k))
+                goto fail;
+            n -= k;
+        }
+    } else {
+        for (j = 0; j < h; j++)               /* the scan: palette records, then indices */
             for (i = 0; i < w; i++) {
                 uint16_t sw = px[j * stride + i];
-                rc = mir_index((uint16_t)((sw >> 8) | (sw << 8)));
-                if (rc < 0)
+                int idx = mir_index((uint16_t)((sw >> 8) | (sw << 8)));
+                if (idx < 0)
                     goto fail;
+                idxbuf[j * w + i] = (uint8_t)idx;
             }
-    if (mir_put(0xA5u) || mir_put((uint8_t)x) || mir_put((uint8_t)y) ||
-        mir_put((uint8_t)(w - 1u)) || mir_put((uint8_t)(h - 1u))) {
-        rc = -1;
-        goto fail;
-    }
-    for (j = 0; j < h; j++)                  /* pass 2: the RLE, runs of 3+ repeated */
-        for (i = 0; i < w; i++) {
-            uint16_t sw = px ? px[j * stride + i] : (uint16_t)((c >> 8) | (c << 8));
-            idx = mir_index((uint16_t)((sw >> 8) | (sw << 8)));   /* in the palette: cannot fail */
+        if (mir_put(0xA5u) || mir_put((uint8_t)x) || mir_put((uint8_t)y) ||
+            mir_put((uint8_t)(w - 1u)) || mir_put((uint8_t)(h - 1u)))
+            goto fail;
+        for (i = 0; i < n; i++) {             /* the RLE, runs of 3+ repeated */
+            int idx = idxbuf[i];
             if (idx == prev && run < 128u) {
                 run++;
                 continue;
             }
             if (run >= 3u) {
                 if (mir_lit(litbuf, lit) || mir_rep(prev, run))
-                    goto full;
+                    goto fail;
                 lit = 0;
             } else
                 while (run) {                 /* 1-2 of a colour: literals */
@@ -266,33 +333,44 @@ static int mir_strip(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
                     run--;
                     if (lit == 128u) {
                         if (mir_lit(litbuf, lit))
-                            goto full;
+                            goto fail;
                         lit = 0;
                     }
                 }
             prev = idx;
             run = 1;
         }
-    if (run >= 3u) {
-        if (mir_lit(litbuf, lit) || mir_rep(prev, run))
-            goto full;
-        lit = 0;
-    } else
-        while (run) {
-            litbuf[lit++] = (uint8_t)prev;
-            run--;
-            if (lit == 128u) {
-                if (mir_lit(litbuf, lit))
-                    goto full;
-                lit = 0;
+        if (run >= 3u) {
+            if (mir_lit(litbuf, lit) || mir_rep(prev, run))
+                goto fail;
+            lit = 0;
+        } else
+            while (run) {
+                litbuf[lit++] = (uint8_t)prev;
+                run--;
+                if (lit == 128u) {
+                    if (mir_lit(litbuf, lit))
+                        goto fail;
+                    lit = 0;
+                }
             }
-        }
-    if (mir_lit(litbuf, lit))
-        goto full;
+        if (mir_lit(litbuf, lit))
+            goto fail;
+    }
+    MIR_STAT(strips_ok, 1);
+    MIR_STAT(bytes_enc, mir.used - used0);
+#ifdef MIR_STATS
+    if (mir.armed) mir_stats.bytes_rep += mir.used - used0;
+    else {
+        mir_stats.bytes_inc += mir.used - used0;
+        if (y + h <= 20u) mir_stats.bytes_hdr += mir.used - used0;
+        else if (y >= 158u) mir_stats.bytes_knob += mir.used - used0;
+        else mir_stats.bytes_main += mir.used - used0;
+    }
+#endif
     return 0;
-full:
-    rc = -1;
 fail:
+    MIR_STAT(strips_drop, 1);
     mir.tail = tail0;
     mir.used = used0;
     mir.pal_n = pal0;
@@ -300,66 +378,168 @@ fail:
     return rc;
 }
 
-/* a 2-row band's content hash (px byte-swapped at the band's first row, or a fill colour) */
-static uint16_t mir_hash_band(const uint16_t *px, uint32_t stride, uint16_t c)
+/* a 60x2 segment's content hash (px byte-swapped at the segment, or a fill colour) */
+static uint16_t mir_hash_seg(const uint16_t *px, uint32_t stride, uint16_t c)
 {
     uint32_t h = 2166136261u, i, j;
     uint16_t sw = (uint16_t)((c >> 8) | (c << 8));
     for (j = 0; j < 2u; j++)
-        for (i = 0; i < 240u; i++)
+        for (i = 0; i < 60u; i++)
             h = (h ^ (px ? px[j * stride + i] : sw)) * 16777619u;
     return (uint16_t)(h ^ (h >> 16));
 }
+static int mir_seg_known(uint32_t band, uint32_t seg, uint16_t hash)
+{
+    uint32_t k = band * MIR_SEGS + seg;
+    return (mir_seg_valid[k >> 5] >> (k & 31u)) & 1u && mir_seg_hash[band][seg] == hash;
+}
+static void mir_seg_sent(uint32_t band, uint32_t seg, uint16_t hash)
+{
+    uint32_t k = band * MIR_SEGS + seg;
+    mir_seg_valid[k >> 5] |= (uint32_t)1 << (k & 31u);
+    mir_seg_hash[band][seg] = hash;
+}
+/* An incremental blit overwrites part of a segment (a playhead column, a message box's
+ * last row): the viewer's segment is then neither the stored hash nor the new content
+ * whole, and if the screen later returns to the stored content a repair diff would skip
+ * it and leave the overwritten part stale. Invalidate every segment the blit touches;
+ * a strip that lands on whole segments revalidates them (mir_rect), a repair round
+ * revalidates the rest. Deferred/halted blits do not touch the viewer: no invalidation. */
+static void mir_invalidate(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    uint32_t b, seg;
+    for (b = y >> 1; b <= (y + h - 1u) >> 1; b++)
+        for (seg = x / 60u; seg <= (x + w - 1u) / 60u; seg++) {
+            uint32_t k = b * MIR_SEGS + seg;
+            mir_seg_valid[k >> 5] &= ~((uint32_t)1 << (k & 31u));
+        }
+}
 
-/* a rect in strips of at most 4 rows, split on 2-row band boundaries. In a repair frame only
- * dirty bands are taken (clean ones are already right on the viewer); a strip that does not
- * fit is split in half (rows, then columns) before it is dropped and its bands marked dirty,
- * so progress never depends on one big strip fitting. A full-width strip that lands clears
- * its bands: the viewer has that content whole. */
+/* a full-width blit of a repair frame: diff it in 60x2 segments against what the viewer
+ * holds and send only the changed segments, merged down each segment column. Segments
+ * that do not fit stay dirty for the next round; the ones already sent are known by hash
+ * and skipped then, so rounds always make progress and never re-send the top. Main-area
+ * segments leave ring room for the knobs strip that follows in the same frame. */
+static void mir_repair_rect(uint32_t y, uint32_t h, const uint16_t *px, uint32_t stride,
+                            uint16_t c)
+{
+    uint32_t bands = h >> 1, b, seg;
+    uint16_t hashes[69][MIR_SEGS];
+    uint8_t mask[69];
+    int main_area = y >= 20u && y < 158u;
+    int knobs_dirty = 0;
+    for (b = 79u; b < MIR_BANDS; b++)         /* the knobs strip's bands */
+        if ((mir.dirty[b >> 6] >> (b & 63u)) & 1u)
+            knobs_dirty = 1;
+    for (b = 0; b < bands; b++) {
+        mask[b] = 0;
+        for (seg = 0; seg < MIR_SEGS; seg++) {
+            const uint16_t *sp = px ? px + b * 2u * stride + seg * 60u : 0;
+            hashes[b][seg] = mir_hash_seg(sp, stride, c);
+            if (!mir_seg_known((y >> 1) + b, seg, hashes[b][seg]))
+                mask[b] |= (uint8_t)(1u << seg);
+        }
+    }
+    for (seg = 0; seg < MIR_SEGS; seg++) {
+        b = 0;
+        while (b < bands) {
+            uint32_t b0, strip;
+            if (!(mask[b] & (1u << seg))) {
+                b++;
+                continue;
+            }
+            b0 = b;
+            while (b < bands && (mask[b] & (1u << seg)))
+                b++;
+            for (strip = b0; strip < b;) {    /* the run, in strips of at most 8 rows */
+                uint32_t nb = b - strip > 4u ? 4u : b - strip, k;
+                int rc;
+                if (MIR_RING - mir.used < 96u ||
+                    (main_area && knobs_dirty && MIR_RING - mir.used < 320u))
+                    break;                    /* coalesce the rest into the next round */
+                rc = mir_strip(seg * 60u, y + strip * 2u, 60u, nb * 2u,
+                               px ? px + strip * 2u * stride + seg * 60u : 0, stride, c);
+                if (rc && nb > 1u) {          /* too big as it stands: one band at a time */
+                    nb = 1;
+                    rc = mir_strip(seg * 60u, y + strip * 2u, 60u, 2u,
+                                   px ? px + strip * 2u * stride + seg * 60u : 0, stride, c);
+                }
+                if (rc)
+                    break;
+                for (k = 0; k < nb; k++) {
+                    mir_seg_sent((y >> 1) + strip + k, seg, hashes[strip + k][seg]);
+                    mask[strip + k] &= (uint8_t)~(1u << seg);
+                }
+                strip += nb;
+            }
+        }
+    }
+    for (b = 0; b < bands; b++)
+        if (mask[b])
+            mir_dirty_rows(y + b * 2u, 2u);
+        else
+            mir_band_done(y + b * 2u);
+}
+
+/* a rect in strips (at most 960 pixels, taller when narrow: fewer rect records), split
+ * on 2-row band boundaries. A strip that does not fit is split in half (rows, then
+ * columns) before it is dropped and its bands marked dirty, so progress never depends on
+ * one big strip fitting; with the ring nearly full the rest coalesces into a repair
+ * round instead of being scanned and dropped strip by strip. A strip that lands on
+ * whole segments records their hashes, so a later repair diff skips them. */
 static void mir_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px,
                      uint32_t stride, uint16_t c)
 {
+    if (mir.armed && x == 0 && w == 240u && !(y & 1u) && !(h & 1u)) {
+        while (h > 138u) {                    /* a region is at most 138 rows; chunk the rest */
+            mir_repair_rect(y, 138u, px, stride, c);
+            y += 138u;
+            h -= 138u;
+            if (px)
+                px += 138u * stride;
+        }
+        mir_repair_rect(y, h, px, stride, c);
+        return;
+    }
     while (h) {
-        uint32_t sh = 4u - (y & 3u);
+        uint32_t maxrows = 960u / w, sh;
         int rc;
-        if (sh > h)
-            sh = h;
-        if (mir.armed && x == 0 && w == 240u && !(y & 1u) && (sh == 2u || sh == 4u) &&
-            !mir_band_dirty(y) && mir_band_hash[y >> 1] == mir_hash_band(px, stride, c) &&
-            (sh < 4u || (!mir_band_dirty(y + 2u) &&
-                         mir_band_hash[(y + 2u) >> 1] ==
-                             mir_hash_band(px ? px + 2u * stride : 0, stride, c)))) {
-            /* clean bands of the repair frame, unchanged since the viewer got them: skip */
-        } else if ((rc = mir_strip(x, y, w, sh, px, stride, c)) == 0) {
-            if (x == 0 && w == 240u && !(y & 1u)) {
-                if (sh >= 2u) {
-                    mir_band_done(y);
-                    mir_band_hash[y >> 1] = mir_hash_band(px, stride, c);
-                }
-                if (sh >= 4u) {
-                    mir_band_done(y + 2u);
-                    mir_band_hash[(y + 2u) >> 1] =
-                        mir_hash_band(px ? px + 2u * stride : 0, stride, c);
-                }
-            }
-        } else if (rc == -2) {
-            mir_restart();                    /* palette full: flush, 0xA7, redraw all */
+        if (maxrows > 16u)
+            maxrows = 16u;
+        if (!maxrows)
+            maxrows = 1;
+        sh = h < maxrows ? h : maxrows;
+        if ((y & 1u) && sh > 1u)
+            sh = 1;                           /* align the rest to 2-row bands */
+        else if (sh > 2u && (sh & 1u))
+            sh--;
+        if (MIR_RING - mir.used < 96u && w * h > 512u) {
+            mir_dirty_rows(y, h);             /* ring busy: coalesce, do not scan+drop */
+            MIR_STAT(deferred, 1);
             return;
+        }
+        if ((rc = mir_strip(x, y, w, sh, px, stride, c)) == 0) {
+            if (!(x % 60u) && !(w % 60u) && !(y & 1u) && !(sh & 1u)) {
+                uint32_t b, seg;
+                for (b = 0; b < sh / 2u; b++)
+                    for (seg = x / 60u; seg < (x + w) / 60u; seg++)
+                        mir_seg_sent((y >> 1) + b, seg,
+                                     mir_hash_seg(px ? px + b * 2u * stride +
+                                                            (seg * 60u - x) : 0, stride, c));
+                if (x == 0 && w == 240u)
+                    for (b = 0; b < sh / 2u; b++)
+                        mir_band_done(y + b * 2u);
+            }
         } else if (sh > 2u) {                 /* too big for the ring as it stands: halves */
-            mir_rect(x, y, w, 2u, px, stride, c);
-            if (mir.halt)
-                return;
-            mir_rect(x, y + 2u, w, sh - 2u, px ? px + 2u * stride : 0, stride, c);
-            if (mir.halt)
-                return;
+            uint32_t h1 = sh / 2u;
+            if (h1 & 1u)
+                h1--;
+            mir_rect(x, y, w, h1, px, stride, c);
+            mir_rect(x, y + h1, w, sh - h1, px ? px + h1 * stride : 0, stride, c);
         } else if (w > 60u) {
             uint32_t hw = w / 2u;
             mir_rect(x, y, hw, sh, px, stride, c);
-            if (mir.halt)
-                return;
             mir_rect(x + hw, y, w - hw, sh, px ? px + hw : 0, stride, c);
-            if (mir.halt)
-                return;
             mir_dirty_rows(y, sh);            /* halves landed, but no whole band: repair it
                                                * whole later (the palette is warm by then) */
         } else
@@ -371,6 +551,24 @@ static void mir_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     }
 }
 
+/* Coalescing: with the ring busy, a main-area update defers to a segment-diff repair of
+ * the newest state instead of queueing a frame that is already stale; header and knobs
+ * (what a hand is moving) encode until the ring is nearly full. 1 = deferred. */
+static int mir_defer(uint32_t y, uint32_t w, uint32_t h)
+{
+    if (y >= 20u && y < 158u) {
+        mir.last_main = mir.now;
+        if (mir.used > MIR_MAIN_BACKLOG) {
+            MIR_STAT(deferred, 1);
+            return 1;
+        }
+    } else if (mir.used > MIR_KNOB_BACKLOG && w * h > 1024u) {
+        MIR_STAT(deferred, 1);
+        return 1;
+    }
+    return 0;
+}
+
 static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px,
                      uint32_t stride)
 {
@@ -380,6 +578,13 @@ static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
         w = 240u - x;
     if (y + h > 240u)
         h = 240u - y;
+    MIR_STAT(blits, 1);
+    MIR_STAT(blit_px, w * h);
+#ifdef MIR_STATS
+    if (y + h <= 20u) { mir_stats.px_hdr += w * h; mir_stats.n_hdr++; }
+    else if (y >= 158u) { mir_stats.px_knob += w * h; mir_stats.n_knob++; }
+    else { mir_stats.px_main += w * h; mir_stats.n_main++; }
+#endif
     if (mir.halt) {
         mir_dirty_rows(y, h);
         return;
@@ -388,6 +593,15 @@ static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
         mir.armed = 0;                        /* not the repair frame: everything is suspect */
         mir_dirty_all();
     }
+    if (!mir.armed && mir_defer(y, w, h)) {
+        mir_dirty_rows(y, h);
+        return;
+    }
+    if (!mir.armed)
+        mir_invalidate(x, y, w, h);
+    if (!mir.armed && y >= 20u && y < 158u)
+        mir.last_main = mir.now;              /* incremental main updates only: a repair
+                                               * frame must not look like playback */
     mir_rect(x, y, w, h, px, stride, 0);
     if (mir.armed && y + h >= 240u)
         mir.armed = 0;                        /* the knobs strip ends the repair frame */
@@ -409,6 +623,11 @@ static void mir_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
         mir.armed = 0;
         mir_dirty_all();
     }
+    if (mir_defer(y, w, h)) {
+        mir_dirty_rows(y, h);
+        return;
+    }
+    mir_invalidate(x, y, w, h);
     mir_rect(x, y, w, h, 0, 0, c);
 }
 
@@ -448,6 +667,7 @@ static void mir_hello(void)
 
 static void mir_tick(uint32_t now)
 {
+    mir.now = now;
     if (!mir.on)
         return;
     if (now - mir.heard > MIR_GONE_MS) {
@@ -458,12 +678,18 @@ static void mir_tick(uint32_t now)
         mir.armed = 0;                        /* the repair frame never came whole */
         mir_dirty_all();
     }
-    if (mir.used && (int32_t)(now - mir.last_send) >= 3) {
-        uint8_t raw[MIR_CHUNK], f[8 + (MIR_CHUNK * 8u + 6u) / 7u];
+    if (mir.used && (int32_t)(now - mir.last_send) >= (int32_t)MIR_CHUNK_MS) {
+        uint8_t raw[MIR_CHUNK + 48u], f[8 + ((MIR_CHUNK + 48u) * 8u + 6u) / 7u];
         uint32_t n = mir.used > MIR_CHUNK ? MIR_CHUNK : mir.used, i, head = mir.head, m = 0;
-        if (mir.used > n && mir_ring[(head + n) % MIR_RING] == 0xA7u)
-            n--;                              /* the next chunk must not start with a data
-                                               * 0xA7: only a restart chunk starts with it */
+        while (mir.used > n && n < MIR_CHUNK + 48u &&
+               mir_ring[(head + n) % MIR_RING] == 0xA7u)
+            n++;                              /* the next chunk must not start with a data
+                                               * 0xA7: only a restart chunk starts with it.
+                                               * A run of them (palette entry 167 is A6 A7
+                                               * A7 A7) is taken whole into this chunk:
+                                               * shortening by one would still leave the
+                                               * next chunk starting with 0xA7 data, and
+                                               * the viewer would reset its palette. */
         for (i = 0; i < n; i++) {
             raw[i] = mir_ring[head];
             if (++head >= MIR_RING)
@@ -481,13 +707,22 @@ static void mir_tick(uint32_t now)
             mir.head = (uint16_t)head;
             mir.used = (uint16_t)(mir.used - n);
             mir.seq = (uint8_t)((mir.seq + 1u) & 127u);
+            MIR_STAT(chunks, 1);
         }
-        mir.last_send = now;                  /* sent or refused: the next try in 3 ms */
+        mir.last_send = now;                  /* sent or refused: the next try in 2 ms */
     }
-    if ((mir.dirty[0] | mir.dirty[1]) && !mir.armed && MIR_RING - mir.used >= MIR_REPAIR_FREE) {
+    /* Repair yields to live playback: while incremental main-area updates keep arriving
+     * (a playhead step every ~120 ms) it waits for a lull, or for the dirty bands to age
+     * past 400 ms, so repair rounds cannot fill the ring, make the next step defer, and
+     * sustain themselves. A restart (halt) repairs at once; a static screen (no main
+     * updates for 150 ms) converges round after round without waiting. */
+    if ((mir.dirty[0] | mir.dirty[1]) && !mir.armed && MIR_RING - mir.used >= MIR_REPAIR_FREE &&
+        (mir.halt || now - mir.last_main > 150u || now - mir.dirty_since > 400u)) {
         mir.halt = 0;
         mir.armed = 1;
         mir.armed_t = now;
+        mir.dirty_since = now;                /* serviced: the age clock starts over */
+        MIR_STAT(repairs, 1);
         mir_redraw();
     }
 }
@@ -497,12 +732,13 @@ static int mir_frame(const uint8_t *p, uint32_t n, uint32_t now)
 {
     if (n < 4u || p[0] != MIR_H0 || p[1] != MIR_H1 || p[2] != MIR_H2)
         return 0;
+    mir.now = now;
     switch (p[3]) {
     case MIR_HELLO:
         if (!mir.on) {                        /* a new viewer: the whole screen, from 0xA7 */
             mir.on = 1;
             mir.seq = 0;
-            mir.last_send = now - 3u;
+            mir.last_send = now - MIR_CHUNK_MS;
             mir_restart();
         }
         mir.heard = now;
@@ -512,7 +748,10 @@ static int mir_frame(const uint8_t *p, uint32_t n, uint32_t now)
         mir_stop();
         break;
     case MIR_RESYNC:
-        if (mir.on)
+        /* one restart per 500 ms: a viewer that lost the stream retries after ~600 ms,
+         * and a restart already streaming its full frame must not be flushed by the
+         * retry that was queued before its 0xA7 chunk arrived */
+        if (mir.on && now - mir.restart_t >= 500u)
             mir_restart();
         break;
     default:

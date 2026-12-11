@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.10-beta
+**Version:** 0.2.12-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -554,9 +554,13 @@ You need a computer, a USB data cable, and Chrome, Edge or Opera. This does not 
 4. If the browser asks for permission to use MIDI devices, allow it. If it asks which device, choose `Camel Groove FM-1`.
 5. Keep the page open while you play. The picture follows the FM-1 screen: press a button or turn a knob on the FM-1 and you see the change on the computer.
 
-What to expect from the speed: a button press or a knob turn shows almost at once; changing page fills in over about half a second; the playhead and meters follow smoothly, but not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows.
+What to expect from the speed: since 0.2.12-beta the mirror is much faster, in playback and in the menus. A button press or a knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows.
 
 Nothing is sent while the page is closed: with no mirroring page open, the FM-1 sends no screen data at all, so a DAW on the same port sees nothing extra. If you unplug the cable or close the page, mirroring stops by itself; open the page and press **Connect** again to restart it.
+
+Faster in 0.2.12-beta: the FM-1 now sends only the parts of the screen that actually changed, and the page redraws only those parts, so the picture no longer freezes or crawls during playback. Install 0.2.12-beta (with a backup first) to get the full speed-up; the faster page alone already helps a little with older firmware.
+
+Fixed in 0.2.11-beta: in 0.2.10-beta the mirroring page connected but showed a black picture, because it decoded the screen data wrongly. The page now decodes it correctly, so the picture appears; that page fix alone works with 0.2.10-beta already installed, and the 0.2.11-beta firmware also cleans up a rare boundary that could reset the picture's colours.
 
 If you see nothing: check that the cable is a data cable and the FM-1 is switched on; reload the page and press **Connect** again; make sure the MIDI permission is allowed and `Camel Groove FM-1` is the selected device; and close other MIDI apps that may be holding the port.
 

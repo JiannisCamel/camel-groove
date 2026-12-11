@@ -137,9 +137,13 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 }
 #define MIR_NAME "CAMEL GROOVE " X0X_VERSION
 #include "mirror.c"               /* the screen streamed to a viewer page (web/mirror) */
-static int mir_wire_send(const uint8_t *p, uint32_t n)   /* as ann_wire_send: no room, not sent */
+static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    if (!usb.config || usb.suspended || SXQ - (so_w - so_r) < (n + 2u) / 3u)
+    /* No room, not sent (retried in 2 ms, seq intact) -- and never queue behind a chunk
+     * the host has not taken yet: the SysEx queue sits ahead of MIDI notes/clock, so a
+     * slow host must slow the mirror, not delay the clock behind a queue of chunks. */
+    if (!usb.config || usb.suspended || so_w - so_r > 16u ||
+        SXQ - (so_w - so_r) < (n + 2u) / 3u)
         return -1;
     return ota_wire_send(p, n);
 }

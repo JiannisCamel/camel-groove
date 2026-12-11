@@ -2995,84 +2995,164 @@ static void input(void)
 
 static uint32_t blit_hash[4];
 static uint32_t knobs_last_sig;             /* draw_knobs' signature (ui_mirror_redraw resets it) */
-static uint32_t cv_hash(void)
+
+/* A region sends only what changed, as a few rectangles: the panel has no tearing-effect
+ * line the FM-1 can see, so a transfer the panel's refresh overtakes shows half old, half
+ * new (the whole main area is 69 KB, longer than a refresh, so every playhead step
+ * sheared), and the screen mirror (mirror.c) streams whatever is blitted, so a whole
+ * 240x82 knob strip for one detent, or the bounding box of the playhead's old and new
+ * columns, is kilobytes the mirror then needs a tenth of a second to send. Rows and
+ * 8-pixel column blocks are hashed against the last frame sent (16-bit folds: a changed
+ * row is missed only if its fold collides, 1 in 65536, and then only until it changes
+ * again); the changed column runs over the changed row span, or the changed row runs over
+ * the changed column span, whichever covers fewer pixels, are packed into the canvas
+ * space past the region (the canvas holds 240x144, a region at most 240x138) and sent.
+ * blit_hash[region] == 0 (a reset: boot, a redraw, the mirror's repair frame) sends the
+ * region whole, full width, as the mirror's repair expects. */
+#define CV_COLB (240 / 8)
+static uint16_t hdr_rowh[HDR_H], hdr_colh[CV_COLB];
+static uint16_t main_rowh[2 * BAND_H], main_colh[CV_COLB];
+static uint16_t knob_rowh[KNOB_H], knob_colh[CV_COLB];
+
+static void cv_send_rect(uint32_t x, uint32_t y, uint32_t rx, uint32_t ry, uint32_t w, uint32_t h)
 {
-    uint32_t i, h = 2166136261u, n = cv_w * cv_h;
-    for (i = 0; i < n; i++)
-        h = (h ^ cv_px[i]) * 16777619u;
-    return h ^ (cv_w << 16) ^ cv_h;
-}
-static void cv_commit(int region, uint32_t x, uint32_t y)
-{
-    uint32_t h = cv_hash();
-    if (h != blit_hash[region]) {
-        blit_hash[region] = h;
-        cv_blit(x, y);
+    uint16_t *spare = cv_px + 240u * cv_h;            /* past the region: packing there */
+    uint32_t chunk = (CV_MAX - 240u * cv_h) / w, off; /* cannot touch the canvas source */
+    if (!chunk)
+        chunk = 1;
+    for (off = 0; off < h; off += chunk) {
+        uint32_t ch = h - off < chunk ? h - off : chunk, r, k;
+        lcd_sync();                                   /* the last chunk may still DMA out */
+        for (r = 0; r < ch; r++) {
+            const uint16_t *src = cv_px + (ry + off + r) * 240u + rx;
+            uint16_t *dst = spare + r * w;
+            for (k = 0; k < w; k++)
+                dst[k] = src[k];
+        }
+        lcd_blit(x + rx, y + ry + off, w, ch, spare);
     }
 }
 
-/* the main area sends only the rectangle that changed: the panel has no tearing-effect line the
- * FM-1 can see, so a transfer the panel's refresh overtakes shows half old, half new. The whole
- * area is 69 KB, 18 ms at 30 MHz, longer than a refresh, so every playhead step sheared; the two
- * columns a step changes are ~3 ms. Rows and 8-pixel column blocks are hashed against the last
- * frame sent; the changed rectangle is packed to the front of the canvas (it is rebuilt every
- * frame) and sent as one transfer. blit_hash[region] == 0 (a reset) sends it all. */
-#define MAIN_ROWS (2 * BAND_H)
-#define MAIN_COLB (240 / 8)
-static uint32_t main_rowh[MAIN_ROWS], main_colh[MAIN_COLB];
+static void cv_commit_runs(int region, uint32_t x, uint32_t y, uint16_t *row_store,
+                           uint16_t *col_store, uint32_t rows)
+{
+    uint16_t rowh[2 * BAND_H], colh[CV_COLB];
+    uint8_t rchg[2 * BAND_H], cchg[CV_COLB];
+    uint32_t r, c, k, r0 = rows, r1 = 0, c0 = CV_COLB, c1 = 0;
+    uint32_t cruns = 0, rruns = 0, carea = 0, rarea = 0, bound;
+    if (cv_w != 240u || cv_h != rows) {               /* not a region canvas: whole */
+        cv_blit(x, y);
+        return;
+    }
+    for (c = 0; c < CV_COLB; c++)
+        colh[c] = 0;
+    {
+        uint32_t col32[CV_COLB];
+        for (c = 0; c < CV_COLB; c++)
+            col32[c] = 2166136261u;
+        for (r = 0; r < rows; r++) {
+            const uint16_t *q = cv_px + r * 240u;
+            uint32_t hr = 2166136261u;
+            for (c = 0; c < CV_COLB; c++) {
+                uint32_t hc = col32[c];
+                for (k = 0; k < 8u; k++) {
+                    hr = (hr ^ q[k]) * 16777619u;
+                    hc = (hc ^ q[k]) * 16777619u;
+                }
+                col32[c] = hc;
+                q += 8;
+            }
+            rowh[r] = (uint16_t)(hr ^ (hr >> 16));
+        }
+        for (c = 0; c < CV_COLB; c++)
+            colh[c] = (uint16_t)(col32[c] ^ (col32[c] >> 16));
+    }
+    if (!blit_hash[region]) {                         /* after a reset: all of it, whole */
+        blit_hash[region] = 1;
+        for (r = 0; r < rows; r++)
+            row_store[r] = rowh[r];
+        for (c = 0; c < CV_COLB; c++)
+            col_store[c] = colh[c];
+        cv_blit(x, y);
+        return;
+    }
+    for (r = 0; r < rows; r++) {
+        rchg[r] = (uint8_t)(rowh[r] != row_store[r]);
+        row_store[r] = rowh[r];
+        if (rchg[r]) {
+            if (r0 == rows)
+                r0 = r;
+            r1 = r;
+        }
+    }
+    for (c = 0; c < CV_COLB; c++) {
+        cchg[c] = (uint8_t)(colh[c] != col_store[c]);
+        col_store[c] = colh[c];
+        if (cchg[c]) {
+            if (c0 == CV_COLB)
+                c0 = c;
+            c1 = c;
+        }
+    }
+    if (r0 == rows || c0 == CV_COLB)
+        return;                                       /* nothing changed */
+    bound = (c1 - c0 + 1u) * 8u * (r1 - r0 + 1u);
+    for (c = c0; c <= c1;) {                          /* column runs, a 1-block gap merged */
+        uint32_t a = c, b = c;
+        while (b + 1u <= c1 && (cchg[b + 1u] || (b + 2u <= c1 && cchg[b + 2u])))
+            b++;
+        cruns++;
+        carea += (b - a + 1u) * 8u * (r1 - r0 + 1u);
+        c = b + 1u;
+        while (c <= c1 && !cchg[c])
+            c++;
+    }
+    for (r = r0; r <= r1;) {                          /* row runs, a 2-row gap merged */
+        uint32_t a = r, b = r;
+        while (b + 1u <= r1 && (rchg[b + 1u] || (b + 2u <= r1 && rchg[b + 2u]) ||
+                                (b + 3u <= r1 && rchg[b + 3u])))
+            b++;
+        rruns++;
+        rarea += (c1 - c0 + 1u) * 8u * (b - a + 1u);
+        r = b + 1u;
+        while (r <= r1 && !rchg[r])
+            r++;
+    }
+    if ((cruns > 8u && rruns > 8u) || (carea * 4u > bound * 3u && rarea * 4u > bound * 3u)) {
+        cv_send_rect(x, y, c0 * 8u, r0, (c1 - c0 + 1u) * 8u, r1 - r0 + 1u);
+    } else if (carea <= rarea && cruns <= 8u) {
+        for (c = c0; c <= c1;) {
+            uint32_t a = c, b = c;
+            while (b + 1u <= c1 && (cchg[b + 1u] || (b + 2u <= c1 && cchg[b + 2u])))
+                b++;
+            cv_send_rect(x, y, a * 8u, r0, (b - a + 1u) * 8u, r1 - r0 + 1u);
+            c = b + 1u;
+            while (c <= c1 && !cchg[c])
+                c++;
+        }
+    } else {
+        for (r = r0; r <= r1;) {
+            uint32_t a = r, b = r;
+            while (b + 1u <= r1 && (rchg[b + 1u] || (b + 2u <= r1 && rchg[b + 2u]) ||
+                                    (b + 3u <= r1 && rchg[b + 3u])))
+                b++;
+            cv_send_rect(x, y, c0 * 8u, a, (c1 - c0 + 1u) * 8u, b - a + 1u);
+            r = b + 1u;
+            while (r <= r1 && !rchg[r])
+                r++;
+        }
+    }
+}
+static void cv_commit(int region, uint32_t x, uint32_t y)
+{
+    if (region == 0)
+        cv_commit_runs(region, x, y, hdr_rowh, hdr_colh, HDR_H);
+    else
+        cv_commit_runs(region, x, y, knob_rowh, knob_colh, KNOB_H);
+}
 static void cv_commit_rect(int region, uint32_t x, uint32_t y)
 {
-    uint32_t rowh[MAIN_ROWS], colh[MAIN_COLB], r, c, r0 = MAIN_ROWS, r1 = 0, c0 = MAIN_COLB, c1 = 0, w, h, k;
-    for (c = 0; c < MAIN_COLB; c++)
-        colh[c] = 2166136261u;
-    for (r = 0; r < MAIN_ROWS; r++) {
-        const uint16_t *q = cv_px + r * 240u;
-        uint32_t hr = 2166136261u;
-        for (c = 0; c < MAIN_COLB; c++) {
-            uint32_t hc = colh[c];
-            for (k = 0; k < 8u; k++) {
-                hr = (hr ^ q[k]) * 16777619u;
-                hc = (hc ^ q[k]) * 16777619u;
-            }
-            colh[c] = hc;
-            q += 8;
-        }
-        rowh[r] = hr;
-    }
-    if (!blit_hash[region]) {                         /* after a reset: all of it */
-        r0 = c0 = 0;
-        r1 = MAIN_ROWS - 1;
-        c1 = MAIN_COLB - 1;
-    } else {
-        for (r = 0; r < MAIN_ROWS; r++)
-            if (rowh[r] != main_rowh[r]) {
-                if (r0 == MAIN_ROWS)
-                    r0 = r;
-                r1 = r;
-            }
-        for (c = 0; c < MAIN_COLB; c++)
-            if (colh[c] != main_colh[c]) {
-                if (c0 == MAIN_COLB)
-                    c0 = c;
-                c1 = c;
-            }
-        if (r0 == MAIN_ROWS || c0 == MAIN_COLB)
-            return;                                     /* nothing changed */
-    }
-    blit_hash[region] = 1;
-    for (r = 0; r < MAIN_ROWS; r++)
-        main_rowh[r] = rowh[r];
-    for (c = 0; c < MAIN_COLB; c++)
-        main_colh[c] = colh[c];
-    w = (c1 - c0 + 1u) * 8u;
-    h = r1 - r0 + 1u;
-    for (r = 0; r < h; r++) {                         /* pack: the destination never passes the source */
-        const uint16_t *src = cv_px + (r0 + r) * 240u + c0 * 8u;
-        uint16_t *dst = cv_px + r * w;
-        for (k = 0; k < w; k++)
-            dst[k] = src[k];
-    }
-    lcd_blit(x + c0 * 8u, y + r0, w, h, cv_px);
+    cv_commit_runs(region, x, y, main_rowh, main_colh, 2u * BAND_H);
 }
 
 static uint16_t blend(uint16_t a, uint16_t b, int t)  /* a..b, t of 16 */

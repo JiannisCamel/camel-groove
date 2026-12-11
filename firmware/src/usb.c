@@ -125,6 +125,7 @@ static volatile uint8_t sx_ready, sx_collect, sx_busy;
 #define SXQ 128u                                  /* a whole announce.c SAY (~85 packets) fits */
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
+static uint8_t sx_mid;                          /* ep1_tx is inside a SysEx message */
 #endif
 
 /* MIDI rings: 4-byte USB-MIDI event packets */
@@ -715,16 +716,25 @@ static void ep1_tx(void)
     if (csr & 0x80u)
         sie_wr(S_TXCSR1, csr & ~0x80u);
 #if FELUCCA_OTA
-    while (so_r != so_w && n < 64u) {                   /* SysEx first, never split by notes */
-        uint32_t pkt = sx_out_q[so_r % SXQ];
-        ep1tx[n] = (uint8_t)pkt;
-        ep1tx[n + 1] = (uint8_t)(pkt >> 8);
-        ep1tx[n + 2] = (uint8_t)(pkt >> 16);
-        ep1tx[n + 3] = (uint8_t)(pkt >> 24);
-        n += 4u;
-        so_r++;
+    {
+        while (so_r != so_w && n < 64u) {               /* SysEx first, never split by notes */
+            uint32_t pkt = sx_out_q[so_r % SXQ];
+            ep1tx[n] = (uint8_t)pkt;
+            ep1tx[n + 1] = (uint8_t)(pkt >> 8);
+            ep1tx[n + 2] = (uint8_t)(pkt >> 16);
+            ep1tx[n + 3] = (uint8_t)(pkt >> 24);
+            n += 4u;
+            so_r++;
+            sx_mid = (pkt & 0xFFu) == 4u;               /* CIN 4 continues; 5/6/7 end it */
+            if (!sx_mid && mo_r != mo_w)
+                break;                                  /* a chunk ended: MIDI (clock!)
+                                                         * goes out before the next chunk,
+                                                         * so it waits behind at most one */
+        }
+        if (sx_mid || sx_busy)
+            goto send;                                  /* mid-SysEx: notes must not split it */
     }
-    while (!sx_busy && so_r == so_w && mo_r != mo_w && n < 64u) {
+    while (mo_r != mo_w && n < 64u) {
 #else
     while (mo_r != mo_w && n < 64u) {
 #endif
@@ -739,6 +749,9 @@ static void ep1_tx(void)
         RING_PUBLISH();
         mo_r++;
     }
+#if FELUCCA_OTA
+send:
+#endif
     if (!n)
         return;
     fm1_usb_ep_send(1, ep1tx, n);
@@ -1004,6 +1017,7 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
         usb.sx_on = 0;
 #if FELUCCA_OTA
         so_r = so_w;
+        sx_mid = 0;
         sx_collect = 0;
 #endif
         usb.e0_tx = 0;

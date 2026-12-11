@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.10-beta
+**Version:** 0.2.12-beta
 
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
@@ -106,7 +106,9 @@ CAMEL GROOVE can also show the FM-1 screen itself, exactly as it is, large on yo
 
 Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the mirroring page in Chrome, Edge or Opera — [camel-x0x.netlify.app/mirror](https://camel-x0x.netlify.app/mirror/) — and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Keep the page open while you play; the picture follows the FM-1 screen. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
 
-A button press or knob turn shows almost at once; changing page fills in over about half a second; the playhead and meters follow smoothly, but not as fluidly as video. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
+Fixed in 0.2.11-beta: in 0.2.10-beta the mirroring page connected but showed a black picture, because it decoded the screen data wrongly. The page now decodes it correctly, so the picture appears; that page fix alone works with 0.2.10-beta already installed, and the 0.2.11-beta firmware also cleans up a rare boundary that could reset the picture's colours.
+
+Since 0.2.12-beta the mirror is much faster, in playback and in the menus: a button press or knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The FM-1 sends only the parts of the screen that actually changed and the page redraws only those parts; install 0.2.12-beta (with a backup first) for the full speed-up. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
 
 ## Screen colour (THEME)
 
@@ -135,7 +137,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.10-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.12-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

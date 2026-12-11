@@ -54,7 +54,10 @@
  *   mirror on|off|resync         a screen-mirror viewer (mirror.c) listens / stops / lost sync;
  *                                its stream is decoded here as the viewer page decodes it
  *                                (expect mirrorok: the decoded screen is the screen; mirrorchunks,
- *                                mirrorbytes, mirrorgaps, mirrorerr, mirrora7, mirrorhello)
+ *                                mirrorbytes, mirrorgaps, mirrorerr, mirrora7, mirrorhello, mirrordiff,
+ *                                mirrorring, mirrordirty, mirrorpal, mirrorcolors,
+ *                                mirrordropped, mirrorrepairs, mirrorrestarts, mirrorpalfull,
+ *                                mirrorencpx, mirrorblitpx, mirrorringmax, mirrordeferred)
  */
 #define X0X_HOST 1
 #include <stdio.h>
@@ -384,6 +387,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
     return 0;
 }
 #define MIR_NAME "CAMEL GROOVE " X0X_VERSION
+#define MIR_STATS 1                       /* load counters for expect mirror* (mirror.c) */
 #include "../firmware/src/mirror.c"
 /* the mirror viewer, as web/mirror decodes it: DATA chunks unpacked, the record stream
  * reassembled into a second framebuffer (unswapped), a seq gap or a RESYNC putting it in
@@ -463,7 +467,7 @@ static void mir_dec_feed(uint8_t b)
 }
 static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    uint8_t raw[128];
+    uint8_t raw[192];  /* 112 + a swallowed 0xA7 run (mirror.c) */
     uint32_t i, m = 0, acc = 0, nb = 0;
     if (n < 6u || p[0] != 0xF0 || p[1] != MIR_H0 || p[2] != MIR_H1 || p[3] != MIR_H2 || p[n - 1] != 0xF7) {
         mir_dec_err++;
@@ -488,8 +492,8 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
             nb -= 8u;
         }
     }
-    if (m > MIR_CHUNK)
-        mir_dec_err++;                        /* more than 112 stream bytes in a chunk */
+    if (m > MIR_CHUNK + 48u)
+        mir_dec_err++;                        /* 112, plus a swallowed 0xA7 run (mirror.c) */
     mir_chunks++;
     mir_bytes += m;
     if (mir_expect_a7) {                      /* after HELLO/RESYNC the chunk starts with 0xA7 */
@@ -1181,6 +1185,74 @@ static int expect(const char *what, const char *val)
         got = mir_a7_ok;
     else if (!strcmp(what, "mirrorhello"))
         got = (int)mir_hellos;
+    else if (!strcmp(what, "mirrordiff")) {   /* pixels the viewer still has wrong/stale */
+        uint32_t i;
+        got = 0;
+        for (i = 0; i < 240u * 240u; i++)
+            if (mir_fb[i] != (uint16_t)((fb[i] >> 8) | (fb[i] << 8))) {
+                got++;
+            }
+    } else if (!strcmp(what, "mirrorring"))
+        got = (int)mir.used;
+    else if (!strcmp(what, "mirrordirty")) {  /* 2-row bands the viewer may have stale */
+        uint64_t d = mir.dirty[0] | mir.dirty[1];
+        got = 0;
+        while (d) {
+            got += (int)(d & 1u);
+            d >>= 1;
+        }
+    } else if (!strcmp(what, "mirrorpal"))
+        got = (int)mir.pal_n;
+    else if (!strcmp(what, "mirrorcolors")) { /* distinct colours on the screen now */
+        static uint8_t seen[65536];
+        uint32_t i;
+        memset(seen, 0, sizeof seen);
+        got = 0;
+        for (i = 0; i < 240u * 240u; i++)
+            if (!seen[fb[i]]) {
+                seen[fb[i]] = 1;
+                got++;
+            }
+    } else if (!strcmp(what, "mirrordropped"))
+        got = (int)mir_stats.strips_drop;
+    else if (!strcmp(what, "mirrorrepairs"))
+        got = (int)mir_stats.repairs;
+    else if (!strcmp(what, "mirrorrestarts"))
+        got = (int)mir_stats.restarts;
+    else if (!strcmp(what, "mirrorpalfull"))
+        got = (int)mir_stats.pal_approx;
+    else if (!strcmp(what, "mirrorencpx"))
+        got = (int)mir_stats.enc_px;
+    else if (!strcmp(what, "mirrorblitpx"))
+        got = (int)mir_stats.blit_px;
+    else if (!strcmp(what, "mirrorringmax"))
+        got = (int)mir_stats.ring_max;
+    else if (!strcmp(what, "mirrordeferred"))
+        got = (int)mir_stats.deferred;
+    else if (!strcmp(what, "mirroridx"))
+        got = (int)mir_stats.idx_calls;
+    else if (!strcmp(what, "mirrorpxhdr"))
+        got = (int)mir_stats.px_hdr;
+    else if (!strcmp(what, "mirrorpxmain"))
+        got = (int)mir_stats.px_main;
+    else if (!strcmp(what, "mirrorpxknob"))
+        got = (int)mir_stats.px_knob;
+    else if (!strcmp(what, "mirrornmain"))
+        got = (int)mir_stats.n_main;
+    else if (!strcmp(what, "mirrornknob"))
+        got = (int)mir_stats.n_knob;
+    else if (!strcmp(what, "mirrordecstate"))
+        got = (int)mir_dec_state;
+    else if (!strcmp(what, "mirrorbytesinc"))
+        got = (int)mir_stats.bytes_inc;
+    else if (!strcmp(what, "mirrorbytesrep"))
+        got = (int)mir_stats.bytes_rep;
+    else if (!strcmp(what, "mirrorbyteshdr"))
+        got = (int)mir_stats.bytes_hdr;
+    else if (!strcmp(what, "mirrorbytesmain"))
+        got = (int)mir_stats.bytes_main;
+    else if (!strcmp(what, "mirrorbytesknob"))
+        got = (int)mir_stats.bytes_knob;
     else if (!strcmp(what, "loops"))
         got = engine_brk_nslots();
     else if (!strcmp(what, "loop_a"))

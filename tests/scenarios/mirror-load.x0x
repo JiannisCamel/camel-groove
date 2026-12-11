@@ -1,0 +1,47 @@
+# Screen mirror under load (mirror.c + ui.c changed-rect commits): static page/knob
+# latency, then 10 s of playback on the drum grid. Bounds are the measured load with
+# headroom (2026-12-11: initial frame ~19.5 KB, EDIT page <100 ms, HOME page ~400 ms,
+# one knob detent + readout expiry ~4.8 KB, playback ~9.5 KB/s sent of the ~56 KB/s
+# cap, ~34 repair rounds, encoder ~23k pixel lookups/s -- before: playback saturated
+# the old ~37 KB/s cap at 37.6 KB/s, ~390 repair rounds, ~1.6M lookups/s, and a knob
+# detent + readout expiry cost ~20 KB). mirrordiff is pixels the viewer still has
+# stale; it must reach 0 after every static change and after playback stops.
+wait 300
+mirror on
+wait 3000
+expect mirrordiff 0
+expect mirrorbytes <26000
+expect mirrorerr 0
+expect mirrorgaps 0
+# a page change reaches the viewer whole, fast
+tap EDIT
+wait 500
+expect mirrordiff 0
+# one knob detent, then the readout expiring: both reach the viewer whole
+turn K1 1
+wait 500
+expect mirrordiff 0
+wait 1500
+expect mirrordiff 0
+# the big page change (HOME lanes) inside half a second
+tap HOME
+wait 600
+expect mirrordiff 0
+tap EDIT
+wait 600
+expect mirrordiff 0
+expect view 1
+# playback: the playhead keeps up without saturating the stream or the encoder
+tap PLAY
+wait 10000
+expect mirrorbytes <190000
+expect mirrorrepairs <130
+expect mirroridx <600000
+expect mirrordropped <1000
+expect mirrorerr 0
+expect mirrorgaps 0
+tap PLAY
+wait 3000
+expect mirrordiff 0
+expect mirrorerr 0
+expect mirrorgaps 0

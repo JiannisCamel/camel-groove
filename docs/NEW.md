@@ -4,6 +4,54 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.12-beta · 11 December 2026
+
+The screen mirror is much faster, in playback and in the menus. Nothing
+was replaced, and upgrading keeps your patterns and settings.
+
+- **No more freezing picture:** in 0.2.11-beta the mirroring page could
+  freeze and crawl, worst of all while the sequencer was playing. The
+  FM-1 now sends only the parts of the screen that actually changed —
+  a knob value, the playhead, a meter — instead of resending large
+  areas, and button presses and knob turns jump the queue ahead of
+  background refreshes. The page redraws only the changed parts too.
+- **What you should feel:** a press or a knob turn shows almost at
+  once, even during playback; changing page fills in quickly; the
+  playhead follows smoothly without seconds-long freezes. It is still
+  a mirror over USB-MIDI, not video, so very fast meters are calmer
+  than on the real screen — that is deliberate, so your presses stay
+  instant.
+- Install 0.2.12-beta for the full speed-up (backup first, as always);
+  the faster page alone already helps a little with older firmware.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.12-beta.fwsc` with the file below.
+
+## 0.2.11-beta · 11 December 2026
+
+Screen mirroring fix: the picture now appears. Nothing was replaced, and
+upgrading keeps your patterns and settings.
+
+- **The mirroring page showed a black picture in 0.2.10-beta:** it connected
+  and said HELLO, but decoded the screen data wrongly, so every picture
+  chunk was thrown away and the canvas stayed black. The page now decodes
+  the stream the way the FM-1 sends it, and the screen appears large on
+  your computer as intended. This page fix alone would give you the picture
+  with the 0.2.10-beta firmware already installed — no reinstall needed for
+  the picture itself.
+- **The firmware is fixed too:** a rare screen-data boundary could make the
+  page reset its colours mid-picture; 0.2.11-beta sends that boundary
+  cleanly, so the picture cannot be spoiled that way. Install it when
+  convenient, with a backup first as always.
+- A regression test now feeds the real page parser with firmware-encoded
+  chunks and checks the decoded screen pixel for pixel, so this cannot
+  silently come back.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.11-beta.fwsc` with the file below.
+
 ## 0.2.10-beta · 11 December 2026
 
 Your FM-1 screen on your computer. Nothing was replaced, and upgrading

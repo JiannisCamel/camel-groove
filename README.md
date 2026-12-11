@@ -31,11 +31,15 @@ strong, dry Analog Punch instead of the bell-like FM default) and a KOMPANIA on-
 indication showing whether the accompaniment will play, and why not when it won't.
 **0.2.10-beta** adds screen mirroring: the FM-1 screen itself, exactly as it is, large on
 your computer while you work the physical buttons (the mirroring page beside the screen
-reader on the website; nothing is sent while that page is closed).
+reader on the website; nothing is sent while that page is closed). **0.2.11-beta**
+fixes the mirror picture (the viewer decoded the stream in the wrong pack7 format, so
+the canvas stayed black) and **0.2.12-beta** makes the mirror much faster: only the
+pixels that changed are sent, so menus, knobs and PLAY follow smoothly instead of
+freezing.
 
 - **Website, browser emulator, installer and user guide:** <https://camel-x0x.netlify.app/>
   (the site address keeps the old `camel-x0x` name; the project itself is CAMEL GROOVE).
-- **Current release:** 0.2.10-beta (11 December 2026), package identity `FM-1_9000210`,
+- **Current release:** 0.2.12-beta (11 December 2026), package identity `FM-1_9000212`,
   built from this exact source. Upgrading from an earlier beta keeps your patterns and
   settings. Do not install 0.2.2-beta (its USB product name is truncated); see
   [docs/NEW.md](docs/NEW.md).

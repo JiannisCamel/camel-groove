@@ -5,15 +5,17 @@
  * regions blitted whole on a repair redraw, from a test screen. Checked: nothing sent
  * without a viewer; HELLO/BYE/timeout; the first chunk after HELLO/RESYNC/palette-full
  * starts with 0xA7; RLE round-trip incl. run/literal edges and clipping; palette add,
- * exactly 256, and overflow restart; chunking (<=112 stream bytes), seq wrap, the 3 ms
- * rate limit and a refused send keeping its seq; and drop+repair convergence of a
+ * exactly 256, and overflow restart; chunking (<=112 stream bytes), seq wrap, the 2 ms
+ * rate limit and a refused send keeping its seq; drop+repair convergence of a
  * literal-heavy full frame (and of a screen that changes mid-convergence) to the exact
- * screen. */
+ * screen, by 60x2 segment diff; a 257th colour approximated from the palette, not a
+ * restart; and a RESYNC storm held to one restart per 500 ms. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #define MIR_NAME "CAMEL GROOVE TEST"
+#define MIR_STATS 1
 #include "../../firmware/src/mirror.c"
 
 static int fails;
@@ -93,7 +95,7 @@ static void v_feed(uint8_t b)
 
 static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    uint8_t raw[128];
+    uint8_t raw[192];  /* 112 + a swallowed 0xA7 run (mirror.c) */
     uint32_t i, m = 0, acc = 0, nb = 0;
     if (wire_refuse)
         return -1;
@@ -127,7 +129,7 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
             nb -= 8u;
         }
     }
-    if (m > 112u)
+    if (m > 112u + 48u)               /* 112, plus a swallowed 0xA7 run (mirror.c) */
         v_err++;
     v_chunks++;
     v_bytes += m;
@@ -254,12 +256,12 @@ int main(void)
     uint32_t x, y, before, chunks_before;
     int took, i;
 
-    printf("mirror RAM: state %zu + ring %zu + palette %zu + mru %zu+%zu+1 + band hashes %zu"
-           " = %zu B\n",
+    printf("mirror RAM: state %zu + ring %zu + palette %zu + mru %zu+%zu+1 + segment"
+           " hashes %zu+%zu = %zu B\n",
            sizeof mir, sizeof mir_ring, sizeof mir_pal, sizeof mir_mru_col, sizeof mir_mru_idx,
-           sizeof mir_band_hash,
+           sizeof mir_seg_hash, sizeof mir_seg_valid,
            sizeof mir + sizeof mir_ring + sizeof mir_pal + sizeof mir_mru_col +
-               sizeof mir_mru_idx + 1 + sizeof mir_band_hash);
+               sizeof mir_mru_idx + 1 + sizeof mir_seg_hash + sizeof mir_seg_valid);
 
     /* no viewer: not a byte, whatever is drawn */
     pattern_blocks(64);
@@ -334,6 +336,7 @@ int main(void)
     /* RESYNC with data still queued: flushed, next chunk starts with 0xA7, full frame */
     pattern_blocks(40);
     regions();                                /* queued, not yet sent */
+    now_ms += 600;                            /* the viewer's RESYNC retry, past the guard */
     v_sync = 0;                               /* the viewer lost it */
     v_expect_a7 = 1;
     v_a7_ok = 0;
@@ -342,7 +345,7 @@ int main(void)
     CHECK(v_a7_ok, "first DATA chunk after RESYNC does not start with 0xA7");
     screen_matches("resync");
 
-    /* rate limit and a refused send: 1 chunk / 3 ms, the seq not spent on a refusal */
+    /* rate limit and a refused send: 1 chunk / 2 ms, the seq not spent on a refusal */
     pattern_checker();
     mir_blit(0, 20, 240, 138, screen + 20u * 240u, 240);   /* fill the ring */
     now_ms += 10;
@@ -350,17 +353,16 @@ int main(void)
     mir_tick(now_ms);
     CHECK(v_chunks == chunks_before + 1, "no chunk at the rate limit");
     mir_tick(now_ms + 1u);
-    mir_tick(now_ms + 2u);
-    CHECK(v_chunks == chunks_before + 1, "chunk inside 3 ms");
+    CHECK(v_chunks == chunks_before + 1, "chunk inside 2 ms");
     wire_refuse = 1;
-    mir_tick(now_ms + 3u);
+    mir_tick(now_ms + 2u);
     CHECK(v_chunks == chunks_before + 1, "refused chunk captured");
     wire_refuse = 0;
-    mir_tick(now_ms + 5u);
-    CHECK(v_chunks == chunks_before + 1, "retry inside 3 ms of a refusal");
-    mir_tick(now_ms + 6u);
+    mir_tick(now_ms + 3u);
+    CHECK(v_chunks == chunks_before + 1, "retry inside 2 ms of a refusal");
+    mir_tick(now_ms + 4u);
     CHECK(v_chunks == chunks_before + 2, "no retry after a refusal");
-    now_ms += 6u;
+    now_ms += 4u;
     before = v_a7_chunks;
     CHECK(drive(20000, 1) >= 0, "checkerboard frame did not converge");
     CHECK(v_a7_chunks == before, "a normal chunk started with 0xA7");
@@ -380,7 +382,7 @@ int main(void)
     CHECK(v_a7_ok, "resync chunk did not start with 0xA7 (mid-convergence)");
     screen_matches("mid-convergence change");
 
-    /* exactly 256 colours, then one more: a restart from 0xA7 */
+    /* exactly 256 colours, then one more: approximated, never a restart */
     for (y = 0; y < 240u; y++)
         for (x = 0; x < 240u; x++)
             set_px(x, y, (uint16_t)(((y * 240u + x) * 256u / 57600u) * 257u));
@@ -390,16 +392,30 @@ int main(void)
     CHECK(drive(20000, 1) >= 0, "256-colour frame did not converge");
     screen_matches("256 colours");
     CHECK(mir.pal_n == 256u, "palette holds %u, want 256", mir.pal_n);
-    before = v_a7_chunks;                     /* the viewer is in sync: the restart chunk's
-                                               * 0xA7 must resync it by itself */
+    before = v_a7_chunks;
+    for (y = 0; y < 4u; y++)
+        for (x = 0; x < 4u; x++)
+            set_px(x, y, 0x0001u);
+    mir_fill(0, 0, 4, 4, 0x0001u);            /* the 257th colour: nearest entry (black) */
+    CHECK(!mir.halt, "palette overflow halted encoding");
+    CHECK(drive(20000, 1) >= 0, "palette-approx update did not drain");
+    CHECK(v_a7_chunks == before, "palette overflow restarted the stream");
+    CHECK(vfb[0] == 0, "257th colour approximated to %04X, want nearest (0000)", vfb[0]);
+    /* a RESYNC storm: three in a row restart once (the viewer's retry is ~600 ms out) */
+    pattern_blocks(50);
+    v_sync = 0;
     v_expect_a7 = 1;
     v_a7_ok = 0;
-    mir_fill(0, 0, 4, 4, 0x0001u);            /* the 257th colour */
-    CHECK(mir.halt, "palette overflow did not halt encoding");
-    pattern_blocks(50);
-    CHECK(drive(20000, 1) >= 0, "palette-overflow restart did not converge");
-    CHECK(v_a7_ok && v_a7_chunks > before, "palette overflow: no 0xA7-first chunk");
-    screen_matches("palette overflow restart");
+    now_ms += 600;                            /* past the 500 ms guard from the last restart */
+    before = mir_stats.restarts;
+    send_cmd(MIR_RESYNC);
+    send_cmd(MIR_RESYNC);
+    send_cmd(MIR_RESYNC);
+    CHECK(mir_stats.restarts == before + 1, "RESYNC storm restarted %u times",
+          mir_stats.restarts - before);
+    CHECK(drive(20000, 1) >= 0, "resync after palette approx did not converge");
+    CHECK(v_a7_ok, "resync chunk did not start with 0xA7 (palette approx)");
+    screen_matches("palette approx resync");
 
     /* BYE: silence, whatever is drawn */
     send_cmd(MIR_BYE);
