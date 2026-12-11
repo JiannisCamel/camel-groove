@@ -51,9 +51,9 @@ REBETIKO writes a complete zeibekiko song by itself, or continues from notes you
 
 The rhythm is zeibekiko 9/8 (2+2+2+3), 18 steps: kick on the group starts (steps 1, 3, 5, 7), snare on the push, closed hi-hat in between, tom at the end. The mode is Hijaz (a new seventh scale, also available in TB-3PO). The melody plays on Synth 2 (bouzouki); root bass on the group starts plays on Synth 1.
 
-OCT+ writes a new song; OCT− continues/mutates it, changing some notes and drums while keeping the start of the phrase. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and the phrase starts from those notes — the same input always gives the same song. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (density), ROOT (key), SCALE (scale) and MUT (how much it changes); the first song in an empty melody uses Hijaz.
+OCT+ writes a new song; OCT− continues/mutates it, changing some notes and drums while keeping the start of the phrase. If the 303A line has notes, OCT+ asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, OCT+ writes a new song immediately. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and the phrase starts from those notes — the same input always gives the same song. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (density), ROOT (key), SCALE (scale) and MUT (how much it changes); the first song in an empty melody uses Hijaz.
 
-Pressing OCT+ automatically switches Synth 2 to PLUCK / Bouzouki so the song sounds as intended; you can change instrument afterwards from Synth 2. The 303A is muted while a rebetiko song is being made. Generation changes the open pattern — press SAVE to keep it.
+Pressing OCT+ automatically switches Synth 2 to PLUCK / Bouzouki so the song sounds as intended; you can change instrument afterwards from Synth 2. The 303A line is cleared when a new rebetiko song is generated (after confirmation, see above). If you change your mind after generating, HOME + REC (Undo) brings the old line back. Generation changes the open pattern — press SAVE to keep it.
 
 ## PLUCK string instruments (0.2-beta)
 
@@ -104,7 +104,7 @@ python3 tools/fm1_install.py build/x0x.fwsc
 python3 tools/fm1_install.py --info
 ```
 
-The installer needs `mido` and `python-rtmidi`. The generated Web MIDI installer is served from the CAMEL GROOVE publication site and requires Chrome or Edge, a secure page context (HTTPS or localhost), and the FM-1 connected over a USB data cable. Do not install the historical `build/x0x.fwsc` included in an old development backup as if it contained the current Synth 1 bass source.
+The installer needs `mido` and `python-rtmidi`. The generated Web MIDI installer is served from the CAMEL GROOVE publication site and requires Chrome or Edge, a secure page context (HTTPS or localhost), and the FM-1 connected over a USB data cable. Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`. Do not install the historical `build/x0x.fwsc` included in an old development backup as if it contained the current Synth 1 bass source.
 
 ## Project backup and break loops
 

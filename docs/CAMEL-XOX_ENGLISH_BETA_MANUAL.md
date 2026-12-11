@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.1-beta
+**Version:** 0.2.4-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -327,14 +327,15 @@ REBETIKO is the 0.2-beta addition: it writes a complete zeibekiko song by itself
 - **Rhythm:** zeibekiko 9/8 (2+2+2+3), 18 steps. Kick on the group starts (steps 1, 3, 5, 7), snare on the push, closed hi-hat in between, tom at the end.
 - **Mode:** Hijaz (new seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz.
 - **Melody:** plays on Synth 2 (bouzouki); **bass:** the root on the group starts, on Synth 1.
-- **OCT+:** new song. **OCT-:** continue/mutate — changes some notes and drums, keeps the start of the phrase.
+- **OCT+:** new song. If the 303A line has notes, `OCT+` asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, `OCT+` writes a new song immediately.
+- **OCT-:** continue/mutate — changes some notes and drums, keeps the start of the phrase.
 - **Seed:** play 1–2 notes on the keys before generating. The first note sets the key (for example D gives a song in D), and the phrase starts from those notes; the same input always gives the same song. With no notes played, it creates on its own.
 - **Knobs on the REBETIKO page:** `DENS` (density), `ROOT` (key), `SCALE` (scale), `MUT` (how much it changes).
 
 **Notes:**
 
 - Pressing `OCT+` automatically switches Synth 2 to `PLUCK` / Bouzouki, so the song sounds as intended. You can change instrument afterwards from Synth 2 (section 6).
-- The **303A is muted** while a rebetiko song is being made — the rebetiko is its own song, not a layer over an acid line.
+- The **303A line is cleared** when a new rebetiko song is generated (after confirmation, see above) — the rebetiko is its own song, not a layer over an acid line. If you change your mind after generating, `HOME + REC` (Undo) brings the old line back.
 - Generation changes the open pattern. Press `SAVE` to keep it.
 
 ---
@@ -481,6 +482,8 @@ The Performance Test runs for 15 seconds and displays `LOAD`, `PEAK` and `DROPOU
 `SAVE` saves the project. `GLOBAL → PROJECT` also contains `SAVE PROJECT` and `AUTOSAVE` (`ON`/`OFF`).
 
 Flash compatibility: CAMEL GROOVE supports FM-1 units with Puya P25Q80 (JEDEC ID 0x856014) or UCUN UC25HQ80 (JEDEC ID 0xB36014). Other flash IDs are not confirmed as compatible.
+
+Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`.
 
 This is the English beta working manual. It does not include firmware installation instructions and does not claim to document every function. BREAK live slicing, the complete SONG BAR-page layout and detailed FX/MIX parameters remain candidates for later additions after confirmation. Sections 5, 6 and 10 cover the 0.2-beta additions (REBETIKO generation, PLUCK string instruments and PERFX performance effects).
 
