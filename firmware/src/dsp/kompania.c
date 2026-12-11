@@ -11,16 +11,41 @@ typedef struct {
     float t60;                      /* the string's ring, seconds to -60 dB */
     float pick;                     /* the plectrum's brightness, 0..1 */
     float damp;                     /* how fast the highs die, 0..1 */
+    int transpose;                  /* the instrument's register */
+    float gate;                     /* palm-gate length, relative to Komp Damp */
+    float gain;                     /* level compensation between instruments */
+    int strum;                      /* samples between strings */
 } komp_preset_t;
 
 static const komp_preset_t PRESETS[KOMP_INSTRUMENTS] = {
-    /* Kithara: warm, the box low, a longer ring under the palm. */
-    {240.0f, 1.1f, 0.85f, 1.6f, 0.50f, 0.35f},
-    /* Baglamas: small, bright, the shortest ring: the classic chop. */
-    {540.0f, 2.0f, 0.70f, 0.8f, 1.00f, 0.70f},
+    /* Kithara: warm and deep, a broad strum and a longer ring under the
+     * palm -- but with enough pick and box in the mids to be heard as
+     * strings in the full mix, not only as a low thump under kick and bass
+     * (the 0.2.8 voicing put ~95% of its energy at 100-300 Hz, exactly
+     * where the bass and bouzouki already live, and it vanished). */
+    {320.0f, 1.0f, 0.72f, 1.9f, 0.48f, 0.30f, 0, 1.18f, 0.85f, 330},
+    /* Baglamas: an octave up, small and bright, a tight strum and the
+     * shortest chop. The register, gate and body are deliberately far from
+     * the kithara's: at the same pitch the two were too easy to confuse
+     * under the bouzouki, drums and bass. */
+    {1050.0f, 1.4f, 0.42f, 0.55f, 1.00f, 0.82f, 12, 0.52f, 1.28f, 110},
 };
 
 static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
+/* Level's curve: x^1.25 to the same 0.8 maximum. The 0.2.8 square law
+ * left the default 80 at gain 0.32 -- measured 12 dB under the rest of
+ * the mix and 9 dB under the bouzouki, on the same steps as kick, bass
+ * and melody, so in playback it was buried even though the preview chop
+ * in silence was plain to hear. This curve puts the default (and a
+ * stored) 80 at 0.45, +3 dB, so existing projects gain too; with the
+ * clearer kithara voicing above, the measured accompaniment in the
+ * full mix rises from 12 dB under the rest to about 8 dB under it:
+ * clearly present, still underneath the bouzouki. kompania_get inverts it. */
+static float level_from_pot(uint8_t v)
+{
+    float x = norm(v);
+    return x <= 0.0f ? 0.0f : fm_powf(x, 1.25f) * 0.8f;
+}
 static float note_hz(uint8_t n) { return 440.0f * fm_exp2f(((float)n - 69.0f) / 12.0f); }
 
 static void body_coeffs(komp_voice_t *v, float fc, float q)
@@ -71,7 +96,7 @@ void kompania_init(kompania_t *s)
         pv->delay_left = pv->gate_left = 0;
         pv->note = pv->active = 0;
     }
-    s->level = norm(80) * 0.5f;
+    s->level = level_from_pot(80);
     s->damp = norm(64);
     s->dens = 48;
     s->rng = 0x2545F491u;
@@ -83,7 +108,7 @@ void kompania_set(kompania_t *s, int p, uint8_t v)
     if (!s)
         return;
     switch (p) {
-    case KOMP_LEVEL: s->level = norm(v) * 0.5f; break;
+    case KOMP_LEVEL: s->level = level_from_pot(v); break;
     case KOMP_INSTR: load_instrument(s, v > 0 ? 1 : 0); break;
     case KOMP_DENS: s->dens = v; break;
     case KOMP_DAMP: s->damp = norm(v); break;
@@ -97,7 +122,7 @@ uint8_t kompania_get(const kompania_t *s, int p)
     if (!s)
         return 0;
     switch (p) {
-    case KOMP_LEVEL: x = s->level / 0.5f; break;
+    case KOMP_LEVEL: x = s->level <= 0.0f ? 0.0f : fm_powf(s->level / 0.8f, 0.8f); break;
     case KOMP_INSTR: return (uint8_t)s->instrument;
     case KOMP_DENS: return s->dens;
     case KOMP_DAMP: x = s->damp; break;
@@ -111,7 +136,7 @@ uint8_t kompania_get(const kompania_t *s, int p)
 static void excite(kompania_t *s, komp_voice_t *v, float vel)
 {
     const komp_preset_t *pr = &PRESETS[s->instrument];
-    float f = note_hz(v->note);
+    float f = note_hz((uint8_t)(v->note + pr->transpose));
     float len_f = KOMP_SR / f, prev = 0.0f, blend = pr->pick;
     int ni, i;
     if (len_f < 8.0f)
@@ -159,9 +184,13 @@ void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float veloci
         int order = up ? (KOMP_VOICES - 1 - v) : v;   /* the strum's direction */
         pv->note = notes[v];
         excite(s, pv, vel * (v == 0 ? 1.0f : 0.85f));
-        pv->delay_left = order * 220;                 /* ~5 ms between strings */
-        /* the palm: the chord rings, then is damped. DAMP shortens both. */
-        pv->gate_left = (int32_t)((0.30f - 0.22f * s->damp) * KOMP_SR);
+        pv->delay_left = order * PRESETS[s->instrument].strum;
+        /* the palm: the chord rings, then is damped. DAMP shortens both;
+         * the baglamas's own gate is much shorter than the kithara's. */
+        /* a wide gate range (0.42 s ringing .. 0.035 s clipped, before the
+         * instrument's own gate) so Damp is obvious at both ends */
+        pv->gate_left = (int32_t)((0.42f - 0.385f * s->damp) *
+                                  PRESETS[s->instrument].gate * KOMP_SR);
     }
 }
 
@@ -245,6 +274,6 @@ void kompania_render_add(kompania_t *s, float *out, int n)
             pv->body_y1 = body;
             mix += (y * (1.0f - body_mix) + body * body_mix) * pv->env;
         }
-        out[i] += mix * s->level * 1.2f;    /* three strings under one lead */
+        out[i] += mix * s->level * 1.2f * PRESETS[s->instrument].gain;
     }
 }

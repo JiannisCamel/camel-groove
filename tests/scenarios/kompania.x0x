@@ -20,8 +20,31 @@ expect sound1.2.14 48
 expect sound1.2.15 64
 tap ARP
 shot kompania-page.png
-turn K3 24
-expect sound1.2.14 >48
+# every knob of the page, to both ends and back: K1 Lev, K2 Instrument,
+# K3 Chop Dens, K4 Damp (Synth 2 pots 12..15)
+turn K1 -80
+expect sound1.2.12 0
+turn K1 127
+expect sound1.2.12 127
+turn K1 -47
+expect sound1.2.12 80
+turn K2 1
+expect sound1.2.13 1
+shot kompania-baglamas-page.png
+turn K2 -1
+expect sound1.2.13 0
+turn K3 -48
+expect sound1.2.14 0
+turn K3 127
+expect sound1.2.14 127
+turn K3 -55
+expect sound1.2.14 72
+turn K4 -64
+expect sound1.2.15 0
+turn K4 127
+expect sound1.2.15 127
+turn K4 -63
+expect sound1.2.15 64
 wav kompania.wav
 tap PLAY
 wait 9000

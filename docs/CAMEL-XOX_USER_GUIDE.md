@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.7-beta
+**Version:** 0.2.9-beta
 
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
@@ -10,7 +10,7 @@ CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 |---|---|---|
 | 808 | Drum machine | Eleven percussion voices, selected from the drum grid |
 | 303 A | Acid bassline | The original TB-303-style voice and TB-3PO melodic generator |
-| Synth 1 | Dedicated FM bass synthesizer | Eight bass-focused factory patches and its own sequencer lane |
+| Synth 1 | Dedicated bass synthesizer | Eleven bass-focused factory patches and its own sequencer lane |
 | Synth 2 | Independent synthesizer | Selectable Virtual Analog (VA), FM or PLUCK (synthesized strings) engine, separate preset and voice state |
 | BREAK | Breakbeat player | Built-in loops and user loop slots, sliced and sequenced |
 
@@ -20,9 +20,9 @@ Camel Groove includes REBETIKO zeibekiko generation with the KOMPANIA accompanim
 
 ## Synth 1 — dedicated bass bank
 
-Synth 1 is deliberately different from Synth 2. It is a dedicated compact-FM bass instrument, not another selectable VA/FM general-purpose synth.
+Synth 1 is deliberately different from Synth 2. It is a dedicated bass instrument, not another selectable VA/FM general-purpose synth. Presets 1–8 are the original FM basses; presets 9–11 are clean synthesized basses with no samples.
 
-Its eight factory patches are:
+Its eleven factory patches are:
 
 1. **Deep Round** — rounded low-register bass.
 2. **Pure Sub** — restrained fundamental/sub emphasis.
@@ -32,8 +32,11 @@ Its eight factory patches are:
 6. **Pluck Bass** — shorter plucked envelope.
 7. **Dark Growl** — stronger growl and harmonic content.
 8. **Long Sub** — sustained low-frequency tone.
+9. **Clean Sub** — deep, round sine bass with gentle harmonics.
+10. **Dub Round** — warm, long and soft.
+11. **Analog Punch** — firm saw-plus-sub bass with clear attack and presence; the fresh-project default.
 
-The Synth 1 sound pages expose Harmonics, Bite, Growl, Attack, Decay, Sustain, Release and Volume. The bass preset selector loads a complete patch into the parameter mirror; selecting a preset and saving the project retains that choice.
+The Synth 1 sound pages expose Harmonics, Bite, Growl, Attack, Decay, Sustain, Release and Volume. The bass preset selector loads a complete patch into the parameter mirror; selecting a preset and saving the project retains that choice. A fresh project starts on Analog Punch at a strong mixer level with Synth 1 reverb and delay sends at 0, so the bass is clean and dry beside the drums. A saved project keeps its own Synth 1 preset, level and sends.
 
 ## Synth 2 — independent VA/FM/PLUCK synthesizer
 
@@ -61,7 +64,7 @@ Pressing OCT+ automatically switches Synth 2 to PLUCK / Bouzouki so the song sou
 
 New in 0.2.7-beta, a rebetiko song gets a kompania: a second synthesized voice — no samples — playing short chord chops under the bouzouki in the zeibekiko 9/8 rhythm, following the song's Hijaz harmony and melody live. Its page, KOMPANIA, sits next to REBETIKO: from the 808, press ARP for TB-3PO, ARP again for REBETIKO, and ARP once more for KOMPANIA. The keys (1–2 seed notes) and OCT+/OCT− work there exactly as on the REBETIKO page.
 
-Its four knobs are Komp Lev (the accompaniment's level; 0 switches it off), Komp Ins (Kithara, warm and the default, or Baglamas, brighter with a shorter chop), Chop Dens (how busy the chops are) and Komp Damp (how much each chord is damped and cut short). The kompania plays only on a rebetiko song and only while Synth 2 is set to PLUCK; outside a rebetiko song it stays silent. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania without regenerating, and the kompania settings are saved with the project.
+Its four knobs are Komp Lev (the accompaniment's level; 0 switches it off), Instrument (Kithara, warm and deep and the default, or Baglamas, one octave higher, much brighter, with a very short chop — the screen shows which is selected), Chop Dens (how busy the chops are) and Komp Damp (how much each chord is damped and cut short). Turning Komp Lev, Instrument or Komp Damp plays one preview chop at once with the new setting, even while the sequencer is stopped. The kompania plays only on a rebetiko song, whatever engine the Synth 2 lead is using; outside a rebetiko song it stays silent. The kompania lives on the Synth 2 channel together with the bouzouki, in the background; Synth 1 plays only the following bass, so isolating/soloing Synth 1 leaves just the bass and muting Synth 2 silences bouzouki and kompania together. The bottom line of the KOMPANIA page says whether it will speak in playback — `KOMPANIA ON`, `KOMPANIA READY: PLAY`, or `KOMPANIA OFF` with the reason (`LEVEL 0`, `SYN2 MUTED`, `NOT REBETIKO`, `OTHER PATTERN`) — because the preview chop sounds even when playback accompaniment cannot. Generating or continuing a rebetiko song brings the 808, 303A, Synth 1 and Synth 2 to the song’s pattern, so the melody, bass and kompania cannot be left behind on another pattern. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania without regenerating, and the kompania settings are saved with the project.
 
 The Synth 1 bass follows the harmony too: the root of each group's harmony, with the fifth at the tail/push of the bar. Continuing the song with OCT− retunes the bass to the new harmony while keeping its rhythm; outside a rebetiko song, Synth 1 is unchanged.
 
@@ -124,7 +127,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.7-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.9-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

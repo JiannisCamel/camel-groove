@@ -7,7 +7,11 @@ d8_render 183868
 bass303_render 3261
 breaks_render 26525
 synthva_render 12105
-synthfm_render 3569
+synthfm_render 733
+# 2026-12-11: clean Synth 1 basses (presets 9-11) render in their own
+# noinline function. The static model counts all three mutually exclusive
+# mode branches and their inlined sine polynomials; one mode runs per voice.
+synthfm_render_clean 20097
 fx_room 3411
 fx_delay 9255
 master_process_st 6828
@@ -16,8 +20,8 @@ master_process_st 6828
 # The polish pass (2026-12-10) does not change the cost (verified: 5849 with the
 # loop lowpass at 0.5/0.5 and at 0.6/0.4).
 engine_render 5849
-fm1_alnk0_irq 11
-# 2026-12-11: kompania accompaniment (0.2.7): three chop voices, only on a
+# 2026-12-11: kompania accompaniment (0.2.7 WIP): three chop voices, only on a
 # rebetiko song while Synth 2 is PLUCK and only while a chop rings (303 A is
 # silent then). Deliberate DSP addition, reviewed with the feature.
 kompania_render_add 7372
+fm1_alnk0_irq 11

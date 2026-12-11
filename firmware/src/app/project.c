@@ -478,17 +478,13 @@ static void sanitize_patterns(void)
         }
         if (p->swing > 100) p->swing = 100;
         /* a rebetiko song saved before the kompania existed has no komp flag:
-         * recognise its shape (zeibekiko lengths, Hijaz melody, 303A cleared)
-         * so the accompaniment joins it without regenerating the song */
+         * recognise its zeibekiko shape (all three lanes 18 steps) so the
+         * accompaniment joins it without regenerating the song. The shape
+         * alone decides: an added 303A line or a changed scale knob must not
+         * silence the kompania on a song the user already has. */
         if (!(p->komp & 1u) && p->drum[0].len == 18 && p->bass[2].len == 18 &&
-            p->bass[1].len == 18 && p->bass[2].gen.scale == 6) {
-            int s, clear = 1;
-            for (s = 0; s < NSTEPS; s++)
-                if (bstep_gate(&p->bass[0].step[s]) != G_REST)
-                    clear = 0;
-            if (clear)
-                p->komp |= 1u;
-        }
+            p->bass[1].len == 18)
+            p->komp |= 1u;
     }
     for (i = 0; i < proj.arr.song.len && i < NSONG; i++)
         for (k = 0; k < NTRACKS; k++)

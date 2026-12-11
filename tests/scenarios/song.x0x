@@ -68,7 +68,7 @@ tap HOME
 expect songon 0
 tap EDIT
 expect part 2
-expect sound1.1.1 18
+expect sound1.1.1 92
 # a line to hear the sweep on (the manual's picture)
 tapkey w0
 tapkey w3
@@ -96,29 +96,29 @@ spin K3 10
 wait 124
 tap REC
 expect lanes 1
-expect sound1.1.1 60
+expect sound1.1.1 112
 # the first turn lands on step 3 (PLAY's tap takes a moment), one step per turn after it
-expect laneval1.1.1.2 0
-expect laneval1.1.1.5 30
-expect laneval1.1.1.8 60
+expect laneval1.1.1.2 52
+expect laneval1.1.1.5 82
+expect laneval1.1.1.8 112
 expect laneval1.1.1.1 255
 expect laneval1.1.1.9 255
 # the next pass plays back the recorded Synth 1 cutoff lane
 wait 1310
 expect motion1.1.1 >0
-expect motion1.1.1 <30
+expect motion1.1.1 <82
 shot s05_motion.png
 # turning the knob (not recording): the knob wins for a pass
 spin K3 -4
 wait 200
 expect motion1.1.1 -1
-expect sound1.1.1 56
+expect sound1.1.1 108
 # SAVE held + the knob: its motion is gone; the knob keeps its value
 press SAVE
 spin K3 1
 release SAVE
 expect lanes 0
-expect sound1.1.1 56
+expect sound1.1.1 108
 tap PLAY
 # a touch, saved: the song and the lane survive a reboot
 tap REC

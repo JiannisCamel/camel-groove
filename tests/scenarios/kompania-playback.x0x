@@ -1,0 +1,115 @@
+# KOMPANIA in playback (the 0.2.8 report): the preview chop is unconditional,
+# so it sounded even when playback accompaniment could not. Two traps:
+# (1) PRESETS on a part screen moves only that part, so generating a song on
+#     the 808's P2 left Synth 1/Synth 2 playing P1 -- no melody, no kompania.
+#     OCT+/OCT- now bring 808/303A/Synth 1/Synth 2 to the song's pattern.
+# (2) A non-rebetiko pattern is silent by design; the KOMPANIA footer (and the
+#     screen reader) now says why: kompstatus 0 not rebetiko, 1 ready, 2 on,
+#     3 level 0, 4 Synth 2 muted, 5 other pattern.
+wait 300
+listen
+# a plain 808 groove first: not rebetiko, kompania off by design
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+wait 400
+expect kompstatus 0
+said KOMPANIA OFF: NOT REBETIKO
+shot kompania-not-rebetiko.png
+# Level 0 says so too
+param 1 2 12 0
+expect kompstatus 3
+param 1 2 12 80
+expect kompstatus 0
+# back to REBETIKO, move only the 808 to P2, generate there: every part of
+# the song follows to P2 (BREAK keeps its own pattern)
+tap ARP
+tap ARP
+turn PRESET 1
+expect ppat0 2
+expect ppat2 1
+expect ppat3 1
+tap OCT+
+wait 300
+expect ppat0 2
+expect ppat1 2
+expect ppat2 2
+expect ppat3 2
+expect ppat4 1
+tap ARP
+wait 400
+expect kompstatus 1
+said KOMPANIA READY: PLAY
+shot kompania-ready.png
+wav kompania-playback.wav
+tap PLAY
+wait 1000
+expect kompstatus 2
+wait 8000
+tap PLAY
+wavstop
+expect kompstatus 1
+# move only Synth 2 away: the footer names the trap, OCT- brings it back
+turn ALGO 3
+tap EDIT
+turn PRESET -1
+wait 300
+expect ppat3 1
+turn ALGO -3
+tap ARP
+wait 400
+expect kompstatus 5
+said KOMPANIA OFF: OTHER PATTERN
+shot kompania-other-pattern.png
+tap OCT-
+wait 300
+expect ppat3 2
+expect kompstatus 1
+# a muted Synth 2 is named too (HOME + its black key). Soloing Synth 1
+# from HOME is the same state for the kompania: it lives with the bouzouki
+# on Synth 2, while Synth 1 plays only the bass -- playback accompaniment
+# is exactly silent then, although the preview chop still sounds.
+tap HOME
+tapkey b3
+tap ARP
+wait 400
+expect kompstatus 4
+said KOMPANIA OFF: SYN2 MUTED
+tap HOME
+tapkey b3
+tap ARP
+wait 400
+expect kompstatus 1
+# an old saved rebetiko song (pre-kompania sound revision, pots unused/0):
+# migration restores Komp Lev 80 and the song is recognised after reboot
+param 1 2 12 0
+param 1 2 13 0
+param 1 2 14 0
+param 1 2 15 0
+sndrev 9
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound1.2.12 80
+expect sound1.2.13 0
+expect sound1.2.14 48
+expect sound1.2.15 64
+# the song lives on P2; a reboot starts every part on P1, so pick P2 for all
+tap HOME
+turn PRESET 1
+wait 300
+expect ppat0 2
+expect ppat3 2
+tap ARP
+tap ARP
+tap ARP
+wait 400
+expect kompstatus 1
+said KOMPANIA READY: PLAY
+tap PLAY
+wait 1000
+expect kompstatus 2
+wait 3000
+tap PLAY

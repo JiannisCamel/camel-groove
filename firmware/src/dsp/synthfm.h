@@ -5,12 +5,12 @@
 #define SYNTHFM_VOICES 4
 #define SYNTHFM_SR 44100.0f
 #define SYNTHFM_PRESETS 8
-#define SYNTHFM_BASS_PRESETS 8
+#define SYNTHFM_BASS_PRESETS 11
 enum { SYNTHFM_RATIO, SYNTHFM_INDEX, SYNTHFM_FEEDBACK, SYNTHFM_ATTACK,
        SYNTHFM_DECAY, SYNTHFM_SUSTAIN, SYNTHFM_RELEASE, SYNTHFM_VOLUME,
        SYNTHFM_NPARAMS };
 typedef struct {
-    float carrier_phase, mod_phase, env, last_mod, freq, velocity;
+    float carrier_phase, mod_phase, env, last_mod, freq, velocity, lp;
     uint8_t note, gate, active, stage;
     uint32_t age;
 } synthfm_voice_t;
@@ -18,6 +18,7 @@ typedef struct {
     synthfm_voice_t voice[SYNTHFM_VOICES];
     float ratio, index, feedback, attack, decay, sustain, release, volume;
     uint32_t age;
+    uint8_t bass_mode; /* 0 = FM, 1 = clean sub, 2 = dub, 3 = analog (bass presets 8..10) */
 } synthfm_t;
 void synthfm_init(synthfm_t *s);
 void synthfm_note_on(synthfm_t *s, uint8_t note, uint8_t velocity);

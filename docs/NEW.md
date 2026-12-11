@@ -4,6 +4,52 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
 
+## 0.2.9-beta · 11 December 2026
+
+Clean, strong bass and a clearer kompania. Nothing was replaced, and upgrading
+keeps your patterns and settings.
+
+- **Three clean Synth 1 basses:** presets 9–11 are **Clean Sub**, **Dub
+  Round** and **Analog Punch**, synthesized with no samples. The original
+  eight FM bass presets are still there.
+- **Analog Punch is the fresh-project default:** firm attack, clear presence
+  and a strong mixer level, with Synth 1 reverb and delay sends at 0 so the
+  bass stays clean and dry beside the drums. A saved project keeps its own
+  Synth 1 preset, level and sends; choose Analog Punch once to use it there.
+- **The kompania sits clearer in the mix:** the kithara is brighter and the
+  accompaniment level is easier to hear under the bouzouki.
+- **The KOMPANIA page says whether accompaniment will play:** its bottom line
+  shows `KOMPANIA ON`, `KOMPANIA READY: PLAY`, or `KOMPANIA OFF` with the
+  reason (`LEVEL 0`, `SYN2 MUTED`, `NOT REBETIKO`, `OTHER PATTERN`). The
+  preview chop still sounds when you turn a knob.
+- Generating or continuing a rebetiko song brings the 808, 303A, Synth 1 and
+  Synth 2 to the song's pattern, so melody, bass and kompania cannot be left
+  behind on another pattern.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.9-beta.fwsc` with the file below.
+
+## 0.2.8-beta · 11 December 2026
+
+Kompania knob fixes, so the accompaniment page answers clearly. Nothing was
+replaced, and upgrading keeps your patterns and settings.
+
+- **The KOMPANIA knobs now speak up:** turning Komp Lev, Instrument or
+  Komp Damp plays one preview chop at once with the new setting, even while
+  the sequencer is stopped. Level, density and damping have stronger,
+  clearer ranges with no dead zones.
+- **Baglamas now stands apart from Kithara:** one octave higher, much
+  brighter, with a very short chop, while Kithara stays warm and deep. The
+  screen shows clearly which instrument is selected.
+- The kompania now plays in a rebetiko song whatever engine the Synth 2 lead
+  is using — it no longer stays silent when the lead is not PLUCK. Older
+  saved rebetiko songs are recognised more reliably too.
+- Manuals updated in English and Greek, with PDFs.
+
+Install: [web installer](../install/) (Chrome or Edge, the FM-1 on USB), or `python3 tools/fm1_install.py
+camel-groove-0.2.8-beta.fwsc` with the file below.
+
 ## 0.2.7-beta · 11 December 2026
 
 The rebetiko song gets a kompania. Nothing was replaced, and upgrading keeps

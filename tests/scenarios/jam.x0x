@@ -60,7 +60,7 @@ tap FX
 tap FX
 turn K4 1
 shot 22b_tape.png
-expect sound4.2.2 50
+expect sound4.2.2 0
 expect sound4.4.1 55
 # tempo 135, play 8 bars
 press HOME

@@ -41,9 +41,11 @@ int main(void)
         seq.ch[k] = DEF_CH[k];
     engine_sel = engine_param(T_303, 1, SYNTHFM_NPARAMS);
     CHECK(engine_nparams(T_303, 1) == SYNTHFM_NPARAMS + 1, "Synth 1 exposes eight bass controls and one bass-preset selector");
-    CHECK(engine_sel && engine_sel->max == SYNTHFM_BASS_PRESETS - 1 && engine_sel->names &&
-          !strcmp(engine_sel->names[0], "Deep Round") && !strcmp(engine_sel->names[7], "Long Sub"),
-          "Synth 1 exposes its dedicated eight-preset bass bank");
+    CHECK(engine_sel && engine_sel->max == 10 && engine_sel->def == 10 && engine_sel->names &&
+          !strcmp(engine_sel->names[0], "Deep Round") && !strcmp(engine_sel->names[7], "Long Sub") &&
+          !strcmp(engine_sel->names[8], "Clean Sub") && !strcmp(engine_sel->names[9], "Dub Round") &&
+          !strcmp(engine_sel->names[10], "Analog Punch"),
+          "Synth 1 exposes eleven bass presets and defaults to Analog Punch");
     CHECK(named(T_303, 1, 0, "Harmonics") && named(T_303, 1, 1, "Bite") &&
           named(T_303, 1, 2, "Growl"), "Synth 1 exposes bass-specific tone controls");
     engine_sel = engine_param(T_303, 2, SYNTHVA_NPARAMS);
@@ -141,6 +143,15 @@ int main(void)
             pattern_init(&patterns[p], (uint32_t)(p + 1), (uint32_t)(p + 101));
 
         engine_sound_defaults(&base);
+        CHECK(base.v[T_303][1][SYNTHFM_NPARAMS] == 10,
+              "fresh project Synth 1 preset is Analog Punch");
+        for (j = 0; j < SYNTHFM_NPARAMS; j++)
+            CHECK(base.v[T_303][1][j] == synthfm_bass_preset_value(10, j),
+                  "fresh project Synth 1 pot %d matches Analog Punch", j);
+        CHECK(base.v[T_MIX][PART_303B][MX_LEVEL] == 96 &&
+              base.v[T_MIX][PART_303B][MX_REV] == 0 &&
+              base.v[T_MIX][PART_303B][MX_DLY] == 0,
+              "fresh project Synth 1 is strong and dry");
         engine_init(patterns, &song, lanes, &base);
         engine_sound_defaults(&saved);
 

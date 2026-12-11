@@ -10,6 +10,6 @@ wait 300
 reboot
 wait 300
 expect sound1.0.0 66
-expect sound1.1.0 8
-expect sound1.1.8 0
+expect sound1.1.0 78
+expect sound1.1.8 10
 expect sound1.2.0 44

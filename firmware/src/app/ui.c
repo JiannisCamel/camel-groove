@@ -2048,6 +2048,20 @@ static void turn_ref(pref_t r, int e, int knob)
     pref_set(r, pref_get(r) + e);
     cc_hand = 0;
     motion_touch(r);
+    /* KOMPANIA page: hear the knob at once. The accompaniment otherwise
+     * only speaks on the next chop of a playing rebetiko song, so turning
+     * these knobs could seem to do nothing at all. Instrument previews
+     * every change; level/damp are throttled so a sweep is a few chops,
+     * not a machine gun. (Density is rhythm: it shows in the song.) */
+    if (komp_page() && r.kind == R_ENG && r.a == T_303 && r.b == 2 &&
+        r.c >= 12 && r.c <= 15 && r.c != 14) {
+        static uint32_t last_preview;
+        uint32_t now = plat_ms();
+        if (r.c == 13 || now - last_preview >= 300u) {
+            last_preview = now;
+            engine_kompania_preview();
+        }
+    }
 }
 
 static int rec_step(int track) { return eng_step[track]; }
@@ -2209,6 +2223,42 @@ static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, 1u << MUTE_BASS0,
 static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
 
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
+
+/* Why the kompania will or will not speak in playback, in one short line for
+ * the KOMPANIA footer (and the screen reader). The preview chop is deliberately
+ * unconditional, so without this the page could seem alive while playback was
+ * silent: a non-rebetiko pattern, Level 0, a muted Synth 2, or -- the trap
+ * behind the 0.2.8 report -- the parts playing different patterns, so the
+ * generated song's melody lane is not the one Synth 2 is playing. */
+enum { KOMP_ST_NOT_REBETIKO, KOMP_ST_READY, KOMP_ST_ON, KOMP_ST_LEVEL0,
+       KOMP_ST_MUTED, KOMP_ST_OTHER_PATTERN, KOMP_ST_HALF };
+static int kompania_status(void)
+{
+    const pattern_t *mel = pat_of(PART_SYNTH2), *drums = pat_of(PART_808);
+    if (!proj.sound.v[T_303][2][12])
+        return KOMP_ST_LEVEL0;
+    if (part_muted(PART_SYNTH2))
+        return KOMP_ST_MUTED;
+    if (seq.playing && (seq.perf & PERF_HALF))
+        return KOMP_ST_HALF;            /* HALF held: every second chop is held back */
+    if (!(mel->komp & 1u) || mel->bass[2].len != 18)
+        return (drums->komp & 1u) && drums->bass[2].len == 18 &&
+               seq.ppat[PART_808] != seq.ppat[PART_SYNTH2]
+                   ? KOMP_ST_OTHER_PATTERN : KOMP_ST_NOT_REBETIKO;
+    return seq.playing ? KOMP_ST_ON : KOMP_ST_READY;
+}
+static const char *kompania_status_text(void)
+{
+    switch (kompania_status()) {
+    case KOMP_ST_ON: return "KOMPANIA ON";
+    case KOMP_ST_READY: return "KOMPANIA READY: PLAY";
+    case KOMP_ST_LEVEL0: return "KOMPANIA OFF: LEVEL 0";
+    case KOMP_ST_MUTED: return "KOMPANIA OFF: SYN2 MUTED";
+    case KOMP_ST_OTHER_PATTERN: return "KOMPANIA OFF: OTHER PATTERN";
+    case KOMP_ST_HALF: return "KOMPANIA HALF: PERF HELD";
+    default: return "KOMPANIA OFF: NOT REBETIKO";
+    }
+}
 
 /* the held 303 step's note, moved by `by` semitones (KNOB 1: one; OCT: twelve); a rest or a tie
  * becomes a note of its own */
@@ -2515,6 +2565,22 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
+/* A rebetiko song is a whole pattern -- drums, the cleared 303A lane, the
+ * following Synth 1 bass and the Synth 2 melody -- but each part plays its
+ * own pattern (PRESETS on a part screen moves only that part). Generating
+ * into the 808's pattern while the other parts still pointed elsewhere left
+ * the melody, bass and kompania behind on another pattern: the preview chop
+ * still sounded, playback accompaniment did not. Bring the song's four parts
+ * to the generated pattern (BREAK keeps its own); stopped, the cues land at
+ * once, playing, at the next bar. In song playback the song's bars still
+ * decide, and the KOMPANIA footer says so through its status line. */
+static void rebetiko_align_parts(void)
+{
+    int p;
+    for (p = PART_808; p <= PART_SYNTH2; p++)
+        seq_cue_part(&seq, p, seq.ppat[PART_808]);
+}
+
 /* REBETIKO OCT+: a new song on the pattern on screen. Apart from button_tap so the question
  * (ask/ACT_REBETIKO) can run it too: the seed is spent here, and Synth 2 goes to the plucked
  * strings. pattern_generate_rebetiko clears the 303A lane, so this runs only with an empty
@@ -2533,6 +2599,7 @@ static void rebetiko_generate(void)
     if (empty && scale != 6)
         scale = 6;                    /* the first song: Hijaz */
     pattern_generate_rebetiko(p, mel->gen.root, scale, seed, seed_notes, ui.reb_nseed);
+    rebetiko_align_parts();
     ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
     /* the rebetiko plays on the plucked strings */
     pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
@@ -2680,6 +2747,7 @@ static void button_tap(int b)
                         rebetiko_generate();
                     } else {
                         pattern_mutate_rebetiko(p, seed);
+                        rebetiko_align_parts();
                         say("REBETIKO MUTATED", 0);
                     }
                 } else if (up) {
@@ -4156,7 +4224,13 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "AGAIN: NEXT PAGE";
         *b = "SEL: ALL AS A LIST";
     } else if (ui.view == V_GEN) {
-        if (is_drum() && reb_or_komp()) {
+        if (is_drum() && komp_page()) {
+            *a = kompania_status_text();
+            *b = "OCT+: NEW SONG";
+            return kompania_status() == KOMP_ST_ON || kompania_status() == KOMP_ST_READY
+                       ? C_AMB : C_WHITE;
+        }
+        if (is_drum() && reb_page()) {
             *a = "OCT+: NEW SONG";
             *b = "OCT-: CONTINUE";
             return C_AMB;
@@ -4618,6 +4692,10 @@ static void sp_screen(void)
                 sp_cat(i ? ", " : ": ");
                 sp_row(pg.r[pgi][i]);
             }
+        if (komp_page()) {              /* will it speak in playback, and if not, why */
+            sp_cat(". ");
+            sp_cat(kompania_status_text());
+        }
     }
 }
 

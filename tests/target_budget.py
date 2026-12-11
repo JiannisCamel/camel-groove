@@ -14,7 +14,7 @@ import os
 import re
 import sys
 
-FUNCS = ["d8_render", "bass303_render", "breaks_render", "synthva_render", "synthfm_render",
+FUNCS = ["d8_render", "bass303_render", "breaks_render", "synthva_render", "synthfm_render", "synthfm_render_clean",
          "fx_room", "fx_delay", "master_process_st", "engine_render", "kompania_render_add", "fm1_alnk0_irq"]
 TOL = 0.10                      # exact (no noise): small edits pass, a grown render loop does not
 DIV_W = 8                       # a divide weighs 1 + 8 instructions

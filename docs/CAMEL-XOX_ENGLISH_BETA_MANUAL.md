@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.7-beta
+**Version:** 0.2.9-beta
 **Device:** M-VAVE FM-1
 
 ---
@@ -86,11 +86,11 @@ LT, MT and HT can switch between Tom and Conga. RS switches between Rim and Clav
 
 The interface abbreviations `DrvTyp` and `AccDec` are retained exactly as displayed.
 
-### 1.3 SYNTH 1 — FM Bass
+### 1.3 SYNTH 1 — Bass
 
-SYNTH 1 is a dedicated FM bass instrument. It is not a second general-purpose VA/FM synthesizer.
+SYNTH 1 is a dedicated bass instrument. It is not a second general-purpose VA/FM synthesizer. Presets 1–8 are the original FM basses; presets 9–11 are clean synthesized basses with no samples.
 
-Its eight factory presets are:
+Its eleven factory presets are:
 
 1. `Deep Round`
 2. `Pure Sub`
@@ -100,6 +100,9 @@ Its eight factory presets are:
 6. `Pluck Bass`
 7. `Dark Growl`
 8. `Long Sub`
+9. `Clean Sub` — deep, round sine bass with gentle harmonics.
+10. `Dub Round` — warm, long and soft.
+11. `Analog Punch` — firm saw-plus-sub bass with a clear attack and presence; this is the fresh-project default.
 
 The actual controls shown by the SYNTH 1 interface are:
 
@@ -107,7 +110,7 @@ The actual controls shown by the SYNTH 1 interface are:
 - **ENVELOPE:** `Attack`, `Decay`, `Sustain`, `Release`
 - **OUTPUT:** `Volume`
 
-**Important:** The underlying FM DSP also uses parameters such as Ratio, Index and Feedback. These are not the macro controls shown by the dedicated SYNTH 1 bass interface. For device operation, use the labels listed above.
+**Important:** A fresh project starts on **Analog Punch**, at a strong mixer level and with Synth 1 reverb and delay sends at 0, so the bass is clean and dry beside the drums. A saved project keeps its own Synth 1 preset, level and sends; choose Analog Punch once if you want the new bass there. The underlying DSP also uses parameters such as Ratio, Index and Feedback. These are not the macro controls shown by the dedicated SYNTH 1 bass interface. For device operation, use the labels listed above.
 
 ### 1.4 SYNTH 2 — VA / FM / PLUCK
 
@@ -350,11 +353,11 @@ The kompania has its own page, **KOMPANIA**, next to REBETIKO: from the 808, pre
 The four knobs on the KOMPANIA page:
 
 - **Komp Lev:** the accompaniment's level. `0` switches the kompania off.
-- **Komp Ins:** the instrument — `Kithara` (warm, the default) or `Baglamas` (brighter, with a shorter chop).
+- **Instrument:** the instrument — `Kithara` (warm and deep, the default) or `Baglamas` (one octave higher, much brighter, with a very short chop). The screen shows which one is selected.
 - **Chop Dens:** how busy the chops are — higher values add more chops between the group starts.
 - **Komp Damp:** how much each chord is damped — higher values cut the chord shorter, like a palm coming down on the strings.
 
-The kompania plays only on a rebetiko song and only while Synth 2 is set to `PLUCK`; outside a rebetiko song it stays silent. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania right away, with no need to regenerate them. The kompania settings are saved with the project.
+Turning **Komp Lev**, **Instrument** or **Komp Damp** plays one preview chop at once with the new setting, even while the sequencer is stopped, so you can hear the change immediately. The kompania plays only on a rebetiko song, whatever engine the Synth 2 lead is using; outside a rebetiko song it stays silent. The kompania lives on the Synth 2 channel together with the bouzouki, in the background; Synth 1 plays only the following bass, so isolating/soloing Synth 1 leaves just the bass and muting Synth 2 silences bouzouki and kompania together. The bottom line of the KOMPANIA page says whether it will speak in playback — `KOMPANIA ON`, `KOMPANIA READY: PLAY`, or `KOMPANIA OFF` with the reason (`LEVEL 0`, `SYN2 MUTED`, `NOT REBETIKO`, `OTHER PATTERN`) — because the preview chop sounds even when playback accompaniment cannot. Generating or continuing a rebetiko song brings the 808, 303A, Synth 1 and Synth 2 to the song’s pattern, so the melody, bass and kompania cannot be left behind on another pattern. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania right away, with no need to regenerate them. The kompania settings are saved with the project.
 
 The **Synth 1 bass follows the harmony** too: it plays the root of each group's harmony, with the fifth at the tail/push of the bar. When you continue the song with `OCT-`, the bass is retuned to the new harmony while keeping its rhythm. Outside a rebetiko song, Synth 1 is unchanged.
 

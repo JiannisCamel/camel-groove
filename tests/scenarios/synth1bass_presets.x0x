@@ -1,6 +1,21 @@
-# Synth 1 is a dedicated bass synth: choosing a patch updates the saved knob mirror and all eight controls.
+# Synth 1 is a dedicated bass synth. A fresh project starts on Analog Punch
+# (preset 11), strong and dry; choosing a patch updates the saved knob mirror.
 wait 300
-expect sound1.1.8 0
+expect sound1.1.8 10
+expect sound1.1.0 78
+expect sound1.1.1 92
+expect sound1.1.2 38
+expect sound4.2.0 96
+expect sound4.2.1 0
+expect sound4.2.2 0
+param 1 1 8 8
+wait 50
+expect sound1.1.8 8
+expect sound1.1.0 48
+param 1 1 8 9
+wait 50
+expect sound1.1.8 9
+expect sound1.1.0 40
 param 1 1 8 4
 wait 50
 expect sound1.1.8 4

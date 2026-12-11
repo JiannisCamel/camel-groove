@@ -80,8 +80,8 @@ int main(void)
         }
     }
 
-    /* Synth 1's dedicated bass bank: eight distinct patches, independent of
-     * the general VA/FM bank used by Synth 2. */
+    /* Synth 1's dedicated bass bank: eleven distinct patches (eight FM plus
+     * Clean Sub, Dub Round and Analog Punch), independent of Synth 2. */
     if (synthfm_bass_preset_count() != SYNTHFM_BASS_PRESETS) return 8;
     for (p = 0; p < SYNTHFM_BASS_PRESETS; ++p) {
         const char *name = synthfm_bass_preset_name(p);
@@ -104,6 +104,6 @@ int main(void)
         }
     }
 
-    puts("synth-preset-bank: ok (VA/FM and 8 dedicated Synth 1 bass presets, distinct, finite, headroom)");
+    puts("synth-preset-bank: ok (VA/FM and 11 dedicated Synth 1 bass presets, distinct, finite, headroom)");
     return 0;
 }

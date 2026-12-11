@@ -856,6 +856,8 @@ static int expect(const char *what, const char *val)
     int got;
     if (!strcmp(what, "playing"))
         got = seq.playing;
+    else if (!strcmp(what, "kompstatus"))  /* 0 not rebetiko, 1 ready, 2 on, 3 level 0, 4 muted, 5 other pattern, 6 HALF held */
+        got = kompania_status();
     else if (!strcmp(what, "restore_rc"))          /* the last restore: 0 done, 10 playing (STOP FIRST), else refused */
         got = restore_rc;
     else if (!strcmp(what, "dirty"))
