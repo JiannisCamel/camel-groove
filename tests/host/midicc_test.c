@@ -17,7 +17,9 @@ static int fails;
 int plat_cpu2_run(void (*fn)(uint32_t), uint32_t a) { (void)fn; (void)a; return 0; }
 int plat_cpu2_wait(void) { return 0; }
 uint32_t plat_cycles(void) { return 0; }
+uint32_t plat_ticks24(void) { return 0; }
 int plat_midi_in(uint32_t *p) { (void)p; return 0; }
+int plat_usb_midi_connected(void) { return 1; }
 uint32_t plat_master(void) { return 4096; }
 int plat_slot_zones(int k) { (void)k; return 0; }
 const uint8_t *plat_slot(int k, int z, uint32_t *n, uint32_t *r, char nm[9]) { (void)k; (void)z; (void)n; (void)r; (void)nm; return 0; }
@@ -54,7 +56,9 @@ int main(void)
           !strcmp(engine_sel->names[2], "PLUCK"),
           "Synth 2 has an independent engine selector (VA, FM, PLUCK)");
     engine_sel = engine_param(T_303, 2, SYNTHVA_NPARAMS + 1);
-    CHECK(engine_sel && engine_sel->max == 7, "Synth 2 has its own eight-preset selector");
+    CHECK(engine_sel && engine_sel->max == SYNTHVA_PRESETS - 1 &&
+          !strcmp(engine_sel->names[SYNTHVA_PRESETS - 1], "Dub Stab"),
+          "Synth 2 VA has its own nine-preset selector (Dub Stab last)");
 
     engine_cc_config(CC_OUT_KNOBS, 0);
     /* the drum voices: Level 102-112, Tune 20-30, Decay 70-80 (the 808 kit uses its own per-voice decay pots) */
@@ -86,7 +90,7 @@ int main(void)
             if (!d)
                 continue;
             own = engine_cc_of(t, v, i, &r2);
-            alias = (role >= PART_303A && role <= PART_BRK && (cc == 74 || cc == 71 || cc == 75)) ||
+            alias = (role >= PART_303A && role <= PART_SYNTH3 && (cc == 74 || cc == 71 || cc == 75)) ||
                     (role == CC_ROLE_MIX && (cc == 74 || (cc >= 102 && cc < 102 + NPARTS)));
             if (alias) {
                 CHECK(own != cc, "role %d CC %d is an alias and is sent", role, cc);
@@ -108,7 +112,7 @@ int main(void)
                     break;
             }
         }
-    CHECK(mapped == 98, "%d CCs mapped for the five-part layout with dedicated Synth 1 bass", mapped);
+    CHECK(mapped == 105, "%d CCs mapped (Synth 3 + per-part DJ filter, 0.2.19)", mapped);
     /* a part's level also goes out on MIX MIDI CH's 102-106 */
     nsent = 0;
     engine_cc_send(T_MIX, PART_303B, MX_LEVEL, 100);
@@ -148,7 +152,7 @@ int main(void)
         for (j = 0; j < SYNTHFM_NPARAMS; j++)
             CHECK(base.v[T_303][1][j] == synthfm_bass_preset_value(10, j),
                   "fresh project Synth 1 pot %d matches Analog Punch", j);
-        CHECK(base.v[T_MIX][PART_303B][MX_LEVEL] == 96 &&
+        CHECK(base.v[T_MIX][PART_303B][MX_LEVEL] == 96 &&   /* 0.2.26 seating, restored 0.2.34 */
               base.v[T_MIX][PART_303B][MX_REV] == 0 &&
               base.v[T_MIX][PART_303B][MX_DLY] == 0,
               "fresh project Synth 1 is strong and dry");

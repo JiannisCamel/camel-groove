@@ -19,36 +19,41 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
      * the highs live longer (less damping) and the ring is a little longer.
      * Only t60 / body_fc / body_q are read from here; pick / damp are the
      * pots' defaults below (kept in sync). */
-    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.60f, 0.45f},
+    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.66f, 0.31f},
     /* Tzouras: a smaller bouzouki, an octave up, shorter and brighter. */
-    {"Tzouras", 12, 420.0f, 1.8f, 1.6f, 0.95f, 0.65f},
+    {"Tzouras", 12, 760.0f, 1.8f, 1.6f, 0.79f, 0.46f},   /* 0.2.36: smaller box, higher resonance */
     /* Baglamas: the smallest, highest and brightest, the shortest ring. */
-    {"Baglamas", 12, 540.0f, 2.0f, 1.2f, 1.0f, 0.75f},
+    {"Baglamas", 12, 920.0f, 1.4f, 1.2f, 0.82f, 0.52f},
     /* Guitar: an octave down, warm, the box at ~210 Hz, the longest ring. */
-    {"Kithara", -12, 210.0f, 1.2f, 3.0f, 0.55f, 0.35f},
+    {"Kithara", -12, 260.0f, 1.2f, 3.0f, 0.60f, 0.28f},
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
-    {100, 76, 57, 95, 110},         /* Bouzouki (polish: more body, softer pick, less damp, more sustain) */
-    {96, 121, 82, 76, 110},         /* Tzouras */
-    {102, 127, 95, 64, 110},        /* Baglamas */
-    {70, 70, 44, 108, 110},         /* Kithara */
+    {55, 84, 40, 95, 92},    /* Bouzouki 0.2.36: dry string forward, body as colour */
+    {50, 100, 58, 80, 110},        /* Tzouras */
+    {48, 104, 66, 70, 96},         /* Baglamas */
+    {45, 76, 36, 108, 90},         /* Kithara */
 };
 
 static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
 float pluck_line_hz(uint8_t n) { return 440.0f * fm_exp2f(((float)n - 69.0f) / 12.0f); }
 
-/* a resonant lowpass (RBJ cookbook) for the body, from its frequency and Q */
+/* 0.2.36: the body is a peaking biquad (RBJ), not a lowpass. The old
+ * resonant lowpass at 420 Hz with mix 0.79 cut every harmonic above
+ * the box: the bouzouki measured as a near-sine (2nd harmonic
+ * -33..-56 dB, centroid = f0). A peaking body colours the string
+ * without replacing it; +6 dB at the box resonance. */
 static void body_coeffs(pluck_voice_t *v, float fc, float q)
 {
     float w0 = 6.28318530718f * fc / PLUCK_SR;
-    float cw = fm_cosf(w0), alpha = fm_sinf(w0) / (2.0f * q), a0 = 1.0f + alpha;
-    float b0 = (1.0f - cw) * 0.5f;
-    v->body_b0 = b0 / a0;
-    v->body_b1 = (1.0f - cw) / a0;
-    v->body_b2 = b0 / a0;
-    v->body_a1 = -2.0f * cw / a0;
-    v->body_a2 = (1.0f - alpha) / a0;
+    float cw = fm_cosf(w0), alpha = fm_sinf(w0) / (2.0f * q);
+    float A = 2.0f;                     /* +6 dB */
+    float a0 = 1.0f + alpha / A;
+    v->body_b0 = (1.0f + alpha * A) / a0;
+    v->body_b1 = (-2.0f * cw) / a0;
+    v->body_b2 = (1.0f - alpha * A) / a0;
+    v->body_a1 = (-2.0f * cw) / a0;
+    v->body_a2 = (1.0f - alpha / A) / a0;
 }
 
 static float clamp_len(float len)
@@ -137,6 +142,7 @@ void pluck_init(pluck_t *s)
         v->pos = 0;
         v->len_f = v->target_len_f = 100.0f;
         v->ap_x = v->ap_y = v->ap_prev = 0.0f;
+        v->ap_a = 0.0f; v->ap_len = -1.0f;
         v->g = 0.988f;
         v->env = 0.0f;
         v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
@@ -153,7 +159,7 @@ void pluck_init(pluck_t *s)
 static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
 {
     float f = pluck_line_hz(v->note) * detune;
-    float len_f = clamp_len(PLUCK_SR / f), prev = 0.0f, blend = s->pick;
+    float len_f = clamp_len(PLUCK_SR / f - 0.22f), prev = 0.0f, blend = s->pick;  /* -0.22: loop-LP delay compensation, was flat to -15c high */
     int ni = (int)len_f, i;
     if (ni < 8)
         ni = 8;
@@ -164,6 +170,9 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
      * is the excited segment (otherwise the loop would overwrite it unheard) */
     v->pos = ni;
     v->ap_x = v->ap_y = v->ap_prev = 0.0f;
+    v->ap_len = -1.0f;              /* allpass coeff recomputed on first render */
+    {
+        float burst_step = 6.28318530718f / (float)ni;   /* 0.2.26: no divide per sample */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
         float d = e - prev;         /* the pick's snap: bright */
@@ -172,9 +181,12 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
          * over every harmonic, so the fundamental comes out ~16% of the noise.
          * The burst puts the string's body under the pick (a real plucked
          * string's fundamental is strong); the noise still gives the attack. */
-        x += 0.6f * fm_sinf(6.28318530718f * (float)i / (float)ni);
+        x += 0.15f * fm_sinf(burst_step * (float)i);  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
         prev = e;
-        v->line[i] = (int16_t)(fm_clampf(x * vel, -1.0f, 1.0f) * 32767.0f);
+        /* 0.2.25: a little excitation headroom (0.90) + softer pick and
+         * volume 84; solo peak was 0.66-0.74, RMS 0.20-0.29. */
+        v->line[i] = (int16_t)(fm_clampf(x * vel * 0.55f * (ni < 90 ? 1.35f : ni < 140 ? 1.18f : 1.0f) /* 0.2.36: high strings died (A5 peak 0.037); headroom kept by clamp */, -1.0f, 1.0f) * 32767.0f);
+    }
     }
     for (; i < PLUCK_LINE; i++)
         v->line[i] = 0;
@@ -221,8 +233,8 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
         for (v = 0; v < PLUCK_VOICES; v++) {
             pluck_voice_t *pv = &s->voice[v];
             float f = pluck_line_hz(note) *
-                      (v ? 1.0040f : 1.0f);
-            pv->target_len_f = clamp_len(PLUCK_SR / f);
+                      (v ? 1.0015f : 1.0f);
+            pv->target_len_f = clamp_len(PLUCK_SR / f - 0.22f);
             pv->note = note;
         }
         return;
@@ -230,7 +242,7 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
     for (v = 0; v < PLUCK_VOICES; v++) {
         pluck_voice_t *pv = &s->voice[v];
         pv->note = note;
-        excite(s, pv, vel, v ? 1.0040f : 1.0f);
+        excite(s, pv, vel, v ? 1.0015f : 1.0f);
     }
 }
 
@@ -259,11 +271,25 @@ void pluck_all_off(pluck_t *s)
         s->voice[v].gate = 0;
 }
 
+int pluck_active(const pluck_t *s)
+{
+    int v;
+    if (!s)
+        return 0;
+    for (v = 0; v < PLUCK_VOICES; v++)
+        if (s->voice[v].active)
+            return 1;
+    return 0;
+}
+
 void pluck_render(pluck_t *s, float *out, int n)
 {
     int i, v;
+    float dry_mix, body_mix;
     if (!s || !out || n <= 0)
         return;
+    dry_mix = 1.0f - s->body;
+    body_mix = s->body;
     for (i = 0; i < n; i++) {
         float mix = 0.0f;
         for (v = 0; v < PLUCK_VOICES; v++) {
@@ -300,9 +326,17 @@ void pluck_render(pluck_t *s, float *out, int n)
             if (r < 0)
                 r += PLUCK_LINE;
             x = (float)pv->line[r] * (1.0f / 32768.0f);
-            /* fractional delay: a first-order allpass, a = (1-frac)/(1+frac) */
+            /* fractional delay: a first-order allpass, a = (1-frac)/(1+frac).
+             * 0.2.26: the divide is cached -- len_f only moves on a slide,
+             * so a ringing string recomputes it never (was per sample). */
             {
-                float frac = pv->len_f - (float)ni, a = (1.0f - frac) / (1.0f + frac);
+                float a;
+                if (pv->len_f != pv->ap_len) {
+                    float frac = pv->len_f - (float)ni;
+                    pv->ap_a = (1.0f - frac) / (1.0f + frac);
+                    pv->ap_len = pv->len_f;
+                }
+                a = pv->ap_a;
                 ap = a * x + pv->ap_x - a * pv->ap_y;
                 pv->ap_x = x;
                 pv->ap_y = ap;
@@ -312,7 +346,7 @@ void pluck_render(pluck_t *s, float *out, int n)
              * Polish (2026-12-10): 0.6/0.4 instead of 0.5/0.5 — the harmonics
              * survive longer, so the note stays woody instead of going sine
              * after ~200 ms. */
-            lp = 0.6f * ap + 0.4f * pv->ap_prev;
+            lp = 0.78f * ap + 0.22f * pv->ap_prev;  /* 0.2.36: highs live longer (was 0.6/0.4) */
             pv->ap_prev = ap;
             y = lp * pv->g;
             pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);
@@ -330,7 +364,7 @@ void pluck_render(pluck_t *s, float *out, int n)
             pv->body_x1 = y;
             pv->body_y2 = pv->body_y1;
             pv->body_y1 = body;
-            mix += (y * (1.0f - s->body) + body * s->body) * pv->env;
+            mix += (y * dry_mix + body * body_mix) * pv->env;
         }
         out[i] = mix * s->volume;
     }

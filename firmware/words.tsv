@@ -20,7 +20,6 @@ CY	cymbal
 303A	three oh three A
 SYNTH	synth
 303	three oh three
-BRK	break
 TB-3PO	T B three P O
 P#-#	patterns # to #
 P#	pattern #
@@ -35,9 +34,6 @@ NEW LINE *	new line
 BATTERY ...	battery checking
 BATTERY 1/3	battery one third
 BATTERY 2/3	battery two thirds
-A LEN	loop A length
-B LEN	loop B length
-RTG#X	retrigger times #
 P.DPTH	pitch depth
 ACCDEC	accent decay
 DRVTYP	drive type
@@ -45,7 +41,6 @@ ENVMOD	envelope mod
 RELEAS	release
 DENS	density
 OCTS	octaves
-CMPLX	complexity
 RV	reverb
 DL	delay
 BFZ	fuzz
@@ -86,3 +81,119 @@ FM	F M
 PWM	P W M
 OSCMIX	oscillator mix
 MARAC	maracas
+1-SHOT	one shot
+ONESHOT	one shot
+TAXIMI	tah-ksee-mee
+BAGLAMA	bah-glah-mah
+TZOURAS	tsoo-rahs
+DAOULI	dah-oo-lee
+SEISTRO	sees-troh
+ZILIA	zee-lee-ah
+KLAKETA	klah-keh-tah
+ZEIBEK	zeh-beh-kee-koh
+SUBDUB	sub dub
+KICKFIL	kick fill
+ACID	acid
+ETHBASS	eth bass
+DARKCHD	dark chord
+ETHARP	eth arp
+PLUCK	pluck
+HOOK	hook
+PULSE	pulse
+OCTARP	oct arp
+SNRROLL	snare roll
+TOMFILL	tom fill
+HATFILL	hat fill
+SWELL	swell
+PUSH	push
+REP1/4	repeat quarter
+REP1/4T	repeat quarter triplet
+REP1/8	repeat eighth
+REP1/8T	repeat eighth triplet
+FLANGE	flange
+WASH	wash
+FREEZE	freeze
+REVERSE	reverse
+DUB	dub
+STAIRS	stairs
+LATCH	latch
+WET	wet
+DEPTH	depth
+SECTION	section
+INTRO	intro
+THEME	theme
+ANSWER	answer
+ENDING	ending
+AUTO	auto
+TECHNO	techno
+BUILD	build
+DROP	drop
+BREAK	break
+FILL	fill
+JAM	jam
+ECHO	echo
+SPRING	spring
+PHASER	phaser
+CHORUS	chorus
+SHIMMER	shimmer
+DRIVE	drive
+CRUSH	crush
+TREMOLO	tremolo
+PAN	pan
+PITCH	pitch
+SUB	sub
+S3	synth three
+SYNTH 3	synth three
+MIXER	mixer
+FILTER	filter
+ETHNIC	ethnic
+ENERGY	energy
+ROLLING	rolling
+CHORD	chord
+LINE	line
+LEAD	lead
+STAB	stab
+SWEET	sweet
+BASS	bass
+PAD	pad
+1-SHOT REC	one shot record
+REC LOOP	record loop
+REC LOOP ARMED	record loop armed
+REC LOOP ARMED, PRESS PLAY	record loop armed, press play
+REC LOOP RECORDING	record loop recording
+REC LOOP OFF	record loop off
+LOOP EMPTY	loop empty
+REC ARMED	record armed
+RECORDING	recording
+LOOP PLAYING	loop playing
+LOOP MUTED	loop muted
+LOOP FULL	loop full
+LOOP CLEARED	loop cleared
+LOOP PLAY	loop play
+LOOP MUTE	loop mute
+LOOP REPEATS	loop repeats
+LOOP 1 BAR	loop one bar
+LOOP 2 BARS	loop two bars
+LOOP 3 BARS	loop three bars
+LOOP 4 BARS	loop four bars
+1 BAR	one bar
+2 BARS	two bars
+3 BARS	three bars
+4 BARS	four bars
+THROW	throw
+TRIPLET	triplet
+CLIMB	climb
+FALL	fall
+RISER	riser
+DOWN	down
+LONG	long
+STUTTER	stutter
+BLACK 1 TO 8: THROW THE LAST SOUND	black one to eight: throw the last sound
+BOUZOUKI	boo-zoo-kee
+KITHARA	kee-thah-rah
+SANTURI	sahn-too-ree
+KLARINO	klah-ree-noh
+VIOLI	vee-oh-lee
+SUBDROP	sub drop
+TECHNO TRACK: JAM OCT- VARIES	techno track: on the jam page, octave down varies it
+NO SONG YET: OCT+ MAKES ONE	no song yet: octave up makes one

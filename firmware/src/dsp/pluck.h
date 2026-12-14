@@ -16,8 +16,7 @@
  *     strings die first, as on a real string.
  *
  * Memory: two delay lines of 700 int16 samples (covers C2, 65 Hz, so the
- * guitar's low E is in tune) = 2,800 B in .bss. The pool has no room (it must
- * keep 8 KiB spare), so this struct is deliberately NOT in the pool.
+ * guitar's low E is in tune) = 2,800 B in .bss, deliberately NOT in the pool.
  * No samples anywhere: the string is synthesized from noise + the loop. */
 #pragma once
 #include <stdint.h>
@@ -34,6 +33,7 @@ typedef struct {
     int32_t pos;                    /* write position */
     float len_f, target_len_f;      /* delay length, samples (float: the allpass tunes it) */
     float ap_x, ap_y;               /* fractional-delay allpass state */
+    float ap_a, ap_len;             /* cached allpass coeff + the len it was for (0.2.26) */
     float ap_prev;                  /* loop lowpass: the previous allpass output */
     float g;                        /* loop gain (damping + sustain) */
     float env;                      /* output level: ramps up on a pluck, down on release */
@@ -55,6 +55,7 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide);
 void pluck_note_off(pluck_t *s, uint8_t note);
 void pluck_all_off(pluck_t *s);
 void pluck_render(pluck_t *s, float *out, int n);
+int pluck_active(const pluck_t *s);       /* any string ringing (mixer skip, 0.2.26) */
 void pluck_set(pluck_t *s, int param, uint8_t value);
 uint8_t pluck_get(const pluck_t *s, int param);
 int pluck_instrument_count(void);

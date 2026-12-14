@@ -227,7 +227,7 @@ check(PB.VERSION === 1 && (img[4] | img[5] << 8) === 1, "the device's backups: v
 {
   const dev = new FakeX0X(other, { stallAfter: 5 });
   const e = await err(PB.restore((await connect(dev)).link, img));
-  check(e && e.code === "stopped" && same(dev.image, other), "CAMEL GROOVE stops asking: stopped, nothing changed");
+  check(e && e.code === "stopped" && same(dev.image, other), "CAMEL-XOX stops asking: stopped, nothing changed");
 }
 {
   const dev = new FakeX0X(img, { dropFrame: 3 });

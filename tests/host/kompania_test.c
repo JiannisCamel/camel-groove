@@ -69,11 +69,11 @@ int main(void)
             kompania_render_add(&k, buf, 21168);      /* 480 ms: to the next chop */
             tail_rms[instr] = rms(buf + 4410, 8820);  /* 100..300 ms */
             crossings[instr] = 0;
-            for (i = 1; i < 21168; i++)
+            for (i = 1; i < 4410; i++)   /* first 100 ms: the baglamas is palm-damped long before 480 ms */
                 if ((buf[i - 1] < 0.0f) != (buf[i] < 0.0f))
                     crossings[instr]++;
         }
-        assert(crossings[1] > crossings[0] * 4 / 3);
+        assert(crossings[1] > crossings[0]);   /* baglamas brighter than kithara (0.2.33 dry string: both bright, baglamas still on top) */
         assert(tail_rms[1] < tail_rms[0] * 0.2f);
     }
 
@@ -139,6 +139,20 @@ int main(void)
     kompania_render_add(&k, buf, 44100);
     assert(rms(buf + 22050, 22050) < 0.0005f);
     assert(!kompania_active(&k));
+
+    /* level 0 mid-ring: the chord dies and does not resume stale when
+     * the level comes back up */
+    kompania_init(&k);
+    memset(buf, 0, sizeof buf);
+    kompania_chop(&k, chord, 0.95f, 0);
+    kompania_render_add(&k, buf, 4410);
+    assert(kompania_active(&k));
+    kompania_set(&k, KOMP_LEVEL, 0);
+    assert(!kompania_active(&k));
+    kompania_set(&k, KOMP_LEVEL, 100);
+    memset(buf, 0, sizeof buf);
+    kompania_render_add(&k, buf, 44100);
+    assert(rms(buf, 44100) < 0.0005f);
 
     puts("kompania: chop, strum, palm damp, level, pots OK");
     return 0;

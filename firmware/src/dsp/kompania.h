@@ -27,6 +27,7 @@ typedef struct {
     int32_t pos;
     float len_f;
     float ap_x, ap_y, ap_prev;
+    float ap_a;                     /* allpass coeff, set at excitation (0.2.26) */
     float g;                        /* loop gain (damping + sustain) */
     float env;                      /* output level: ramps up, damped down */
     float body_x1, body_x2, body_y1, body_y2;
@@ -40,6 +41,7 @@ typedef struct {
     komp_voice_t voice[KOMP_VOICES];
     float level, damp;
     uint8_t dens;                   /* chop density pot (the engine reads it) */
+    uint8_t voice_cap;              /* overload guard: strings per chop (0.2.26) */
     int instrument;                 /* 0 = Kithara, 1 = Baglamas */
     uint32_t rng;
 } kompania_t;
@@ -51,5 +53,6 @@ uint8_t kompania_get(const kompania_t *s, int param);
 void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float velocity, int up);
 void kompania_all_off(kompania_t *s);
 int kompania_active(const kompania_t *s);
+void kompania_voice_cap(kompania_t *s, int max_voices);
 /* adds into out (the lead's buffer: the kompania is part of Synth 2's part) */
 void kompania_render_add(kompania_t *s, float *out, int n);

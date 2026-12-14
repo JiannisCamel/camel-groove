@@ -125,7 +125,7 @@ static volatile uint8_t sx_ready, sx_collect, sx_busy;
 #define SXQ 128u                                  /* a whole announce.c SAY (~85 packets) fits */
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
-static uint8_t sx_mid;                          /* ep1_tx is inside a SysEx message */
+static volatile uint8_t sx_mid;                 /* ep1_tx is inside a SysEx message */
 #endif
 
 /* MIDI rings: 4-byte USB-MIDI event packets */
@@ -662,6 +662,16 @@ static void ota_idle(void);
 static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI SysEx packets */
 {
     uint32_t i = 0, t0 = ota_now_ms();
+    /* 0.2.43: an aborted message still owes its F7 terminator
+     * (ep1_tx sends it when the queue drains). A new SysEx must not
+     * queue ahead of that terminator, or its F0 lands inside the
+     * unterminated message and the host parser loses both. Wait for
+     * the terminator; on timeout, queue nothing. */
+    while (sx_mid && !sx_busy) {
+        if (!*(volatile uint8_t *)&usb.config || ota_now_ms() - t0 > 200u)
+            return -1;
+        ota_idle();
+    }
     sx_busy = 1;
     while (i < n) {
         uint32_t k = n - i >= 3u ? 3u : n - i, pkt;
@@ -670,6 +680,16 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
               (k > 2u ? (uint32_t)p[i + 2] << 24 : 0u);
         while (so_w - so_r >= SXQ) {
             if (!*(volatile uint8_t *)&usb.config || ota_now_ms() - t0 > 200u) {
+                /* Abort mid-message: the packets already queued are an
+                 * unterminated SysEx (CIN 4...). sx_busy drops, and
+                 * ep1_tx terminates the message on the wire once the
+                 * queue drains (sx_mid) instead of holding MIDI out
+                 * hostage forever. Config gone: nothing will drain,
+                 * so drop the queue and the mid-message state now. */
+                if (!*(volatile uint8_t *)&usb.config) {
+                    so_r = so_w;
+                    sx_mid = 0;
+                }
                 sx_busy = 0;
                 return -1;
             }
@@ -703,8 +723,8 @@ static void ep1_tx(void)
 {
     uint32_t csr, n = 0;
 #if FELUCCA_OTA
-    if (mo_w == mo_r && so_w == so_r)
-        return;
+    if (mo_w == mo_r && so_w == so_r && !(sx_mid && !sx_busy))
+        return;                     /* (an aborted SysEx still owes its terminator) */
 #else
     if (mo_w == mo_r)
         return;
@@ -730,6 +750,19 @@ static void ep1_tx(void)
                 break;                                  /* a chunk ended: MIDI (clock!)
                                                          * goes out before the next chunk,
                                                          * so it waits behind at most one */
+        }
+        if (sx_mid && !sx_busy && so_r == so_w && n < 64u) {
+            /* The producer aborted mid-message (timeout) and the queue
+             * has drained: terminate the SysEx on the wire (CIN 5, F7)
+             * so the host's parser resyncs and MIDI below can flow in
+             * the same transfer. Without this sx_mid stayed set and
+             * notes/clock were blocked until the next SysEx or reset. */
+            ep1tx[n] = 5u;
+            ep1tx[n + 1] = 0xF7u;
+            ep1tx[n + 2] = 0;
+            ep1tx[n + 3] = 0;
+            n += 4u;
+            sx_mid = 0;
         }
         if (sx_mid || sx_busy)
             goto send;                                  /* mid-SysEx: notes must not split it */

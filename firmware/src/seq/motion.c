@@ -29,9 +29,36 @@ static void to_base(motion_t *m, const lane_t *l, lane_rt_t *r)
     r->ramp = 0;
 }
 
+/* A lane cleared (or its slot reused) while it was applying: motion_clear
+ * bumps gen and drops `used`, so the runtime no longer matches the lane.
+ * The knob must still go back to its own value -- with the lane's t/v/i,
+ * which survive until the slot is reallocated -- or it stays stuck at the
+ * lane's last value forever (the step loop skips unused lanes). Called
+ * from step/tick/release so the release lands within a block even when
+ * the part is not stepping. If the slot was already reallocated to a
+ * different knob before the ISR ran, the old knob's identity is gone;
+ * the clear sites that can reallocate in the same pass (copy_part,
+ * motion_forget, p-lock clear) restore the base themselves. */
+static void release_stale(motion_t *m)
+{
+    int k;
+    for (k = 0; k < NLANE; k++) {
+        lane_t *l = &m->lane[k];
+        lane_rt_t *r = &m->rt[k];
+        if (r->applied != MOT_NONE && !l->used) {
+            to_base(m, l, r);
+            r->gen = l->gen;
+            r->rec_last = MOT_NONE;
+            r->hold_left = 0;
+            r->rec_req = r->hold_req = 0;
+        }
+    }
+}
+
 void motion_step(motion_t *m, int part, int pat, int step, int next, int pass)
 {
     int k;
+    release_stale(m);                     /* a cleared lane's knob back, first */
     if (part < 0 || part >= MOT_PARTS || step < 0 || step >= NSTEPS)
         return;
     if (m->age[part])
@@ -114,6 +141,7 @@ void motion_step(motion_t *m, int part, int pat, int step, int next, int pass)
 void motion_tick(motion_t *m, uint32_t n)
 {
     int k, p;
+    release_stale(m);                     /* within a block, stepping or not */
     for (p = 0; p < MOT_PARTS; p++)
         m->age[p] += n;
     for (k = 0; k < NLANE; k++) {
@@ -135,6 +163,7 @@ void motion_tick(motion_t *m, uint32_t n)
 void motion_release(motion_t *m)
 {
     int k, p;
+    release_stale(m);                     /* cleared while applying: back too */
     for (k = 0; k < NLANE; k++) {
         lane_rt_t *r = &m->rt[k];
         if (m->lane[k].used && r->gen == m->lane[k].gen)
@@ -185,8 +214,11 @@ int motion_alloc(lane_t *L, int pat, int part, int t, int v, int i)
 
 void motion_clear(lane_t *L, int k)
 {
-    if (k >= 0 && k < NLANE)
-        L[k].used = 0;
+    if (k >= 0 && k < NLANE && L[k].used) {
+        L[k].used = 0;                    /* t/v/i stay: the ISR's release_stale */
+        __asm__ volatile("" ::: "memory");/* needs them to give the knob back */
+        L[k].gen++;                       /* and the runtime no longer matches */
+    }
 }
 
 int motion_count(const lane_t *L)

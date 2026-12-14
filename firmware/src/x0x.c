@@ -124,7 +124,6 @@ static void ota_commit(const uint8_t *parm)
     fm1_enter_update(parm);
 }
 
-#include "app/slots.c"
 #include "app/x0x.h"
 #define ANN_NAME "CAMEL GROOVE " X0X_VERSION
 #include "ann_words.h"            /* the link to CAMEL GROOVE's words file (tools/gen_words.py, from firmware/words.tsv) */
@@ -139,10 +138,14 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "mirror.c"               /* the screen streamed to a viewer page (web/mirror) */
 static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    /* No room, not sent (retried in 2 ms, seq intact) -- and never queue behind a chunk
-     * the host has not taken yet: the SysEx queue sits ahead of MIDI notes/clock, so a
-     * slow host must slow the mirror, not delay the clock behind a queue of chunks. */
-    if (!usb.config || usb.suspended || so_w - so_r > 16u ||
+    /* No room, not sent (retried next tick, seq intact). Two chunks may queue
+     * (64 packets = 4 bulk packets): a host whose bulk transfers take a few ms
+     * to complete would otherwise cap the stream at one chunk per round trip
+     * and PLAY froze (0.2.27; mirror.c's header). The SysEx queue sits ahead
+     * of MIDI notes/clock, but ep1_tx lets MIDI out between chunks, so clock
+     * waits behind at most the queued bulk packets, and only while a viewer
+     * is connected. */
+    if (!usb.config || usb.suspended || so_w - so_r > 64u ||
         SXQ - (so_w - so_r) < (n + 2u) / 3u)
         return -1;
     return ota_wire_send(p, n);

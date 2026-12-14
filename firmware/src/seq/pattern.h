@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* X0X pattern model: 32 patterns, each holding the 808, three melodic parts and the break.
+/* X0X pattern model: 32 patterns, each holding the 808 and four melodic parts
+ * (303 A, Synth 1, Synth 2, Synth 3 -- Synth 3 replaced BREAK in 0.2.19).
  *
  * Plain data, no pointers, so a pattern copies with an assignment and the project
  * stores the bytes. The UI edits these in place from the main loop while the
@@ -15,7 +16,7 @@
 #define NDRUM 11                     /* tracks per drum machine: the 11 black keys */
 #define NKIT 1                       /* one drum machine remains: 808 */
 #define NBASS 2                      /* two audio melodic slots: 303 A and dedicated Synth 1 bass */
-#define NSEQ_BASS 3                  /* sequenced melodic lanes: 303 A, Synth 1, Synth 2 */
+#define NSEQ_BASS 4                  /* sequenced melodic lanes: 303 A, Synth 1, Synth 2, Synth 3 */
 
 enum { RATE_16, RATE_16T, RATE_32, RATE_8T, NRATES };      /* step length */
 enum { DIR_FWD, DIR_REV, DIR_PINGPONG, DIR_RANDOM, NDIRS };  /* 303 playback direction */
@@ -58,24 +59,14 @@ typedef struct {
     uint8_t rsv[2];
 } dpart_t;
 
-/* BREAK: the generator's settings (dsp/breaks.h) and the steps it may play on */
-enum { BRK_COMPLEX, BRK_ANCHOR, BRK_ROLL, BRK_FILL, BRK_R2, BRK_R3, BRK_R4, BRK_R8,
-       BRK_PHRASE, BRK_BCHANCE, BRK_ALEN, BRK_BLEN, BRK_NSET };
-typedef struct {
-    uint32_t steps;                   /* bit s = the break may sound on 16th s of the bar */
-    uint8_t set[BRK_NSET];            /* breaks.h param values, in BRK_* order */
-    uint8_t slot_a, slot_b;           /* loop A / B: the built-in bank, then the user slots (engine_brk_slot_names) */
-    uint8_t rsv[2];
-    uint8_t slice[16];                /* per 16th: 0 = the generator chooses, 1..8 = loop A's slice 1..8 */
-} brkpart_t;
-
 typedef struct {
     dpart_t drum[NKIT];
     bpart_t bass[NSEQ_BASS];
-    brkpart_t brk;
     uint8_t swing;                    /* 0..100: 0 = straight (50 %), 100 = 75 % shuffle */
-    uint8_t komp;                     /* bit 0: a rebetiko song (the kompania may accompany it) */
-    uint8_t rsv[2];
+    uint8_t komp;                     /* bit 0: a rebetiko song (the kompania may accompany it);
+                                       * bit 1: a section arrangement is stored in the lanes'
+                                       * spare steps (pattern_apply_section); bit 2: techno */
+    uint8_t rsv[2];                   /* rsv[0]: the section in the playing window (0..3) */
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
@@ -107,11 +98,14 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
  * backbone; mutation makes a restrained variation of the current drum pattern. */
 void pattern_generate_drums(dpart_t *part, uint32_t seed);
 void pattern_mutate_drums(dpart_t *part, uint32_t seed, uint8_t amount);
-/* Rebetiko (one page): a whole song, not a variation. Zeibekiko 9/8 drums
- * (18 sixteenths, groups 4+4+4+6), a melody on the Synth 2 lane in the given
- * scale (6 = Hijaz, the rebetiko scale), and a
- * root bass line on the Synth 1 lane; the 303 A lane is silenced (the rebetiko
- * is its own song). The UI asks first when that lane has notes (ui.c: OCT+ on
+/* Rebetiko (one page): a whole song, not a variation -- TECHNO REBETIKO
+ * since 0.2.19: zeibekiko 9/8 (18 sixteenths, groups 4+4+4+6) with a techno
+ * groove underneath (four-on-the-floor kick on the group starts, backbeat
+ * clap, hats on every 16th, open-hat offbeats), a melody on the Synth 2 lane
+ * in the given scale (6 = Hijaz), a rolling Synth 1 bass following the
+ * harmony, and techno layers on the 303 A (sparse Hijaz offbeats) and
+ * Synth 3 (chord stabs answering the melody). The UI asks first when the
+ * 303 lane has notes (ui.c: OCT+ on
  * the REBETIKO page), so this only clears it with an empty lane or a yes.
  * seed_notes, when given, are the phrase's first notes and set its root: the
  * user plays 1-2 notes, the generator continues from them. The same seed
@@ -128,3 +122,104 @@ void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed);
  * (root around MIDI 48-59, third and fifth above); *bass_pc, when given, is
  * the chord root's pitch class for the Synth 1 bass. */
 void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uint8_t *bass_pc);
+
+/* Sections (0.2.17, Phase C jam + AUTO): one pattern holds a whole arrangement and the
+ * playing window is rewritten from the stored material at a bar line, so the player calls
+ * sections live while the loop runs -- never a fixed song playing itself unless AUTO is on.
+ * Rebetiko (komp bits 0+1): the melody lane's steps 19-36 store the THEME (the motif,
+ * editable there), steps 37-54 the ANSWER; the window (steps 1-18, len 18) is the section
+ * playing: INTRO (sparse, from the theme), THEME, ANSWER, ENDING (a cadence derived from
+ * the theme). Drums and the following bass are re-derived per section; the kompania
+ * follows the window as before. Techno (komp bits 1+2): the full groove is stored in the
+ * drum rows' steps 17-32, the 303/Synth 2/Synth 3 lines in steps 33-64, the Synth 1 bass in
+ * steps 17-32; the windows (drums/bass 16, 303/Synth 2/Synth 3 32) play INTRO / BUILD / DROP /
+ * BREAK. fill adds the bar's fill (tom/snare run, answer push) on top of the section. */
+enum { SEC_INTRO, SEC_THEME, SEC_ANSWER, SEC_ENDING, NSEC };   /* techno: INTRO BUILD DROP BREAK */
+#define KOMP_REBETIKO 1u
+#define KOMP_ARRANGE  2u
+#define KOMP_TECHNO   4u
+#define KOMP_FORM_SHIFT 3u            /* komp bits 3-4: the AUTO form variant (0.2.23);
+                                       * 0 = the original form, so old projects play as before */
+#define KOMP_FORM_MASK  (3u << KOMP_FORM_SHIFT)
+#define KOMP_EDITSTORE 32u            /* bit 5: per-section user edits are stored
+                                       * (delta list in spare steps, pattern.c) */
+#define KOMP_FILLWIN   64u            /* bit 6: the window currently shows a fill bar */
+#define KOMP_WINOK    128u            /* bit 7: the window is a derived section
+                                       * (edits in it may be captured on leaving) */
+void pattern_apply_section(pattern_t *p, int section, int fill);
+/* Long loop (0.2.38): a generated track draws its loop length --
+ * 1, 2 or 4 bars (ethnic 16/32/64 steps, rebetiko 18/36/72 zeibekiko
+ * steps), larger preferred (20/35/45%). The stored material, cast and
+ * seating are unchanged; bars after the first carry a deterministic
+ * phase variation (turnaround colour/fill, accents, octave colour)
+ * inside the same section, so the exact loop only turns around after
+ * the drawn length. Encoded in drum[0].rsv[1] (bits 0-1 length code,
+ * bits 2-3 phase; 0 = an old project, plays as before). Per-section
+ * user edits are captured against the phase playing and re-applied
+ * over every phase. */
+int pattern_loop_bars(const pattern_t *p);    /* 1, 2 or 4 */
+int pattern_loop_phase(const pattern_t *p);   /* 0..loop_bars-1 */
+void pattern_apply_section_phase(pattern_t *p, int section, int fill, int phase);
+/* capture the playing window's edits into the per-section store now
+ * (project_save calls this: an edit saved without a section change
+ * must survive stop/save/reload too) */
+void pattern_capture_edits(pattern_t *p);
+/* Ethnic techno (0.2.38): the 0.2.26/0.2.34 acid-techno base restored
+ * (Hijaz independent-note lines, 303 in front, zeibekiko rim/cowbell
+ * figures, full INTRO masks) with an electronic cast only -- no
+ * plucked strings, no Dub Stab; SYNTH 3 techno bank only (0.2.39). The style argument and
+ * ETH_* values are kept for call compatibility (0.2.37 projects/host
+ * scripts); generation ignores them and stores 0. */
+enum { TEC_ACID, TEC_DUB, TEC_ENERGY, TEC_ETHNIC, NTEC_STYLE };
+#define ETH_DUB TEC_ACID
+#define NETH_STYLE NTEC_STYLE
+/* One press, a whole ethnic-techno track in this pattern (808 groove,
+ * Synth 1 bass figure, Synth 2 electronic stabs/lead, Synth 3 techno
+ * synth line, acid 303 line, sections stored as above, INTRO in the window
+ * and held). The UI asks first when the pattern has notes. */
+void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t style);
+int pattern_ethnic_style(const pattern_t *p);   /* ETH_* stored in the pattern */
+
+/* The playing song's key for the one-shot loops (0.2.44): root pitch
+ * class 0..11 and scale in TB-3PO numbering (gen.scale: 0 MIN 1 PHRY
+ * 2 HARM 3 MPEN 4 DOR 5 MAJ 6 HIJ). A generated track knows its key:
+ * techno stores root+scale on the 303 lane (bass[0] -- the Synth 2
+ * lane's gen.scale is always 0 there, which is why reading the key
+ * off bass[2] alone could never follow the scale), techno rebetiko
+ * on the melody lane (bass[2], Hijaz for AUTO). A manual pattern is
+ * read from the notes actually playing (lanes: the four melodic
+ * lanes as sequenced, transpose included; bass lanes and downbeats
+ * weigh most), scored against every root/scale; with too few notes
+ * it falls back to the melody lane's generator root/scale, then to
+ * A minor. song may be NULL (manual lanes only). */
+void pattern_follow_key(const pattern_t *song, const bpart_t *const lanes[NSEQ_BASS],
+                        int *root_pc, int *scale_tb);
+
+/* AUTO variety (0.2.23): one press used to make near-identical tracks --
+ * same tempo, same root, same presets, same kit every time (measured:
+ * 4 distinct techno drum patterns in 32 seeds, 1 root, 1 tempo, 1 preset
+ * set). pattern_auto_vary draws the whole cast from the seed: root,
+ * tempo, swing, section-form variant, Synth 3 / Synth 1 / Synth 2
+ * presets (Synth 2 stays on the plucked strings for rebetiko; ethnic
+ * techno is electronic VA/FM only), kompania, 303 knob settings and the
+ * 808 kit's character. The identity stays: Hijaz, zeibekiko/techno
+ * groove, sweet-leaning 303. Pure function of the seed, so a host test
+ * can measure the distribution; ui.c applies it through pref_set. */
+typedef struct {
+    uint8_t root;                     /* 0..11 */
+    uint8_t tempo;                    /* BPM: rebetiko 120..128, ethnic 124..134 */
+    uint8_t swing;                    /* pattern swing 0..100 (drawn small) */
+    uint8_t form;                     /* AUTO section-form variant 0..3 */
+    uint8_t s3_preset;                /* Synth 3 preset 0..7 */
+    uint8_t s3_knob[4];               /* CUTOFF RESO ENV MOD */
+    uint8_t s1_preset;                /* Synth 1 bass preset 0..10 */
+    uint8_t s2_engine;                /* Synth 2: 0 VA, 1 FM, 2 PLUCK */
+    uint8_t s2_preset;                /* preset/instrument within the engine */
+    uint8_t komp[4];                  /* kompania: level, instrument, chop density, damp */
+    uint8_t p303[12];                 /* 303 pots by BASS303_* index (tune/volume: 255 = leave) */
+    uint8_t kit[17];                  /* 808 character, order in pattern.c */
+    uint8_t style;                    /* techno style TEC_* (0.2.41) */
+    uint8_t s2_rev;                   /* Synth 2 reverb send, techno (0.2.42) */
+    uint8_t s2_dly;                   /* Synth 2 delay send, techno (0.2.42) */
+} auto_vary_t;
+void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *out);

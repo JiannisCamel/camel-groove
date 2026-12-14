@@ -1,3 +1,5 @@
+// STALE (0.2.43): this tested the BREAK part's sample slots, removed in
+// 0.2.19. Kept for reference only; release_check no longer runs it.
 // SPDX-License-Identifier: GPL-3.0-only
 // The browser build's user break slots (web/emu/x0x_web.c web_slot_*): a WAV loaded into slot 1,
 // chosen as loop A on the BREAK part's LOOPS page from the panel and played, must sound different

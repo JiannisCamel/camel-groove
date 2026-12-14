@@ -17,7 +17,10 @@
  * Main: motion_find() / motion_alloc() / motion_clear(), and the two requests
  *       motion_req_rec() (the knob moved, recording) and motion_req_hold() (the knob moved,
  *       not recording: it wins for a pass). Allocation writes the fields first and `used`
- *       last; `gen` tells the ISR a slot was reused, so it resets that slot's runtime. */
+ *       last; `gen` tells the ISR a slot was reused, so it resets that slot's runtime.
+ *       Clearing drops `used` and bumps `gen` but keeps t/v/i: the ISR then gives the
+ *       knob back to its own value (release_stale) instead of leaving it stuck at the
+ *       lane's last value, within a block whether or not the part is stepping. */
 #pragma once
 #include <stdint.h>
 #include "pattern.h"

@@ -152,6 +152,32 @@ int main(void)
         }
     }
 
+    /* clear while applying: the knob goes back within a tick, stepping
+     * or not (it used to stay stuck at the lane's last value) */
+    {
+        int kk;
+        memset(L, 0, sizeof L);
+        motion_init(&M, L);
+        M.base = base;
+        M.apply = apply;
+        knob = eng = 99;
+        kk = motion_alloc(L, 0, 0, 2, 0, 0);
+        L[kk].val[0] = 40;
+        motion_step(&M, 0, 0, 0, 1, 16);
+        CHECK(eng == 40, "lane applying before clear (%d)", eng);
+        motion_clear(L, kk);
+        motion_tick(&M, 256);
+        CHECK(eng == 99, "clear releases the knob (%d)", eng);
+        CHECK(motion_value(&M, kk) < 0 && motion_count(L) == 0, "cleared lane is gone");
+        /* and via release (stop) after a clear, same */
+        kk = motion_alloc(L, 0, 0, 2, 0, 0);
+        L[kk].val[0] = 30;
+        motion_step(&M, 0, 0, 0, 1, 16);
+        motion_clear(L, kk);
+        motion_release(&M);
+        CHECK(eng == 99, "clear + stop releases the knob (%d)", eng);
+    }
+
     printf("motion: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

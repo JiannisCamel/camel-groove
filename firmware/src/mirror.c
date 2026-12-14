@@ -9,7 +9,11 @@
  *   viewer -> device   1 HELLO ver=1     listen (again every ~2 s: a viewer not heard for 5 s is gone)
  *                      2 BYE             stop
  *                      3 RESYNC          the stream was lost: start over (below)
+ *                      4 STATS           answer with the counters (below)
  *   device -> viewer   1 HELLO ver=1, name   "CAMEL GROOVE <version>", ASCII to the F7
+ *                      17 STATS, ASCII   "CH n RF n RP n DF n RG n PL n" (chunks sent,
+ *                                        refusals, repair rounds, deferred blits,
+ *                                        ring bytes now, palette entries)
  *                      16 DATA seq, pack7(stream)   seq 0..127 cyclic; <= 112 stream bytes a chunk
  *                                                   (a few more to swallow a 0xA7 run, below),
  *                                                   each chunk pack7 on its own (never split a
@@ -35,17 +39,33 @@
  * (Chunks already handed to the USB queue cannot be taken back; the viewer ignores those
  * too, they do not start with 0xA7.)
  *
- * Real hardware (0.2.12) still stuttered where the host model did not: a real
- * computer/cable/WebMIDI stack does not always take a chunk every 2 ms, and
- * queueing stale frames behind it only adds seconds of lag. So the pace is
- * adaptive (0.2.13): a refused chunk (the USB queue still holds the last one)
- * steps the pace down -- smaller chunks, longer between them -- and a long
- * run of accepted chunks steps it back up. Coalescing is stricter too: the
- * main area defers sooner, a repair round encodes at most 640 B, and
- * small fast main-area updates (a scope, a playhead) encode at most every
- * 50 ms, the newest state winning through the segment-diff repair. Nothing
- * stale is ever queued for seconds: the ring holds at most ~0.64 KB of repair
- * plus the header/knobs reserve, whatever the host does.
+ * Real hardware still stuttered where the host models did not (0.2.12-0.2.26,
+ * reported again on 0.2.26: PLAY freezes, not smooth at all). The models all
+ * assumed the host drains the USB queue within a millisecond or two; a real
+ * Windows/WebMIDI stack can take several ms to complete a bulk transfer and
+ * resubmit, and the old adaptive pace made that fatal: one refusal shrank
+ * the chunk to 35 B, the next stretched the interval to 5 ms, and recovery
+ * needed 48 accepted chunks in a row -- so any host slower than ~2 ms a
+ * chunk collapsed the stream to ~7 KB/s, below the PLAY load, for good:
+ * permanent backlog, coalescing, repair rounds a second apart, a picture
+ * that moves in bursts. 0.2.27 removes the pace collapse: chunks are always
+ * the full packet-aligned 77 B, a refused chunk is simply retried at the
+ * next millisecond tick, and the wire queue may hold two chunks (the
+ * includer's mir_wire_send threshold), so throughput is whatever the host
+ * actually drains, latency included, and never less. MIDI still goes out
+ * between chunks (ep1_tx), so clock waits behind at most the queued bulk
+ * packets, and only while a viewer is connected. The repair round is also
+ * smaller while playback updates are recent (its encode runs on the main
+ * loop, between the chunks), the segment hash and the strip scan are
+ * cheaper, and mir_tick runs again right after each UI frame. Coalescing:
+ * a repair round encodes at most 640 B, and small fast main-area updates
+ * (a scope, a playhead) encode at most every 50 ms, the newest state
+ * winning through the segment-diff repair. Nothing stale is ever queued
+ * for seconds: the ring holds at most ~0.64 KB of repair plus the
+ * header/knobs reserve, whatever the host does. Diagnostics: the viewer
+ * asks cmd 4 every 2 s and the device answers cmd 17 with ASCII counters
+ * (chunks, refusals, repairs, deferred, ring, palette), shown on the
+ * viewer page, so a stutter report carries numbers from both ends.
  *
  * How it fits: the UI redraws in three regions (header, main, knobs) and sends only the
  * rectangles that changed (ui.c's row/column hashes: a playhead step is its old and new
@@ -98,19 +118,24 @@
 #define MIR_H1 0x4Du
 #define MIR_H2 0x52u
 #define MIR_GONE_MS 5000u
-#define MIR_CHUNK 112u                        /* stream bytes in one DATA chunk, fastest pace */
-#define MIR_CHUNK_MS 2u                       /* one chunk per 2 ms: ~56 KB/s of stream.
-                                               * Pace 1/2 (a host that refuses chunks):
-                                               * 56 B per 4 ms, then 28 B per 6 ms --
-                                               * less queued, less stale, MIDI sooner */
+#define MIR_CHUNK 77u                         /* stream bytes in one DATA chunk, fastest pace:
+                                               * 77 stream -> 88 pack7 -> 95 SysEx -> 32 USB-MIDI
+                                               * packets -> exactly two 64-byte bulk packets.
+                                               * (0.2.13's 112 B needed three bulk packets, so a
+                                               * host polling once a millisecond could never take
+                                               * a chunk every 2 ms: refusals, pace oscillation,
+                                               * freezes on PLAY. Packet-aligned chunks settle.) */
+#define MIR_CHUNK_MS 1u                       /* attempt a chunk every millisecond tick;
+                                               * the wire queue's refusal is the only
+                                               * throttle (0.2.27: no pace collapse) */
 #define MIR_RING 1024u
 #define MIR_REPAIR_FREE 768u                  /* ring room before a repair redraw is asked for */
 #define MIR_BANDS 120u                        /* dirty bands of 2 rows: 20, 158 and 240 are even,
                                                * so header/main/knobs never share a band */
 #define MIR_SEGS 4u                           /* segments across a band: 60x2 each, hashed */
-#define MIR_MAIN_BACKLOG 320u                 /* ring busier than this: main coalesces (defer) */
+#define MIR_MAIN_BACKLOG 224u                 /* ring busier than this: main coalesces (defer) */
 #define MIR_KNOB_BACKLOG 640u                 /* header/knobs encode until the ring is this full */
-enum { MIR_HELLO = 1, MIR_BYE = 2, MIR_RESYNC = 3, MIR_DATA_CMD = 16 };
+enum { MIR_HELLO = 1, MIR_BYE = 2, MIR_RESYNC = 3, MIR_STATS_CMD = 4, MIR_DATA_CMD = 16, MIR_STATS_REPLY = 17 };
 
 static int mir_wire_send(const uint8_t *p, uint32_t n);
 static void mir_redraw(void);
@@ -124,11 +149,14 @@ static struct {
     uint32_t dirty_since;                     /* when the dirty bands first appeared */
     uint32_t restart_t;                       /* the last restart (RESYNC storm guard) */
     uint32_t last_main_enc;                   /* the last small main update encoded (50 ms cap) */
+    uint32_t last_repair;                     /* the last repair round (rate cap in PLAY) */
+    uint8_t playing;                          /* includer: sequencer playing (repair cap) */
     uint64_t dirty[2];                        /* bands the viewer may have stale (2 rows each) */
     uint16_t head, tail, used;                /* the ring, in MIR_RING */
     uint16_t pal_n;                           /* palette entries in use, 0..256 */
     uint8_t on, halt, armed, seq;
-    uint8_t pace, pace_ok;                    /* adaptive pace 0..2; accepted chunks in a row */
+    uint32_t nonce;                           /* viewer session nonce (0.2.43) */
+    uint32_t st_chunks, st_refusals, st_repairs, st_deferred;  /* cmd 17 counters, always on */
 } mir MIR_DATA;
 static uint8_t mir_ring[MIR_RING] MIR_DATA;
 static uint16_t mir_pal[256] MIR_DATA;        /* RGB565 unswapped, as sent in 0xA6 */
@@ -144,7 +172,7 @@ static uint32_t mir_seg_valid[MIR_BANDS * MIR_SEGS / 32u] MIR_DATA;  /* ...and w
 static struct {
     uint32_t blits, blit_px, enc_px, strips_ok, strips_drop, bytes_enc, repairs,
         restarts, pal_full, chunks, ring_max, deferred, idx_calls, pal_approx, px_hdr, px_main, px_knob, n_hdr, n_main, n_knob, bytes_inc, bytes_rep, bytes_hdr, bytes_main, bytes_knob,
-        refusals, pace_max;
+        refusals;
 } mir_stats;
 #define MIR_STAT(f, n) (mir_stats.f += (uint32_t)(n))
 #else
@@ -324,14 +352,20 @@ static int mir_strip(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
             n -= k;
         }
     } else {
-        for (j = 0; j < h; j++)               /* the scan: palette records, then indices */
-            for (i = 0; i < w; i++) {
-                uint16_t sw = px[j * stride + i];
-                int idx = mir_index((uint16_t)((sw >> 8) | (sw << 8)));
-                if (idx < 0)
-                    goto fail;
-                idxbuf[j * w + i] = (uint8_t)idx;
-            }
+        {   uint16_t prevc = 0;               /* a run of one colour skips the lookup */
+            int previ = -1;
+            for (j = 0; j < h; j++)           /* the scan: palette records, then indices */
+                for (i = 0; i < w; i++) {
+                    uint16_t sw = px[j * stride + i];
+                    uint16_t c = (uint16_t)((sw >> 8) | (sw << 8));
+                    int idx = c == prevc && previ >= 0 ? previ : mir_index(c);
+                    if (idx < 0)
+                        goto fail;
+                    prevc = c;
+                    previ = idx;
+                    idxbuf[j * w + i] = (uint8_t)idx;
+                }
+        }
         if (mir_put(0xA5u) || mir_put((uint8_t)x) || mir_put((uint8_t)y) ||
             mir_put((uint8_t)(w - 1u)) || mir_put((uint8_t)(h - 1u)))
             goto fail;
@@ -401,9 +435,15 @@ static uint16_t mir_hash_seg(const uint16_t *px, uint32_t stride, uint16_t c)
 {
     uint32_t h = 2166136261u, i, j;
     uint16_t sw = (uint16_t)((c >> 8) | (c << 8));
-    for (j = 0; j < 2u; j++)
-        for (i = 0; i < 60u; i++)
-            h = (h ^ (px ? px[j * stride + i] : sw)) * 16777619u;
+    for (j = 0; j < 2u; j++)                  /* two pixels a step: half the multiplies
+                                               * of the per-pixel FNV, same change sense */
+        for (i = 0; i < 60u; i += 2u) {
+            uint32_t pair = px ? (uint32_t)px[j * stride + i] |
+                                 ((uint32_t)px[j * stride + i + 1u] << 16)
+                               : (uint32_t)sw | ((uint32_t)sw << 16);
+            h = (h ^ pair) * 16777619u;
+            h ^= h >> 13;
+        }
     return (uint16_t)(h ^ (h >> 16));
 }
 static int mir_seg_known(uint32_t band, uint32_t seg, uint16_t hash)
@@ -472,9 +512,11 @@ static void mir_repair_rect(uint32_t y, uint32_t h, const uint16_t *px, uint32_t
             for (strip = b0; strip < b;) {    /* the run, in strips of at most 8 rows */
                 uint32_t nb = b - strip > 4u ? 4u : b - strip, k;
                 int rc;
-                if (mir.used > 640u ||
+                if (mir.used > (mir.now - mir.last_main < 1000u ? 448u : 640u) ||
                     (main_area && knobs_dirty && mir.used > 384u))
                     break;                    /* a repair round encodes at most 640 B
+                                               * (448 while playback updates are recent:
+                                               * a shorter encode block on the main loop)
                                                * (less with knobs waiting): the rest
                                                * coalesces into the next round, newest
                                                * state only, never a stale queue */
@@ -585,19 +627,21 @@ static int mir_defer(uint32_t y, uint32_t w, uint32_t h)
          * and the header/knobs a hand is moving are never capped. */
         if (w * h <= 8192u && mir.now != mir.last_main_enc &&
             mir.now - mir.last_main_enc < 50u) {   /* (one frame's burst goes whole) */
-            MIR_STAT(deferred, 1);
+            MIR_STAT(deferred, 1); mir.st_deferred++;
             return 1;
         }
         if (mir.used > MIR_MAIN_BACKLOG) {
-            MIR_STAT(deferred, 1);
+            MIR_STAT(deferred, 1); mir.st_deferred++;
             return 1;
         }
     } else if (mir.used > MIR_KNOB_BACKLOG && w * h > 1024u) {
-        MIR_STAT(deferred, 1);
+        MIR_STAT(deferred, 1); mir.st_deferred++;
         return 1;
     }
     return 0;
 }
+
+static void mir_set_playing(int playing) { mir.playing = (uint8_t)(playing != 0); }
 
 static void mir_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px,
                      uint32_t stride)
@@ -711,11 +755,17 @@ static void mir_tick(uint32_t now)
         mir.armed = 0;                        /* the repair frame never came whole */
         mir_dirty_all();
     }
-    if (mir.used && (int32_t)(now - mir.last_send) >=
-                        (int32_t)(MIR_CHUNK_MS + mir.pace * 2u)) {
+    /* 0.2.27: always the full 77 B chunk, attempted every millisecond
+     * tick; a refusal (the USB queue still holds the queued chunks) is
+     * retried at the next tick and never shrinks the chunk or stretches
+     * the interval -- that pace collapse is what froze PLAY on a host
+     * whose bulk transfers take a few ms to complete (see the header).
+     * A partial chunk waits until it is worth a bulk packet or 4 ms
+     * have passed, so a trickle does not spend a transfer per byte. */
+    if (mir.used && (int32_t)(now - mir.last_send) >= (int32_t)MIR_CHUNK_MS &&
+        (mir.used >= 35u || (int32_t)(now - mir.last_send) >= 4)) {
         uint8_t raw[MIR_CHUNK + 48u], f[8 + ((MIR_CHUNK + 48u) * 8u + 6u) / 7u];
-        uint32_t cap = MIR_CHUNK >> mir.pace;
-        uint32_t n = mir.used > cap ? cap : mir.used, i, head = mir.head, m = 0;
+        uint32_t n = mir.used > MIR_CHUNK ? MIR_CHUNK : mir.used, i, head = mir.head, m = 0;
         while (mir.used > n && n < MIR_CHUNK + 48u &&
                mir_ring[(head + n) % MIR_RING] == 0xA7u)
             n++;                              /* the next chunk must not start with a data
@@ -743,38 +793,66 @@ static void mir_tick(uint32_t now)
             mir.used = (uint16_t)(mir.used - n);
             mir.seq = (uint8_t)((mir.seq + 1u) & 127u);
             MIR_STAT(chunks, 1);
-            if (mir.pace && ++mir.pace_ok >= 48u) {   /* the host keeps up again: faster */
-                mir.pace--;
-                mir.pace_ok = 0;
-            }
-        } else {                              /* the host has not taken the last chunk:
-                                               * back off at once, do not queue stale
-                                               * frames behind it (seq intact) */
+            mir.st_chunks++;
+        } else {                              /* the host has not drained the queue yet:
+                                               * retry next tick, seq intact, no collapse */
             MIR_STAT(refusals, 1);
-            mir.pace_ok = 0;
-            if (mir.pace < 2u)
-                mir.pace++;
-#ifdef MIR_STATS
-            if (mir.pace > mir_stats.pace_max)
-                mir_stats.pace_max = mir.pace;
-#endif
+            mir.st_refusals++;
         }
-        mir.last_send = now;                  /* sent or refused: the next try at the pace */
+        mir.last_send = now;
     }
     /* Repair yields to live playback: while incremental main-area updates keep arriving
      * (a playhead step every ~120 ms) it waits for a lull, or for the dirty bands to age
-     * past 700 ms, so repair rounds cannot fill the ring, make the next step defer, and
+     * past 600 ms, so repair rounds cannot fill the ring, make the next step defer, and
      * sustain themselves. A restart (halt) repairs at once; a static screen (no main
-     * updates for 150 ms) converges round after round without waiting. */
+     * updates for 100 ms) converges round after round without waiting. */
+    /* Repair rounds are rate-capped while the sequencer plays (0.2.27:
+     * with 1 ms chunks the ring drains fast and uncapped rounds stormed
+     * -- 48/s, each re-hashing whole regions on the main loop and
+     * re-sending segments the next playhead step invalidates; the
+     * incremental stream carries PLAY, repair only mops up). A restart
+     * (halt) and a static screen still converge round after round. */
     if ((mir.dirty[0] | mir.dirty[1]) && !mir.armed && MIR_RING - mir.used >= MIR_REPAIR_FREE &&
-        (mir.halt || now - mir.last_main > 150u || now - mir.dirty_since > 700u)) {
+        (mir.halt || ((now - mir.last_main > 100u || now - mir.dirty_since > 600u) &&
+                      (!mir.playing || now - mir.last_repair >= 250u)))) {
         mir.halt = 0;
         mir.armed = 1;
         mir.armed_t = now;
+        mir.last_repair = now;
         mir.dirty_since = now;                /* serviced: the age clock starts over */
         MIR_STAT(repairs, 1);
+        mir.st_repairs++;
         mir_redraw();
     }
+}
+
+/* cmd 17: the counters as ASCII, so the viewer page can show them and a
+ * stutter report carries device-side numbers (refusals climbing fast =
+ * the host drains slowly; repairs/deferred climbing = the picture is
+ * coalescing; ring near 1024 = backlog). No printf: six small numbers. */
+static void mir_stats_reply(void)
+{
+    uint8_t f[96];
+    uint32_t n = 0, i;
+    static const char *const tag[6] = { "CH ", " RF ", " RP ", " DF ", " RG ", " PL " };
+    uint32_t val[6];
+    val[0] = mir.st_chunks; val[1] = mir.st_refusals; val[2] = mir.st_repairs;
+    val[3] = mir.st_deferred; val[4] = mir.used; val[5] = mir.pal_n;
+    f[n++] = 0xF0; f[n++] = MIR_H0; f[n++] = MIR_H1; f[n++] = MIR_H2;
+    f[n++] = MIR_STATS_REPLY;
+    for (i = 0; i < 6u; i++) {
+        const char *t = tag[i];
+        uint32_t v = val[i];
+        char dig[10];
+        uint32_t d = 0;
+        while (*t)
+            f[n++] = (uint8_t)*t++;
+        do { dig[d++] = (char)('0' + v % 10u); v /= 10u; } while (v);
+        while (d)
+            f[n++] = (uint8_t)dig[--d];
+    }
+    f[n++] = 0xF7;
+    mir_wire_send(f, n);                      /* no room: the viewer asks again in 2 s */
 }
 
 /* a received SysEx (between F0 and F7): 1 if it was the viewer's */
@@ -784,21 +862,39 @@ static int mir_frame(const uint8_t *p, uint32_t n, uint32_t now)
         return 0;
     mir.now = now;
     switch (p[3]) {
-    case MIR_HELLO:
-        if (!mir.on) {                        /* a new viewer: the whole screen, from 0xA7 */
+    case MIR_HELLO: {
+        /* 0.2.43 reconnect: HELLO carries a viewer session nonce
+         * (bytes after the version). A new nonce -- page reload, port
+         * change, a second viewer -- restarts the stream even while
+         * mir.on, instead of the new viewer staring at a stale
+         * incremental stream. Old viewers (no nonce) keep the old
+         * behaviour. The 2 s HELLO repeats the same nonce. */
+        uint32_t nonce = 0;
+        int fresh;
+        if (n >= 9u)
+            nonce = (uint32_t)(p[5] & 0x7Fu) | ((uint32_t)(p[6] & 0x7Fu) << 7) |
+                    ((uint32_t)(p[7] & 0x7Fu) << 14) | ((uint32_t)(p[8] & 0x7Fu) << 21);
+        fresh = !mir.on || (nonce && nonce != mir.nonce);
+        if (nonce)
+            mir.nonce = nonce;
+        if (fresh) {                          /* a new viewer: the whole screen, from 0xA7 */
             mir.on = 1;
             mir.seq = 0;
-            mir.pace = 0;
-            mir.pace_ok = 0;
+            mir.st_chunks = mir.st_refusals = mir.st_repairs = mir.st_deferred = 0;
             mir.last_main_enc = 0;
             mir.last_send = now - MIR_CHUNK_MS;
             mir_restart();
+        }
         }
         mir.heard = now;
         mir_hello();
         break;
     case MIR_BYE:
         mir_stop();
+        break;
+    case MIR_STATS_CMD:
+        if (mir.on)
+            mir_stats_reply();
         break;
     case MIR_RESYNC:
         /* one restart per 500 ms: a viewer that lost the stream retries after ~600 ms,

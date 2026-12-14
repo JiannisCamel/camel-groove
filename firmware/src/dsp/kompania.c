@@ -23,12 +23,12 @@ static const komp_preset_t PRESETS[KOMP_INSTRUMENTS] = {
      * strings in the full mix, not only as a low thump under kick and bass
      * (the 0.2.8 voicing put ~95% of its energy at 100-300 Hz, exactly
      * where the bass and bouzouki already live, and it vanished). */
-    {320.0f, 1.0f, 0.72f, 1.9f, 0.48f, 0.30f, 0, 1.18f, 0.85f, 330},
+    {320.0f, 1.0f, 0.90f, 1.9f, 0.25f, 0.45f, 0, 1.18f, 0.72f, 330},  /* 0.2.36: pick/gain up -- was 10-12 dB under the lead */
     /* Baglamas: an octave up, small and bright, a tight strum and the
      * shortest chop. The register, gate and body are deliberately far from
      * the kithara's: at the same pitch the two were too easy to confuse
      * under the bouzouki, drums and bass. */
-    {1050.0f, 1.4f, 0.42f, 0.55f, 1.00f, 0.82f, 12, 0.52f, 1.28f, 110},
+    {1050.0f, 1.4f, 0.25f, 0.55f, 0.85f, 0.60f, 12, 0.52f, 1.35f, 110},  /* 0.2.43: +4 dB, pick HF tamed (0.92->0.85; 0.78 went duller than kithara) */
 };
 
 static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
@@ -50,14 +50,15 @@ static float note_hz(uint8_t n) { return 440.0f * fm_exp2f(((float)n - 69.0f) / 
 
 static void body_coeffs(komp_voice_t *v, float fc, float q)
 {
+    /* peaking body, as the lead pluck (0.2.36): colour, not a lowpass */
     float w0 = 6.28318530718f * fc / KOMP_SR;
-    float cw = fm_cosf(w0), alpha = fm_sinf(w0) / (2.0f * q), a0 = 1.0f + alpha;
-    float b0 = (1.0f - cw) * 0.5f;
-    v->body_b0 = b0 / a0;
-    v->body_b1 = (1.0f - cw) / a0;
-    v->body_b2 = b0 / a0;
-    v->body_a1 = -2.0f * cw / a0;
-    v->body_a2 = (1.0f - alpha) / a0;
+    float cw = fm_cosf(w0), alpha = fm_sinf(w0) / (2.0f * q);
+    float A = 2.0f, a0 = 1.0f + alpha / A;
+    v->body_b0 = (1.0f + alpha * A) / a0;
+    v->body_b1 = (-2.0f * cw) / a0;
+    v->body_b2 = (1.0f - alpha * A) / a0;
+    v->body_a1 = (-2.0f * cw) / a0;
+    v->body_a2 = (1.0f - alpha / A) / a0;
 }
 
 static uint32_t rng_next(uint32_t *r)
@@ -90,12 +91,14 @@ void kompania_init(kompania_t *s)
         pv->pos = 0;
         pv->len_f = 100.0f;
         pv->ap_x = pv->ap_y = pv->ap_prev = 0.0f;
+        pv->ap_a = 0.0f;
         pv->g = 0.988f;
         pv->env = 0.0f;
         pv->body_x1 = pv->body_x2 = pv->body_y1 = pv->body_y2 = 0.0f;
         pv->delay_left = pv->gate_left = 0;
         pv->note = pv->active = 0;
     }
+    s->voice_cap = KOMP_VOICES;
     s->level = level_from_pot(80);
     s->damp = norm(64);
     s->dens = 48;
@@ -108,7 +111,21 @@ void kompania_set(kompania_t *s, int p, uint8_t v)
     if (!s)
         return;
     switch (p) {
-    case KOMP_LEVEL: s->level = level_from_pot(v); break;
+    case KOMP_LEVEL:
+        s->level = level_from_pot(v);
+        if (s->level <= 0.0f) {           /* level 0: the chord dies now (0.2.32 fix kept:
+                                           * render returns early at level 0, so without
+                                           * this the voices froze mid-ring and the stale
+                                           * chord resumed when level rose) */
+            int i;
+            for (i = 0; i < KOMP_VOICES; i++) {
+                s->voice[i].active = 0;
+                s->voice[i].env = 0.0f;
+                s->voice[i].gate_left = 0;
+                s->voice[i].delay_left = 0;
+            }
+        }
+        break;
     case KOMP_INSTR: load_instrument(s, v > 0 ? 1 : 0); break;
     case KOMP_DENS: s->dens = v; break;
     case KOMP_DAMP: s->damp = norm(v); break;
@@ -137,7 +154,7 @@ static void excite(kompania_t *s, komp_voice_t *v, float vel)
 {
     const komp_preset_t *pr = &PRESETS[s->instrument];
     float f = note_hz((uint8_t)(v->note + pr->transpose));
-    float len_f = KOMP_SR / f, prev = 0.0f, blend = pr->pick;
+    float len_f = KOMP_SR / f - 0.22f, prev = 0.0f, blend = pr->pick;  /* tuning compensation (0.2.36) */
     int ni, i;
     if (len_f < 8.0f)
         len_f = 8.0f;
@@ -145,16 +162,26 @@ static void excite(kompania_t *s, komp_voice_t *v, float vel)
         len_f = (float)(KOMP_LINE - 2);
     ni = (int)len_f;
     v->len_f = len_f;
+    {   /* allpass coeff once, at excitation (0.2.26: was a divide/sample) */
+        float frac = len_f - (float)ni;
+        v->ap_a = (1.0f - frac) / (1.0f + frac);
+    }
     v->pos = ni;
     v->ap_x = v->ap_y = v->ap_prev = 0.0f;
     v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
+    {
+        float burst_step = 6.28318530718f / (float)ni;   /* no divide per sample */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
         float d = e - prev;
         float x = e * (1.0f - blend) + d * blend;
-        x += 0.6f * fm_sinf(6.28318530718f * (float)i / (float)ni);
+        x += 0.15f * fm_sinf(burst_step * (float)i);
         prev = e;
-        v->line[i] = (int16_t)(fm_clampf(x * vel, -1.0f, 1.0f) * 32767.0f);
+        /* 0.2.25: a little excitation headroom (0.90); the seated level
+         * comes from the preset gains + AUTO caps. Solo peak at the
+         * default level was 0.63/0.76 (kithara/baglamas). */
+        v->line[i] = (int16_t)(fm_clampf(x * vel * 0.55f /* 0.2.35: no int16 excitation clipping */, -1.0f, 1.0f) * 32767.0f);
+    }
     }
     for (; i < KOMP_LINE; i++)
         v->line[i] = 0;
@@ -180,6 +207,10 @@ void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float veloci
         return;
     vel = 0.35f + 0.55f * fm_clampf(velocity, 0.0f, 1.0f);
     for (v = 0; v < KOMP_VOICES; v++) {
+        if (v >= s->voice_cap) {          /* guard: fewer strings per chop */
+            s->voice[v].gate_left = 0;    /* palm down on the excess */
+            continue;
+        }
         komp_voice_t *pv = &s->voice[v];
         int order = up ? (KOMP_VOICES - 1 - v) : v;   /* the strum's direction */
         pv->note = notes[v];
@@ -214,13 +245,29 @@ int kompania_active(const kompania_t *s)
     return 0;
 }
 
+/* Overload guard (0.2.26): fewer strings per chop; excess strings get
+ * the palm (gate_left = 0, the ~40 ms fade) at once. */
+void kompania_voice_cap(kompania_t *s, int max_voices)
+{
+    int v;
+    if (!s)
+        return;
+    if (max_voices < 1) max_voices = 1;
+    if (max_voices > KOMP_VOICES) max_voices = KOMP_VOICES;
+    s->voice_cap = (uint8_t)max_voices;
+    for (v = max_voices; v < KOMP_VOICES; v++)
+        s->voice[v].gate_left = 0;
+}
+
 void kompania_render_add(kompania_t *s, float *out, int n)
 {
     int i, v;
-    float body_mix;
+    float body_mix, dry_mix, out_gain;
     if (!s || !out || n <= 0 || s->level <= 0.0f)
         return;
     body_mix = PRESETS[s->instrument].body_mix;
+    dry_mix = 1.0f - body_mix;
+    out_gain = s->level * 1.2f * PRESETS[s->instrument].gain;
     for (i = 0; i < n; i++) {
         float mix = 0.0f;
         for (v = 0; v < KOMP_VOICES; v++) {
@@ -254,12 +301,12 @@ void kompania_render_add(kompania_t *s, float *out, int n)
                 r += KOMP_LINE;
             x = (float)pv->line[r] * (1.0f / 32768.0f);
             {
-                float frac = pv->len_f - (float)ni, a = (1.0f - frac) / (1.0f + frac);
+                float a = pv->ap_a;       /* set at excitation, no divide here */
                 ap = a * x + pv->ap_x - a * pv->ap_y;
                 pv->ap_x = x;
                 pv->ap_y = ap;
             }
-            lp = 0.6f * ap + 0.4f * pv->ap_prev;
+            lp = 0.78f * ap + 0.22f * pv->ap_prev;
             pv->ap_prev = ap;
             y = lp * pv->g;
             pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);
@@ -272,8 +319,8 @@ void kompania_render_add(kompania_t *s, float *out, int n)
             pv->body_x1 = y;
             pv->body_y2 = pv->body_y1;
             pv->body_y1 = body;
-            mix += (y * (1.0f - body_mix) + body * body_mix) * pv->env;
+            mix += (y * dry_mix + body * body_mix) * pv->env;
         }
-        out[i] += mix * s->level * 1.2f * PRESETS[s->instrument].gain;
+        out[i] += mix * out_gain;
     }
 }

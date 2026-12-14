@@ -62,13 +62,13 @@ static bpart_t *bpart(const seq_t *s, int b) { return &s->pat[s->ppat[TRK_BASS0 
 
 int seq_part_len(const seq_t *s, int t)
 {
-    int n = is_drum(t) ? dpart(s, t)->len : t == TRK_BRK ? 16 : bpart(s, t - TRK_BASS0)->len;
+    int n = is_drum(t) ? dpart(s, t)->len : bpart(s, t - TRK_BASS0)->len;
     return n < 1 ? 1 : n > NSTEPS ? NSTEPS : n;
 }
 
 static int part_rate(const seq_t *s, int t)
 {
-    return (is_drum(t) ? dpart(s, t)->rate : t == TRK_BRK ? RATE_16 : bpart(s, t - TRK_BASS0)->rate) & 3;
+    return (is_drum(t) ? dpart(s, t)->rate : bpart(s, t - TRK_BASS0)->rate) & 3;
 }
 
 /* swing offset of a step, Q8: odd 16ths / 32nds come late; triplets are never swung */
@@ -80,6 +80,11 @@ static uint32_t swing_q8(const seq_t *s, int rate, uint32_t step_q8)
     if (sw > 100u)
         sw = 100u;
     return step_q8 / 200u * sw;                     /* 100 -> half a step late = 75 % (32-bit: no __udivdi3) */
+}
+
+uint32_t seq_swing_q8(const seq_t *s)
+{
+    return swing_q8(s, RATE_16, seq_step_q8(s, RATE_16));
 }
 
 static uint32_t rng_next(uint32_t *r)
@@ -96,12 +101,18 @@ static int next_pos(seq_t *s, int t, int p, int commit)
 {
     seq_track_t *tr = &s->t[t];
     int len = seq_part_len(s, t), dir = is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : DIR_FWD, n;
+    if (p >= len)
+        p = len - 1;                        /* the length shrank under the playhead */
+    if (p < 0)
+        p = 0;
     switch (dir & 3) {
     case DIR_REV:
         return (p - 1 + len) % len;
     case DIR_PINGPONG:
         if (len == 1)
             return 0;
+        if (!tr->pp_dir)
+            tr->pp_dir = 1;
         n = p + tr->pp_dir;
         if (n >= len || n < 0) {
             n = p - tr->pp_dir;
@@ -150,49 +161,25 @@ static void bass_release(seq_t *s, int b, const seq_sink_t *o)
     seq_track_t *tr = &s->t[TRK_BASS0 + b];
     if (tr->sounding) {
         if (b < NBASS) o->bass_off(o->ctx, b);
-        else if (o->synth2_off) o->synth2_off(o->ctx);
+        else if (b == 2) { if (o->synth2_off) o->synth2_off(o->ctx); }
+        else if (o->synth3_off) o->synth3_off(o->ctx);
         tr->sounding = 0;
-        if (s->send_notes && s->bass_notes_out[b]) {
-            if (s->ch[TRK_BASS0 + b] != SEQ_CH_OFF)    /* (switched OFF while it sounded: 0x80 | 0xFF is a reset) */
-                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), s->bass_notes_out[b], 0);
-            s->bass_notes_out[b] = 0;
-        }
+    }
+    if (s->bass_notes_out[b]) {           /* a note went out: its off goes out on the channel it
+                                           * went out on, even if NOTES OUT or the channel was
+                                           * switched off/changed while it sounded (0x80 | 0xFF
+                                           * would be a reset, and a stranded note never ends) */
+        midi(o, (uint8_t)(0x80 | (s->bass_ch_out[b] & 15u)),
+             (uint8_t)(s->bass_notes_out[b] - 1u), 0);
+        s->bass_notes_out[b] = 0;
     }
     tr->to_off = 0;
 }
 
-/* the mutes in effect for the firing: the song's / HOME's, the drum tracks',
- * and BREAK's (every part but the drums, while its key is held) */
+/* the mutes in effect for the firing: the song's / HOME's and the drum tracks' */
 static uint32_t mute_all(const seq_t *s)
 {
-    uint32_t m = s->mute | s->vmute;
-    if (s->perf & PERF_BREAK)
-        m |= seq_part_mask(TRK_BASS0) | seq_part_mask(TRK_BASS0 + 1) |
-             seq_part_mask(TRK_BASS0 + 2) | seq_part_mask(TRK_BRK);
-    return m;
-}
-
-/* FILL: a one-bar drum fill. The kick keeps the groove; the rest is a snare
- * roll with the hat keeping time, then a tom run into the crash. */
-static void fill_hit(seq_t *s, int k, int p, uint32_t m, const seq_sink_t *o)
-{
-    int len = seq_part_len(s, k), tail;
-    if (len < 1)
-        len = 16;
-    tail = len - 4;
-    if (p < tail) {
-        if ((p & 1) == 0) {
-            if (!(m & (1u << (k * NDRUM + D8_SD))))
-                o->drum(o->ctx, k, D8_SD, 0.9f);
-        } else if (!(m & (1u << (k * NDRUM + D8_CH)))) {
-            o->drum(o->ctx, k, D8_CH, 0.6f);
-        }
-    } else {
-        static const uint8_t tom[4] = {D8_LT, D8_MT, D8_HT, D8_CY};
-        int v = tom[p - tail];
-        if (!(m & (1u << (k * NDRUM + v))))
-            o->drum(o->ctx, k, v, 0.9f);
-    }
+    return s->mute | s->vmute;
 }
 
 static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
@@ -203,35 +190,17 @@ static void fire_drum(seq_t *s, int k, int p, const seq_sink_t *o)
     float vel = (d->accent[w] & bit) ? 1.0f : (float)s->accent_q7 / 127.0f;
     uint32_t m = mute_all(s);
     int v;
-    if (s->perf & PERF_FILL) {
-        /* the kick keeps the groove, the fill plays on the other rows */
-        if ((d->hit[D8_BD][w] & bit) && !(m & (1u << (k * NDRUM + D8_BD))))
-            o->drum(o->ctx, k, D8_BD, vel);
-        fill_hit(s, k, p, m, o);
-    } else {
-        for (v = 0; v < NDRUM; v++) {
-            if (!(d->hit[v][w] & bit) || (m & (1u << (k * NDRUM + v))))
-                continue;
-            if (!o->drum(o->ctx, k, v, vel))
-                continue;                                /* its chance said no: no MIDI either */
-            if (s->send_notes && s->ch[k] != SEQ_CH_OFF) {
-                uint8_t mv = (uint8_t)(vel * 127.0f);
-                midi(o, (uint8_t)(0x90 | s->ch[k]), GM_DRUM[k][v], mv);
-                midi(o, (uint8_t)(0x80 | s->ch[k]), GM_DRUM[k][v], 0);
-            }
+    for (v = 0; v < NDRUM; v++) {
+        if (!(d->hit[v][w] & bit) || (m & (1u << (k * NDRUM + v))))
+            continue;
+        if (!o->drum(o->ctx, k, v, vel))
+            continue;                                /* its chance said no: no MIDI either */
+        if (s->send_notes && s->ch[k] != SEQ_CH_OFF) {
+            uint8_t mv = (uint8_t)(vel * 127.0f);
+            midi(o, (uint8_t)(0x90 | s->ch[k]), GM_DRUM[k][v], mv);
+            midi(o, (uint8_t)(0x80 | s->ch[k]), GM_DRUM[k][v], 0);
         }
     }
-    if ((s->perf & PERF_REPEAT) && s->rep_step != (uint8_t)p) {
-        /* the previous step's hits play again: a 16th-note stutter */
-        int rp = s->rep_step, rw = rp >> 5;
-        uint32_t rbit = 1u << (rp & 31);
-        for (v = 0; v < NDRUM; v++) {
-            if (!(d->hit[v][rw] & rbit) || (m & (1u << (k * NDRUM + v))))
-                continue;
-            o->drum(o->ctx, k, v, vel);
-        }
-    }
-    s->rep_step = (uint8_t)p;
 }
 
 static void fire_bass(seq_t *s, int b, int p, uint32_t step_q8, uint32_t carry, const seq_sink_t *o)
@@ -251,23 +220,39 @@ static void fire_bass(seq_t *s, int b, int p, uint32_t step_q8, uint32_t carry, 
     note = st->note + (int)bp->transpose - 24;
     note = note < 0 ? 0 : note > 127 ? 127 : note;
     if (gate == G_NOTE || !tr->sounding) {
-        int slide = tr->sounding && prev_slide;
-        if (b < NBASS) o->bass_on(o->ctx, b, note, (st->flags & BS_ACCENT) != 0, slide);
-        else if (o->synth2_on) o->synth2_on(o->ctx, note, (st->flags & BS_ACCENT) != 0, slide);
+        int slide = tr->sounding && prev_slide, played = 1;
+        if (b < NBASS) played = o->bass_on(o->ctx, b, note, (st->flags & BS_ACCENT) != 0, slide);
+        else if (b == 2) { if (o->synth2_on) played = o->synth2_on(o->ctx, note, (st->flags & BS_ACCENT) != 0, slide); }
+        else if (o->synth3_on) played = o->synth3_on(o->ctx, note, (st->flags & BS_ACCENT) != 0, slide);
+        if (!played) {                     /* its chance said no: a rest, */
+            bass_release(s, b, o);         /* and no MIDI note goes out */
+            tr->held_note = 0;
+            return;
+        }
         if (s->send_notes && s->ch[TRK_BASS0 + b] != SEQ_CH_OFF) {
-            uint8_t old = s->bass_notes_out[b];
+            uint8_t old = s->bass_notes_out[b];   /* + 1; 0 = none (note 0 sounds too) */
+            int old_note = old ? (int)old - 1 : -1;
+            if (old_note == note && s->bass_ch_out[b] == s->ch[TRK_BASS0 + b])
+                midi(o, (uint8_t)(0x80 | s->bass_ch_out[b]), (uint8_t)note, 0);
+            /* a retrigger of the same note: off first, or a counting receiver
+             * holds two ons against the one off at the end and sticks */
             midi(o, (uint8_t)(0x90 | s->ch[TRK_BASS0 + b]), (uint8_t)note, (st->flags & BS_ACCENT) ? 127 : 90);
-            if (old && old != note)
-                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), old, 0);   /* legato: the new note first */
-            s->bass_notes_out[b] = (uint8_t)note;
+            if (old && (old_note != note || s->bass_ch_out[b] != s->ch[TRK_BASS0 + b]))
+                midi(o, (uint8_t)(0x80 | (s->bass_ch_out[b] & 15u)), (uint8_t)old_note, 0);
+            /* legato: the new note first; the old off on ITS channel */
+            s->bass_notes_out[b] = (uint8_t)(note + 1);
+            s->bass_ch_out[b] = s->ch[TRK_BASS0 + b];
+        } else if (s->bass_notes_out[b]) {   /* notes out / channel switched off mid-note */
+            midi(o, (uint8_t)(0x80 | (s->bass_ch_out[b] & 15u)),
+                 (uint8_t)(s->bass_notes_out[b] - 1u), 0);
+            s->bass_notes_out[b] = 0;
         }
         tr->sounding = 1;
     }
     nx = next_pos(s, TRK_BASS0 + b, p, 0);
     hold = (st->flags & BS_SLIDE) || bstep_gate(&bp->step[nx]) == G_TIE;
     tr->held_note = (uint8_t)((note & 0x7F) | ((st->flags & BS_SLIDE) ? 0x80 : 0));
-    /* GATE: a short gate (an 8th of the step) instead of half the step */
-    tr->to_off = hold ? 0 : carry + ((s->perf & PERF_GATE) ? step_q8 / 8u : step_q8 / 2u);
+    tr->to_off = hold ? 0 : carry + step_q8 / 2u;   /* half-step gate, as 0.2.26 (0.2.34 restore) */
 }
 
 int seq_part_muted(const seq_t *s, int p)
@@ -303,12 +288,14 @@ static void song_write(seq_t *s, int k, const uint8_t *next)
     }
     if (s->song->len < k + 1)
         s->song->len = (uint16_t)(k + 1);
+    s->runtime_gen++;                     /* the ISR wrote the project (undo: not a gesture) */
 }
 
 static int song_plays(const seq_t *s) { return s->song_on && s->song && (s->song_rec || s->song->len); }
 
 /* the bar's end (the clock track wrapping), or the start: cues, the chain or the song decide each
  * part's next pattern. Returns the parts whose pattern changed (bit t). */
+static void jam_bar(seq_t *s);
 static uint32_t bar_end(seq_t *s, int start)
 {
     uint8_t next[NTRACKS];
@@ -361,7 +348,106 @@ static uint32_t bar_end(seq_t *s, int start)
             s->ppat[t] = next[t];
             changed |= 1u << t;
         }
+    if (!start && !song_plays(s))
+        jam_bar(s);
     return changed;
+}
+
+/* Sections/AUTO at the bar line (0.2.17): a queued section lands here, before
+ * step 1 fires; AUTO counts bars and moves on by its table, with a fill on
+ * the last bar before a change. The arrangement pattern is the clock part's
+ * (generation aligns every part to it). Bounded work: one section copy. */
+static void jam_bar(seq_t *s)
+{
+    pattern_t *p = &s->pat[s->ppat[TRK_CLOCK]];
+    int cur = s->jam & 3, bars = p->rsv[1] >> 3;   /* rsv[1]: stage (0-2) | bars (3-7) */
+    if (!(p->komp & KOMP_ARRANGE)) {
+        s->jam = (uint8_t)(s->jam & ~0x50u);   /* nothing stored: drop the queue */
+        return;
+    }
+    if (s->jam & 0x70u)                   /* a section/fill/AUTO-stage write follows: the
+                                           * runtime is not a user gesture (undo resyncs) */
+        s->runtime_gen++;
+    if (s->jam & 0x10u) {                      /* a hand-called section (or fill) */
+        int pend = (s->jam >> 2) & 3, fill = pend == cur;
+        /* a new section starts its long loop at phase 0; a fill keeps
+         * the phase playing */
+        pattern_apply_section_phase(p, pend, fill,
+                                    fill ? pattern_loop_phase(p) : 0);
+        p->rsv[1] &= 7u;                       /* bars restart; stage rejoins in AUTO */
+        /* A fill rewrites the pattern, so without this it would repeat
+         * every bar: bit 6 remembers a fill is playing and the plain
+         * section is restored at the next bar line (below). Calling the
+         * same section again queues another fill bar, as before. */
+        s->jam = (uint8_t)((s->jam & 0x20u) | pend | (fill ? 0x40u : 0u));
+        return;
+    }
+    if (!(s->jam & 0x20u)) {
+        /* jam by hand: the section holds, but its long loop advances
+         * a phase a bar (0.2.38) -- the exact material only turns
+         * around after the drawn 1/2/4 bars. A fill bar ends plain
+         * at the next phase. */
+        int bars_loop = pattern_loop_bars(p);
+        if (bars_loop > 1 || (s->jam & 0x40u)) {
+            int phase = (pattern_loop_phase(p) + 1) % bars_loop;
+            s->runtime_gen++;
+            pattern_apply_section_phase(p, cur, 0, phase);
+            s->jam = (uint8_t)cur;
+        }
+        return;
+    }
+    if (bars < 31)
+        bars++;
+    {
+        /* AUTO form: {section, bars} in order, looping; the stage lives in
+         * the pattern's rsv[1] (the theme/drop returns later in the form, so
+         * the section alone cannot say where in the story we are). Rebetiko
+         * tells intro-theme-answer-theme-answer-ending; techno builds, drops,
+         * breaks, drops again and rebuilds. */
+        /* 0.2.23: four form variants per kind, drawn at generation
+         * (komp bits 3-4); variant 0 is the original form, so projects
+         * saved before play exactly as before. */
+        /* 0.2.36: the order is fixed in both modes -- INTRO -> BUILD/
+         * THEME -> DROP/ANSWER -> BREAK/ENDING -> BUILD -> DROP, then
+         * loop. Variants only change bar counts; no variant jumps from
+         * the intro straight to the drop any more (two did). */
+        /* 0.2.37: the intro is 4 bars in every variant, both modes --
+         * a generated track starts on the intro and stays there until
+         * the build; variants vary the later sections only. */
+        static const uint8_t form_reb[4][6][2] = {
+            {{0,4},{1,2},{2,4},{3,2},{1,2},{2,4}},
+            {{0,4},{1,4},{2,4},{3,2},{1,2},{2,2}},
+            {{0,4},{1,2},{2,2},{3,2},{1,4},{2,4}},
+            {{0,4},{1,2},{2,2},{3,4},{1,2},{2,4}}};
+        static const uint8_t form_tec[4][6][2] = {
+            {{0,4},{1,2},{2,4},{3,2},{1,2},{2,4}},
+            {{0,4},{1,4},{2,4},{3,2},{1,2},{2,2}},
+            {{0,4},{1,2},{2,2},{3,2},{1,4},{2,4}},
+            {{0,4},{1,2},{2,2},{3,4},{1,2},{2,4}}};
+        const uint8_t (*form)[2] = (p->komp & KOMP_TECHNO)
+            ? form_tec[(p->komp & KOMP_FORM_MASK) >> KOMP_FORM_SHIFT]
+            : form_reb[(p->komp & KOMP_FORM_MASK) >> KOMP_FORM_SHIFT];
+        int stage = (p->rsv[1] & 7u) < 6 ? (p->rsv[1] & 7u) : 0, dur, next;
+        if (form[stage][0] != cur) {           /* called by hand mid-form: rejoin */
+            int i;
+            for (i = 0; i < 6; i++)
+                if (form[i][0] == cur) { stage = i; break; }
+        }
+        dur = form[stage][1];
+        next = form[(stage + 1) % 6][0];
+        if (bars >= dur) {
+            p->rsv[1] = (uint8_t)((stage + 1) % 6);   /* next stage, bars 0 */
+            pattern_apply_section_phase(p, next, 0, 0);
+            s->jam = (uint8_t)(0x20u | next);
+        } else {
+            int fill = bars == dur - 1 && cur != SEC_INTRO;
+            /* long-loop phase within the section (0.2.38) */
+            pattern_apply_section_phase(p, cur, fill,
+                                        bars % pattern_loop_bars(p));
+            p->rsv[1] = (uint8_t)(stage | (bars << 3));
+            s->jam = (uint8_t)(0x20u | cur | (fill ? 0x40u : 0u));
+        }
+    }
 }
 
 static void auto_mutate(seq_t *s, int b)
@@ -369,8 +455,10 @@ static void auto_mutate(seq_t *s, int b)
     bpart_t *bp = bpart(s, b);
     seq_track_t *tr = &s->t[TRK_BASS0 + b];
     tr->bars++;
-    if (bp->gen.mutate_bars && tr->bars % bp->gen.mutate_bars == 0)
+    if (bp->gen.mutate_bars && tr->bars % bp->gen.mutate_bars == 0) {
         tb3po_mutate(bp, &s->mut_rng[b]);
+        s->runtime_gen++;                 /* the ISR rewrote the line (undo: not a gesture) */
+    }
 }
 
 /* fire track t's next step now; returns the parts whose pattern changed (the clock track wrapping) */
@@ -399,24 +487,17 @@ static uint32_t fire_step(seq_t *s, int t, const seq_sink_t *o)
     }
     if (wrapped && bass)
         auto_mutate(s, t - TRK_BASS0);
-    if (wrapped && (t == TRK_BRK || is_drum(t)))   /* (the 303s count theirs in auto_mutate) */
+    if (wrapped && is_drum(t))   /* (the melodic lanes count theirs in auto_mutate) */
         tr->bars++;
-    if (wrapped && is_drum(t))
-        s->perf = (uint8_t)(s->perf & ~PERF_FILL);   /* a fill lasts one bar */
     if (changed & 1u)                                /* the clock track's new pattern: its passes from 1 again, as */
         tr->bars = 0;                                /* restart() does for the others (probability cycles) */
     tr->pos = (uint8_t)p;
     if (o->step)                                     /* first: the step's motion and p-locks, which the hit */
         o->step(o->ctx, t, p);                       /* below must hear (a drum takes its tune as it fires) */
-    /* HALF: every other step is silent (the playhead moves on) */
-    if (!((s->perf & PERF_HALF) && tr->odd)) {
+    {
         if (is_drum(t))
             fire_drum(s, t, p, o);
-        else if (t == TRK_BRK) {
-            if (o->brk)
-                o->brk(o->ctx, p, tr->bars, (float)L / 256.0f,
-                       (s->pat[s->ppat[TRK_BRK]].brk.steps >> p & 1u) && !(mute_all(s) & (1u << MUTE_BRK)));
-        } else
+        else
             fire_bass(s, t - TRK_BASS0, p, L, carry, o);
     }
     if (s->ext) {
@@ -472,7 +553,18 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     }
     s->clk_to_next = 0;
     s->playing = 1;
-    s->rep_step = 0;                    /* REPEAT: the first step after a start is no replay of an old step */
+    s->jam = (uint8_t)(s->jam & 0x7Fu); /* sections/AUTO survive a start; the bar count restarts */
+    if (from_top && (s->jam & 0x20u) && !song_plays(s)) {
+        /* 0.2.37: a fresh PLAY with AUTO on gets the whole story from
+         * the top -- intro (4 bars), build, drop, break -- not the
+         * section/stage the last stop left behind. */
+        pattern_t *p = &s->pat[s->ppat[TRK_CLOCK]];
+        if (p->komp & KOMP_ARRANGE) {
+            pattern_apply_section_phase(p, SEC_INTRO, 0, 0);
+            p->rsv[1] = 0;                     /* stage 0, bars 0 */
+            s->jam = (uint8_t)(0x20u | SEC_INTRO);
+        }
+    }
     if (!s->ext && s->send_clock)
         midi(o, from_top ? 0xFA : 0xFB, 0, 0);
 }
@@ -483,13 +575,17 @@ static int prev_pos(seq_t *s, int t, int p)
     seq_track_t *tr = &s->t[t];
     int len = seq_part_len(s, t), dir = is_bass(t) ? bpart(s, t - TRK_BASS0)->dir : DIR_FWD, n;
     if (p >= len)
-        p = len - 1;
+        p = len - 1;                        /* the length shrank under the playhead */
+    if (p < 0)
+        p = 0;
     switch (dir & 3) {
     case DIR_REV:
         return (p + 1) % len;
     case DIR_PINGPONG:
         if (len == 1)
             return 0;
+        if (!tr->pp_dir)
+            tr->pp_dir = 1;
         n = p - tr->pp_dir;
         if (n >= len || n < 0) {
             tr->pp_dir = (int8_t)-tr->pp_dir;
@@ -558,11 +654,8 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
 {
     int b, t;
     s->playing = 0;
-    s->perf = (uint8_t)(s->perf & ~PERF_FILL);   /* a fill lasts one bar while playing; stopped, it ends now */
     for (b = 0; b < NSEQ_BASS; b++)
         bass_release(s, b, o);
-    if (o->brk_stop)
-        o->brk_stop(o->ctx);
     for (t = 0; t < NTRACKS; t++)
         s->t[t].to_next = NEVER;
     if (!s->ext && s->send_clock)
@@ -717,15 +810,14 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     }
 }
 
-void seq_start(seq_t *s) { s->req_start = 1; }
-void seq_stop(seq_t *s)
-{
-    /* Cancel older requests when Stop arrives, not newer Start/Continue
-     * requests when this Stop is processed at the next audio update. */
-    s->req_start = s->req_cont = 0;
-    s->req_stop = 1;
-}
-void seq_continue(seq_t *s) { s->req_cont = 1; }
+/* Transport requests are last-writer-wins: each new request cancels the
+ * older ones, so a STOP pressed after a queued START (or the reverse,
+ * from the panel or MIDI in any order) is the one that lands at the next
+ * audio update -- seq_advance's fixed stop/start/continue order must not
+ * decide instead of the player. */
+void seq_start(seq_t *s) { s->req_stop = s->req_cont = 0; s->req_start = 1; }
+void seq_stop(seq_t *s) { s->req_start = s->req_cont = 0; s->req_stop = 1; }
+void seq_continue(seq_t *s) { s->req_stop = s->req_start = 0; s->req_cont = 1; }
 void seq_sync(seq_t *s) { s->req_sync = 1; }
 void seq_ext_clock(seq_t *s) { s->ext_pending++; }
 void seq_cue(seq_t *s, int p)
@@ -749,3 +841,62 @@ void seq_chain(seq_t *s, int a, int b)
     s->chain_a = (uint8_t)a;
     s->chain_b = (uint8_t)b;
 }
+
+
+/* ------------------------------------------------------ sections / AUTO --- */
+void seq_jam_call(seq_t *s, int section)
+{
+    if (section < 0)
+        section = 0;
+    if (section >= NSEC)
+        section = NSEC - 1;
+    s->jam = (uint8_t)((s->jam & 3u) | (section << 2) | 0x10u);   /* AUTO off: by hand now */
+    if (!s->playing) {                     /* stopped: land at once */
+        pattern_t *p = &s->pat[s->ppat[TRK_CLOCK]];
+        if (p->komp & KOMP_ARRANGE) {
+            pattern_apply_section_phase(p, section, 0, 0);
+            s->jam = (uint8_t)section;
+        }
+    }
+}
+void seq_jam_reset(seq_t *s, int section)
+{
+    s->jam = (uint8_t)(section & 3);
+    s->pat[s->ppat[TRK_CLOCK]].rsv[1] = 0;
+}
+/* A track generated while playing (0.2.37): the intro starts on a
+ * downbeat and gets its full bars, instead of starting mid-bar and
+ * counting the partial bar. The playheads restart at step 1 at once;
+ * stopped, this only arms AUTO/intro for the next PLAY (do_start). */
+void seq_jam_restart_intro(seq_t *s, int auto_on)
+{
+    int t;
+    s->jam = (uint8_t)(SEC_INTRO | (auto_on ? 0x20u : 0));
+    s->pat[s->ppat[TRK_CLOCK]].rsv[1] = 0;
+    if (!s->playing)
+        return;
+    for (t = 0; t < NTRACKS; t++) {
+        seq_track_t *tr = &s->t[t];
+        tr->started = 0;
+        tr->bars = 0;
+        tr->pp_dir = 1;
+        tr->to_off = 0;
+        tr->swing_delay = 0;
+        tr->to_next = s->ext ? NEVER : 0;
+        tr->ext_ticks = (uint8_t)(TICKS_PER_STEP[part_rate(s, t)] - 1);
+    }
+    s->clk_to_next = 0;
+}
+void seq_jam_auto(seq_t *s, int on)
+{
+    if (on) {
+        s->jam = (uint8_t)((s->jam & 0x43u) | 0x20u);   /* from this section, bars from 0;
+                                                          * a playing fill still restores */
+        s->pat[s->ppat[TRK_CLOCK]].rsv[1] &= 7u;
+    }
+    else
+        s->jam = (uint8_t)(s->jam & 0x43u);   /* AUTO off over a fill: plain next bar */
+}
+int seq_jam_section(const seq_t *s) { return s->jam & 3; }
+int seq_jam_pending(const seq_t *s) { return (s->jam & 0x10u) ? (s->jam >> 2) & 3 : -1; }
+int seq_jam_auto_on(const seq_t *s) { return (s->jam & 0x20u) != 0; }

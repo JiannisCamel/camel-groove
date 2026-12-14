@@ -5,9 +5,10 @@
  * regions blitted whole on a repair redraw, from a test screen. Checked: nothing sent
  * without a viewer; HELLO/BYE/timeout; the first chunk after HELLO/RESYNC/palette-full
  * starts with 0xA7; RLE round-trip incl. run/literal edges and clipping; palette add,
- * exactly 256, and overflow restart; chunking (<=112 stream bytes), seq wrap, the 2 ms
- * rate limit, a refused send keeping its seq and backing the pace off
- * (smaller chunks, longer between them, recovering after accepted chunks); drop+repair convergence of a
+ * exactly 256, and overflow restart; chunking (<=77 stream bytes, two USB bulk packets), seq wrap, the 1 ms
+ * attempt rate, a refused send keeping its seq and retrying next tick at
+ * full chunk size (0.2.27: no pace collapse -- a host whose bulk transfers
+ * take 2-8 ms still gets its full drain rate, PLAY load sustained); drop+repair convergence of a
  * literal-heavy full frame (and of a screen that changes mid-convergence) to the exact
  * screen, by 60x2 segment diff; a 257th colour approximated from the palette, not a
  * restart; and a RESYNC storm held to one restart per 500 ms. */
@@ -31,8 +32,16 @@ static uint32_t v_seq_expect, v_state, v_x, v_y, v_w, v_h, v_pos, v_left, v_idx,
 static uint8_t last_hello[64];
 static uint32_t last_hello_n, wire_bytes, wire_frames;
 static int wire_refuse;
+static uint32_t now_ms = 1000;
 static int wire_slow;                 /* a slow host: refuse 2 of 3 DATA chunks */
 static uint32_t wire_slow_n;
+static int wire_pkt;                  /* a queued-USB host model (0.2.27) */
+static uint32_t wire_pkt_ms = 1;      /* ms per 64-byte bulk packet drained */
+static uint32_t wire_lat_ms;          /* transfer completion latency before draining */
+static uint32_t wire_q_pkts;          /* USB-MIDI packets queued on the device */
+static uint32_t wire_q_ready;         /* when the head of the queue starts draining */
+static uint32_t wire_q_last;          /* last drain accounting time */
+static char last_stats[96];           /* the cmd 17 reply, captured */
 
 static void v_plot(uint32_t idx)
 {
@@ -104,6 +113,27 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
         return -1;
     if (wire_slow && n > 5u && p[4] == MIR_DATA_CMD && (++wire_slow_n % 3u))
         return -1;
+    if (wire_pkt && n > 5u && p[4] == MIR_DATA_CMD) {
+        /* the device queue holds USB-MIDI packets; the host drains one
+         * 64-byte bulk packet (16 packets) every wire_pkt_ms, starting
+         * wire_lat_ms after the queue was empty. mir_wire_send refuses
+         * when more than 64 packets are already queued (x0x.c). */
+        uint32_t pkts = (n + 2u) / 3u;
+        if (wire_q_pkts && now_ms > wire_q_ready) {
+            uint32_t drained = (now_ms - wire_q_last) * 16u / wire_pkt_ms;
+            if (drained > wire_q_pkts)
+                drained = wire_q_pkts;
+            wire_q_pkts -= drained;
+            wire_q_last = now_ms;
+        }
+        if (wire_q_pkts > 64u)
+            return -1;
+        if (!wire_q_pkts) {
+            wire_q_ready = now_ms + wire_lat_ms;
+            wire_q_last = wire_q_ready;
+        }
+        wire_q_pkts += pkts;
+    }
     wire_bytes += n;
     wire_frames++;
     if (n < 6u || p[0] != 0xF0 || p[1] != 0x7D || p[2] != 0x4D || p[3] != 0x52 || p[n - 1] != 0xF7) {
@@ -117,6 +147,12 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
         v_hellos++;
         memcpy(last_hello, p, n < sizeof last_hello ? n : sizeof last_hello);
         last_hello_n = n;
+        return 0;
+    }
+    if (p[4] == MIR_STATS_REPLY) {
+        uint32_t k = n - 6u < sizeof last_stats - 1u ? n - 6u : sizeof last_stats - 1u;
+        memcpy(last_stats, p + 5, k);
+        last_stats[k] = 0;
         return 0;
     }
     if (p[4] != MIR_DATA_CMD || n < 8u || p[5] > 127u) {
@@ -134,7 +170,7 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
             nb -= 8u;
         }
     }
-    if (m > 112u + 48u)               /* 112, plus a swallowed 0xA7 run (mirror.c) */
+    if (m > 77u + 48u)                /* 77, plus a swallowed 0xA7 run (mirror.c) */
         v_err++;
     v_chunks++;
     v_bytes += m;
@@ -166,7 +202,7 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
 
 /* ------------------------------------------------------------ the device --- */
 static uint16_t screen[240 * 240];            /* byte-swapped, as the canvas holds it */
-static uint32_t now_ms = 1000;
+
 static int redraw_req, redraw_count;
 static void mir_redraw(void)
 {
@@ -350,25 +386,28 @@ int main(void)
     CHECK(v_a7_ok, "first DATA chunk after RESYNC does not start with 0xA7");
     screen_matches("resync");
 
-    /* rate limit and a refused send: 1 chunk / 2 ms, the seq not spent on a refusal */
+    /* attempt rate and a refused send: 1 chunk / ms, the seq not spent on a
+     * refusal, and the retry next tick is still a full-size chunk (0.2.27:
+     * no pace collapse) */
     pattern_checker();
     mir_blit(0, 20, 240, 138, screen + 20u * 240u, 240);   /* fill the ring */
     now_ms += 10;
     chunks_before = v_chunks;
+    before = v_bytes;
     mir_tick(now_ms);
-    CHECK(v_chunks == chunks_before + 1, "no chunk at the rate limit");
-    mir_tick(now_ms + 1u);
-    CHECK(v_chunks == chunks_before + 1, "chunk inside 2 ms");
+    CHECK(v_chunks == chunks_before + 1, "no chunk at the attempt rate");
+    CHECK(v_bytes - before == 77u, "chunk not full size (%u B)", v_bytes - before);
+    mir_tick(now_ms);                         /* same millisecond: no second chunk */
+    CHECK(v_chunks == chunks_before + 1, "two chunks in one ms");
     wire_refuse = 1;
-    mir_tick(now_ms + 2u);
+    mir_tick(now_ms + 1u);
     CHECK(v_chunks == chunks_before + 1, "refused chunk captured");
-    CHECK(mir.pace == 1, "a refusal did not back the pace off (pace %u)", mir.pace);
     wire_refuse = 0;
-    mir_tick(now_ms + 4u);
-    CHECK(v_chunks == chunks_before + 1, "retry inside the backed-off pace");
-    mir_tick(now_ms + 6u);                    /* pace 1: a smaller chunk every 4 ms */
+    before = v_bytes;
+    mir_tick(now_ms + 2u);                    /* retried at once, full size */
     CHECK(v_chunks == chunks_before + 2, "no retry after a refusal");
-    now_ms += 6u;
+    CHECK(v_bytes - before == 77u, "retry chunk shrank (%u B)", v_bytes - before);
+    now_ms += 2u;
     before = v_a7_chunks;
     CHECK(drive(20000, 1) >= 0, "checkerboard frame did not converge");
     CHECK(v_a7_chunks == before, "a normal chunk started with 0xA7");
@@ -464,10 +503,103 @@ int main(void)
     wire_slow = 0;
     CHECK(took >= 0, "slow-host frame did not converge");
     CHECK(mir_stats.refusals > before, "slow host never refused a chunk");
-    CHECK(mir_stats.pace_max >= 1, "pace never backed off on a slow host");
     screen_matches("slow host");
-    printf("slow host: %d ms, %u refusals, pace_max %u\n", took,
-           mir_stats.refusals - before, mir_stats.pace_max);
+    printf("slow host: %d ms, %u refusals\n", took, mir_stats.refusals - before);
+
+    /* Queued-USB hosts (the real PLAY freeze, 0.2.27): bulk packets drain
+     * every 1/2/4 ms with 0/4/8 ms completion latency. The old pace
+     * collapsed to ~7 KB/s on anything slower than ~2 ms a chunk; now the
+     * frame converges at the host's own drain rate, refusals harmless. */
+    {
+        static const struct { uint32_t pkt_ms, lat_ms; int bound_ms; } hosts[4] = {
+            { 1, 0, 3000 }, { 2, 4, 6000 }, { 4, 4, 12000 }, { 2, 8, 8000 }
+        };
+        uint32_t hi;
+        for (hi = 0; hi < 4u; hi++) {
+            wire_pkt = 1;
+            wire_pkt_ms = hosts[hi].pkt_ms;
+            wire_lat_ms = hosts[hi].lat_ms;
+            wire_q_pkts = 0;
+            pattern_blocks(64);
+            regions();
+            before = mir_stats.refusals;
+            took = drive(60000, 1);
+            wire_pkt = 0;
+            CHECK(took >= 0 && took < hosts[hi].bound_ms,
+                  "host pkt %u ms lat %u ms: frame took %d ms",
+                  hosts[hi].pkt_ms, hosts[hi].lat_ms, took);
+            screen_matches("queued host");
+            printf("queued host (pkt %u ms, lat %u ms): %d ms, %u refusals\n",
+                   hosts[hi].pkt_ms, hosts[hi].lat_ms, took,
+                   mir_stats.refusals - before);
+        }
+    }
+
+    /* Sustained PLAY-like load on a 2 ms/packet, 4 ms-latency host (the
+     * 0.2.26 freeze conditions): a playhead column + header every 120 ms,
+     * a meter strip every 16 ms, for 10 s. The viewer must stay close
+     * (stale pixels bounded) and converge exactly when playback stops --
+     * throughput must not collapse below the load. */
+    {
+        uint32_t t, stale = 0, sent0;
+        wire_pkt = 1;
+        wire_pkt_ms = 2;
+        wire_lat_ms = 4;
+        wire_q_pkts = 0;
+        pattern_blocks(48);
+        regions();
+        CHECK(drive(20000, 1) >= 0, "pre-load frame did not converge");
+        sent0 = v_bytes;
+        mir_set_playing(1);
+        for (t = 0; t < 10000u; t++) {
+            now_ms++;
+            if (now_ms % 2000u == 0)
+                send_cmd(MIR_HELLO);
+            if (t % 120u == 0) {              /* playhead step: old+new columns */
+                uint32_t c = (t / 120u) % 16u, yy;
+                for (yy = 20u; yy < 158u; yy++) {
+                    set_px(c * 15u, yy, 0xFFFFu);
+                    set_px(((c + 15u) % 16u) * 15u, yy, pal_color((c * 15u / 8u + yy / 8u * 3u) % 48u));
+                }
+                mir_blit(c * 15u, 20, 2, 138, screen + 20u * 240u + c * 15u, 240);
+                mir_blit(((c + 15u) % 16u) * 15u, 20, 2, 138,
+                         screen + 20u * 240u + ((c + 15u) % 16u) * 15u, 240);
+            }
+            if (t % 16u == 0) {               /* meters: a strip that changes */
+                uint32_t xx, lvl = (t / 16u * 37u) % 200u;
+                for (xx = 0; xx < 240u; xx++)
+                    set_px(xx, 150, xx < lvl ? 0x07E0u : 0x2104u);
+                mir_blit(0, 148, 240, 6, screen + 148u * 240u, 240);
+            }
+            mir_tick(now_ms);
+            if (redraw_req) {
+                redraw_req = 0;
+                regions();
+            }
+        }
+        for (i = 0; i < 240 * 240; i++)
+            if (vfb[i] != swap16(screen[i]))
+                stale++;
+        printf("PLAY load on slow host: %u B sent in 10 s, %u stale px at stop\n",
+               v_bytes - sent0, stale);
+        CHECK(v_bytes - sent0 > 60000u, "throughput collapsed: %u B in 10 s",
+              v_bytes - sent0);
+        CHECK(stale < 20000u, "viewer fell far behind: %u stale px", stale);
+        mir_set_playing(0);
+        took = drive(20000, 1);
+        wire_pkt = 0;
+        CHECK(took >= 0, "post-load frame did not converge");
+        screen_matches("post-load");
+    }
+
+    /* cmd 4 STATS: the counters answer, ASCII, for the viewer page */
+    last_stats[0] = 0;
+    send_cmd(MIR_STATS_CMD);
+    CHECK(strncmp(last_stats, "CH ", 3) == 0 && strstr(last_stats, " RF ") &&
+          strstr(last_stats, " RP ") && strstr(last_stats, " DF ") &&
+          strstr(last_stats, " RG ") && strstr(last_stats, " PL "),
+          "stats reply malformed: '%s'", last_stats);
+    printf("stats reply: %s\n", last_stats);
 
     printf(fails ? "mirror: %d FAILURES\n" : "mirror: ok\n", fails);
     return fails ? 1 : 0;
