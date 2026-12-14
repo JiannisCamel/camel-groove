@@ -49,13 +49,12 @@ On Linux x86-64 (including Ubuntu under WSL2) the firmware toolchain runs native
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 0.2.13-beta` makes a release build; the package is `build/x0x-0.2.13-beta.fwsc`
-(published on the site as `camel-groove-0.2.13-beta.fwsc`, identity `FM-1_9000213`).
+`./build.sh --release 0.2.44-beta` makes a release build; the package is `build/x0x-0.2.44-beta.fwsc` (identity `FM-1_9000244`).
 
 For a release validation run on the already-configured Linux/WSL2 build machine, use:
 
 ```
-tools/camelxox_release_check.sh 0.2.13-beta
+tools/camelxox_release_check.sh 0.2.44-beta
 ```
 
 This preserves existing target artifacts under `build/pre-release-preserved/`, builds the
@@ -69,20 +68,23 @@ on your PATH. `X0X_JOBS` (default 4) limits parallel compiles: a podman machine 
 connections when many containers start at once.
 
 Build option: `X0X_CDC=1` adds Felucca's USB serial function (off by default: one plain
-MIDI interface).
+MIDI interface). Development builds only: `tools/build.py` refuses `X0X_CDC=1` (and
+`X0X_DEBUG=1`) in a `--release` build, and a release build also fails if the SDK files
+differ from the pinned AC79NN_SDK_V1.2.1_2023-12-13 hashes.
 
-The build uses `build/gen/`, whose headers are committed in this tree: the font, the 909 drum
-samples and tables, the built-in break loops and the screen-reader words. They are deterministic,
-and a fresh clone builds byte-identical firmware from them; `tools/build.py` regenerates only a
-header that is missing. The binary inputs they come from (the Barlow TTFs, the 909 WAVs) are not
-in this tree — see README.md. To regenerate the headers, delete `build/gen/*.h` and provide those
-inputs. Opt-in, `X0X_BREAK_BANK=DIR` builds the break bank from one-bar WAVs instead
-(`tools/import_breaks.py` makes such a folder from BB Gen's samples, in `build/breaks/`); see
-README.md, Breaks. The break bank itself is rendered by the 909 port on the host
-(`tools/gen_builtin_break.sh`, needs a host `cc`). The build fails if a soft-double routine is
-linked (a `double` crept in) and checks the image, RAM and pool sizes. The host test runner also
-checks the target DSP loop-cost budget against `tests/target_budget.txt` when `build/x0x.dis`
-exists; refresh that budget only after reviewing a deliberate target-side DSP change.
+The build uses the generated headers in `build/gen/`: the font and the nonlinear DSP tables (the
+legacy percussion samples are only needed by the 909 fidelity tests;
+`tools/gen_drum_samples.py --tables-only` makes the tables without the
+909 WAVs). These headers are committed in the
+repository and included in full backup archives; `tools/build.py` regenerates one when it is
+missing or when an input present in the tree (Barlow TTFs, 909 WAVs, `firmware/words.tsv`) is
+newer than it, and uses it as-is when those binary inputs are absent. If both a header and its
+inputs are absent, the device build fails loudly rather than substituting assets; only the
+host simulator falls back (bundled Terminus font, announced when it
+does so), and that fallback must never be used for a device release. It fails if a soft-double routine is linked (a `double` crept in) and
+checks the image, RAM and pool sizes. The host test runner also checks the target DSP
+loop-cost budget against `tests/target_budget.txt` when `build/x0x.dis` exists; refresh that
+budget only after reviewing a deliberate target-side DSP change.
 
 ## Tests
 
@@ -93,20 +95,23 @@ tests/run_tests.sh
 Runs, on the build machine: the maths library against libm; the sequencer and TB-3PO
 (against the pinned, minimal schwung-tb3po generator reference in `tests/refs/`, or an
 upstream checkout supplied through `TB3PO_REF`); each engine against its
-original (9W9, 8W8, schwung-303, BB Gen — the scripts in `tests/host/` say where they look
+original (9W9, 8W8, schwung-303 — the scripts in `tests/host/` say where they look
 for those sources); flash storage; Felucca's update-path tests against `build/x0x.fwsc`
 (the loader test needs `AC79_SDK`); and the whole app in the simulator
 (`tests/scenarios/*.x0x`), with its screenshots and audio in `build/scenarios/`.
 
 `host/build_host.sh` builds the simulator alone; `build/host/x0x_host SCRIPT OUTDIR` runs one
-script (the command list is at the top of `host/x0x_host.c`).
+script (the command list is at the top of `host/x0x_host.c`). The simulator scenarios can also
+be run directly, in parallel, with `tests/run_scenarios.sh` (default two workers; set
+`X0X_TEST_JOBS` to change this). The 909 sample-fidelity tests (`drum-pan`, `dsp-hash`) run
+whenever the 909 WAVs or the generated sample header are present, and are reported as skipped
+only when both are absent.
 
 ## Install
 
-Do not use the upstream X0X or Felucca public installer for CAMEL GROOVE. The CAMEL GROOVE site
-(https://camel-x0x.netlify.app) has its own Web MIDI installer for the current release. To install
-a package you built yourself, use the project command-line installer below, or a local copy of
-the site. Before installing anything, verify the package's SHA-256 against the release notes.
+Do not use the upstream X0X or Felucca public installer for CAMEL GROOVE. Until the CAMEL GROOVE release
+site has been built and reviewed, install only a verified package with the project command-line
+installer. The generated CAMEL GROOVE site includes its own Web MIDI installer.
 
 From the command line (needs `pip3 install mido python-rtmidi`):
 
@@ -119,8 +124,10 @@ Or, to install your own build from the web installer, make a local copy of the s
 (Web MIDI needs a secure context):
 
 ```
-./build.sh --release 0.2.13-beta                     # the site wants a release build (identity FM-1_9XY)
-python3 tools/make_pages.py build/x0x-0.2.13-beta.fwsc 0.2.13-beta build/pages
+./build.sh --release 0.2.44-beta                  # the site wants a release build (identity FM-1_9000244)
+X0X_VERSION=0.2.44-beta sh web/emu/build.sh      # build/emu/ (needs Emscripten)
+CAMEL_XOX_REPO_URL=https://github.com/JiannisCamel/camel-groove \
+  python3 tools/make_pages.py build/x0x-0.2.44-beta.fwsc 0.2.44-beta build/pages
 cd build/pages && python3 -m http.server 8000
 # open http://localhost:8000/install/
 ```
@@ -131,11 +138,13 @@ Recovery); otherwise recovery needs [FM-1-transporter](https://github.com/kuroge
 
 ## Publishing the CAMEL GROOVE site
 
-The landing page generator links the Source card to this repository,
-<https://github.com/JiannisCamel/camel-groove>, by default. Set `CAMEL_XOX_REPO_URL` to a
-different HTTPS GitHub URL before running `tools/make_pages.py` to override it; only
-`https://github.com/OWNER/REPOSITORY` is accepted. This prevents the CAMEL GROOVE site from
-linking to the upstream X0X repository by mistake.
+The CAMEL GROOVE GitHub repository is
+[github.com/JiannisCamel/camel-groove](https://github.com/JiannisCamel/camel-groove).
+Set `CAMEL_XOX_REPO_URL=https://github.com/JiannisCamel/camel-groove` before
+running `tools/make_pages.py` so the Source card links there; only a
+`https://github.com/OWNER/REPOSITORY` URL is accepted, which prevents the
+CAMEL GROOVE site from linking to the upstream X0X repository by mistake.
+Without it, the Source card is omitted.
 
 For Netlify, configure the existing site to publish the generated static site
 directory (the `OUT_DIR` argument passed to `tools/make_pages.py`). The output
@@ -148,47 +157,48 @@ output has been reviewed and the Netlify Git connection/build settings are
 explicitly confirmed. The site generator still requires a release `.fwsc`
 package and a built `build/emu` directory; it does not create either one.
 
-### Manuals and PDF downloads
+## Publishing a release (inherited upstream workflow — not how CAMEL GROOVE releases)
 
-The beta manuals (`manual/en/`, `manual/el/`) and the current guide (`manual/current/`)
-are generated by `tools/make_pages.py` from `docs/CAMEL-XOX_ENGLISH_BETA_MANUAL.md`,
-`docs/CAMEL-XOX_GREEK_BETA_MANUAL.md` and `docs/CAMEL-XOX_USER_GUIDE.md` through
-`tools/manual_html.py`; the generated HTML pages are build output and are not committed
-to this repository. The contents list is linked to the numbered sections; the generator
-recognises both the English `Contents` and the Greek `Περιεχόμενα` headings. Each beta
-manual page also carries a "Download PDF" link (added by `tools/manual_html.py --pdf`).
+CAMEL GROOVE releases are published by hand: draft deploy first, production
+only with the project owner's explicit approval, then the GitHub repo sync.
+The tag workflow below is inherited from X0X and is not present in this tree.
 
-The PDFs themselves are generated artifacts, not repository files: export them from the
-generated manual pages (headless Chromium, CDP `Page.printToPDF`, A4, no backgrounds and
-no header/footer) and place them next to the pages as
-`manual/en/CAMEL-GROOVE_English_Beta_User_Guide.pdf` and
-`manual/el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf` before deploying. They are binary, so
-they cannot be published through the GitHub connector; keep them out of the repository
-and regenerate them whenever the manuals change.
+Push a version tag (for example `v1.1.1`) to run `.github/workflows/release.yml`. It calls
+[`zvenson/fm1-build` at `v1`](https://github.com/zvenson/fm1-build/tree/v1), the same reviewed
+builder used by [Melodee](https://github.com/keremimo/melodee/commit/4f5fb6df7cb5573bd4694df78f81a0a416c0dfd2).
+The builder runs X0X's `./build.sh --release VERSION` and `tests/run_tests.sh`, then signs
+GitHub build provenance for both `x0x-VERSION.fwsc` and `x0x-VERSION-app.bin`. The reference
+engines used by the host tests are fetched at fixed commits. Test failures block attestation
+and publication.
 
-The historical X0X manual (`docs/MANUAL.md`) is kept as a Markdown source, but its rendered
-HTML (`docs/manual.html`) is not committed: it described the old 909/808/303A/303B layout,
-not the current instrument, and no page links to it. Render it on demand with
-`python3 tools/manual_html.py docs/MANUAL.md` (the generator's default output); the file is
-git-ignored so a local render is never committed by accident.
+The workflow prepares a draft, verifies the packages' SHA-256 checksums and attestations
+against the shared builder, source tag and commit, then publishes the release. Tags with a
+suffix (such as `v1.2-beta`) become prereleases. An existing public release is never rebuilt;
+use a new tag. Reruns can resume a draft. A manual run on a branch builds and attests a
+development package, available in the run's `packages` artifact, without creating a release.
+The verification job searches the downloaded artifact recursively for `.fwsc` and
+`*-app.bin` files. This is intentional: GitHub artifact uploads preserve paths relative to
+the glob's common directory, so the original `build/release-assets/` prefix is stripped
+after download. The job fails closed if it finds no package to verify.
 
-## Publishing a release
-
-There is no GitHub Actions release workflow in this repository: the old
-`.github/workflows/release.yml` (an X0X-era workflow that called an external builder) is
-deliberately not published. Releases are built and checked locally, then published by hand:
+To verify a downloaded release package yourself (requires GitHub CLI authentication):
 
 ```sh
-./build.sh --release X.Y-beta               # build/x0x-X.Y-beta.fwsc
-tools/camelxox_release_check.sh X.Y-beta    # target build, DSP budget, installer protocol, emulator tests
-tests/run_tests.sh                          # host tests
+tag=v1.1.1
+repo=JiannisCamel/camel-groove
+gh release download "$tag" --repo "$repo" --dir build/verify --pattern '*.fwsc'
+git fetch origin "refs/tags/$tag:refs/tags/$tag"
+gh attestation verify "build/verify/x0x-${tag#v}.fwsc" --repo "$repo" \
+  --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \
+  --source-ref "refs/tags/$tag" --source-digest "$(git rev-parse "$tag^{commit}")"
 ```
 
-Verify the package before publishing anything: compare its SHA-256 with the one recorded
-in the release notes, and check the installer reports the expected identity
-(`FM-1_9XXYYZZ`). An existing public release is never rebuilt; use a new version.
+The same command verifies the release's `*-app.bin`. `SHA256SUMS` accompanies the downloads;
+checksums alone do not establish signed build provenance. The Firmware Hub recognises the
+shared builder's signed attestations as evidence that a package was built from source.
 
-The publication bundle is prepared locally for the existing Netlify project:
+The publication bundle is prepared locally for the existing Netlify project. Download the
+attested `.fwsc` from the release into `build/`, then run:
 
 ```sh
 tools/publish_pages.sh VERSION                 # writes build/pages/
@@ -197,8 +207,18 @@ netlify deploy --dir=build/pages
 ```
 
 `tools/publish_pages.sh` builds the matching Emscripten browser emulator and assembles the
-landing page, Web MIDI installer, current guide, break uploader, backup page, third-party
-license notices and exact firmware package. It does **not** push to GitHub Pages, change a Git remote, or deploy to Netlify. The
+landing page, Web MIDI installer, manuals (English/Greek/current), mirror and
+backup pages, what's-new, third-party license notices, reader words and the
+exact firmware package. It fail-closes on any version mismatch (package
+identity, the version string baked into the emulator wasm, the visible
+emulator version, the manuals, what's-new), then generates the manual PDFs
+itself (`tools/make_pdfs.py`, WeasyPrint — set `CAMEL_PDF_PYTHON` if it is
+not in `python3`) from the assembled manual HTML, so a stale PDF from an
+older manual can never be copied in, and finally runs
+`tools/check_site_links.py` (local links, PDFs present and fresh, versions,
+no junk in the site). No WeasyPrint means no bundle: the manual selector
+links the PDFs, so they are not optional. Before a release, update the landing status line in
+`tools/make_pages.py` (draft preview vs production) to match what is true. It does **not** push to GitHub Pages, change a Git remote, or deploy to Netlify. The
 `netlify deploy` command without `--prod` creates a draft deploy/preview; do not use `--prod`
 until the preview has been reviewed and explicitly approved. Keep the existing `camel-x0x`
 production deployment untouched during preparation.
