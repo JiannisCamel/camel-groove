@@ -1,0 +1,50 @@
+# Restore clears runtime performance state (0.2.24): JAM/AUTO, a latched
+# PERFX effect and the session-only REC LOOP are not in the backup and
+# must not leak into the restored project.
+wait 300
+listen
+backup proj.x0b
+# a rebetiko song with AUTO evolving it
+tap ARP
+tap ARP
+tap OCT+
+wait 300
+tap ARP
+tap ARP
+key w4 down
+wait 100
+key w4 up
+expect jamauto 1
+# PERFX: double-tap ECHO to latch it
+tap FX
+tap FX
+tap FX
+tapkey w0
+tapkey w0
+wait 200
+expect perf16 1
+# REC LOOP: record one hit into a 1-bar loop, then stop
+tap HOME
+turn SELECT 2
+wait 200
+spin K2 -1
+spin K1 1
+wait 200
+tap PLAY
+wait 1600
+tapkey w1
+wait 2600
+expect osloop 3
+expect osloopcount >0
+tap PLAY
+wait 400
+expect playing 0
+# restore the plain project: everything runtime is cleared
+restore proj.x0b
+expect restore_rc 0
+wait 300
+expect jamauto 0
+expect jampending -1
+expect perf16 0
+expect osloop 0
+expect osloopcount 0

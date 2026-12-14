@@ -1,0 +1,127 @@
+# One-shots (Phase A): HOME's 1-SHOT page (SELECT right from PERFORM), MIX and
+# FX REVERB/DELAY white keys; black 1-8 throw the last sound. The pages that
+# choose things keep choosing: HOME PERFORM white = pattern, black = mute;
+# MIX PARTS black 1-5 = part; PERFX effects unchanged; drum steps still steps;
+# REBETIKO keys still seed notes. Quantized to the next 16th while playing,
+# hold repeats evolving, tap while stopped is immediate.
+wait 300
+# --- HOME PERFORM is untouched: white chooses the pattern, black mutes
+tap HOME
+expect view 0
+expect page 0
+tapkey w2
+wait 200
+expect pattern 3
+expect oneshots 0
+tapkey b0
+wait 200
+expect oneshots 0
+tapkey b0
+wait 200
+tapkey w0
+wait 200
+expect pattern 1
+# --- SELECT right: the 1-SHOT page. Stopped: a tap sounds at once
+turn SELECT 1
+wait 200
+expect page 1
+listen
+where
+said ONE-SHOT
+wav oneshot.wav
+tapkey w1
+wait 600
+expect oneshots 2
+expect oslast 2
+# black 1: TRIPLET throw of KICKFIL (3 single hits; stopped, on the tempo grid)
+tapkey b0
+wait 1200
+expect oneshots 5
+# hold white 5 (STAB): its offbeat loop repeats while held, stops on release
+key w4 down
+wait 1600
+key w4 up
+wait 300
+expect oneshots >6
+shot oneshot.png
+leds
+# --- back to PERFORM: patterns again, no one-shots
+turn SELECT -1
+wait 200
+expect page 0
+tapkey w1
+wait 200
+expect pattern 2
+tapkey w0
+wait 200
+expect pattern 1
+# --- MIX: white sounds, black 1-5 still pick the part, black 6 throws
+tap LFO
+wait 200
+expect view 4
+tapkey b2
+wait 200
+expect oneshots >6
+tapkey w8
+wait 600
+tapkey b5
+wait 1500
+# --- FX REVERB: white sounds, black throws; PERFX effects unchanged
+tap FX
+wait 200
+expect view 3
+expect page 0
+tapkey w9
+wait 800
+tapkey b1
+wait 2500
+tap FX
+wait 200
+tap FX
+wait 200
+expect page 2
+key w0 down
+wait 300
+expect perf16 1
+key w0 up
+wait 200
+expect perf16 0
+key w15 down
+wait 300
+expect perf16 32768
+key w15 up
+wait 300
+expect perf16 0
+# --- playing: quantized to the next 16th, hold repeats on the grid
+tap FX
+wait 200
+expect page 0
+tap PLAY
+wait 1000
+expect playing 1
+key w2 down
+wait 2000
+key w2 up
+wait 500
+tap PLAY
+wait 300
+expect playing 0
+wavstop
+# --- drum steps are still steps (808 screen, white toggles a hit)
+tap EDIT
+wait 200
+expect hit0.0.1 0
+tapkey w1
+wait 200
+expect hit0.0.1 1
+tapkey w1
+wait 200
+expect hit0.0.1 0
+# --- REBETIKO keys still seed notes, not one-shots
+tap ARP
+wait 200
+tap ARP
+wait 200
+tapkey w7
+wait 300
+shot oneshot-rebetiko.png

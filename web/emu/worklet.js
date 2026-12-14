@@ -39,10 +39,15 @@ class X0X extends AudioWorkletProcessor {
       this.mem = this.ex.memory;
       if (this.ex._initialize) this.ex._initialize();
       const max = this.ex.web_store_max();
+      const nobj = this.ex.web_nobj();
       for (const [obj, bytes] of Object.entries(m.store || {})) {
+        const o = +obj;
+        /* 0.2.43: guard the object range -- web_store() returns 0
+           outside it and writing there corrupts the wasm heap */
+        if (!Number.isInteger(o) || o < 0 || o >= nobj) continue;
         const b = new Uint8Array(bytes).subarray(0, max);
-        new Uint8Array(this.mem.buffer, this.ex.web_store(+obj), b.length).set(b);
-        this.ex.web_store_set_len(+obj, b.length);
+        new Uint8Array(this.mem.buffer, this.ex.web_store(o), b.length).set(b);
+        this.ex.web_store_set_len(o, b.length);
       }
       this.sentWrites = this.ex.web_store_writes();
       this.ex.web_master(m.master ?? 2800);
@@ -65,21 +70,6 @@ class X0X extends AudioWorkletProcessor {
       const b = (m.bytes || []).slice(0, 64);
       new Uint8Array(this.mem.buffer, this.ex.web_sysex_in(), b.length).set(b);
       this.ex.web_sysex(b.length);
-    } else if (m.type === "slot") {                // a user break slot: {k, name, zones: [{pcm, rate}]}
-      const ex = this.ex, name = new Uint8Array(this.mem.buffer, ex.web_slot_namebuf(), 9);
-      name.fill(0);
-      const nm = (m.name || "").slice(0, 8);         // (no TextEncoder in an AudioWorklet)
-      for (let i = 0; i < nm.length; i++) name[i] = nm.charCodeAt(i) & 0x7F;
-      ex.web_slot_clear(m.k);
-      let used = 0;
-      const max = ex.web_slot_max();
-      (m.zones || []).forEach((zn, z) => {
-        const n = Math.min(zn.pcm.length, max - used);
-        if (n <= 0) return;
-        new Int16Array(this.mem.buffer, ex.web_slot_pcm(), n).set(zn.pcm.subarray(0, n));
-        if (ex.web_slot_zone(m.k, z, n, zn.rate) === 0) used += n;
-      });
-      ex.web_slots_changed();
     }
   }
 

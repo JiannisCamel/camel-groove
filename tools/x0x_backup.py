@@ -7,13 +7,15 @@
     python3 tools/x0x_backup.py info FILE
 
 A backup (.x0b) holds the project: the sounds, the 32 patterns, the song, the knob motion, the tempo and the
-settings. Not the break loops in the sample slots (load them again from their WAV files: tools/upload_breaks.py or
-the break loops page) and not the panel's calibration. X0X can play on while it is backed up (changes not saved yet
+settings, and not the panel's calibration. (There is no BREAK part since 0.2.19: old BREAK
+patterns and uploaded loops are not in a backup and do not come back.) X0X can play on while it is backed up (changes not saved yet
 are left out then: stop first to have them).
 
 A restore replaces the project. X0X must be stopped ("STOP FIRST" otherwise). It receives the whole backup and
 checks it (every part's CRC-32, the whole file's) before anything changes, then asks on its screen: RESTORE FROM
-USB? SEL yes, HOME no. A cut cable, a damaged file or HOME changes nothing (firmware/src/backup.c). A backup of a
+USB? SEL yes, HOME no. A cut cable, a damaged file or HOME leaves the current project in place
+(firmware/src/backup.c); one honest detail: staging erases the previous-save fallback copy of
+each object, so after a declined or failed restore that fallback is gone until the next save. A backup of a
 project an older X0X saved loads as that project would at power-on.
 
 Needs mido with python-rtmidi (as tools/fm1_install.py). Exit codes: 0 done, 1 cancelled or failed, 2 bad arguments

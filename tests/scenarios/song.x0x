@@ -106,7 +106,7 @@ expect laneval1.1.1.9 255
 # the next pass plays back the recorded Synth 1 cutoff lane
 wait 1310
 expect motion1.1.1 >0
-expect motion1.1.1 <82
+expect motion1.1.1 <70
 shot s05_motion.png
 # turning the knob (not recording): the knob wins for a pass
 spin K3 -4

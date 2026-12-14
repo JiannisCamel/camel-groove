@@ -32,7 +32,7 @@ wait 100
 expect sound0.0.3 80
 expect cc11.20 36
 expect ccouts 1
-# undo sends the snapshot: every mapped value once (103 CCs), the BD's TUNE as it is now (the turns and the CC
+# undo sends the snapshot: every mapped value once (110 CCs: +5 DJ filters, Synth 3), the BD's TUNE as it is now (the turns and the CC
 # were one step: nothing rested 400 ms between them)
 midiclear
 wait 600
@@ -41,10 +41,10 @@ tap REC
 release HOME
 wait 600
 expect sound0.0.3 64
-expect ccouts 103
+expect ccouts 110
 expect cc11.20 64
 expect cc11.102 64
-expect cc2.16 48
+expect cc2.16 46
 expect cc1.104 96
 expect cc1.25 71
 # and redo
@@ -54,7 +54,7 @@ tap PLAY
 release HOME
 wait 600
 expect sound0.0.3 80
-expect ccouts 103
+expect ccouts 110
 expect cc11.20 80
 # GLO > MIX MIDI CH (the ninth row): 16; the master's FILTER (19) then comes on 16, not 1
 tap GLO
@@ -77,7 +77,7 @@ reboot
 wait 600
 expect ccoutset 1
 expect mixchset 16
-expect ccouts 103
+expect ccouts 110
 expect cc16.19 127
 expect cc16.104 96
 expect cc1.104 -1
@@ -120,7 +120,7 @@ expect cc2.16 100
 # the lane's value, come back from a DAW, is its echo: ignored
 midi B1 10 64
 wait 50
-expect sound1.0.0 48
+expect sound1.0.0 46
 # another value is a hand on a controller: taken
 midi B1 10 05
 wait 50

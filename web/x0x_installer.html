@@ -5,6 +5,40 @@
      tools/make_pages.py inlines fm1pkg.js and fm1ota.js and the package's metadata. -->
 <html lang="en">
 <head>
+<style id="camel-xox-shared-theme">
+:root { color-scheme:dark; --cx-ink:#edf6ff; --cx-muted:#b7c9dc; --cx-cyan:#43e4ee; --cx-blue:#438bff; --cx-purple:#ae83ff; }
+html { min-height:100%; background:#080d18 !important; }
+body {
+ min-height:100vh; color:var(--cx-ink) !important;
+ background:
+  radial-gradient(ellipse at 0% 0%,#07556a88 0,transparent 34rem),
+  radial-gradient(ellipse at 100% 8%,#44236f77 0,transparent 38rem),
+  radial-gradient(ellipse at 65% 100%,#102f6177 0,transparent 42rem),
+  linear-gradient(135deg,#070c16,#101a2c 52%,#090f20) !important;
+ background-attachment:fixed !important;
+ font-family:"Barlow","Segoe UI",Arial,sans-serif !important;
+ isolation:isolate; position:relative;
+}
+body:before {
+ content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.42;
+ background:
+  radial-gradient(ellipse at 50% 50%,transparent 40%,#02061166 100%),
+  repeating-linear-gradient(132deg,transparent 0 150px,#53ddeb0d 151px 152px,transparent 153px 300px),
+  linear-gradient(90deg,transparent 0 49.9%,#59d8e90a 50%,transparent 50.1%);
+}
+h1,h2,h3,h4 { color:#f1f8ff !important; text-shadow:0 0 20px #43d9e822; }
+p,li,label,small { color:var(--cx-muted); }
+a { color:var(--cx-cyan) !important; text-decoration-color:#43e4ee88; }
+a:hover { color:#fff !important; text-shadow:0 0 12px #43e4ee55; }
+hr { border:0; height:1px; background:linear-gradient(90deg,transparent,#43e4ee88,#ae83ff88,transparent); }
+pre,code,kbd { color:#dffaff; border-color:#43d9e855 !important; }
+pre { background:linear-gradient(120deg,#081827ef,#17152cef) !important; border:1px solid #42617b !important; border-radius:12px; box-shadow:0 12px 30px #0005; }
+table { border-color:#42617b !important; }
+th { color:#eafaff; background:#123348 !important; }
+td { border-color:#34516c !important; }
+:focus-visible { outline:2px solid var(--cx-cyan) !important; outline-offset:3px; }
+@media(max-width:700px) { body { background-attachment:scroll !important; } }
+</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install · CAMEL GROOVE</title>
@@ -42,13 +76,14 @@
   <button class="lang" id="lang"></button>
   <a class="home" href="../">CAMEL GROOVE</a>
   <h1>Install CAMEL GROOVE</h1>
+  <p class="small"><strong data-t="channel"></strong></p>
   <p data-t="intro"></p>
   <p data-t="warn"></p>
   <p class="small" data-t="direct"></p>
   <p class="small" data-t="untested"></p>
   <p class="small" data-t="beta"></p>
   <p class="small"><span data-t="brick"></span>
-    <a href="../manual/#recovery" style="color:inherit" data-t="bricklink"></a></p>
+    <a href="../manual/current/#recovery" style="color:inherit" data-t="bricklink"></a></p>
   <p class="small" data-t="back"></p>
   <p class="small"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener" style="color:inherit">www.m-vave.com/download<span class="sr" data-t="newtab"></span></a></p>
   <p class="small" data-t="compat"></p>
@@ -60,6 +95,7 @@
   <h2 data-t="stockh"></h2>
   <p class="small" data-t="stockwhy"></p>
   <p class="small"><span data-t="keep"></span> <a href="../backup/" style="color:inherit" data-t="keeplink"></a></p>
+  <p class="small"><strong>Back up your project before installing.</strong> Since 0.2.19 there is no BREAK part: old projects open with an empty SYNTH 3 lane where BREAK was, and BREAK patterns and uploaded loops do not come back. Keep your old backup if you might return to an older firmware.</p>
   <ol class="small">
     <li><span data-t="stock1"></span> <a id="stocklink" href="https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc" style="color:inherit">FM-1.fwsc</a> (V16)<br><span data-t="stock1b"></span> <a id="stocklink15" href="https://web.archive.org/web/20261009203224id_/https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc" style="color:inherit">FM-1.fwsc</a> (V15)</li>
     <li><label for="stockfile" data-t="stock2"></label><br><input type="file" id="stockfile" accept=".fwsc"></li>
@@ -67,15 +103,17 @@
   </ol>
   <p><button id="stockgo" disabled data-t="stockinstall"></button></p>
   <p><a href="../manual/" style="color:inherit" data-t="manual"></a></p>
-  <p class="small">CAMEL GROOVE by JiannisCamel. The 808 is based on 8W8; 303 A uses the schwung-303 / Open303 lineage and TB-3PO; BREAK uses BB Gen. Synth 1 and Synth 2 are CAMEL GROOVE instruments. See the user guide for credits and licensing.<br>
+  <p class="small">CAMEL GROOVE by JiannisCamel. The 808 is based on 8W8; 303 A uses the schwung-303 / Open303 lineage and TB-3PO; Synth 1, Synth 2 (VA/FM/PLUCK) and SYNTH 3 are CAMEL GROOVE instruments. Since 0.2.19 there is no BREAK part. See the user guide for credits and licensing.<br>
     Fonts: Barlow Semi Condensed and Terminus (SIL OFL 1.1). M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <span data-t="license"></span> The <a href="https://github.com/JiannisCamel/camel-groove">CAMEL GROOVE source code</a> is on GitHub.</p>
 </main>
 <script type="module">
 /*LIB*/
+const meta = /*META*/;
 const $ = (id) => document.getElementById(id);
 const TEXT = {
   ja: {
+    channel: "このインストーラーは CAMEL GROOVE {VERSION}（{CHANNEL}）を書き込みます。production は {PRODUCTION} です。",
     intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
     warn: "書き込み中は USB を抜かないでください。",
     install: "インストール", other: "English",
@@ -116,6 +154,7 @@ const TEXT = {
     newtab: "（新しいタブで開きます）", progress: "書き込みの進み具合", percent: "%",
   },
   en: {
+    channel: "This installer writes CAMEL GROOVE {VERSION} ({CHANNEL}); production is {PRODUCTION}.",
     intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
     warn: "Do not unplug the USB cable while writing.",
     install: "Install", other: "日本語",
@@ -159,7 +198,9 @@ const TEXT = {
 };
 let lang = "en";                                 /* CAMEL GROOVE: English first; 日本語 is a click away */
 let stockV = "";                                   /* the stock version chosen: {V} in the texts */
-const t = (k) => (TEXT[lang][k] || "").replace("{V}", stockV);
+const t = (k) => (TEXT[lang][k] || "").replace("{V}", stockV)
+  .replace("{VERSION}", meta.version || "").replace("{CHANNEL}", meta.channel || "beta")
+  .replace("{PRODUCTION}", meta.production || "");
 let lastKey = null, lastArg = "";
 function applyLang() {
   document.documentElement.lang = lang;
@@ -190,7 +231,6 @@ function sayPct(k, pct) {
 }
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = /*META*/;
 
 let writing = false;
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
@@ -253,7 +293,7 @@ async function run(img, product, isStock) {
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {
       ota.link.close();
-      sayK((await up.resume(img, step)) ? (isStock ? "stockdone" : "done") : "stopped");
+      sayK((await up.resume(img, step, product)) ? (isStock ? "stockdone" : "done") : "stopped");
     } else {
       await up.install(img, product, step);
     }

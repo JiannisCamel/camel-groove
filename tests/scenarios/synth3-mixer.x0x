@@ -1,0 +1,74 @@
+# SYNTH 3 + HOME MIXER (0.2.19): the fifth part and the jam mixer.
+# HOME pages: PERFORM -> 1-SHOT -> 1-SHOT REC -> MIXER (SELECT right
+# three times). Black 1-5 pick
+# the channel the knobs set (LEVEL/FILTER/REV/DLY), the same key again mutes.
+wait 300
+listen
+tap HOME
+turn SELECT 1
+expect page 1
+turn SELECT 1
+expect page 2
+turn SELECT 1
+expect page 3
+shot home_mixer.png
+tapkey b4
+expect mixsel 4
+said MIXER SYNTH 3
+tapkey b4
+expect mute 16384
+tapkey b4
+expect mute 0
+# FILTER knob (K2): centre off, left low-pass, right high-pass
+turn K2 -40
+expect sound4.4.4 <60
+turn K2 80
+expect sound4.4.4 >68
+turn K2 -40
+shot home_mixer_filter.png
+# SYNTH 3 part: EDIT is the SYNTH page, white 1-8 the presets
+turn ALGO 4
+expect part 4
+tap EDIT
+shot synth3_page.png
+tapkey w1
+expect s3preset 1
+said SYNTH 3 TECHNO PAD
+tapkey w6
+expect s3preset 6
+# knobs are remembered per preset: move CUTOFF on TECHNO BASS, leave, come back
+turn K1 -30
+expect sound2.0.1 <64
+tapkey w0
+expect s3preset 0
+expect sound2.0.1 64
+tapkey w6
+expect s3preset 6
+expect sound2.0.1 <64
+tapkey w0
+# SEQ: the 64-step lane, notes on white keys, OCT+ for steps 17-32
+tap SEQ
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+expect gate3.0 1
+expect gate3.12 1
+tap OCT+
+tapkey w0
+expect gate3.16 1
+shot synth3_seq.png
+# GEN: OCT+ writes a line for Synth 3 too
+tap ARP
+tap OCT+
+# play: kick + Synth 3 notes are heard, peak sane
+tap HOME
+tap PLAY
+wait 300
+expect playing 1
+peakreset
+wait 4000
+expect peak_db_min -35
+expect peak_db_max -1
+tap PLAY
+shot synth3_home.png

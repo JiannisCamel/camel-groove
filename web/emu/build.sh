@@ -1,7 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # X0X in the browser: the host simulator compiled to WebAssembly (Emscripten), plus its page.
-#   [X0X_VERSION=0.4-beta] web/emu/build.sh  ->  build/emu/{index.html, worklet.js, x0x.wasm}
+#   [X0X_VERSION=0.2.30-beta] web/emu/build.sh
+#     ->  build/emu/{index.html, worklet.js, words.js, audio-visual.js,
+#   project-transfer.js, fm1-blue.jpg, x0x.wasm}
+#   X0X_VERSION defaults to DEV when unset; release/draft builds set it
+#   explicitly (the version string is baked into the WASM). A reader/
+#   directory is added too when ../fm1-reader/web is present (below).
 # Same sources and flags as host/build_host.sh (-ffp-contract=off, like the device).
 set -e
 cd "$(dirname "$0")/../.."
@@ -9,16 +14,17 @@ mkdir -p build/gen build/emu
 [ -f build/gen/felucca_font.h ] || python3 tools/gen_font.py build/gen/felucca_font.h >/dev/null
 [ -f build/gen/x0x_drum_samples.h ] || python3 tools/gen_drum_samples.py build/gen/x0x_drum_samples.h >/dev/null
 python3 tools/gen_words.py firmware/words.tsv web/words build/gen/ann_words.h >/dev/null
-sh tools/gen_builtin_break.sh build/gen >/dev/null
-U="firmware/src/dsp/shared_tables.c firmware/src/dsp/drum808.c firmware/src/dsp/bass303.c firmware/src/dsp/breaks.c
-   firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c firmware/src/dsp/pluck.c firmware/src/dsp/kompania.c firmware/src/dsp/fxbus.c firmware/src/dsp/master.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c
+U="firmware/src/dsp/shared_tables.c firmware/src/dsp/drum808.c firmware/src/dsp/bass303.c firmware/src/dsp/synth3.c
+   firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c firmware/src/dsp/pluck.c firmware/src/dsp/kompania.c firmware/src/dsp/oneshot.c firmware/src/dsp/fxbus.c firmware/src/dsp/master.c firmware/src/seq/sequencer.c firmware/src/seq/tb3po.c
    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/app/engine.c"
 # shellcheck disable=SC2086
 emcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wno-unused-function -Wno-unused-parameter -Wno-unused-variable \
     -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL -DX0X_WEB "-DX0X_VERSION=\"$(printf %s "${X0X_VERSION:-DEV}" | tr a-z A-Z)\"" -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o build/emu/x0x.wasm web/emu/x0x_web.c $U
-cp web/emu/index.html web/emu/worklet.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js build/emu/
+cp web/emu/worklet.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/fm1-blue.jpg build/emu/
+# the visible version on the page is the same X0X_VERSION baked into the wasm above
+sed "s/__VERSION__/${X0X_VERSION:-DEV}/g" web/emu/index.html > build/emu/index.html
 # the screen reader's voice (the "This page's voice" choice): fm1-reader's tts.js and eSpeak NG, beside X0X
 R=../fm1-reader/web
 if [ -f "$R/tts.js" ]; then

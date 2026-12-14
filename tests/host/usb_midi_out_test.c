@@ -17,6 +17,20 @@ void fm1_usb_sie_rd_start(uint32_t r);
 uint32_t fm1_usb_sie_done(void);
 uint32_t fm1_usb_sie_data(void);
 void fm1_usb_ep_send(uint32_t ep, void *p, uint32_t n);
+/* The hardware HAL is deliberately absent in this host test.  Declare the
+ * complete low-level surface used by usb.c and provide inert stubs below. */
+void fm1_usb_ep_txbuf(uint32_t ep, void *p);
+void fm1_usb_ep_rxbuf(uint32_t ep, void *p);
+void fm1_usb_ep_enable(uint32_t eps);
+void fm1_usb_ep4_txbuf(void *p);
+void fm1_usb_ep0_send(void *p, uint32_t n);
+void fm1_usb_rx_sync(void);
+void fm1_usb_ep4_send(void *p, uint32_t n);
+uint32_t fm1_usb_sof_take(void);
+void fm1_usb_ep0_buf(void *p);
+void fm1_usb_reset(void);
+void fm1_usb_attach(void *ep0);
+void fm1_usb_off(void);
 
 void fm1_delay_ms(uint32_t ms) { (void)ms; }
 
@@ -49,6 +63,20 @@ void fm1_usb_ep_send(uint32_t ep, void *p, uint32_t n)
     sent_count++;
 }
 
+/* These hardware paths are not exercised by this queue/transmitter test. */
+void fm1_usb_ep_txbuf(uint32_t ep, void *p) { (void)ep; (void)p; }
+void fm1_usb_ep_rxbuf(uint32_t ep, void *p) { (void)ep; (void)p; }
+void fm1_usb_ep_enable(uint32_t eps) { (void)eps; }
+void fm1_usb_ep4_txbuf(void *p) { (void)p; }
+void fm1_usb_ep0_send(void *p, uint32_t n) { (void)p; (void)n; }
+void fm1_usb_rx_sync(void) {}
+void fm1_usb_ep4_send(void *p, uint32_t n) { (void)p; (void)n; }
+uint32_t fm1_usb_sof_take(void) { return 0; }
+void fm1_usb_ep0_buf(void *p) { (void)p; }
+void fm1_usb_reset(void) {}
+void fm1_usb_attach(void *ep0) { (void)ep0; }
+void fm1_usb_off(void) {}
+
 static void reset_test(void)
 {
     usb.config = 1;
@@ -56,6 +84,7 @@ static void reset_test(void)
     mo_r = mo_w = 0;
     so_r = so_w = 0;
     sx_busy = 0;
+    sx_mid = 0;
     fake_reg = fake_csr = 0;
     sent_n = sent_count = 0;
     memset(sent, 0, sizeof sent);
@@ -107,6 +136,21 @@ int main(void)
          sent[6] == 0x22 && sent[7] == 0x11 &&
          so_r == 1 && mo_r == 1;
     check(ok, "OTA SysEx packets precede MIDI events");
+
+    /* an aborted SysEx (producer timed out mid-message: a CIN 4 packet
+     * and nothing after it) is terminated on the wire and MIDI flows
+     * in the same transfer, instead of sx_mid blocking it forever */
+    reset_test();
+    sx_out_q[0] = 0x1122F004u;          /* CIN 4: F0 22 11, message continues... */
+    so_w = 1;
+    midi_out_event(0x403C9009u);        /* a note waiting behind it */
+    ep1_tx();
+    ok = sent_count == 1 && sent_n == 12 &&
+         sent[0] == 4 && sent[1] == 0xF0 &&
+         sent[4] == 5 && sent[5] == 0xF7 &&          /* the synthesized terminator */
+         sent[8] == 9 && sent[9] == 0x90 &&           /* then the note */
+         !sx_mid && mo_r == 1;
+    check(ok, "aborted SysEx terminated, MIDI not blocked");
 
     printf(fails ? "usb-midi-out: %d FAILED\n" : "usb-midi-out: ok\n", fails);
     return fails != 0;

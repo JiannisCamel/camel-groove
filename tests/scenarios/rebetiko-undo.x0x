@@ -21,7 +21,7 @@ snapline 2
 tap OCT+
 expect gate0.0 1
 tap SEL
-said REBETIKO GENERATED
+said TECHNO REBETIKO
 expect gate0.0 0
 expect linechg2 1
 # one quiet moment commits the step; HOME + REC undoes it whole: the line and the old melody

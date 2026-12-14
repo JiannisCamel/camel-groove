@@ -1,0 +1,33 @@
+# AUTO preset apply (0.2.42): a TECHNO press right after rebetiko
+# (Synth 2 on the PLUCK engine, preset max 3) must apply the drawn
+# VA preset whole -- pref_set used to clamp it to 3 because the
+# descriptor read camel2_engine before the audio ISR had applied
+# the engine change queued just before it. This seed draws preset
+# 7 (Short Pluck); before the fix it landed as 3 (Rave PWM).
+wait 473
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+key w7 down
+wait 200
+key w7 up
+tap SEL
+wait 1000
+key w6 down
+wait 200
+key w6 up
+tap SEL
+wait 500
+expect sound1.2.10 0
+expect sound1.2.11 7
+autosnap
+wait 3000
+key w6 down
+wait 200
+key w6 up
+wait 500
+expect autochg 1
+tap PLAY

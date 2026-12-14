@@ -40,24 +40,13 @@ tap ARP
 turn K1 -20
 tap OCT+
 tap EDIT
-# ---- BREAK: on every step, a little more complexity and roll, some reverb
+# ---- SYNTH 3: a generated line, TECHNO STAB, brighter
 turn ALGO 1
-tapkey w0
-tapkey w1
+tap ARP
+tap OCT+
+tap EDIT
 tapkey w2
-tapkey w3
-tapkey w4
-tapkey w5
-tapkey w6
-tapkey w7
-tapkey w8
-tapkey w9
-tapkey w10
-tapkey w11
-tapkey w12
-tapkey w13
-tapkey w14
-tapkey w15
+expect s3preset 2
 turn K1 15
 turn K3 10
 # ---- the sound is the factory mix (big beat: the master squeezing and pumping, tape delay on the
@@ -84,7 +73,7 @@ wait 4200
 # MIX remembers its page (FILTER): one tap
 tap LFO
 shot s02_mix_comp.png
-expect sound5.0.1 4
+expect sound5.0.1 4   # master ratio 4:1, as 0.2.26
 turn K2 -55
 shot s03_filter_sweep.png
 turn K2 55
@@ -106,7 +95,7 @@ wait 800
 shot s06_303a.png
 turn ALGO 2
 wait 800
-shot s07_break.png
+shot s07_synth3.png
 tap FX
 wait 300
 shot s08_fx.png
@@ -117,5 +106,5 @@ wait 3000
 tap PLAY
 wait 2500
 wavstop
-expect sound5.0.1 4
+expect sound5.0.1 4   # master ratio 4:1, as 0.2.26
 expect peak_db_min -24

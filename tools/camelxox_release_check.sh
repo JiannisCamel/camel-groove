@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Build and validate a versioned CAMEL GROOVE release on the user's Linux/WSL2 machine.
+# Build and validate a versioned CAMEL-XOX release on the user's Linux/WSL2 machine.
 # This script does not install dependencies, flash a device, sign, push, or deploy.
 # Usage: tools/camelxox_release_check.sh 0.1-beta
 set -eu
@@ -20,7 +20,7 @@ fail() { echo "BLOCKED: $*" >&2; exit 2; }
 [ -x "$TC/pi32v2/bin/clang" ] || fail "JieLi toolchain not found at $TC (existing installation expected; no installation attempted)"
 [ -f "$SDK/cpu/wl82/tools/uboot.boot" ] || fail "AC79 SDK not found at $SDK (existing installation expected; no installation attempted)"
 
-echo "CAMEL GROOVE release validation"
+echo "CAMEL-XOX release validation"
 echo "  source: $(pwd)"
 echo "  version: $V"
 echo "  toolchain: $TC"
@@ -67,7 +67,7 @@ if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
     X0X_VERSION="$V" sh web/emu/build.sh
     build/host/x0x_host build/host/emu_ref.x0x build/host >/dev/null
     node tests/host/emu_test.mjs build/emu/x0x.wasm build/host/emu_ref.wav
-    node tests/host/emu_slots_test.mjs build/emu/x0x.wasm build/test_loops/loop1.wav
+    # emu_slots_test.mjs tested the BREAK sample slots (removed in 0.2.19); not run.
     mkdir -p "build/emu-$V"
     cp -a build/emu/. "build/emu-$V/"
 else

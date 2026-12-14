@@ -17,7 +17,7 @@ wait 200
 wav rebetiko.wav
 tap OCT+
 expect sound1.2.10 2
-expect sound1.2.11 0
+# instrument drawn (0.2.23 AUTO variety): bouzouki/tzouras/baglamas/kithara
 tap PLAY
 wait 12000
 tap OCT-

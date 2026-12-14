@@ -69,6 +69,25 @@ int main(void)
     CHECK(undo_commit(&u) == -1, "too big");
     CHECK(undo_undo(&u, 0, &lo, &hi) == 0, "history emptied");
     CHECK(!memcmp(shadow, region, LEN), "shadow is the new start");
+    /* runtime resync: a change the runtime made itself (AUTO section)
+     * makes no entry, and older history still undoes */
+    region[10] = 0x11;
+    CHECK(undo_commit(&u) == 1, "user edit committed");
+    region[20] ^= 0xFF;                              /* the runtime rewrites */
+    undo_resync(&u);
+    CHECK(undo_commit(&u) == 0, "runtime change is not a gesture");
+    CHECK(undo_undo(&u, 0, &lo, &hi) == 1 && region[10] != 0x11,
+          "older entry still undoes after resync");
+    CHECK(undo_redo(&u, 0, &lo, &hi) == 1 && region[10] == 0x11, "and redoes");
+    /* a region too large for u16 offsets refuses instead of wrapping */
+    {
+        static uint8_t big[70000], big_shadow[70000];
+        undo_t bu;
+        undo_init(&bu, big, big_shadow, sizeof big);
+        big[69999] = 1;
+        CHECK(undo_commit(&bu) == -1, "oversize region refused");
+        CHECK(undo_undo(&bu, 0, &lo, &hi) == 0, "oversize: no wrapped entry");
+    }
     printf(fails ? "undo: %d FAILED\n" : "undo: ok (%d of %d steps kept in %u bytes)\n", fails ? fails : kept, STEPS, UNDO_POOL);
     return fails != 0;
 }

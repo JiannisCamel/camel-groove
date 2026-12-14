@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Sequencer and TB-3PO tests on the host: event times to the sample, 303 gate / slide /
  * tie semantics, swing, rates, polymeter, pattern cue + chain, external clock, MIDI clock
- * out, the break clock, and TB-3PO lines identical to schwung-tb3po's for the same seed. */
+ * out, the Synth 3 lane, and TB-3PO lines identical to schwung-tb3po's for the same seed. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +12,7 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 /* ---- event log */
-enum { E_DRUM, E_ON, E_OFF, E_BRK, E_BRKSTOP, E_MIDI, E_SYNTH2_ON, E_SYNTH2_OFF };
+enum { E_DRUM, E_ON, E_OFF, E_MIDI, E_SYNTH2_ON, E_SYNTH2_OFF, E_SYNTH3_ON, E_SYNTH3_OFF };
 typedef struct { uint32_t t; int kind, a, b, c, d; } ev_t;
 static ev_t evs[100000];
 static int nev;
@@ -23,14 +23,15 @@ static void log_ev(int k, int a, int b, int c, int d)
         evs[nev++] = (ev_t){now, k, a, b, c, d};
 }
 static int s_drum(void *x, int k, int v, float vel) { (void)x; log_ev(E_DRUM, k * 100 + v, (int)(vel * 127.0f + 0.5f), 0, 0); return 1; }
-static void s_on(void *x, int p, int n, int acc, int sl) { (void)x; log_ev(E_ON, p, n, acc, sl); }
+static int s_on(void *x, int p, int n, int acc, int sl) { (void)x; log_ev(E_ON, p, n, acc, sl); return 1; }
 static void s_off(void *x, int p) { (void)x; log_ev(E_OFF, p, 0, 0, 0); }
-static void s_brk(void *x, int s16, int bar, float spb, int en) { (void)x; log_ev(E_BRK, s16, bar, (int)spb, en); }
-static void s_brkstop(void *x) { (void)x; log_ev(E_BRKSTOP, 0, 0, 0, 0); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_ev(E_MIDI, st, d1, d2, 0); }
-static void s_synth2_on(void *x, int n, int a, int sl) { (void)x; log_ev(E_SYNTH2_ON, n, a, sl, 0); }
+static int s_synth2_on(void *x, int n, int a, int sl) { (void)x; log_ev(E_SYNTH2_ON, n, a, sl, 0); return 1; }
 static void s_synth2_off(void *x) { (void)x; log_ev(E_SYNTH2_OFF, 0, 0, 0, 0); }
-static const seq_sink_t SINK = {s_drum, s_on, s_off, s_brk, s_brkstop, s_midi, 0, 0, s_synth2_on, s_synth2_off};
+static int s_synth3_on(void *x, int n, int a, int sl) { (void)x; log_ev(E_SYNTH3_ON, n, a, sl, 0); return 1; }
+static void s_synth3_off(void *x) { (void)x; log_ev(E_SYNTH3_OFF, 0, 0, 0, 0); }
+static const seq_sink_t SINK = {s_drum, s_on, s_off, s_midi, 0, 0, s_synth2_on, s_synth2_off,
+                                s_synth3_on, s_synth3_off};
 
 static seq_t S;
 static pattern_t P[NPAT];
@@ -391,7 +392,7 @@ static void test_303(void)
     S.bpm = 120.0f;
     b = &P[0].bass[0];
     b->len = 8;
-    b->step[0] = (bstep_t){36, G_NOTE};                       /* plain: off at half step */
+    b->step[0] = (bstep_t){36, G_NOTE};                       /* plain: off at 1/2 step (0.2.26 gate, restored 0.2.34) */
     b->step[1] = (bstep_t){38, G_NOTE | BS_SLIDE};            /* slides into step 2 */
     b->step[2] = (bstep_t){41, G_NOTE | BS_ACCENT};           /* reached by slide, accented */
     b->step[3] = (bstep_t){41, G_TIE};                        /* tie: 2 held through 3 */
@@ -403,14 +404,14 @@ static void test_303(void)
     on = find(E_ON, 0, 0);
     CHECK(on >= 0 && evs[on].b == 38 && evs[on].d == 0 && evs[on].t == 0, "step 1 note 36+2, no slide");
     off = find(E_OFF, 0, on);
-    CHECK(off >= 0 && abs((int)evs[off].t - (int)(step / 2)) <= 1, "step 1 off at half step (%u)", off >= 0 ? evs[off].t : 0);
+    CHECK(off >= 0 && abs((int)evs[off].t - (int)(step / 2)) <= 1, "step 1 off at 1/2 step (%u)", off >= 0 ? evs[off].t : 0);
     on = find(E_ON, 0, on + 1);
     CHECK(on >= 0 && evs[on].b == 40 && evs[on].d == 0, "step 2 on");
     i = find(E_ON, 0, on + 1);
     off = find(E_OFF, 0, on + 1);
     CHECK(i >= 0 && evs[i].b == 43 && evs[i].d == 1 && evs[i].c == 1, "step 3 slides (slide=%d acc=%d)", i >= 0 ? evs[i].d : -1, i >= 0 ? evs[i].c : -1);
     CHECK(off > i, "no gate off between a slide and its target");
-    CHECK(off >= 0 && abs((int)evs[off].t - (int)(3.5 * step + 0.5)) <= 1, "tie holds step 3 into step 4, whose gate falls at its half (%u, want %.0f)", off >= 0 ? evs[off].t : 0, 3.5 * step);
+    CHECK(off >= 0 && abs((int)evs[off].t - (int)(3.5 * step + 0.5)) <= 1, "tie holds step 3 into step 4, whose gate falls at 1/2 (%u, want %.0f)", off >= 0 ? evs[off].t : 0, 3.5 * step);
     i = find(E_ON, 0, off);
     CHECK(i >= 0 && evs[i].b == 45 && abs((int)evs[i].t - (int)(5 * step + 0.5)) <= 1, "tie after a rest plays as a note");
     printf("  303 gate / slide / tie / transpose: checked\n");
@@ -614,14 +615,14 @@ static void test_song(void)
         sg.bar[1].pat[i] = 1;
         sg.bar[2].pat[i] = 2;
     }
-    sg.bar[1].pat[TRK_BRK] = 7;
+    sg.bar[1].pat[4] = 7; /* Synth 3 has its own pattern in the bar */
     sg.bar[0].mute = sg.bar[1].mute = 0;
     sg.bar[2].mute = 1u << 1;                                   /* the 808 out in bar 3 */
     S.song_on = 1;
     S.song_start = 1;
     seq_start(&S);
     run(1);
-    CHECK(S.ppat[0] == 1 && S.ppat[TRK_BRK] == 7 && S.song_pos == 1, "starts at the start bar");
+    CHECK(S.ppat[0] == 1 && S.ppat[4] == 7 && S.song_pos == 1, "starts at the start bar");
     run((uint32_t)bar);
     CHECK(S.ppat[0] == 2 && S.song_pos == 2 && seq_part_muted(&S, 1) && !seq_part_muted(&S, 0), "bar 3, 808 muted");
     run((uint32_t)bar);
@@ -640,9 +641,9 @@ static void test_song(void)
     run(1);
     CHECK(sg.len == 1 && sg.bar[0].pat[0] == 0, "record: bar 1 written at the start");
     seq_cue_part(&S, TRK_BASS0, 5);
-    S.mute |= seq_part_mask(TRK_BRK);
+    S.mute |= seq_part_mask(4);
     run((uint32_t)bar);
-    CHECK(sg.len == 2 && sg.bar[1].pat[TRK_BASS0] == 5 && sg.bar[1].pat[0] == 0 && sg.bar[1].mute == 1u << TRK_BRK,
+    CHECK(sg.len == 2 && sg.bar[1].pat[TRK_BASS0] == 5 && sg.bar[1].pat[0] == 0 && sg.bar[1].mute == 1u << 4,
           "record: bar 2 has the cue and the mute (len %d, pat %d, mute %d)", sg.len, sg.bar[1].pat[TRK_BASS0], sg.bar[1].mute);
     run((uint32_t)bar * 2);
     CHECK(sg.len == 4 && sg.bar[3].pat[TRK_BASS0] == 5, "record: the song grows while it runs (%d)", sg.len);
@@ -772,26 +773,25 @@ static void test_ext_tempo_steady(void)
     printf("  external clock: a steady tempo for the effects (the clock's tempo %.1f..%.1f): checked\n", (double)lo, (double)hi);
 }
 
-static void test_break_clock(void)
+static void test_synth3_lane(void)
 {
     int i, k;
     reset();
-    S.bpm = 170.0f;
-    P[0].drum[0].rate = RATE_16T;                                /* the break stays on 16ths regardless */
-    P[0].drum[0].len = 12;
-    P[0].brk.steps = 0x00FFu;                                 /* first half of the bar */
+    S.bpm = 120.0f;
+    P[0].bass[3].len = 16;
+    P[0].bass[3].step[0].note = 57;
+    P[0].bass[3].step[0].flags = G_NOTE;
+    P[0].bass[3].step[4].note = 60;
+    P[0].bass[3].step[4].flags = G_NOTE | BS_ACCENT;
     seq_start(&S);
-    run(44100 * 3);
-    for (i = 0, k = 0; (i = find(E_BRK, -1, i)) >= 0; i++, k++) {
-        CHECK(evs[i].a == k % 16, "break step %d is %d", k, evs[i].a);
-        CHECK(evs[i].b == k / 16, "break bar %d", evs[i].b);
-        CHECK(evs[i].d == (k % 16 < 8), "break step %d enabled=%d", k, evs[i].d);
-    }
-    CHECK(k > 16 * 2, "break clocked %d times", k);
+    run(44100 * 2);
+    for (i = 0, k = 0; (i = find(E_SYNTH3_ON, -1, i)) >= 0; i++, k++)
+        CHECK(evs[i].a == (k % 2 ? 60 : 57), "synth3 note %d is %d", k, evs[i].a);
+    CHECK(k >= 3, "synth3 lane fired %d times", k);
     seq_stop(&S);
     run(256);
-    CHECK(find(E_BRKSTOP, -1, 0) >= 0, "break told to stop");
-    printf("  break clock: %d 16ths, bars counted, step mask honoured\n", k);
+    CHECK(find(E_SYNTH3_OFF, -1, 0) >= 0, "synth3 told to stop");
+    printf("  synth3 lane: %d notes, accents and stop honoured\n", k);
 }
 
 /* ---- TB-3PO against schwung-tb3po: include the pinned generator reference. */
@@ -931,7 +931,7 @@ static void test_transport_batch(void)
 
 static int note_in_scale(int note, int root, int scale)
 {
-    static const unsigned masks[7] = {0x0AB5u, 0x05ADu, 0x06ADu, 0x056Bu, 0x0295u, 0x0255u, 0x05B3u};
+    static const unsigned masks[7] = {0x0AB5u, 0x05ADu, 0x06ADu, 0x05ABu, 0x04A9u, 0x0295u, 0x05B3u}; /* 0.2.43 corrected phrygian/minor-pent/major-pent */
     int pc = (note - root) % 12;
     if (pc < 0) pc += 12;
     return (masks[scale] & (1u << pc)) != 0;
@@ -968,6 +968,24 @@ static void test_melodic_generator(void)
     pattern_generate_melodic(&a, 12, 99, 150, 255, 0, 0);
     CHECK(a.gen.root == 0 && a.gen.scale == 0 && a.gen.density == 100 && a.gen.oct_range == 1,
           "generator clamps invalid controls");
+    /* octave_range is live (0.2.30-0.2.33 had it (void)-ed out; the
+     * 0.2.34 restore brings back the 0.2.26 generator where it bounds
+     * the octave draw): range 1 stays in 48..59, range 4 reaches above. */
+    {
+        int hi1 = 0, hi4 = 0, seed;
+        for (seed = 1; seed <= 40; seed++) {
+            memset(&a, 0, sizeof a); a.len = 32;
+            pattern_generate_melodic(&a, 0, 6, 90, 100, 1, (uint32_t)seed * 2654435761u);
+            for (i = 0; i < a.len; ++i)
+                if (bstep_gate(&a.step[i]) == G_NOTE && a.step[i].note > hi1) hi1 = a.step[i].note;
+            memset(&a, 0, sizeof a); a.len = 32;
+            pattern_generate_melodic(&a, 0, 6, 90, 100, 4, (uint32_t)seed * 2654435761u);
+            for (i = 0; i < a.len; ++i)
+                if (bstep_gate(&a.step[i]) == G_NOTE && a.step[i].note > hi4) hi4 = a.step[i].note;
+        }
+        CHECK(hi1 <= 59, "octave_range 1 note %d above 59", hi1);
+        CHECK(hi4 >= 60, "octave_range 4 never reached 60 (max %d): parameter inactive", hi4);
+    }
     printf("  melodic generator: deterministic, seven scales, range and edge cases checked\n");
 }
 
@@ -989,7 +1007,7 @@ static void test_third_melodic_lane(void)
         CHECK(evs[i].t == 0, "Synth 2 first note at %u, expected sample 0", evs[i].t);
     }
     CHECK(S.ch[TRK_BASS0 + 2] == 3, "Synth 2 default MIDI channel %u", S.ch[TRK_BASS0 + 2]);
-    CHECK(NTRACKS == 5 && TRK_BRK == 4, "final five-part layout: NTRACKS=%d TRK_BRK=%d", NTRACKS, TRK_BRK);
+    CHECK(NTRACKS == 5 && NSEQ_BASS == 4, "five-part layout: NTRACKS=%d NSEQ_BASS=%d", NTRACKS, NSEQ_BASS);
 
     /* Synth 2 is a full melodic track: reverse playback must start at its last step. */
     reset();
@@ -1005,6 +1023,157 @@ static void test_third_melodic_lane(void)
     if (i >= 0)
         CHECK(evs[i].t == 0, "Synth 2 reverse first note at %u, expected sample 0", evs[i].t);
     printf("  third melodic lane: dispatch, accent, MIDI channel and reverse direction checked\n");
+}
+
+/* Sections/AUTO (0.2.17): a called section lands at the bar line, AUTO
+ * evolves intro->theme->answer... by itself, a hand call stops AUTO. */
+static void test_jam_auto(void)
+{
+    uint8_t seed_notes[2] = {50, 54};
+    reset();
+    S.bpm = 120.0f;
+    P[0].bass[2].gen.density = 70;
+    pattern_generate_rebetiko(&P[0], 2, 6, 0x12345678u, seed_notes, 2);
+    CHECK(P[0].rsv[0] == SEC_INTRO, "generation opens on intro");
+    seq_start(&S);
+    run(44100);                              /* into the first 18-step bar */
+    seq_jam_call(&S, SEC_THEME);
+    CHECK(seq_jam_pending(&S) == SEC_THEME, "theme queued");
+    CHECK(P[0].rsv[0] == SEC_INTRO, "theme landed mid-bar");
+    run(44100 * 3);                          /* past the bar line (2.25 s/bar) */
+    CHECK(P[0].rsv[0] == SEC_THEME && seq_jam_section(&S) == SEC_THEME,
+          "theme did not land at the bar line (rsv %u)", P[0].rsv[0]);
+    CHECK(P[0].bass[2].step[0].note == 50, "theme window is not the motif");
+    /* AUTO from the theme: 4 bars theme, then answer */
+    seq_jam_auto(&S, 1);
+    CHECK(seq_jam_auto_on(&S), "auto on");
+    run(44100 * 11);                         /* > 4 bars of 2.25 s */
+    CHECK(P[0].rsv[0] == SEC_ANSWER, "auto did not reach answer (rsv %u)", P[0].rsv[0]);
+    /* a hand call stops AUTO and lands at the next bar */
+    seq_jam_call(&S, SEC_ENDING);
+    CHECK(!seq_jam_auto_on(&S), "hand call kept auto on");
+    run(44100 * 3);
+    CHECK(P[0].rsv[0] == SEC_ENDING, "ending did not land");
+    seq_stop(&S);
+    run(1000);
+    /* stopped: a call applies at once */
+    seq_jam_call(&S, SEC_INTRO);
+    CHECK(P[0].rsv[0] == SEC_INTRO, "stopped call not immediate");
+    printf("  jam/auto: bar-line sections, auto form, hand override checked\n");
+}
+
+/* Intro hold + AUTO sequence (0.2.37): a generated track (ethnic or
+ * rebetiko) opens on the INTRO and stays there with AUTO off -- no
+ * automatic advance. Switching AUTO on runs the form from the intro:
+ * 4 bars intro, then build/theme, drop/answer, break/ending. A fresh
+ * PLAY with AUTO on also starts the form from the intro. */
+static void test_intro_hold_and_auto(void)
+{
+    int kind;
+    for (kind = 0; kind < 2; kind++) {
+        uint32_t bar;
+        reset();
+        S.bpm = 120.0f;
+        if (kind == 0)
+            pattern_generate_techno(&P[0], 2, 0x12345678u, ETH_DUB);
+        else {
+            P[0].bass[2].gen.density = 70;
+            pattern_generate_rebetiko(&P[0], 2, 6, 0x12345678u, 0, 0);
+        }
+        bar = kind == 0 ? 44100u * 2 : 44100u * 9 / 4;   /* 16 or 18 steps at 120 */
+        seq_jam_restart_intro(&S, 0);
+        seq_start(&S);
+        run(bar * 10);                       /* ten bars: still intro */
+        CHECK(P[0].rsv[0] == SEC_INTRO && seq_jam_section(&S) == SEC_INTRO &&
+              !seq_jam_auto_on(&S),
+              "kind %d left the intro by itself (rsv %u)", kind, P[0].rsv[0]);
+        /* AUTO on by hand: intro 4 bars, then build/theme */
+        seq_jam_restart_intro(&S, 1);
+        run(bar * 4 - 44100 / 2);
+        CHECK(P[0].rsv[0] == SEC_INTRO, "kind %d AUTO intro shorter than 4 bars", kind);
+        run(bar + 44100 / 2);
+        CHECK(P[0].rsv[0] == SEC_THEME, "kind %d AUTO did not reach build/theme (rsv %u)",
+              kind, P[0].rsv[0]);
+        run(bar * 8);
+        CHECK(P[0].rsv[0] == SEC_ANSWER || P[0].rsv[0] == SEC_ENDING ||
+              P[0].rsv[0] == SEC_THEME,
+              "kind %d AUTO form stalled (rsv %u)", kind, P[0].rsv[0]);
+        /* fresh PLAY with AUTO on: back to the intro, full form */
+        seq_stop(&S);
+        run(1000);
+        seq_start(&S);
+        run(44100 / 2);
+        CHECK(P[0].rsv[0] == SEC_INTRO && seq_jam_auto_on(&S),
+              "kind %d fresh PLAY with AUTO did not restart the intro", kind);
+        seq_stop(&S);
+        run(1000);
+    }
+    printf("  intro hold (both kinds) + AUTO 4-bar intro sequence checked\n");
+}
+
+static void test_pingpong_shrink_and_midi_out(void)
+{
+    int i, ons, offs;
+    /* ping-pong: the length shrinks under the playhead */
+    reset();
+    P[0].bass[0].len = 4;
+    P[0].bass[0].dir = DIR_PINGPONG;
+    S.t[TRK_BASS0].pp_dir = 1;
+    CHECK(seq_next_step(&S, TRK_BASS0, 15) < 4, "ping-pong next after shrink in range");
+    S.t[TRK_BASS0].pp_dir = -1;
+    CHECK(seq_next_step(&S, TRK_BASS0, 15) < 4, "ping-pong next (down) after shrink in range");
+    S.t[TRK_BASS0].pp_dir = 0;
+    CHECK(seq_next_step(&S, TRK_BASS0, 3) < 4, "ping-pong zero direction recovers");
+
+    /* MIDI out: note 0 is a note (on AND off), a same-note retrigger
+     * sends off before on, and the off uses the channel the on used */
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 1;
+    P[0].bass[0].len = 16;
+    P[0].bass[0].transpose = 24;
+    for (i = 0; i < 16; i++) {
+        P[0].bass[0].step[i].note = 0;
+        P[0].bass[0].step[i].flags = G_REST;
+    }
+    P[0].bass[0].step[0].flags = G_NOTE | BS_SLIDE;   /* note 0, held into step 1 */
+    P[0].bass[0].step[1].flags = G_NOTE;              /* same note retriggered */
+    seq_start(&S);
+    run(5513 * 3);
+    ons = offs = 0;
+    for (i = 0; i < nev; i++)
+        if (evs[i].kind == E_MIDI && evs[i].b == 0) {
+            if ((evs[i].a & 0xF0) == 0x90) ons++;
+            if ((evs[i].a & 0xF0) == 0x80) offs++;
+        }
+    CHECK(ons == 2 && offs == 2, "note 0 on/off pairs: %d on, %d off", ons, offs);
+    seq_stop(&S); seq_advance(&S, 0, &SINK);
+
+    reset();
+    S.bpm = 120.0f;
+    S.send_notes = 1;
+    P[0].bass[0].len = 16;
+    P[0].bass[0].transpose = 24;
+    for (i = 0; i < 16; i++) {
+        P[0].bass[0].step[i].note = 60;
+        P[0].bass[0].step[i].flags = G_REST;
+    }
+    P[0].bass[0].step[0].flags = G_NOTE | BS_SLIDE;
+    seq_start(&S);
+    run(5513);
+    S.ch[TRK_BASS0] = 5;                             /* channel changed mid-note */
+    S.send_notes = 0;                                /* and notes out switched off */
+    run(5513 * 2);
+    offs = 0;
+    for (i = 0; i < nev; i++)
+        if (evs[i].kind == E_MIDI && (evs[i].a & 0xF0) == 0x80 && evs[i].b == 60) {
+            offs++;
+            CHECK((evs[i].a & 15) == 1, "note off on the channel the note went out on (%d)",
+                  evs[i].a & 15);
+        }
+    CHECK(offs == 1, "stranded note released once (%d)", offs);
+    seq_stop(&S); seq_advance(&S, 0, &SINK);
+    printf("  ping-pong shrink, MIDI-out note 0/channel/overlap: checked\n");
 }
 
 int main(void)
@@ -1023,9 +1192,12 @@ int main(void)
     test_ext_clock_and_midi_out();
     test_ext_cue_together();
     test_ext_tempo_steady();
-    test_break_clock();
+    test_synth3_lane();
     test_transport_batch();
+    test_pingpong_shrink_and_midi_out();
     test_melodic_generator();
+    test_jam_auto();
+    test_intro_hold_and_auto();
 #ifdef REF_TB3PO
     test_tb3po_matches_reference();
     test_tb3po_mutate_matches_reference();

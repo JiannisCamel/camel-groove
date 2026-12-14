@@ -65,11 +65,11 @@ shot t07_new_line_msg.png
 wait 1500
 turn ALGO 2
 wait 300
-shot t08_break.png
+shot t08_synth3.png
 tap EDIT
 tap EDIT
 tap EDIT
-shot t09_break_loops.png
+shot t09_synth3_pages.png
 tap HOME
 wait 200
 shot t10_home.png

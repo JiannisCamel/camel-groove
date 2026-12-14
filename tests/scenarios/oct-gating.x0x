@@ -1,0 +1,32 @@
+# OCT- genre gating (0.2.43): OCT- on the REBETIKO page over a
+# techno track must not mutate it as rebetiko (it set the komp
+# bits); it warns and changes nothing. On an empty pattern it warns
+# instead of mutating nothing into a "song".
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT-
+said NO SONG YET
+tap ARP
+tap ARP
+key w6 down
+wait 200
+key w6 up
+tap SEL
+said TECHNO
+expect playing 1
+expect tempo_ge 118
+expect tempo_le 140
+# JAM -> 808 GROOVE -> REBETIKO page; OCT- over the techno track
+tap ARP
+wait 300
+tap ARP
+wait 300
+tap ARP
+wait 300
+tap OCT-
+said TECHNO TRACK
+expect tempo_ge 118
+expect tempo_le 140
+tap PLAY

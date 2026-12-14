@@ -1,19 +1,27 @@
-# CAMEL-XOX target cost budget (tests/target_budget.py).
+# CAMEL GROOVE target cost budget (tests/target_budget.py).
 # Provisional baseline captured from the retained historical build/x0x.dis (2026-11-18 16:23).
 # This is NOT a fresh Checkpoint-135 target build. Re-evaluate after the next real target build;
 # keep this baseline as a regression reference unless a deliberate DSP change is reviewed.
 # Instructions in loops: nested levels weighted x4, hardware divide x9; +10% tolerance.
 d8_render 183868
 bass303_render 3261
-breaks_render 26525
-synthva_render 12105
-synthfm_render 733
+# 2026-12-13 (0.2.19): SYNTH 3 replaces BREAK (breaks_render was 26525).
+# Four harmonic/FM voices; inactive voices are skipped, the lane is mono.
+# 2026-12-14 (0.2.36): SYNTH 3 h4 harmonic + true SVF g; VA real 2-pole
+# TPT SVF (was one-pole, no resonance peak, dull ceiling). Deliberate
+# measured DSP fixes; static model counts every loop instruction, the
+# overload guard still protects the device. NOT hardware-measured.
+synth3_render 44132
+synthva_render 8750
+synthfm_render 12646
 # 2026-12-11: clean Synth 1 basses (presets 9-11) render in their own
 # noinline function. The static model counts all three mutually exclusive
 # mode branches and their inlined sine polynomials; one mode runs per voice.
-synthfm_render_clean 20097
+# 2026-12-14 (0.2.36): FM index envelope + post LP + DC blocker in the
+# shared path. Deliberate, as above.
+synthfm_render_clean 21678
 fx_room 3411
-fx_delay 9255
+fx_delay 1403
 # 2026-12-11: PERFX FILTER sweep (gf_step in the per-sample loop, only while
 # the cutoff moves) + compiler layout: the static model weights the loop's
 # backward conditional branches as nesting, so the count jumps far past the
@@ -24,13 +32,117 @@ master_process_st 33724
 # engine (Stage B, Synth 2 PLUCK) is inlined into engine_render — a whole new voice.
 # The polish pass (2026-12-10) does not change the cost (verified: 5849 with the
 # loop lowpass at 0.5/0.5 and at 0.6/0.4).
-engine_render 5849
+# 2026-12-13: +480 with the one-shots' mix-in in render_sub (Phase A).
+# 2026-12-13 (0.2.19): +7516 static cost -- Synth 3's mix-in block and the
+# seven dj_filter call sites inlined into render_sub. The static model
+# counts every mix loop copy; real added work is one part's mix (as BREAK
+# had) plus a 1-pole per buffer only while a DJ filter is off centre
+# (centre is an exact O(1) bypass). Deliberate, reviewed with the feature.
+# 2026-12-14 (0.2.32 audit): 14395 -> 16881 static (+17%), measured on
+# the real 0.2.32-beta target build. Deliberate fixes in the render
+# path (AUTO filter reset, kompania level-0 off, ethnic bass sections,
+# one-shot fill levels, master/FX makeup); the static model counts
+# every branch/loop copy, real added work is per-buffer/per-note
+# checks. Overload guard still protects the device; hardware PERF
+# verdict pending.
+engine_render 16881
+# 2026-12-13 (0.2.19): the HOME MIXER DJ filter, noinline. Only runs its
+# per-sample loop while the knob is off centre.
+dj_filter 8158
 # 2026-12-11: kompania accompaniment (0.2.7 WIP): three chop voices, only on a
 # rebetiko song while Synth 2 is PLUCK and only while a chop rings (303 A is
 # silent then). Deliberate DSP addition, reviewed with the feature.
-kompania_render_add 7372
-# 2026-12-11: PERFX2 ROLL/TAPE/TRANCE/RISER (perf2_process, noinline). The
-# capture store runs always; the effects only while a key is held. The
-# static model counts all four mutually exclusive branches.
-perf2_process 4185
+kompania_render_add 2113
+# 2026-12-13: the 16 effects (perf16_process, noinline) replace PERFX+PERFX2.
+# The capture store runs always; each effect only while held/latched, and the
+# static model counts all sixteen branches as if they ran together (in use a
+# few stack at most; the overload guard still protects the device).
+# 2026-12-13 (0.2.16): smooth per-effect amounts/sweeps/fades after user
+# rejected abrupt/dry effects. Static model weights backward branches as
+# nesting and counts all sixteen branches; real per-sample work is a few
+# one-poles/ramps for held effects only. No log/exp/tanh in hot path.
+# 2026-12-13 (0.2.17): user's layout (ECHO/SPRING/PHASER/CHORUS/SHIMMER/
+# DRIVE/CRUSH/TREMOLO/PAN/PITCH/SUB + kept LOW/HIGH/FLANGE/BAND/DUB) is
+# cheaper than the 0.2.15/16 source effects: static cost down 36%.
+# 2026-12-14 (0.2.23): 22388 -> 34461, measured on the real 0.2.23
+# target build. The budget was stale: it predates the 0.2.20 audit
+# fixes (PITCH/SHIMMER octave, DUB glide, soft ceiling, makeup) and
+# the test had been passing against a stale .dis. The 0.2.23 changes
+# themselves only retune constants and REMOVE work (the LOW/HIGH/BAND
+# triple glide became one); the static model counts all sixteen
+# branches as nested loops, so its number moves with branch layout,
+# not with real per-sample cost (a few one-poles for held effects).
+# 2026-12-14 (0.2.32 audit): 19259 -> 26445 static (+37%), measured on
+# the real 0.2.32-beta target build. Deliberate PERFX fixes (BAND
+# smoothing, FLANGE TONE, HIGH makeup, DRIVE unity, SPACE floor);
+# the model counts all sixteen effect branches as nested loops, real
+# work is a few one-poles/ramps for held/latched effects only.
+perf16_process 26445
 fm1_alnk0_irq 11
+# 2026-12-13: one-shot performance sounds (Phase A, 0.2.14-beta draft):
+# four FM voices, only while a hit rings; firing is noinline, outside the
+# per-sample loop. Deliberate DSP addition, reviewed with the feature.
+# 2026-12-13 (0.2.20 audit): 5626 -> 13686 static. The aux oscillator got
+# its own phase accumulator (DC fix) and steals fade the old hit; the
+# static model now counts the inlined aux sine polynomial and the fade
+# branches as nested loops. Real added work per sample is one multiply,
+# one wrap branch (aux voices only) and one fade multiply while a steal
+# tail rings (~128 samples). Deliberate, reviewed with the fix.
+# 2026-12-14 (0.2.28): 13721 -> 5824 (-58%), measured on the real
+# 0.2.28 target build. The subtractive loop core (waveform switch +
+# SVF + gate) compiles far smaller than the old FM+aux sine stack;
+# 0 divides in its loops. Deliberate, reviewed with the redesign.
+oneshot_render_add 5824
+# 2026-12-13 (0.2.22): the REC LOOP's per-step/per-key work, noinline.
+# osl_step runs once per sequencer step and scans at most 96 stored
+# events; osl_capture runs per live one-shot key/throw while recording;
+# osl_control runs per REC/BARS/PLAY/CLEAR knob turn. None of them is
+# per-sample, so the loop costs below are tiny next to the renderers;
+# they are budgeted so the scan/control code cannot quietly grow.
+# Measured on the real 0.2.22-beta target build (build/x0x.dis).
+# 2026-12-14 (0.2.24): osl_step 65 -> 75, osl_capture 12 -> 24,
+# osl_control 62 -> 105, measured on the real 0.2.24 target build.
+# Deliberate, reviewed with the fixes: capture reserves room for held
+# sounds' ups (a popcount loop over at most 16 bits, per key press),
+# marks throws captured this pass so they do not double, and takes the
+# nearest-step (back) position; step passes swing/parity to the replay;
+# control clears the throw marks (a 12-byte loop, per knob turn). All
+# per-step/per-key/per-knob, none per-sample; the real added work is a
+# handful of operations at musical rates.
+osl_step 75
+osl_capture 24
+osl_control 105
+# 2026-12-14 (0.2.26 CPU pass): re-measured on the real 0.2.26 target
+# build. perf16_process 34461 -> 19259 (-44%: idle capture-only path,
+# control-rate amounts/LFOs), kompania_render_add 7372 -> 2113 (-71%:
+# allpass divide hoisted to excitation), synthva_render 12105 -> 3380
+# (envelope/filter divides hoisted). synth3_render 30190 -> 33134
+# static (+10%) while host time fell ~45%: the model weights the new
+# 16-sample control loop's nesting and counts every branch; the removed
+# per-sample divides/expf and halved sine polynomials are cycle wins it
+# cannot see (0 divides in its loops now). synthfm_render 733 -> 12646
+# and fx_delay 9255 -> 1403 are stale-budget corrections, not code
+# changes: fx_delay is untouched in 0.2.26 and synthfm host time fell;
+# the old numbers predated the current compiler layout. mix_mono (84)
+# and mix_808 (5700) are the fused mixer, budgeted from now on; they
+# replace five/seven add_glide+meter passes per part.
+mix_mono 84
+mix_808 5700
+# 2026-12-14 (0.2.31 docs/tools audit): pluck_render and fxbus_process_st were
+# not budgeted at all, although pluck is a lead voice and fxbus_process_st is
+# the reverb/delay/master-send path (it calls fx_room/fx_delay, budgeted
+# above). Measured on the real 0.2.31-beta target build (build/x0x.dis).
+pluck_render 7436
+fxbus_process_st 218
+# 2026-12-14 (0.2.33 sound/mix): synthva 3380 -> 4047 (2-pole SVF +
+# filter envelope replaces the one-pole muffler; coefficients at
+# control rate), synth3 33134 -> 36157 (h4/h6/h7/h8 identities),
+# kompania 2113 -> 4724 static (compiler layout around the loop-blend
+# variable; real per-sample work is one multiply-add as before),
+# part_hpf new (per-part one-pole highpass, 3 mono parts). Measured
+# on the real 0.2.33-beta target build; overload guard still protects
+# the device, PERF verdict pending.
+# 2026-12-14 (0.2.34 restore): the 0.2.27-0.2.33 sound/generate passes
+# reverted to 0.2.26 exactly; synthva 4047 -> 3380, synth3 36157 ->
+# 33134, kompania 7359 -> 2113, part_hpf removed. Measured on the real
+# 0.2.34-beta target build.

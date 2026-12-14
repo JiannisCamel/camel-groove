@@ -1,0 +1,89 @@
+# Genre-switch confirmation (0.2.38 regression): JAM white 8 on an
+# ethnic track must ask "CLEARS THIS PATTERN" even when the 303 lane
+# is empty (was: only a used 303A line asked, so an ethnic track
+# could be cleared silently). HOME cancels and changes nothing, SEL
+# generates. The opposite direction (white 7 on rebetiko) asks too.
+# Same-genre presses never ask. OCT+ on the REBETIKO page follows
+# the same rule.
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+# rebetiko pattern: white 7 (ethnic) asks, HOME cancels
+key w6 down
+wait 200
+key w6 up
+tap HOME
+said CANCELLED
+expect tempo_ge 120
+expect tempo_le 128
+# white 7 again, SEL generates ethnic
+key w6 down
+wait 200
+key w6 up
+tap SEL
+said TECHNO
+expect playing 1
+expect jamauto 0
+expect jamsection 0
+expect tempo_ge 118
+expect tempo_le 140
+# ethnic pattern: white 8 (rebetiko) asks, HOME cancels, still ethnic
+key w7 down
+wait 200
+key w7 up
+tap HOME
+said CANCELLED
+expect tempo_ge 118
+expect tempo_le 140
+# white 8 again, SEL generates rebetiko
+key w7 down
+wait 200
+key w7 up
+tap SEL
+said TECHNO REBETIKO INTRO
+expect jamauto 0
+expect jamsection 0
+expect tempo_ge 120
+expect tempo_le 128
+# same genre: white 8 on rebetiko generates at once, no question
+key w7 down
+wait 200
+key w7 up
+said TECHNO REBETIKO INTRO
+expect tempo_ge 120
+expect tempo_le 128
+# opposite direction again: white 7 asks, SEL generates ethnic
+key w6 down
+wait 200
+key w6 up
+tap SEL
+said TECHNO
+expect tempo_ge 118
+expect tempo_le 140
+# same genre: white 7 on ethnic generates at once, no question
+key w6 down
+wait 200
+key w6 up
+said TECHNO
+expect tempo_ge 118
+expect tempo_le 140
+# OCT+ path: JAM -> ARP wraps to 808 GROOVE, ARP again REBETIKO page;
+# OCT+ on the ethnic pattern asks, HOME cancels
+tap ARP
+tap ARP
+tap OCT+
+tap HOME
+said CANCELLED
+expect tempo_ge 118
+expect tempo_le 140
+# OCT+ again, SEL generates the song (knobs respected, intro held)
+tap OCT+
+tap SEL
+said TECHNO REBETIKO
+expect jamsection 0
+expect jamauto 0
+tap PLAY

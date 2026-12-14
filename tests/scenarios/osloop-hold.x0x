@@ -1,0 +1,96 @@
+# REC LOOP hold ownership (0.2.22): the same sound held by the loop and
+# by the player's key at once. ARP (white 7, sound 6, held bit 64)
+# is recorded as a hold over steps 6..14 of a 1-bar loop, then:
+#  A) live key pressed and released OVER the loop's hold: the loop's
+#     repeats must continue after the live release;
+#  B) live key held BEFORE the loop's down, through its up: the live
+#     repeats must continue after the loop lets go.
+# Before the fix either release killed the shared schedule. 0.2.28:
+# ARP hits every 16th, so >1 hit in the window proves repeats continue.
+wait 300
+listen
+tap HOME
+expect view 0
+turn SELECT 2
+wait 200
+expect page 2
+where
+said 1-SHOT REC
+shot osloop-rec-page.png
+spin K2 -1
+wait 200
+expect osloopbars 1
+# arm while stopped, then PLAY: recording starts on the first barline,
+# so clock steps 5 and 13 are inside the recorded bar
+spin K1 1
+wait 200
+expect osloop 1
+tap PLAY
+wait 300
+expect playing 1
+expect osloop 2
+# record the ARP hold: down just after clock step 5 (recorded at
+# loop step 5), up just after step 13 (recorded at step 13)
+waitclockpos 5
+key w6 down
+waitclockpos 13
+key w6 up
+wait 2500
+expect osloop 3
+expect osloopcount 2
+# --- A) live over loop: press and release while the loop holds
+waitoslooppos 6
+expect osplayheld 64
+expect osliveheld 0
+key w6 down
+wait 200
+expect osliveheld 64
+expect osplayheld 64
+osmark
+key w6 up
+wait 800
+expect osliveheld 0
+expect oneshotssince >1
+# --- B) loop over live: hold live from the gap, through the loop's
+# down (step 5) and up (step 13); repeats must survive the loop's up
+waitoslooppos 15
+expect osplayheld 0
+key w6 down
+wait 200
+expect osliveheld 64
+waitoslooppos 8
+expect osplayheld 64
+expect osliveheld 64
+waitoslooppos 15
+expect osplayheld 0
+expect osliveheld 64
+osmark
+wait 400
+expect oneshotssince >1
+key w6 up
+wait 300
+expect osliveheld 0
+# mute releases the loop's hold but not a live one; clear wipes it
+waitoslooppos 8
+expect osplayheld 64
+key w6 down
+wait 100
+spin K3 -1
+wait 200
+expect osloop 4
+expect osplayheld 0
+expect osliveheld 64
+osmark
+wait 400
+expect oneshotssince >1
+key w6 up
+spin K3 1
+wait 200
+expect osloop 3
+spin K4 1
+wait 200
+expect osloop 0
+expect osloopcount 0
+tap PLAY
+wait 300
+expect playing 0

@@ -10,6 +10,9 @@
 # the old ~37 KB/s cap at 37.6 KB/s, ~390 repair rounds, ~1.6M lookups/s, and a knob
 # detent + readout expiry cost ~20 KB). mirrordiff is pixels the viewer still has
 # stale; it must reach 0 after every static change and after playback stops.
+# 0.2.27 (no pace collapse, 1 ms full-size chunks, repair rounds capped while
+# playing): total ~132 KB, ~148 repair rounds here; the slow-host latency
+# models live in tests/host/mirror_test.c.
 wait 300
 mirror on
 wait 3000

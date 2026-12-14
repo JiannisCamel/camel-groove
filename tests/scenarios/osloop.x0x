@@ -1,0 +1,75 @@
+# One-shot REC LOOP (0.2.21): HOME, SELECT right twice = the 1-SHOT REC
+# page. Knobs REC / BARS / PLAY / CLEAR; the white/black keys still play
+# the sounds, and what is played during the recording bars repeats with
+# the sequencer. Session only, never saved.
+wait 300
+listen
+tap HOME
+expect view 0
+turn SELECT 2
+wait 200
+expect page 2
+where
+said 1-SHOT REC
+expect osloop 0
+expect osloopcount 0
+expect osloopbars 2
+# BARS knob down to 1 bar
+spin K2 -1
+wait 200
+expect osloopbars 1
+said LOOP 1 BAR
+# PLAY, then arm REC: recording starts at the next barline
+tap PLAY
+wait 500
+expect playing 1
+spin K1 1
+wait 200
+expect osloop 1
+said REC LOOP ARMED
+wait 1800
+expect osloop 2
+said REC LOOP RECORDING
+# play into the loop: a tap, a throw, a short hold
+tapkey w1
+wait 300
+tapkey b0
+wait 300
+key w4 down
+wait 500
+key w4 up
+wait 2500
+expect osloop 3
+expect osloopcount >2
+said LOOP PLAYING
+shot osloop.png
+# hands off: the loop itself fires the hits again
+wait 4000
+expect oneshots >10
+# PLAY knob mutes the loop (in time), again unmutes
+spin K3 -1
+wait 200
+expect osloop 4
+said LOOP MUTE
+spin K3 1
+wait 200
+expect osloop 3
+said LOOP PLAY
+# CLEAR wipes it
+spin K4 1
+wait 200
+expect osloop 0
+expect osloopcount 0
+said LOOP CLEARED
+tap PLAY
+wait 300
+expect playing 0
+# arm while stopped waits for PLAY; cancelling an arm is clean
+spin K1 1
+wait 200
+expect osloop 1
+said PRESS PLAY
+spin K1 -1
+wait 200
+expect osloop 0
+said REC LOOP OFF

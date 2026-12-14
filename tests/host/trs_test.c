@@ -31,8 +31,10 @@ static void want(const char *what, const uint32_t *pk, uint32_t n)
     }
     mi_r = mi_w;
 }
-#define PK(s, a, b) ((uint32_t)((s) >> 4) | (uint32_t)(s) << 8 | (uint32_t)(a) << 16 | (uint32_t)(b) << 24)
-#define RT(s) (0xFu | (uint32_t)(s) << 8)
+/* 0.2.43: TRS packets carry cable 1 so the engine can tell USB-held
+ * notes from TRS-held ones (USB disconnect releases only its own) */
+#define PK(s, a, b) (0x10u | (uint32_t)((s) >> 4) | (uint32_t)(s) << 8 | (uint32_t)(a) << 16 | (uint32_t)(b) << 24)
+#define RT(s) (0x1Fu | (uint32_t)(s) << 8)
 
 int main(void)
 {

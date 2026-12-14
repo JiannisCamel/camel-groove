@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Local-links / PDF / version checks for the assembled site (tools/check_site_links.py,
+tools/make_pages.py): broken local links are found, external/fragment links are not,
+a missing or stale manual PDF fails, junk names are recognised, and the package
+identity / wasm version checks reject another version's build."""
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import check_site_links  # noqa: E402
+import make_pages  # noqa: E402
+
+
+class SiteLinks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="camel-site-test-")
+        self.site = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, text):
+        path = self.site / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_broken_local_links_found_external_ignored(self):
+        self.write("index.html",
+                   '<a href="manual/">m</a><a href="missing.pdf">p</a>'
+                   '<a href="https://example.com/x">e</a><a href="#frag">f</a>'
+                   '<a href="mailto:a@b.c">mail</a><img src="img/ok.png">')
+        self.write("manual/index.html", '<a href="../index.html">home</a>')
+        self.write("img/ok.png", "png")
+        broken = check_site_links.find_broken_links(self.site)
+        self.assertEqual(broken, [("index.html", "missing.pdf")])
+
+    def test_directory_without_index_is_broken(self):
+        self.write("index.html", '<a href="empty/">e</a>')
+        (self.site / "empty").mkdir()
+        self.assertEqual(check_site_links.find_broken_links(self.site),
+                         [("index.html", "empty/")])
+
+    def test_missing_and_stale_pdfs_fail_fresh_pdf_passes(self):
+        for lang, name in check_site_links.PDFS:
+            self.write(f"manual/{lang}/index.html", "0.2.31-beta manual")
+        problems = check_site_links.pdf_problems(self.site, "0.2.31-beta")
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(all("missing" in p for p in problems))
+        old = time.time() - 3600
+        for lang, name in check_site_links.PDFS:
+            pdf = self.site / "manual" / lang / name
+            pdf.write_bytes(b"%PDF-1.7 " + b"x" * 20000)
+            os.utime(pdf, (old, old))
+        problems = check_site_links.pdf_problems(self.site, "0.2.31-beta")
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(all("stale" in p for p in problems))
+        now = time.time()
+        for lang, name in check_site_links.PDFS:
+            os.utime(self.site / "manual" / lang / name, (now, now))
+        self.assertEqual(check_site_links.pdf_problems(self.site, "0.2.31-beta"), [])
+
+    def test_junk_names(self):
+        for name in (".DS_Store", "x.c.bak", "make_pages.py.pre_x", "a.py:Zone.Identifier",
+                     "._index.html", "x.tmp", "x.pyc"):
+            self.assertTrue(make_pages.is_junk(name), name)
+        for name in ("index.html", "x0x.wasm", "CAMEL-GROOVE_English_Beta_User_Guide.pdf"):
+            self.assertFalse(make_pages.is_junk(name), name)
+
+    def test_identity_and_wasm_version_fail_closed(self):
+        self.assertEqual(make_pages.expected_identity("0.2.31-beta"), "FM-1_9000231")
+        self.assertEqual(make_pages.expected_identity("0.2.13-beta"), "FM-1_9000213")
+        with self.assertRaises(SystemExit):
+            make_pages.expected_identity("DEV")
+        wasm = b"\x00asm CAMEL GROOVE 0.2.31-BETA\x00"
+        make_pages.check_wasm_version(wasm, "0.2.31-beta")  # the matching build passes
+        for wrong in ("0.2.30-beta", "0.2.31", "DEV"):
+            with self.assertRaises(SystemExit):
+                make_pages.check_wasm_version(wasm, wrong)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

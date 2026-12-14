@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 <html lang="el">
 <head>
 <meta charset="utf-8">
@@ -70,6 +71,7 @@ footer { margin-top:22px; color:#aebbd0; font-size:.88rem; text-align:center; }
   <div class="status" id="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Δεν έχει συνδεθεί ακόμα · Not connected yet</span><small id="statusSub">Πάτα «Σύνδεση / Connect» για να ξεκινήσεις · Press Connect to start</small></div>
   <div id="screenWrap"><canvas id="screen" width="240" height="240" role="img" aria-label="Ζωντανή εικόνα της οθόνης του FM-1 · Live image of the FM-1 screen"></canvas></div>
   <div class="controls"><button id="connectBtn" type="button">Σύνδεση / Connect</button></div>
+  <p class="hint" id="statsLine" aria-live="off"></p>
   <p class="hint">Άσε αυτή τη σελίδα ανοιχτή και χειρίσου κανονικά τα κουμπιά και τους επιλογείς του FM-1 — η εικόνα εδώ ακολουθεί ζωντανά.<br>
   Keep this page open and use the FM-1 buttons and knobs as usual — the picture here follows live.</p>
 </section>
@@ -84,6 +86,7 @@ footer { margin-top:22px; color:#aebbd0; font-size:.88rem; text-align:center; }
   </ol>
   <p><strong>Χρειάζεται Chrome, Edge ή Opera σε υπολογιστή.</strong> Σε Firefox, Safari και κινητά δεν δουλεύει, γιατί δεν δίνουν πρόσβαση MIDI στις σελίδες.</p>
   <p>Αν δεν εμφανίζεται εικόνα: έλεγξε ότι το FM-1 έχει firmware Camel Groove με υποστήριξη ζωντανής οθόνης, δοκίμασε άλλο καλώδιο USB και κλείσε άλλα προγράμματα που χρησιμοποιούν MIDI. Μετά πάτα ξανά «Σύνδεση».</p>
+  <p>Κάτω από την εικόνα φαίνονται <strong>αριθμοί διάγνωσης</strong> (ταχύτητα, κενά, μετρητές συσκευής). Αν η εικόνα κολλάει, σημείωσε αυτούς τους αριθμούς ενώ παίζεις και πες τους — δείχνουν αν φταίει ο υπολογιστής, το καλώδιο ή η συσκευή.</p>
 
   <h2 class="en">How it works</h2>
   <ol>
@@ -94,6 +97,7 @@ footer { margin-top:22px; color:#aebbd0; font-size:.88rem; text-align:center; }
   </ol>
   <p><strong>You need Chrome, Edge or Opera on a computer.</strong> It does not work in Firefox, Safari or on phones, because they do not give web pages MIDI access.</p>
   <p>If no picture appears: check that the FM-1 runs a Camel Groove firmware with screen mirroring, try another USB cable, and close other programs that use MIDI. Then press Connect again.</p>
+  <p><strong>Diagnostic numbers</strong> appear under the picture (speed, gaps, device counters). If the picture stutters, note those numbers while playing and report them — they show whether the computer, the cable or the device is the bottleneck.</p>
 </aside>
 </div>
 
@@ -359,7 +363,10 @@ var deviceName = "", deviceVer = null, lastDeviceMsgAt = 0, everConnected = fals
 var mirrorStats = window.__mirrorStats =
   { chunks: 0, bytes: 0, desyncs: 0, resyncsSent: 0, renders: 0,
     lastChunkAt: 0, maxGapMs: 0, gapsOver250Ms: 0, lastGapMs: 0,
-    chunkBytesAvg: 0, startedAt: 0 };
+    chunkBytesAvg: 0, startedAt: 0,
+    gapsOver100Ms: 0, gapsOver500Ms: 0, seqGaps: 0, lastSeq: -1,
+    bytesPerSec: 0, chunksPerSec: 0, maxRenderMs: 0, lastRenderMs: 0,
+    device: "", deviceStats: null, rendersPerSec: 0 };
 /* __mirrorStats in the DevTools console tells the story of a stutter:
    maxGapMs/gapsOver250Ms = the stream itself paused (device/host/cable),
    desyncs/resyncsSent = it kept restarting, chunkBytesAvg shrinking =
@@ -402,6 +409,7 @@ function queueRender() {
   if (renderQueued || !parser.dirty) return;
   renderQueued = true;
   requestAnimationFrame(function () {
+    var renderT0 = performance.now();
     renderQueued = false;
     if (!parser.dirty) return;
     var x0 = parser.dirtyX0, y0 = parser.dirtyY0;
@@ -427,6 +435,9 @@ function queueRender() {
     }
     ctx.putImageData(imageData, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     mirrorStats.renders++;
+    mirrorStats.lastRenderMs = Math.round(performance.now() - renderT0);
+    if (mirrorStats.lastRenderMs > mirrorStats.maxRenderMs)
+      mirrorStats.maxRenderMs = mirrorStats.lastRenderMs;
   });
 }
 /* integer scaling: x4 or x3 when the window allows, smaller if it must */
@@ -449,7 +460,16 @@ function sendCmd(cmd, extra) {
   var msg = [0xF0, 0x7D, 0x4D, 0x52, cmd].concat(extra || [], [0xF7]);
   try { midiOut.send(msg); return true; } catch (e) { return false; }
 }
-function sendHello() { sendCmd(1, [1]); }
+/* 0.2.43 session nonce: a new nonce on page load and on every port
+   change tells the device this is a fresh viewer, so it restarts the
+   stream instead of continuing an incremental one we never saw. */
+var sessionNonce = (Math.random() * 0x0FFFFFFF) | 0;
+function newSessionNonce() { sessionNonce = (Math.random() * 0x0FFFFFFF) | 0; }
+function sendHello() {
+  sendCmd(1, [1, sessionNonce & 127, (sessionNonce >> 7) & 127,
+              (sessionNonce >> 14) & 127, (sessionNonce >> 21) & 127]);
+  sendCmd(4);
+}  /* HELLO (ver + nonce) + STATS (cmd 4) */
 /* RESYNC, throttled to at most one per 500 ms, retried with backoff
    while the parser is still waiting for the resync stream. */
 function requestResync() {
@@ -500,6 +520,15 @@ function onMidiMessage(event) {
     lastDeviceMsgAt = Date.now();
     everConnected = true;
     if (!connectedShown) showConnected();   /* HELLO repeats every 2 s: no DOM churn */
+  } else if (cmd === 17) {                            /* device counters (ASCII) */
+    var txt = "";
+    for (var j = 5; j < d.length - 1; j++)
+      if (d[j] >= 32 && d[j] < 127) txt += String.fromCharCode(d[j]);
+    mirrorStats.device = txt;
+    var m = txt.match(/CH (\d+) RF (\d+) RP (\d+) DF (\d+) RG (\d+) PL (\d+)/);
+    if (m) mirrorStats.deviceStats = { chunks: +m[1], refusals: +m[2], repairs: +m[3],
+                                       deferred: +m[4], ring: +m[5], palette: +m[6] };
+    lastDeviceMsgAt = Date.now();
   } else if (cmd === 16 && d.length >= 7) {           /* DATA */
     lastDeviceMsgAt = Date.now();
     everConnected = true;
@@ -507,10 +536,20 @@ function onMidiMessage(event) {
       var gap = lastDeviceMsgAt - mirrorStats.lastChunkAt;
       mirrorStats.lastGapMs = gap;
       if (gap > mirrorStats.maxGapMs) mirrorStats.maxGapMs = gap;
+      if (gap > 100) mirrorStats.gapsOver100Ms++;
       if (gap > 250) mirrorStats.gapsOver250Ms++;
+      if (gap > 500) mirrorStats.gapsOver500Ms++;
     } else mirrorStats.startedAt = lastDeviceMsgAt;
     mirrorStats.chunks++; mirrorStats.bytes += d.length;
     mirrorStats.chunkBytesAvg = Math.round(mirrorStats.bytes / mirrorStats.chunks);
+    if (mirrorStats.lastSeq >= 0 && (d[5] & 127) !== ((mirrorStats.lastSeq + 1) & 127))
+      mirrorStats.seqGaps++;
+    mirrorStats.lastSeq = d[5] & 127;
+    if (mirrorStats.startedAt && lastDeviceMsgAt > mirrorStats.startedAt) {
+      var secs = (lastDeviceMsgAt - mirrorStats.startedAt) / 1000;
+      mirrorStats.bytesPerSec = Math.round(mirrorStats.bytes / secs);
+      mirrorStats.chunksPerSec = Math.round(mirrorStats.chunks / secs);
+    }
     mirrorStats.lastChunkAt = lastDeviceMsgAt;
     parser.feedData(d[5] & 127, d.subarray(6, d.length - 1));
     if (!parser.desynced) noteSynced();
@@ -562,7 +601,9 @@ function refreshPorts() {
       parser.resetSession();
       deviceName = ""; deviceVer = null; lastDeviceMsgAt = 0; connectedShown = false;
       queueRender();
+      newSessionNonce();                 /* fresh viewer session (0.2.43) */
       sendHello();                       /* HELLO at once, then every 2 s */
+      sendCmd(3);                        /* RESYNC too: belt and braces */
       armNoReplyHint();
     }
     if (!deviceName && !lastDeviceMsgAt)
@@ -630,6 +671,30 @@ connectBtn.addEventListener("click", function () {
       "Πάτα ξανά «Σύνδεση» και επίτρεψε το MIDI · Press Connect again and allow MIDI");
   });
 });
+/* Visible diagnostics, refreshed once a second (never per chunk): speed,
+   worst gap, restarts, and the device counters. If the picture stutters,
+   these numbers say where: gaps/desyncs = stream pauses/restarts,
+   RF climbing fast = this computer drains USB slowly, RP/DF climbing =
+   the picture is coalescing, RG near 1024 = backlog on the device. */
+var statsLine = document.getElementById("statsLine");
+var statsPrev = { chunks: 0, bytes: 0, renders: 0, at: 0 };
+setInterval(function () {
+  if (!wantConnected || !mirrorStats.chunks) { statsLine.textContent = ""; return; }
+  var now = Date.now(), dt = (now - statsPrev.at) / 1000;
+  var cps = 0, kbps = 0, fps = 0;
+  if (statsPrev.at && dt > 0) {
+    cps = Math.round((mirrorStats.chunks - statsPrev.chunks) / dt);
+    kbps = ((mirrorStats.bytes - statsPrev.bytes) / dt / 1024).toFixed(1);
+    fps = Math.round((mirrorStats.renders - statsPrev.renders) / dt);
+  }
+  statsPrev = { chunks: mirrorStats.chunks, bytes: mirrorStats.bytes,
+                renders: mirrorStats.renders, at: now };
+  mirrorStats.rendersPerSec = fps;
+  statsLine.textContent =
+    fps + " fps · " + kbps + " KB/s · " + cps + " chunks/s · max gap " +
+    mirrorStats.maxGapMs + " ms · desyncs " + mirrorStats.desyncs +
+    (mirrorStats.device ? " · device: " + mirrorStats.device : "");
+}, 1000);
 window.addEventListener("pagehide", function () {
   if (wantConnected) sendCmd(2);         /* BYE on close */
 });

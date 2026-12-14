@@ -1,0 +1,40 @@
+# One-shot quantization (0.2.24, bar phase 0.2.29): nearest 16th, not next. A press
+# just after a step sounds on that step at once (before, an on-the-beat
+# tap waited a whole step and felt out of the rhythm); a press late in
+# a step still waits for the coming step. Tempo 125: a step is 120 ms.
+wait 300
+listen
+tap HOME
+turn SELECT 1
+wait 200
+expect page 1
+tap PLAY
+wait 500
+expect playing 1
+# press 30 ms after step 4: the hit is immediate (wait for step 3
+# first, so step 4 is caught just as it fires, not mid-step)
+waitclockpos 3
+waitclockpos 4
+wait 30
+osmark
+key w1 down
+wait 50
+expect oneshotssince 1
+key w1 up
+wait 300
+# press 95 ms after step 8: late in the step, waits for step 9
+# (ARP hits every step; KICKFIL would wait for its next bar point, 12)
+waitclockpos 7
+waitclockpos 8
+wait 95
+osmark
+key w6 down
+wait 10
+expect oneshotssince 0
+wait 80
+expect oneshotssince 1
+key w6 up
+wait 300
+tap PLAY
+wait 300
+expect playing 0

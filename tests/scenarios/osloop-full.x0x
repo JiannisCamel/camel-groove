@@ -1,0 +1,188 @@
+# REC LOOP at full size (0.2.22): 4 bars, the event list filled to its
+# 96-event cap with four sounds held at once, over and over. Each round
+# is 4 downs + 4 ups = 8 events; 12 rounds = 96. Playback must keep
+# firing hands-off, and an overdub past the cap sets FULL without
+# growing past 96.
+wait 300
+tap HOME
+expect view 0
+turn SELECT 2
+wait 200
+expect page 2
+turn K2 2
+wait 200
+expect osloopbars 4
+tap PLAY
+wait 500
+expect playing 1
+spin K1 1
+wait 200
+expect osloop 1
+wait 1800
+expect osloop 2
+# round 1: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 2: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 3: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 4: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 5: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 6: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 7: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 8: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 9: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 10: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 11: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+# round 12: four sounds held together
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 200
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 200
+wait 6000
+expect osloop 3
+expect osloopcount 96
+expect osloopbars 4
+# hands off: the full loop plays itself, several sounds at a time
+osmark
+wait 3850
+expect oneshotssince >20
+# (0.2.28: bass-loop gates end inside the bar, so between replayed
+# holds nothing need be sounding at this instant; the hit count above
+# is the playback proof, and the loop state must still be PLAYING)
+expect osloop 3
+# overdub past the cap: FULL is set, the count stays 96
+spin K1 1
+wait 200
+expect osloop 1
+wait 2500
+expect osloop 2
+tapkey w8
+wait 300
+tapkey w9
+wait 300
+spin K1 -1
+wait 300
+expect osloop 3
+expect osloopcount 96
+expect osloopfull 1
+spin K4 1
+wait 200
+expect osloop 0
+expect osloopcount 0
+tap PLAY
+wait 300
+expect playing 0

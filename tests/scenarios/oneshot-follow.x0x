@@ -1,0 +1,95 @@
+# One-shot root/scale follow (0.2.44): over a generated TECHNO track
+# and over a generated techno rebetiko track, the white-key loops and
+# black-key throws fire on the grid, and a REC LOOP recorded over one
+# mode keeps replaying (in the new key) after the other mode is
+# generated. Pitch-in-scale itself is proved in tests/host/
+# oneshot_test.c (all roots/scales) and pattern_follow_key in
+# pattern_generator_test.c; this scenario proves the wiring.
+wait 300
+listen
+# JAM page: ARP four times from the 808 part (GENERATOR, REBETIKO, KOMPANIA, JAM)
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+wav oneshot-follow.wav
+# 7th white key: a whole TECHNO track, intro held, playing
+key w6 down
+wait 200
+key w6 up
+wait 500
+expect playing 1
+said TECHNO
+# HOME, SELECT right: the 1-SHOT page over the techno track
+tap HOME
+turn SELECT 1
+wait 200
+expect page 1
+said ONE-SHOT
+osmark
+tapkey w6
+wait 2500
+tapkey w4
+wait 2500
+key w11 down
+wait 2500
+key w11 up
+tapkey b1
+wait 2500
+expect oneshotssince >20
+# 1-SHOT REC: record a loop over the techno track
+turn SELECT 1
+wait 200
+expect page 2
+spin K2 -1
+wait 200
+expect osloopbars 1
+spin K1 1
+wait 2200
+expect osloop 2
+tapkey w6
+wait 400
+tapkey b0
+wait 3000
+expect osloop 3
+expect osloopcount >1
+osmark
+wait 6000
+expect oneshotssince >5
+# generate techno rebetiko (JAM 8th white key): the REC LOOP keeps
+# replaying, now following the Hijaz key; one-shots still fire
+# ARP back to the JAM page (V_GEN remembers JAM, so cycle round)
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+key w7 down
+wait 200
+key w7 up
+wait 200
+tap SEL
+wait 500
+expect playing 1
+said TECHNO REBETIKO
+osmark
+wait 8000
+expect oneshotssince >3
+tap HOME
+turn SELECT -1
+wait 200
+expect page 1
+tapkey w7
+wait 2500
+tapkey w13
+wait 2500
+key w5 down
+wait 2500
+key w5 up
+tapkey b2
+wait 2500
+expect oneshotssince >15
+tap PLAY
+wait 300
+expect playing 0
+wavstop

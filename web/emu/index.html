@@ -1,3 +1,7 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
 <style id="camel-xox-shared-theme">
 :root { color-scheme:dark; --cx-ink:#edf6ff; --cx-muted:#b7c9dc; --cx-cyan:#43e4ee; --cx-blue:#438bff; --cx-purple:#ae83ff; }
 html { min-height:100%; background:#080d18 !important; }
@@ -32,10 +36,6 @@ td { border-color:#34516c !important; }
 :focus-visible { outline:2px solid var(--cx-cyan) !important; outline-offset:3px; }
 @media(max-width:700px) { body { background-attachment:scroll !important; } }
 </style>
-
-<!doctype html>
-<html lang="en">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emulator · CAMEL GROOVE</title>
@@ -158,7 +158,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <main>
 <header>
   <h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>
-  <p>in the browser: the same code the FM-1 runs</p>
+  <p>in the browser: the same code the FM-1 runs · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
   <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide</a><a href="../backup/">USB backup</a><a href="../install/">Install</a></nav>
 </header>
 
@@ -210,15 +210,6 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <div id="live-p" class="sr" aria-live="polite" aria-atomic="true"></div>
 </section>
 
-<section class="breaks" aria-labelledby="breaks-h">
-  <h2 id="breaks-h">Your breaks</h2>
-  <p>Load your own loops into the three slots, as you would upload them to the FM-1: one file per
-    loop (WAV, AIFF or MP3), up to 16 in a slot, about 7 seconds per slot. CAMEL GROOVE works out whether a
-    loop is 1, 2 or 4 bars. To play one, choose BREAK with ALGORITHM, press EDIT until the LOOPS page,
-    and turn KNOB 1. Your loops stay in this browser.</p>
-  <div class="slots" id="slots"></div>
-</section>
-
 <section class="help">
   <div>
     <h2>Mouse and touch</h2>
@@ -247,7 +238,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <p>SAVE keeps your patterns in this browser, as the FM-1 keeps them in its memory. Factory reset forgets them.
       Export a saved project as <code>.x0b</code> to move it to the FM-1 with <a href="../backup/">USB backup</a>,
       or import a backup made from the FM-1. Save first: export includes the last saved project, not unsaved edits.
-      Break loops are stored separately and are not part of <code>.x0b</code>.</p>
+      Since 0.2.19 there is no BREAK part: an old project opens with an empty SYNTH 3 lane where BREAK was, and BREAK patterns and uploaded loops do not come back — back up first.</p>
     <div class="row">
       <button id="project-export" type="button">Export project (.x0b)</button>
       <button id="project-import-trigger" type="button">Import project (.x0b)</button>
@@ -276,10 +267,11 @@ const BODY = "#3a3d42", TRAY = "#26282c", KEY_W = "#191a1c", KEY_B = "#232426", 
 const STORE_KEY = "x0x-emu-store", PREFS_KEY = "x0x-emu-prefs";
 // what each control does (the manual's panel drawing), for its description
 const DOES = { MASTER: "Volume.", SELECT: "Page.", PRESETS: "Pattern.", ALGORITHM: "Part.", KNOB: "One of the page's four values.",
-  "OCT-": "16 steps back.", "OCT+": "16 steps forward.", FX: "Effects.", SEL: "List all.", ENV: "Hold: accent.", LFO: "Mixer.",
-  EDIT: "Sound.", GLO: "Settings.", HOME: "Pattern, song.", SAVE: "Save; hold: copy.", ARP: "TB-3PO.", SEQ: "Steps.",
+  "OCT-": "16 steps back.", "OCT+": "16 steps forward.", FX: "Effects: REVERB, DELAY, PERFX.", SEL: "List all.", ENV: "Hold: accent.", LFO: "Mixer.",
+  EDIT: "Sound.", GLO: "Settings.", HOME: "Pattern, song.", SAVE: "Save; hold: copy.", ARP: "Generators: on the 808, 808 GROOVE, REBETIKO, KOMPANIA, JAM; on a melodic part, TB-3PO.", SEQ: "Steps.",
   PLAY: "Play and stop.", REC: "Record." };
-const TRACKS = ["bass drum", "snare", "low tom", "mid tom", "high tom", "rimshot", "clap", "closed hat", "open hat", "crash", "ride"];
+const TRACKS = ["bass drum", "snare drum", "low tom", "mid tom", "high tom", "rimshot / claves", "clap / maracas", "cowbell", "cymbal", "open hi-hat", "closed hi-hat"];
+const TRACK_ABBR = ["BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH"];
 const SPOKEN = { "OCT-": "OCT minus", "OCT+": "OCT plus" };
 
 const $ = (id) => document.getElementById(id);
@@ -377,8 +369,9 @@ const keys = [];
     const g = el("g", { class: "ctl" });
     const kx = x0 + 12 + (a + 1) * pitch, ky = y0 + h * 0.051, kh = h * 0.447;
     el("rect", { x: kx - kwB / 2, y: ky, width: kwB, height: kh, rx: 16, fill: KEY_B, class: "keyface black" }, g);
-    el("line", { x1: kx, y1: ky + kh * 0.25, x2: kx, y2: ky + kh * 0.56, stroke: "#e8e8ea", "stroke-width": 5, "stroke-linecap": "round" }, g);
-    keys[BLACK_K[k]] = { g, label: `Black key ${k + 1}`, does: `Drum track ${k + 1}, ${TRACKS[k]}; on the break, slice ${k + 1}.` };
+    el("line", { x1: kx, y1: ky + kh * 0.18, x2: kx, y2: ky + kh * 0.48, stroke: "#e8e8ea", "stroke-width": 5, "stroke-linecap": "round" }, g);
+    text(g, kx, ky + kh * 0.82, TRACK_ABBR[k], 14);
+    keys[BLACK_K[k]] = { g, label: `Black key ${k + 1} (${TRACK_ABBR[k]})`, does: `Drum track ${k + 1} (${TRACK_ABBR[k]}), ${TRACKS[k]}.` };
   });
 })(50, 364, 904, 215);
 
@@ -881,105 +874,6 @@ $("project-import").addEventListener("change", async (event) => {
   }
 });
 
-// ---------------------------------------------------------------- your breaks
-// A file becomes mono 22050 Hz 16-bit here (the browser decodes and resamples it), peak 0.95 as
-// tools/import_breaks.py leaves it, and goes to the worklet, which IMA-encodes it into the slot as
-// an upload to the FM-1 would. Slots are kept in IndexedDB (they are too big for localStorage).
-const SLOT_RATE = 22050, SLOT_MAX = 2 * (0x14000 - 512), SLOT_ZONES = 16;
-const slots = [null, null, null];                 // {name, zones: [{pcm: Int16Array, rate}]}
-function idb() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open("x0x-emu", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("slots");
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-async function slotsLoad() {
-  try {
-    const db = await idb();
-    await Promise.all([0, 1, 2].map((k) => new Promise((res) => {
-      const q = db.transaction("slots").objectStore("slots").get(k);
-      q.onsuccess = () => { if (q.result) slots[k] = { name: q.result.name, zones: q.result.zones.map((z) => ({ pcm: new Int16Array(z.pcm), rate: z.rate })) }; res(); };
-      q.onerror = () => res();
-    })));
-  } catch { /* no IndexedDB: this session only */ }
-}
-async function slotSave(k) {
-  try {
-    const db = await idb(), st = db.transaction("slots", "readwrite").objectStore("slots");
-    if (slots[k]) st.put({ name: slots[k].name, zones: slots[k].zones.map((z) => ({ pcm: z.pcm.buffer.slice(0), rate: z.rate })) }, k);
-    else st.delete(k);
-  } catch { /* this session only */ }
-}
-function slotSend(k) { send({ type: "slot", k, name: slots[k] ? slots[k].name : "", zones: slots[k] ? slots[k].zones : [] }); }
-async function decode(file) {
-  const ctx = new OfflineAudioContext(1, 1, SLOT_RATE);
-  const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * SLOT_RATE)), SLOT_RATE);
-  const src = off.createBufferSource();
-  src.buffer = buf;
-  src.connect(off.destination);
-  src.start();
-  const x = (await off.startRendering()).getChannelData(0);
-  let pk = 1e-9;
-  for (const v of x) pk = Math.max(pk, Math.abs(v));
-  const g = 0.95 / pk, pcm = new Int16Array(x.length);
-  for (let i = 0; i < x.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, x[i] * g)) * 32767);
-  return pcm;
-}
-const slotName = (file) => (file.name.replace(/\.[^.]*$/, "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "LOOP").slice(0, 8);
-async function slotFill(k, files) {
-  files = [...files].filter((f) => f && f.size).slice(0, SLOT_ZONES);
-  if (!files.length) return;
-  const row = document.querySelectorAll(".slot")[k];
-  row.querySelector(".sname").textContent = "Reading...";
-  const zones = [];
-  let used = 0, skipped = 0;
-  for (const f of files) {
-    try {
-      const pcm = await decode(f);
-      if (used + pcm.length > SLOT_MAX) { skipped++; continue; }
-      zones.push({ pcm, rate: SLOT_RATE });
-      used += pcm.length;
-    } catch { skipped++; }
-  }
-  slots[k] = zones.length ? { name: slotName(files[0]), zones } : null;
-  slotDraw(k, skipped);
-  slotSend(k);
-  slotSave(k);
-}
-function slotDraw(k, skipped = 0) {
-  const row = document.querySelectorAll(".slot")[k], s = slots[k], n = row.querySelector(".sname");
-  if (!s) { n.textContent = skipped ? "Could not read that file" : "Empty"; return; }
-  const sec = s.zones.reduce((a, z) => a + z.pcm.length, 0) / SLOT_RATE;
-  n.innerHTML = "";
-  const b = document.createElement("strong");
-  b.textContent = s.name;
-  n.append(b, ` · ${s.zones.length} loop${s.zones.length > 1 ? "s" : ""} · ${sec.toFixed(1)} of ${(SLOT_MAX / SLOT_RATE).toFixed(1)} s` +
-           (skipped ? ` · ${skipped} did not fit or could not be read` : ""));
-}
-(function slotsUi() {
-  const box = $("slots");
-  for (let k = 0; k < 3; k++) {
-    const row = document.createElement("div");
-    row.className = "slot";
-    row.innerHTML = `<b>Slot ${k + 1}</b><span class="sname" aria-live="polite">Empty</span>` +
-      `<button type="button" class="pick" aria-label="Choose files for slot ${k + 1}">Choose files</button>` +
-      `<input type="file" multiple hidden aria-label="Files for slot ${k + 1}" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac">` +
-      `<button type="button" class="clear" aria-label="Clear slot ${k + 1}">Clear</button>`;
-    const input = row.querySelector("input");
-    row.querySelector(".pick").addEventListener("click", () => input.click());
-    input.addEventListener("change", (e) => { slotFill(k, e.target.files); e.target.value = ""; });
-    row.querySelector(".clear").addEventListener("click", () => { slots[k] = null; slotDraw(k); slotSend(k); slotSave(k); });
-    row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("over"); });
-    row.addEventListener("dragleave", () => row.classList.remove("over"));
-    row.addEventListener("drop", (e) => { e.preventDefault(); row.classList.remove("over"); slotFill(k, e.dataTransfer.files); });
-    box.appendChild(row);
-  }
-  slotsLoad().then(() => [0, 1, 2].forEach((k) => slotDraw(k)));
-})();
-
 // ---------------------------------------------------------------- switching on
 const status = $("status"), cpu = $("cpu");
 let muted = false;
@@ -1048,7 +942,6 @@ async function switchOn() {
     // sequence can collapse before web_render() gets a chance to process it.
     await ac.resume();
     if (needsDemo) await firstVisitDemo();
-    [0, 1, 2].forEach((k) => { if (slots[k]) slotSend(k); });   // the loops kept in this browser
     $("start").hidden = true;
     controls.inert = false;
     device.focus({ preventScroll: true });          // the Switch on button is gone: the FM-1 has the focus

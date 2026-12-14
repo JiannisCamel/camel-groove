@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A restrained audio-reactive glow inside the FM-1 display. The firmware's
 // non-black LCD pixels are composited above this canvas by index.html.
-//
-// The canvas lives in the page itself: a plain absolutely-positioned layer
-// inside .device, above the panel artwork, below the screen and the controls
-// (background < artwork < waveform < controls). It used to live inside an
-// SVG foreignObject, whose layout mobile browsers reflow unreliably across
-// rotation and fullscreen, letting the waveform drift down onto the keys.
 export function startAudioVisual(analyser) {
   const canvas = document.getElementById("audio-visual");
   if (!canvas || !analyser) return;
@@ -18,11 +12,7 @@ export function startAudioVisual(analyser) {
   let width = 0, height = 0, lastFrame = 0, raf = 0;
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    // Cap the pixel ratio on phones: a full-DPR waveform is GPU-heavy there
-    // and the glow does not need it. Desktop keeps the old 1.5 cap.
-    const small = window.matchMedia("(pointer: coarse)").matches ||
-      Math.min(window.innerWidth, window.innerHeight) < 700;
-    const dpr = Math.min(window.devicePixelRatio || 1, small ? 1 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     width = rect.width; height = rect.height;
     canvas.width = Math.max(1, Math.round(width * dpr));
     canvas.height = Math.max(1, Math.round(height * dpr));
@@ -47,42 +37,19 @@ export function startAudioVisual(analyser) {
     }
     ctx.globalCompositeOperation = "lighter";
     ctx.strokeStyle = gradient;
-    const base = Math.max(1.2, height * 0.012);
-    // Cheap glow: the same path stroked three times, wide and faint first,
-    // then narrower and brighter. No shadowBlur: it stalls mobile GPUs.
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = base * 3;
+    ctx.lineWidth = Math.max(1.2, height * 0.012);
+    ctx.shadowColor = "#48cfd0";
+    ctx.shadowBlur = Math.max(5, height * 0.09);
     ctx.stroke();
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = base * 1.8;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = base;
-    ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.globalCompositeOperation = "source-over";
   }
   resize();
   window.addEventListener("resize", resize, { passive: true });
-  // Rotation/fullscreen settles after the event on phones: re-measure once
-  // the layout has landed, so the geometry never stays stale.
-  let orientTimer = 0;
-  function onOrientationChange() {
-    window.clearTimeout(orientTimer);
-    orientTimer = window.setTimeout(resize, 150);
-  }
-  window.addEventListener("orientationchange", onOrientationChange, { passive: true });
-  let observer = null;
-  if (typeof ResizeObserver !== "undefined") {
-    observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-  }
   raf = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", resize);
-    window.removeEventListener("orientationchange", onOrientationChange);
-    window.clearTimeout(orientTimer);
-    if (observer) observer.disconnect();
     ctx.clearRect(0, 0, width, height);
   };
 }

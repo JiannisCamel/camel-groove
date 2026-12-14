@@ -6,8 +6,10 @@ The fake device is the one in web/test_web.mjs: identity on the handshake,
 then "device asks, host answers" reads of the logical image. Run from the repo root:
   python3 tests/install_test.py
 Also checks logical_image/product_of against web/fm1pkg.js (needs node and
-build/x0x.fwsc, skipped otherwise)."""
+a release package: $X0X_FWSC, else the newest build/x0x-*-beta.fwsc, else
+build/x0x.fwsc; skipped when none exists)."""
 import io
+import os
 import queue
 import shutil
 import subprocess
@@ -306,9 +308,16 @@ def errors():
 
 
 def against_js():
-    clean = ROOT / "build/x0x.fwsc"
+    # the newest release package, not the unversioned copy (which can lag
+    # releases behind): $X0X_FWSC wins, then build/x0x-*-beta.fwsc by mtime
+    env = os.environ.get("X0X_FWSC")
+    releases = sorted((ROOT / "build").glob("x0x-*-beta.fwsc"),
+                      key=lambda p: p.stat().st_mtime, reverse=True)
+    clean = Path(env) if env else releases[0] if releases else ROOT / "build/x0x.fwsc"
+    if not clean.is_absolute():
+        clean = ROOT / clean
     if not shutil.which("node") or not clean.exists():
-        print("logical image vs fm1pkg.js: skipped (needs node and build/x0x.fwsc)")
+        print("logical image vs fm1pkg.js: skipped (needs node and a release .fwsc)")
         return
     js = ("import { logicalImage, productOf } from %r; import { readFileSync } from 'node:fs';"
           "const p = readFileSync(process.argv[1]); process.stderr.write(productOf(p));"

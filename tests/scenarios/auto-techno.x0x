@@ -1,0 +1,42 @@
+# Ethnic techno (0.2.38): one press (JAM white 7) makes a whole
+# 0.2.26-base acid-techno track and plays its full INTRO loop -- it
+# stays in the intro, no automatic advance. The player calls build
+# by hand (white 2), then AUTO (white 5) if he wants the sequence.
+# The pattern has a rebetiko song first, so the press asks before
+# clearing it; SEL says yes.
+# Audio: build/scenarios/auto-techno/auto-techno.wav
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+wav auto-techno.wav
+key w6 down
+wait 200
+key w6 up
+shot techno-ask.png
+tap SEL
+expect playing 1
+expect jamauto 0
+expect jamsection 0
+expect tempo_ge 118
+expect tempo_le 140
+said TECHNO
+wait 12000
+expect jamsection 0
+expect jamauto 0
+key w1 down
+wait 200
+key w1 up
+wait 3000
+expect jamsection 1
+key w4 down
+wait 200
+key w4 up
+expect jamauto 1
+wait 3000
+tap PLAY
+wavstop
+shot auto-techno.png

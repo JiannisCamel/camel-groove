@@ -1,0 +1,40 @@
+# Clear/copy komp (0.2.43): copying all parts carries the
+# arrangement (komp/rsv) with them; clearing a part clears it, so
+# sections/kompania do not keep playing over a cleared pattern.
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+key w7 down
+wait 200
+key w7 up
+tap SEL
+said TECHNO REBETIKO INTRO
+wait 500
+expect kompstatus 2
+# copy pattern 1 to pattern 2 (SAVE held + white key 2); pattern 2
+# is empty, so no question. The arrangement must come with it.
+press SAVE
+tapkey w1
+release SAVE
+tap HOME
+wait 300
+tap HOME
+wait 300
+tapkey w1
+wait 3000
+expect pattern 2
+wait 500
+expect kompstatus 2
+# clear the 808 part of pattern 2 (SAVE + REC, SEL confirms):
+# the arrangement goes with it
+tap EDIT
+press SAVE
+tap REC
+release SAVE
+tap SEL
+wait 500
+expect kompstatus 0

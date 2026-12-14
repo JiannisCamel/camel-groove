@@ -1,0 +1,605 @@
+# REC LOOP full reserve (0.2.24): four sounds held while throws fill the
+# 96-event list. Downs/throws are refused once only the held sounds' ups
+# still fit, so the ups are recorded and the replayed holds let go --
+# before, the list filled first, the ups were lost and the holds stuck.
+wait 300
+listen
+tap HOME
+turn SELECT 2
+wait 200
+expect page 2
+turn K2 2
+wait 200
+expect osloopbars 4
+spin K1 1
+wait 200
+expect osloop 1
+tap PLAY
+wait 300
+expect playing 1
+expect osloop 2
+waitclockpos 1
+key w0 down
+key w1 down
+key w2 down
+key w3 down
+wait 100
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key b4 down
+wait 12
+key b4 up
+wait 12
+key b5 down
+wait 12
+key b5 up
+wait 12
+key b6 down
+wait 12
+key b6 up
+wait 12
+key b7 down
+wait 12
+key b7 up
+wait 12
+key b0 down
+wait 12
+key b0 up
+wait 12
+key b1 down
+wait 12
+key b1 up
+wait 12
+key b2 down
+wait 12
+key b2 up
+wait 12
+key b3 down
+wait 12
+key b3 up
+wait 12
+key w0 up
+key w1 up
+key w2 up
+key w3 up
+wait 7000
+expect osloop 3
+expect osloopcount 96
+expect osloopfull 1
+# replay: the holds sound, then their recorded ups let them go
+waitoslooppos 4
+expect osplayheld 15
+waitoslooppos 40
+expect osplayheld 0
+spin K4 1
+wait 200
+expect osloopcount 0
+tap PLAY
+wait 300
+expect playing 0

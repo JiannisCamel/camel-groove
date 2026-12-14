@@ -10,7 +10,7 @@ int main(void) {
     for(i=0;i<SYNTHVA_PRESETS;i++) {
         if(!synthva_preset_name(i)[0]) return 2;
         synthva_load_preset(&s,i);
-        if(s.cutoff<0.01f || s.cutoff>0.99f || s.pulse<0.07f || s.pulse>0.93f) return 3;
+        if(s.cutoff<100.0f || s.cutoff>13000.0f || s.pulse<0.07f || s.pulse>0.93f) return 3;
     }
     synthva_load_preset(&s,0);
     synthva_note_on(&s,60,100); synthva_render(&s,b,512);
@@ -28,6 +28,12 @@ int main(void) {
     if(!finite_block(b,2048)) return 7;
     if(synthva_get(&s,SYNTHVA_CUTOFF)<126 || synthva_get(&s,SYNTHVA_RESONANCE)<126) return 8;
     synthva_set(&s,-1,10); synthva_set(&s,SYNTHVA_NPARAMS,10); /* invalid indices are ignored */
+    /* a pot past 127 (a corrupt project/motion value) clamps: resonance
+     * must not pass its 0.92 design maximum into filter runaway */
+    synthva_set(&s,SYNTHVA_RESONANCE,255);
+    if(s.resonance>0.9201f || synthva_get(&s,SYNTHVA_RESONANCE)!=127) return 11;
+    synthva_set(&s,SYNTHVA_VOLUME,200);
+    if(synthva_get(&s,SYNTHVA_VOLUME)!=127) return 12;
     /* ADSR must actually reach the programmed sustain level while held. */
     synthva_all_off(&s);
     for(i=0;i<80;i++) synthva_render(&s,b,2048);

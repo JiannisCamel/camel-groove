@@ -1,0 +1,40 @@
+# Techno rebetiko (JAM white 8): one press makes the whole track --
+# rebetiko melody/kompania over a techno groove in 9/8 -- and plays
+# its INTRO loop, staying there (0.2.37). AUTO (white 5) is the
+# player's own switch if he wants it to advance by itself.
+# Drawn 120-128 BPM techno pace.
+# Audio: build/scenarios/auto-rebetiko/auto-rebetiko.wav
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+wav auto-rebetiko.wav
+key w7 down
+wait 200
+key w7 up
+expect playing 1
+expect jamauto 0
+expect jamsection 0
+expect tempo_ge 122
+expect tempo_le 128
+said TECHNO REBETIKO INTRO
+expect gate3.15 0   # restored 0.2.26 generator: step 15 rests
+expect hit0.0.16 1
+wait 16000
+expect jamsection 0
+expect jamauto 0
+key w4 down
+wait 200
+key w4 up
+expect jamauto 1
+wait 6000
+key w4 down
+wait 200
+key w4 up
+expect jamauto 0
+tap PLAY
+wavstop
+shot auto-rebetiko.png

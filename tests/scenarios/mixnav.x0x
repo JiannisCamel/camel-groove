@@ -1,0 +1,118 @@
+# MIX/LFO part navigation (0.2.21, the user's bug report): on the MIX
+# pages ALGO must cycle through all five parts and back to the 808 in
+# BOTH directions, always landing on the PARTS page for that part (it
+# used to clamp at both ends, and returning to the 808 dropped you on
+# the 808 MIX track page, so it looked like ALGO turned the page).
+# SELECT cycles the MIX pages PARTS -> 808 MIX -> MASTER -> PARTS.
+wait 300
+listen
+tap LFO
+wait 200
+expect view 4
+expect page 0
+expect part 0
+expect mixsel 0
+# ALGO right through every part, then wraps back to the 808
+turn ALGO 1
+wait 200
+expect part 1
+expect mixsel 1
+expect page 0
+said MIXER 303A
+turn ALGO 1
+wait 200
+expect part 2
+expect mixsel 2
+turn ALGO 1
+wait 200
+expect part 3
+expect mixsel 3
+turn ALGO 1
+wait 200
+expect part 4
+expect mixsel 4
+turn ALGO 1
+wait 200
+expect part 0
+expect mixsel 0
+expect page 0
+said MIXER 808
+# ALGO left from the 808 wraps to SYNTH 3, and back left to the 808
+turn ALGO -1
+wait 200
+expect part 4
+expect mixsel 4
+expect page 0
+turn ALGO -1
+wait 200
+expect part 3
+turn ALGO -1
+wait 200
+expect part 2
+turn ALGO -1
+wait 200
+expect part 1
+turn ALGO -1
+wait 200
+expect part 0
+expect mixsel 0
+expect page 0
+# SELECT cycles the MIX pages both ways. On 808 MIX the drum
+# instrument is picked with the black keys OR by turning ALGO (it
+# cycles the 11 tracks and stays on the page -- it used to change
+# part and turn the page instead, the user's report)
+turn SELECT 1
+wait 200
+expect page 1
+expect sel 0
+tapkey b1
+wait 200
+expect page 1
+expect sel 1
+turn ALGO 1
+wait 200
+expect page 1
+expect part 0
+expect sel 2
+said 808 LT
+turn ALGO -1
+wait 200
+expect page 1
+expect sel 1
+turn ALGO -1
+wait 200
+expect sel 0
+turn ALGO -1
+wait 200
+expect page 1
+expect sel 10
+turn ALGO 1
+wait 200
+expect sel 0
+turn SELECT 1
+wait 200
+expect page 2
+turn SELECT 1
+wait 200
+expect page 0
+turn SELECT -1
+wait 200
+expect page 2
+turn SELECT -1
+wait 200
+expect page 1
+turn SELECT -1
+wait 200
+expect page 0
+# ALGO also wraps on a part screen (EDIT): SYNTH 3 -> 808 -> SYNTH 3
+tap EDIT
+wait 200
+expect view 1
+expect part 0
+turn ALGO -1
+wait 200
+expect part 4
+turn ALGO 1
+wait 200
+expect part 0
+shot mixnav.png

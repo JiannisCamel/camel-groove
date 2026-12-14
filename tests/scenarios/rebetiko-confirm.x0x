@@ -1,7 +1,8 @@
-# Rebetiko OCT+ asks before it clears the 303A line: with notes on 303A, the first OCT+ only
+# Techno-rebetiko OCT+ asks before it rewrites the 303A line: with notes on 303A, the first OCT+ only
 # asks (SEL = yes, HOME = no); without an answer nothing is generated and nothing is cleared.
-# SEL runs it (the song is generated, the 303A line is cleared). OCT- (mutate) never asks: it
-# leaves the 303A line alone. With an empty 303A line, OCT+ generates at once, no question.
+# SEL runs it (the song is generated, the 303A line is cleared). OCT- on a plain (non-rebetiko)
+# pattern asks the same question since 0.2.43 (genre gating): HOME cancels, nothing changes.
+# With an empty 303A line, OCT+ generates at once, no question.
 wait 300
 listen
 # a 303A line: one note on step 1 (SEQ, white key 1)
@@ -27,14 +28,16 @@ tap HOME
 said CANCELLED
 expect gate0.0 1
 expect linechg2 0
-# OCT- needs no question and leaves the 303A line alone
+# OCT- on this plain pattern asks (0.2.43); HOME cancels, line alone
 tap OCT-
-said REBETIKO MUTATED
+tap HOME
+said CANCELLED
 expect gate0.0 1
-# OCT+ again, SEL says yes: the song is generated and the 303A line is cleared
+expect linechg2 0
+# OCT+ again, SEL says yes: the song is generated (303A becomes the techno layer)
 tap OCT+
 tap SEL
-said REBETIKO GENERATED
+said TECHNO REBETIKO
 expect gate0.0 0
 expect linechg2 1
 # an empty 303A line: pattern 2, OCT+ generates at once, no question, no SEL
@@ -42,5 +45,5 @@ turn PRESET 1
 expect ppat0 2
 snapline 2
 tap OCT+
-said REBETIKO GENERATED
+said TECHNO REBETIKO
 expect linechg2 1

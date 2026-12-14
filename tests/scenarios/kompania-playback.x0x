@@ -22,8 +22,9 @@ param 1 2 12 0
 expect kompstatus 3
 param 1 2 12 80
 expect kompstatus 0
-# back to REBETIKO, move only the 808 to P2, generate there: every part of
-# the song follows to P2 (BREAK keeps its own pattern)
+# back to REBETIKO (past JAM and 808 GROOVE), move only the 808 to P2,
+# generate there: every part of the song follows to P2
+tap ARP
 tap ARP
 tap ARP
 turn PRESET 1
@@ -36,7 +37,7 @@ expect ppat0 2
 expect ppat1 2
 expect ppat2 2
 expect ppat3 2
-expect ppat4 1
+expect ppat4 2
 tap ARP
 wait 400
 expect kompstatus 1

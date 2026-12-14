@@ -1,0 +1,23 @@
+# Restore preset (0.2.43): sanitize clamps Synth 2 by the SAVED
+# engine, not the running one. A backup with VA preset 8 (Dub Stab)
+# restored while the running engine is PLUCK (preset max 3) used to
+# come back clamped to 3.
+wait 300
+param 1 2 10 0
+param 1 2 11 8
+expect sound1.2.10 0
+expect sound1.2.11 8
+tap SAVE
+wait 300
+backup preset.x0b
+param 1 2 10 2
+wait 300
+expect sound1.2.10 2
+restore preset.x0b
+expect restore_rc 0
+expect sound1.2.10 0
+expect sound1.2.11 8
+reboot
+wait 300
+expect sound1.2.10 0
+expect sound1.2.11 8

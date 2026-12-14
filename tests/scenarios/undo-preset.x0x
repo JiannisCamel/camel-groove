@@ -1,0 +1,36 @@
+# Undo/redo of a preset (0.2.24): the preset pot sits after its pots in
+# the sound, so undo sent it last and the preset load reset the engine's
+# pots to factory values while the screen kept the user's tweak. The
+# engine pot (engs1.0) must match the mirror (sound1.1.0) after undo
+# and after redo. Preset 3 is Rubber FM; its Harmonics pot is 12 since
+# the 0.2.26 voicing (restored 0.2.34; 0.2.27 had 12).
+wait 300
+listen
+expect sound1.1.8 10
+# gesture 1: tweak Synth 1 Harmonics away from the preset value
+param 1 1 0 33
+wait 600
+expect sound1.1.0 33
+expect engs1.0 33
+# gesture 2: another preset (its pots come with it)
+param 1 1 8 3
+wait 600
+expect sound1.1.8 3
+expect sound1.1.0 12
+expect engs1.0 12
+# undo: preset 10 and the tweak, in the mirror AND in the engine
+press HOME
+tap REC
+release HOME
+wait 200
+expect sound1.1.8 10
+expect sound1.1.0 33
+expect engs1.0 33
+# redo: preset 3 again, engine agreeing
+press HOME
+tap PLAY
+release HOME
+wait 200
+expect sound1.1.8 3
+expect sound1.1.0 12
+expect engs1.0 12

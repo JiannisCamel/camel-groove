@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""Build CAMEL GROOVE (based on X0X/Felucca): the app, the update loader and an installable .fwsc package.
+"""Build CAMEL-XOX (based on X0X/Felucca): the app, the update loader and an installable .fwsc package.
 
   tools/build.py [--release X.Y[-suffix]]
 
@@ -41,7 +41,7 @@ CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-fu
 # build (-ffp-contract=off) computes the same samples
 FPU = ["-mcpu=r3", "-mfprev1", "-ffp-contract=off"]
 # the DSP, the sequencer and the audio engine: separate units at -O2
-O2_UNITS = ["dsp/shared_tables.c", "dsp/drum808.c", "dsp/bass303.c", "dsp/breaks.c", "dsp/synthva.c", "dsp/synthfm.c", "dsp/pluck.c", "dsp/kompania.c", "dsp/fxbus.c", "dsp/master.c",
+O2_UNITS = ["dsp/shared_tables.c", "dsp/drum808.c", "dsp/bass303.c", "dsp/synth3.c", "dsp/synthva.c", "dsp/synthfm.c", "dsp/pluck.c", "dsp/kompania.c", "dsp/oneshot.c", "dsp/fxbus.c", "dsp/master.c",
             "seq/sequencer.c", "seq/tb3po.c", "seq/pattern.c", "seq/motion.c", "app/engine.c"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
@@ -125,26 +125,61 @@ def tc_all(*cmds):
         return list(ex.map(lambda c: tc(*c), cmds))
 
 
+def _stale(header, inputs):
+    """True when header is missing, or an existing input is newer than it.
+
+    Inputs that do not exist in this tree (the Barlow TTFs and 909 WAVs are
+    absent from the text-only repository, present in a full working tree /
+    full backup archive) cannot make a header stale: the committed/included
+    header is then used as-is.
+    """
+    if not header.exists():
+        return True
+    mtime = header.stat().st_mtime
+    return any(i.exists() and i.stat().st_mtime > mtime for i in inputs)
+
+
 def generate():
-    """generated headers: the font (Felucca's), the 909's samples and tables, the break bank"""
+    """generated headers: the font (Felucca's) and the DSP tables.
+
+    build/gen/*.h is committed in the repository and included in full backup
+    archives, so a tree without the binary inputs (Barlow TTFs, 909 WAVs)
+    builds from the headers as they stand. A header is regenerated when it
+    is missing or when one of its inputs present in this tree is newer than
+    it, so a full working tree never silently builds from a stale header.
+    The active app links only the nonlinear tables (x0x_drum_tables.h), not
+    the legacy 909 sample engine, so the tables are generated with
+    --tables-only and never need the 909 WAVs. The host simulator's
+    The Terminus fallback (host/build_host.sh) is never used here:
+    a device build with neither a font header nor the Barlow TTFs fails
+    loudly instead of silently changing fonts.
+    """
     GEN.mkdir(parents=True, exist_ok=True)
     tools = SRC / "tools"
-    # The generated headers are committed in build/gen/: the binary inputs
-    # they are made from (the Barlow TTFs, the 909 WAVs) are not in this tree,
-    # so a fresh clone builds byte-identical firmware from the committed
-    # headers. Regenerate only a header that is missing; to force regeneration
-    # of all of them, delete build/gen/*.h first (and provide the inputs).
-    # gen_drum_samples.py writes two headers next to each other, so both are
-    # checked before it is skipped.
+    fonts = SRC / "assets" / "fonts"
+    font_inputs = [tools / "gen_font.py",
+                   fonts / "BarlowSemiCondensed-SemiBold.ttf",
+                   fonts / "BarlowSemiCondensed-Medium.ttf",
+                   fonts / "BarlowSemiCondensed-Bold.ttf"]
     cmds = []
-    if not (GEN / "felucca_font.h").exists():
-        cmds.append([tools / "gen_font.py", GEN / "felucca_font.h"])
-    if not (GEN / "x0x_drum_samples.h").exists() or not (GEN / "x0x_drum_tables.h").exists():
-        cmds.append([tools / "gen_drum_samples.py", GEN / "x0x_drum_samples.h"])
-    if not (GEN / "ann_words.h").exists():
+    if _stale(GEN / "felucca_font.h", font_inputs):
+        if not font_inputs[1].exists() and not os.environ.get("X0X_FONTSET"):
+            # No inputs to regenerate from (text-only repository): an existing
+            # header is used as-is even if checkout mtimes make it look stale;
+            # a missing one is a hard error, never a silent font change.
+            if not (GEN / "felucca_font.h").exists():
+                raise SystemExit("build: no build/gen/felucca_font.h and no Barlow TTFs in "
+                                 "assets/fonts/; restore one of them (or set X0X_FONTSET "
+                                 "explicitly) -- a device build does not fall back to Terminus")
+            sys.stdout.write("build: keeping existing build/gen/felucca_font.h (no Barlow TTFs here)\n")
+        else:
+            cmds.append([tools / "gen_font.py", GEN / "felucca_font.h"])
+    if _stale(GEN / "x0x_drum_tables.h", [tools / "gen_drum_samples.py"]):
+        cmds.append([tools / "gen_drum_samples.py", "--tables-only", GEN / "x0x_drum_samples.h"])
+    if _stale(GEN / "ann_words.h", [tools / "gen_words.py", SRC / "firmware" / "words.tsv"]):
         cmds.append([tools / "gen_words.py", SRC / "firmware" / "words.tsv", SRC / "web" / "words", GEN / "ann_words.h"])
     if not cmds:
-        sys.stdout.write("build: using committed build/gen/*.h\n")
+        sys.stdout.write("build: using existing build/gen/*.h (committed/included headers)\n")
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -154,19 +189,8 @@ def generate():
             failed.append(c[0].name)
     if failed:
         raise SystemExit(f"build: {', '.join(failed)} failed")
-    # the BREAK part's built-in bank: the 909-rendered loops (no recordings), or, opt-in,
-    # one-bar WAVs from X0X_BREAK_BANK (made by tools/import_breaks.py; not in this tree)
-    if (GEN / "x0x_break_bank.h").exists():
-        sys.stdout.write("build: using committed build/gen/x0x_break_bank.h\n")
-        return
-    bank = os.environ.get("X0X_BREAK_BANK")
-    cmd = ([sys.executable, str(tools / "gen_break_bank.py"), bank, str(GEN / "x0x_break_bank.h")] if bank
-           else ["sh", str(tools / "gen_builtin_break.sh"), str(GEN)])
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    sys.stdout.write(r.stdout)
-    if r.returncode:
-        sys.stderr.write(r.stderr)
-        raise SystemExit("build: break bank failed")
+    # (0.2.19: the BREAK part and its built-in bank are gone -- SYNTH 3
+    # is synthesized, so no break bank header is generated or needed.)
 
 
 # ---- update loader
@@ -235,6 +259,9 @@ def build_app():
     flags = [*CFLAGS, *FPU, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if VERSION and os.environ.get("X0X_DEBUG") == "1":
         raise SystemExit("X0X_DEBUG=1 (register peek / poke over USB) is for development builds only")
+    if VERSION and os.environ.get("X0X_CDC") == "1":
+        raise SystemExit("X0X_CDC=1 (USB serial console) is for development builds only: "
+                         "a release package is one plain MIDI interface")
     for flag in ("X0X_CDC", "X0X_DEBUG"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/x0x.c
         if v in ("0", "1"):
@@ -271,7 +298,10 @@ def build_app():
     (OUT / "x0x.dis").write_text(dis)
 
     def symv(name):
-        return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
+        m = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
+        if not m:
+            raise SystemExit(f"build: symbol {name} missing from x0x.elf: cannot lay out the image")
+        return int(m.group(1), 16)
     img = bytearray((OUT / "text.bin").read_bytes())
     # .ram_text, .c1_text (the second core's loop) and .data follow .text at their load addresses, in
     # that order; the start-up copies them by words
@@ -321,14 +351,21 @@ def check(img, syms, dis, rt):
 
     def sym(name):
         mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
-        return int(mm.group(1), 16) if mm else 0
-    bss = sym("_bss_end") - 0x01C08000
-    pool = sym("_pool_end") - sym("_pool_start")
-    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of 98304; pool {pool} B of {0x54000}")
-    if bss > 96 * 1024:
-        errors.append("RAM region overflow")
-    if 0x54000 - pool < 8192:                     # keep >= 8 KiB of the pool spare
-        errors.append(f"pool headroom {0x54000 - pool} B < 8192 B")
+        if not mm:
+            errors.append(f"symbol {name} missing from x0x.elf: RAM/pool sizes cannot be checked")
+            return None
+        return int(mm.group(1), 16)
+    bss_end, pool_end, pool_start = sym("_bss_end"), sym("_pool_end"), sym("_pool_start")
+    bss = bss_end - 0x01C08000 if bss_end is not None else 0
+    pool = pool_end - pool_start if None not in (pool_end, pool_start) else 0
+    notes.append(f"image {len(img)} B; RAM .data+.bss {bss} B of 98304 ({98304 - bss} free); "
+                 f"pool {pool} B of {0x54000} ({0x54000 - pool} free)")
+    if bss_end is not None and 98304 - bss < 2048:
+        # The stack and the second core live above .bss: a build that merely fits
+        # is not a build with room to run. Keep >= 2 KiB of RAM headroom.
+        errors.append(f"RAM headroom {98304 - bss} B < 2048 B (.data+.bss {bss} B of 98304)")
+    if pool_end is not None and pool_start is not None and 0x54000 - pool < 8192:
+        errors.append(f"pool headroom {0x54000 - pool} B < 8192 B")  # keep >= 8 KiB of the pool spare
     return errors, notes
 
 
@@ -397,6 +434,10 @@ def main():
     fm1pkg_make.SDK = a.sdk
     for rel, sha in SDK_SHA256.items():          # fail early without the SDK
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:
+            if a.release:
+                raise SystemExit(f"build: SDK {rel} differs from AC79NN_SDK_V1.2.1_2023-12-13 "
+                                 f"(the tested SDK): a release package is not built from an "
+                                 f"unverified SDK; point --sdk/$AC79_SDK at the pinned SDK")
             print(f"warning: SDK {rel} differs from AC79NN_SDK_V1.2.1; the package will not match the reference")
     OUT.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(2) as ex:

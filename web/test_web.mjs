@@ -3,7 +3,8 @@
 //
 // Node checks of the web pages' JS (no browser, no hardware). Run from the repo root:
 //   node web/test_web.mjs
-// - editor.html: the protocol section (between PROTO-BEGIN/END) against its mock device (v1 commands,
+// - editor.html (when present; absent in Camel Groove, those checks skip by name): the protocol
+//   section (between PROTO-BEGIN/END) against its mock device (v1 commands,
 //   the user preset bank / librarian, library files, live pushes, older-firmware fallback, the v3 tracks
 //   and the mixer), its tab layout and ja/en strings,
 //   and the user-sample pipeline byte for byte against tools/sampleio.py
@@ -25,13 +26,19 @@ const py = (code, ...args) => execFileSync("python3", ["-c", code, ...args], { m
 const HERE = new URL(".", import.meta.url).pathname;
 
 /* ------------------------------------------------------------ editor protocol --- */
-const html = readFileSync(join(HERE, "editor.html"), "utf8");
+/* Camel Groove ships no editor.html (it was upstream X0X's, with params.c
+ * and tools/sampleio.py): the editor/sample sections skip by name instead
+ * of dying with ENOENT, and the fm1pkg/fm1ota checks below still run. */
+const HAS_EDITOR = existsSync(join(HERE, "editor.html"));
+if (!HAS_EDITOR)
+  console.log("editor.html absent: editor protocol/tabs/icons/sample checks skipped (named skip)");
+const html = HAS_EDITOR ? readFileSync(join(HERE, "editor.html"), "utf8") : "";
 const proto = html.slice(html.indexOf("/*PROTO-BEGIN*/"), html.indexOf("/*PROTO-END*/"));
-const E = vm.runInNewContext(proto + `
+const E = HAS_EDITOR ? vm.runInNewContext(proto + `
 ;({ frame, unframe, parse, req, Link, parseWav, resample, normalize, rootFromName, buildSlot, makeMockDevice, CMD, SMP,
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, patternFromSteps, stepsFromPattern, upName,
    mixer, GM_DRUM, drumName, parseNotes })`,
-{ setTimeout, clearTimeout, setInterval, clearInterval, console });
+{ setTimeout, clearTimeout, setInterval, clearInterval, console }) : null;
 
 async function editorMock() {
   const m = E.makeMockDevice();
@@ -601,15 +608,17 @@ async function updater() {
   ok(e2 && e2.code === "notfound", "fm1ota.js: no device -> error code 'notfound'");
 }
 
-await editorMock();
-await editorLibrarian();
-await editorLive();
-await editorTracks();
-await editorMixer();
-await editorTrackParam();
-editorTabs();
-editorIcons();
-samplesMatch();
+if (HAS_EDITOR) {
+  await editorMock();
+  await editorLibrarian();
+  await editorLive();
+  await editorTracks();
+  await editorMixer();
+  await editorTrackParam();
+  editorTabs();
+  editorIcons();
+  samplesMatch();
+}
 await packages();
 await updater();
 console.log(failed ? `WEB TESTS FAILED (${failed})` : "web tests passed");

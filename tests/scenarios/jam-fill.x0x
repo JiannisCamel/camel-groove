@@ -1,0 +1,44 @@
+# Hand FILL (0.2.24): the fill bar rewrites the pattern, so it used to
+# repeat every bar until another section was called. Now the plain
+# section is restored at the next bar line. 0.2.37: OCT+ opens on the
+# INTRO, whose plain bar has no SD on step 15;
+# the fill adds SD on step 15 (hit0.1.14).
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+wait 300
+expect jamsection 0
+expect jamauto 0
+tap ARP
+tap ARP
+tap PLAY
+wait 500
+expect playing 1
+expect hit0.1.14 0
+# FILL (white 6) just before the bar line: fill bar next
+waitclockpos 16
+key w5 down
+wait 100
+key w5 up
+said FILL NEXT BAR
+waitclockpos 17
+waitclockpos 0
+wait 100
+expect hit0.1.14 1
+expect jamsection 0
+# one bar later the plain THEME is back, fill gone
+waitclockpos 17
+waitclockpos 0
+wait 100
+expect hit0.1.14 0
+expect jamsection 0
+# and it stays plain the bar after
+waitclockpos 17
+waitclockpos 0
+wait 100
+expect hit0.1.14 0
+tap PLAY
+wait 300
+expect playing 0

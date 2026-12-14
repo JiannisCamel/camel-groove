@@ -2,14 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """docs/MANUAL.md -> docs/manual.html. The Markdown is the source; run this after editing it.
 
-  tools/manual_html.py [IN.md [OUT.html]] [--fragment] [--pdf FILE]
+  tools/manual_html.py [IN.md [OUT.html]] [--fragment]
 
 --fragment writes the page without its <!doctype>/<html>/<head>/<body> wrapper (for hosts that
 add their own); the default is a complete document that opens in any browser.
-
---pdf FILE adds a "Download PDF" link to FILE before the first rule on the page (hidden
-when printing); the PDF itself is a generated artifact, exported separately from the
-finished page, and is not part of this repository.
 
 Handles what the manual uses: headings, paragraphs, **bold**, `code`, lists, tables, fenced
 code, rules, and the contents list (linked to the sections by number). An image is
@@ -22,7 +18,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1]
-PART_COLOURS = {"808": "#e0483e", "303A": "#4fae3a", "SYNTH1": "#2e9bd6", "SYNTH2": "#a35a08", "BREAK": "#a066e0"}
+PART_COLOURS = {"808": "#e0483e", "303A": "#4fae3a", "SYNTH 1": "#2e9bd6", "SYNTH 2": "#a35a08", "SYNTH 3": "#a066e0"}
 
 CSS = """
 :root {
@@ -88,7 +84,7 @@ details > summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: v
 details[open] > summary { margin-bottom: .4rem; }
 details > :last-child { margin-bottom: 1rem; }
 .swatch { display: inline-block; width: .7em; height: .7em; border-radius: 3px; margin-right: .4em; vertical-align: .02em; box-shadow: 0 0 0 1px var(--swatch-ring); }
-nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 0; list-style: none; }
 .figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
 figure { margin: 0; flex: 0 1 auto; }
 figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; }
@@ -100,8 +96,6 @@ figure.wide figcaption { max-width: none; }
 nav.contents li { break-inside: avoid; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 """
-
-PDF_LINK_CSS = "@media print { .pdf-link { display: none; } }\n"
 
 
 # a table wider than the page scrolls: then the keyboard can reach it (and it has a name)
@@ -135,7 +129,11 @@ def inline(t):
 
 def slug(title):
     m = re.match(r"(\d+)\. ", title)                 # "8. Break", not "1.0.9 · 15 October" (an id each)
-    return f"s{m.group(1)}" if m else re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    if m:
+        return f"s{m.group(1)}"
+    # Unicode letters stay (Greek headings slugged to "" before 0.2.21,
+    # so their ids were empty and nothing could link to them)
+    return re.sub(r"[^\w]+", "-", title.lower(), flags=re.UNICODE).strip("-") or "section"
 
 
 IMG_BASE = SRC / "docs"
@@ -158,9 +156,13 @@ def convert(md):
     lines = md.splitlines()
     out, i, contents, sections = [], 0, None, {}
     for ln in lines:                                  # section numbers -> ids, for the contents
-        m = re.match(r"## (\d+)\. (.+)", ln)
+        m = re.match(r"## (\d+[A-Z]?)\. (.+)", ln)
         if m:
             sections[m.group(2).strip()] = f"s{m.group(1)}"
+            # contents lists the short title ("HOME MIXER") for a heading
+            # with a suffix ("HOME MIXER (new in 0.2.19)"): register both
+            short = re.split(r"\s*[\(\u2014-]", m.group(2).strip())[0].strip()
+            sections.setdefault(short, f"s{m.group(1)}")
     while i < len(lines):
         ln = lines[i]
         if ln.startswith("```"):
@@ -206,10 +208,14 @@ def convert(md):
                 out.append(f'<a class="home" href="../">CAMEL GROOVE</a>\n<h1>{inline(t)}</h1>')
         elif ln.startswith("## "):
             t = ln[3:].strip()
-            m = re.match(r"(\d+)\. (.+)", t)
-            if t in ("Contents", "Περιεχόμενα"):   # the contents list, linked to the sections
+            m = re.match(r"(\d+[A-Z]?)\. (.+)", t)
+            if t in ("Contents", "Περιεχόμενα"):
+                # the Greek manual's contents heading too (0.2.21: only
+                # "Contents" was recognised, so its list rendered as
+                # plain text -- not blue, not clickable)
                 contents = True
-                out.append(f'<nav class="contents" aria-label="{html.escape(t)}"><h2 id="contents">{inline(t)}</h2>')
+                out.append(f'<nav class="contents" aria-label="{html.escape(t)}">'
+                           f'<h2 id="contents">{html.escape(t)}</h2>')
             elif m:
                 out.append(f'<h2 id="s{m.group(1)}"><span class="num">{m.group(1)}</span>{inline(m.group(2))}</h2>')
             else:
@@ -231,17 +237,27 @@ def convert(md):
                        "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>"
                                                          for r in body) + "</tbody></table></div>")
             continue
-        elif re.match(r"(\d+\.|-) ", ln):
+        elif re.match(r"(\d+[A-Z]?\.|-) ", ln):
             ordered = ln[0].isdigit()
-            items = []
-            while i < len(lines) and (re.match(r"(\d+\.|-) ", lines[i]) or (lines[i].startswith("  ") and items)):
+            items, nums = [], []
+            while i < len(lines) and (re.match(r"(\d+[A-Z]?\.|-) ", lines[i]) or (lines[i].startswith("  ") and items)):
                 if lines[i].startswith("  "):
                     items[-1] += " " + lines[i].strip()
                 else:
-                    items.append(re.sub(r"^(\d+\.|-) ", "", lines[i]))
+                    mnum = re.match(r"(\d+[A-Z]?)\. ", lines[i])
+                    nums.append(mnum.group(1) if mnum else None)
+                    items.append(re.sub(r"^(\d+[A-Z]?\.|-) ", "", lines[i]))
                 i += 1
             if contents:
-                items = [f'<a href="#{sections.get(t.strip(), slug(t))}">{inline(t)}</a>' for t in items]
+                def sec_id(t):
+                    t = t.strip()
+                    short = re.split(r"\s*[\(\u2014-]", t)[0].strip()
+                    return sections.get(t, sections.get(short, slug(t)))
+                # the explicit section number stays in the link text
+                # (10A is not 11): the list itself is unnumbered, so the
+                # contents numbering always matches the body headings
+                items = [f'<a href="#{sec_id(t)}">{(n + ". ") if n else ""}{inline(t)}</a>'
+                         for t, n in zip(items, nums)]
             else:
                 items = [inline(t) for t in items]
             tag = "ol" if ordered else "ul"
@@ -264,16 +280,9 @@ def convert(md):
 
 
 def main():
-    raw = sys.argv[1:]
-    fragment = "--fragment" in raw
-    raw = [a for a in raw if a != "--fragment"]
-    pdf = None
-    if "--pdf" in raw:
-        i = raw.index("--pdf")
-        pdf = raw[i + 1]
-        del raw[i:i + 2]
-    args = raw
+    args = [a for a in sys.argv[1:] if a != "--fragment"]
     global EMBED
+    fragment = "--fragment" in sys.argv
     EMBED = fragment
     src = Path(args[0]) if args else SRC / "docs" / "MANUAL.md"
     dst = Path(args[1]) if len(args) > 1 else SRC / "docs" / "manual.html"
@@ -281,16 +290,13 @@ def main():
     h1 = re.search(r"^# (.+)$", md, re.M)
     title, what = ("CAMEL GROOVE · User guide", "The CAMEL GROOVE user guide") if not h1 or h1.group(1) in ("X0X", "CAMEL GROOVE by JiannisCamel") else (f"{h1.group(1)} · CAMEL GROOVE", h1.group(1))
     body = convert(md)
-    if pdf:                                  # download link before the first rule (the version block ends there)
-        body = body.replace("<hr>", f'<p class="pdf-link"><a href="{html.escape(pdf, quote=True)}">Download PDF</a></p>\n<hr>', 1)
-    css = CSS + PDF_LINK_CSS if pdf else CSS
     page = (f"<title>{html.escape(title)}</title>\n"
             f'<meta name="description" content="{html.escape(what)} for CAMEL GROOVE, groovebox firmware for the M-VAVE FM-1.">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&'
             'family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400&display=swap">\n'
-            f"<style>{css}</style>\n<main>\n{body}\n</main>\n{SCRIPT}")
+            f"<style>{CSS}</style>\n<main>\n{body}\n</main>\n{SCRIPT}")
     skip = re.search(r'</nav>\n<hr>\n<h2 id="([^"]+)"', body)     # past the contents, or to the page
     page = page.replace("<main>", f'<a class="skip" href="#{skip.group(1) if skip else "content"}">Skip to content</a>\n'
                         '<main id="content">', 1)

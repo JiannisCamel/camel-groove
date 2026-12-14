@@ -1,0 +1,24 @@
+# sanitize_patterns (0.2.24): the step loop reused the pattern loop's
+# counter, so only pattern 1 was sanitized on load. A zeibekiko song on
+# pattern 2 saved without the komp flag (a pre-kompania save) must get
+# its kompania back from the shape check after a reboot.
+wait 300
+listen
+tap HOME
+tapkey w1
+expect pattern 2
+tap ARP
+tap ARP
+tap OCT+
+wait 300
+expect kompstatus 1
+# as a save from before the kompania existed: shape yes, flag no
+setkomp 2 0
+tap SAVE
+wait 300
+reboot
+wait 300
+tap HOME
+tapkey w1
+expect pattern 2
+expect kompstatus 1

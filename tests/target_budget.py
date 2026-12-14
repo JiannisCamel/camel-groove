@@ -14,8 +14,9 @@ import os
 import re
 import sys
 
-FUNCS = ["d8_render", "bass303_render", "breaks_render", "synthva_render", "synthfm_render", "synthfm_render_clean",
-         "fx_room", "fx_delay", "master_process_st", "engine_render", "kompania_render_add", "perf2_process", "fm1_alnk0_irq"]
+FUNCS = ["d8_render", "bass303_render", "synth3_render", "synthva_render", "synthfm_render", "synthfm_render_clean",
+         "pluck_render", "fx_room", "fx_delay", "fxbus_process_st", "master_process_st", "engine_render", "kompania_render_add", "perf16_process", "oneshot_render_add", "dj_filter", "fm1_alnk0_irq",
+         "osl_step", "osl_capture", "osl_control", "mix_mono", "mix_808"]
 TOL = 0.10                      # exact (no noise): small edits pass, a grown render loop does not
 DIV_W = 8                       # a divide weighs 1 + 8 instructions
 NEST = 4                        # an instruction in a loop inside a loop weighs 4, two deep 16, ...
@@ -72,10 +73,39 @@ def cost(insns):
     return {"insns": len(insns), "loop": n, "div": divs, "call": calls, "cost": w}
 
 
+def stale_inputs(dis_path, budget_path):
+    """Files that can change the compiled code and are newer than the disassembly.
+    A stale .dis passing is worse than no check: it certifies code that no longer
+    exists (this bit once, 0.2.23). TARGET_BUDGET_ALLOW_STALE=1 is the explicit
+    archaeology escape; the test suite skips instead of calling this at all."""
+    if os.environ.get("TARGET_BUDGET_ALLOW_STALE") == "1":
+        return []
+    root = os.path.dirname(os.path.dirname(os.path.abspath(budget_path)))
+    dis_mtime = os.path.getmtime(dis_path)
+    stale = []
+    for base in ("firmware/src", "firmware/hal", "build/gen"):
+        for dirpath, _dirs, files in os.walk(os.path.join(root, base)):
+            for name in files:
+                if name.endswith((".c", ".h", ".S")):
+                    path = os.path.join(dirpath, name)
+                    if os.path.getmtime(path) > dis_mtime:
+                        stale.append(os.path.relpath(path, root))
+    build_py = os.path.join(root, "tools", "build.py")
+    if os.path.exists(build_py) and os.path.getmtime(build_py) > dis_mtime:
+        stale.append("tools/build.py")
+    return sorted(stale)
+
+
 def main():
     if not os.path.exists(dis):
         print(f"target: skip ({dis} missing: run ./build.sh)")
         return 0
+    stale = stale_inputs(dis, budget)
+    if stale:
+        print(f"target: FAIL {dis} is stale: {len(stale)} input(s) newer than it "
+              f"({', '.join(stale[:5])}{'...' if len(stale) > 5 else ''}); run ./build.sh "
+              f"(or TARGET_BUDGET_ALLOW_STALE=1 to measure the old code on purpose)")
+        return 1
     fns = functions(dis)
     res = {n: cost(fns[n]) for n in FUNCS if fns.get(n)}
     missing = [n for n in FUNCS if n not in res]
@@ -99,7 +129,9 @@ def main():
         fail += 1
     for n, r in res.items():
         b = base.get(n)
-        state = "no budget (BUDGET_UPDATE=1 adds it)" if b is None else "ok"
+        state = "ok" if b is not None else "FAIL no budget entry (BUDGET_UPDATE=1 adds it, reviewed)"
+        if b is None and not os.environ.get("BUDGET_UPDATE"):
+            fail += 1
         if b is not None and not os.environ.get("BUDGET_UPDATE"):
             if r["cost"] > b * (1 + TOL):
                 state = f"OVER BUDGET (+{(r['cost'] / b - 1) * 100:.0f} %, limit +{TOL * 100:.0f} %)"

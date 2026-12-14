@@ -13,7 +13,7 @@ from tools import make_pages
 
 class MakePagesOutputSafety(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="camel-groove-pages-test-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="camel-xox-pages-test-")
         self.root = Path(self.tmp.name)
         self.src = self.root / "repo"
         self.build = self.src / "build"

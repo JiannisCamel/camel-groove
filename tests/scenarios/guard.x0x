@@ -1,5 +1,7 @@
-# The overload guard (engine.c): past the CPU it lightens the 303s and the 808's tails, shows GUARD,
-# and lets go after 3 s back under 65%. "load N" stands in for the FM-1's measured load.
+# The overload guard (engine.c, graded 0.2.26): L1 caps voices, L2 adds
+# the 303-lite/808-tail step and the PERF16 cost budget, L3 tightens
+# further; GUARD shows at L2+, and it lets go after 3 s back under 65%.
+# "load N" stands in for the FM-1's measured load.
 # Start below the threshold too, independently of the build machine's speed or load.
 load 0
 wait 300

@@ -14,6 +14,10 @@ says where the words files are published. Written:
                         the repo and publish them all; never change or delete one (a device in the wild points at
                         its own).
   ann_words.h           #define ANN_WORDS_URL "<url><id>.json": the link the device sends with its HELLO.
+  PUBLISH NOTE (CAMEL GROOVE): the generated web/words/<id>.json for a release must be published
+  together with that release (production included) -- a device points at its own words file by
+  fingerprint, and the screen reader cannot speak the new screens without it. Draft previews
+  carry their words file in the draft bundle; production must carry it too, never delete old ones.
 A words file over the reader's limits (WORDS_MAX entries with the common ones, WORD_MAX characters a side) is refused:
 the reader's page (fm1-reader web/words.js) would not take it.
 """

@@ -41,30 +41,19 @@ tap EDIT
 expect view 1
 turn K1 10
 turn K2 -10
-expect sound1.0.0 58
-expect sound1.0.1 90
-# 7. the break: ALGORITHM two more clicks to BREAK, all sixteen white keys
+expect sound1.0.0 56
+expect sound1.0.1 58
+# 7. Synth 3: ALGORITHM three more clicks to SYNTH 3, SEQ, white keys 1, 5, 9, 13
 turn ALGO 3
 expect part 4
+tap SEQ
 tapkey w0
-tapkey w1
-tapkey w2
-tapkey w3
 tapkey w4
-tapkey w5
-tapkey w6
-tapkey w7
 tapkey w8
-tapkey w9
-tapkey w10
-tapkey w11
 tapkey w12
-tapkey w13
-tapkey w14
-tapkey w15
-expect brk0 1
-expect brk15 1
-# 8. mute the break: HOME, black key 5 (and again to bring it back)
+expect gate3.0 1
+expect gate3.12 1
+# 8. mute Synth 3: HOME, black key 5 (and again to bring it back)
 tap HOME
 expect view 0
 tapkey b4

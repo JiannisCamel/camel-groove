@@ -1,0 +1,82 @@
+# Stuck preview notes (0.2.24): a preview key's release is only routed
+# while its page/context is up. Changing page/view/part or opening a
+# question (key-ups swallowed under O_ASK) must let the note go.
+# voicegateB: a voice of melodic lane B gated on (0 303A, 2 Synth 2,
+# 3 Synth 3).
+wait 300
+listen
+# --- SYNTH 3 preset preview, then leave the page with the key held
+turn ALGO 4
+expect part 4
+tap EDIT
+key w1 down
+wait 200
+expect voicegate3 1
+tap SEQ
+wait 200
+expect voicegate3 0
+key w1 up
+wait 100
+# --- REBETIKO seed note, then change view with the key held
+turn ALGO 1
+expect part 0
+tap ARP
+tap ARP
+key w5 down
+wait 200
+expect voicegate2 1
+tap HOME
+wait 200
+expect voicegate2 0
+key w5 up
+wait 100
+# --- FREE PLAY keyboard on 303A, then switch part with the key held
+turn ALGO 1
+expect part 1
+tap SEQ
+turn SELECT 1
+turn K1 1
+key w4 down
+wait 200
+expect voicegate0 1
+turn ALGO 1
+wait 200
+expect part 2
+expect voicegate0 0
+key w4 up
+wait 100
+# --- held-step preview on 303A (FREE PLAY off again), then leave SEQ
+turn ALGO -1
+expect part 1
+tap SEQ
+turn K1 -1
+turn SELECT -1
+key w0 down
+wait 200
+expect voicegate0 1
+tap HOME
+wait 200
+expect voicegate0 0
+key w0 up
+wait 100
+# --- seed note held on JAM, then a question opens over it (white 7:
+# NEW ETHNIC TRACK? over the rebetiko song): the ASK itself releases
+turn ALGO -1
+expect part 0
+tap ARP
+tap ARP
+tap OCT+
+wait 300
+tap ARP
+key b1 down
+wait 200
+expect voicegate2 1
+key w6 down
+wait 200
+expect voicegate2 0
+key w6 up
+tap HOME
+wait 200
+key b1 up
+wait 100
+expect voicegate2 0

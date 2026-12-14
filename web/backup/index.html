@@ -5,6 +5,40 @@
      tests/host/backup_page_test.mjs runs against a simulated X0X and against a transcript of tools/x0x_backup.py. -->
 <html lang="en">
 <head>
+<style id="camel-xox-shared-theme">
+:root { color-scheme:dark; --cx-ink:#edf6ff; --cx-muted:#b7c9dc; --cx-cyan:#43e4ee; --cx-blue:#438bff; --cx-purple:#ae83ff; }
+html { min-height:100%; background:#080d18 !important; }
+body {
+ min-height:100vh; color:var(--cx-ink) !important;
+ background:
+  radial-gradient(ellipse at 0% 0%,#07556a88 0,transparent 34rem),
+  radial-gradient(ellipse at 100% 8%,#44236f77 0,transparent 38rem),
+  radial-gradient(ellipse at 65% 100%,#102f6177 0,transparent 42rem),
+  linear-gradient(135deg,#070c16,#101a2c 52%,#090f20) !important;
+ background-attachment:fixed !important;
+ font-family:"Barlow","Segoe UI",Arial,sans-serif !important;
+ isolation:isolate; position:relative;
+}
+body:before {
+ content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.42;
+ background:
+  radial-gradient(ellipse at 50% 50%,transparent 40%,#02061166 100%),
+  repeating-linear-gradient(132deg,transparent 0 150px,#53ddeb0d 151px 152px,transparent 153px 300px),
+  linear-gradient(90deg,transparent 0 49.9%,#59d8e90a 50%,transparent 50.1%);
+}
+h1,h2,h3,h4 { color:#f1f8ff !important; text-shadow:0 0 20px #43d9e822; }
+p,li,label,small { color:var(--cx-muted); }
+a { color:var(--cx-cyan) !important; text-decoration-color:#43e4ee88; }
+a:hover { color:#fff !important; text-shadow:0 0 12px #43e4ee55; }
+hr { border:0; height:1px; background:linear-gradient(90deg,transparent,#43e4ee88,#ae83ff88,transparent); }
+pre,code,kbd { color:#dffaff; border-color:#43d9e855 !important; }
+pre { background:linear-gradient(120deg,#081827ef,#17152cef) !important; border:1px solid #42617b !important; border-radius:12px; box-shadow:0 12px 30px #0005; }
+table { border-color:#42617b !important; }
+th { color:#eafaff; background:#123348 !important; }
+td { border-color:#34516c !important; }
+:focus-visible { outline:2px solid var(--cx-cyan) !important; outline-offset:3px; }
+@media(max-width:700px) { body { background-attachment:scroll !important; } }
+</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back up · CAMEL GROOVE</title>
@@ -78,10 +112,12 @@
   </section>
 
   <ul class="small">
-    <li>A backup doesn't hold your break loops. Keep their WAV files, and load them again on the
-      <a href="../breaks/">break loops page</a>.</li>
-    <li>A cut cable or a damaged file changes nothing. Even a power cut while CAMEL GROOVE writes leaves either the old project
-      or the new one, never a mix.</li>
+    <li>Since 0.2.19 there is no BREAK part: old backups restore with an empty SYNTH 3 lane
+      where BREAK was, and uploaded break loops no longer play. Back up before upgrading.</li>
+    <li>A cut cable or a damaged file leaves your current project in place. One honest detail: while staging a restore,
+      CAMEL GROOVE erases the <i>previous-save fallback</i> copy of each object (the copy a torn save would fall back to),
+      so after a declined or failed restore that fallback is gone until your next save. Even a power cut while CAMEL GROOVE
+      commits leaves either the old project or the new one, never a mix.</li>
     <li>A backup made with an earlier compatible CAMEL GROOVE version restores in a later one.</li>
     <li>The browser asks once for permission to use MIDI with SysEx. Allow it, and close other apps that use the
       FM-1's MIDI first.</li>
@@ -310,9 +346,9 @@ const PB = (() => {
     for (;;) {
       const pkt = await link.read(DELAY.poll);
       if (!pkt) {
-        if (link.lost) throw fail("lost", "The FM-1 was disconnected. Nothing changed, unless CAMEL GROOVE said RESTORED FROM USB.");
+        if (link.lost) throw fail("lost", "The FM-1 was disconnected. Your current project is unchanged unless CAMEL GROOVE said RESTORED FROM USB; the previous-save fallback copy may have been erased while staging.");
         if (Date.now() - last > idle) {
-          throw fail("stopped", asked ? "CAMEL GROOVE stopped asking for the file. Nothing changed."
+          throw fail("stopped", asked ? "CAMEL GROOVE stopped asking for the file. Your current project is unchanged (the previous-save fallback copy may have been erased while staging)."
                                       : "CAMEL GROOVE didn't answer. If it's an older CAMEL GROOVE build without restore, update it on the Install page.");
         }
         continue;
@@ -326,10 +362,10 @@ const PB = (() => {
         if (r.addr === ASK_ADDR) { idle = DELAY.ask; onEvent("ask"); continue; }
         return r.addr === OK_ADDR ? 0 : (r.addr & 0xFFFF) || 99;
       }
-      if (r.len > MAXDATA || r.addr >= image.length) throw fail("badreq", `CAMEL GROOVE asked for a part outside the file (${r.addr.toString(16)}+${r.len}). Nothing changed.`);
+      if (r.len > MAXDATA || r.addr >= image.length) throw fail("badreq", `CAMEL GROOVE asked for a part outside the file (${r.addr.toString(16)}+${r.len}). Your current project is unchanged.`);
       const data = Array.from(image.subarray(r.addr, r.addr + r.len));
       while (data.length < r.len) data.push(0);
-      if (!link.send(response(r.addr, data, r.fl))) throw fail("lost", "The FM-1 was disconnected. Nothing changed.");
+      if (!link.send(response(r.addr, data, r.fl))) throw fail("lost", "The FM-1 was disconnected. Your current project is unchanged (the previous-save fallback copy may have been erased while staging).");
       onEvent("progress", Math.min(r.addr + r.len, image.length) * 100 / image.length);
     }
   }
@@ -468,9 +504,9 @@ $("restore").addEventListener("click", async () => {
     });
     progress(null);
     if (code === 0) say("Done. CAMEL GROOVE restored the backup and loaded the project.");
-    else if (code === PB.PLAYING) say("<b>STOP FIRST.</b> CAMEL GROOVE is playing. Press <kbd>PLAY</kbd> on the FM-1 to stop it, then press Restore again. Nothing changed.", "err");
-    else if (code === PB.DECLINED) say("Not restored. Someone pressed <kbd>HOME</kbd> on the FM-1, or nobody answered within a minute. Nothing changed.", "err");
-    else say(`Not restored. There was a problem with ${esc(PB.ERRORS[code] || "code " + code)}.` + (code === 12 ? "" : " Nothing changed. Try again."), "err");
+    else if (code === PB.PLAYING) say("<b>STOP FIRST.</b> CAMEL GROOVE is playing. Press <kbd>PLAY</kbd> on the FM-1 to stop it, then press Restore again. Nothing changed (refused before staging).", "err");
+    else if (code === PB.DECLINED) say("Not restored. Someone pressed <kbd>HOME</kbd> on the FM-1, or nobody answered within a minute. Your current project is unchanged; the previous-save fallback copy was erased while staging, so the torn-save fallback now points at this same project.", "err");
+    else say(`Not restored. There was a problem with ${esc(PB.ERRORS[code] || "code " + code)}.` + (code === 12 ? "" : " Your current project is unchanged (the previous-save fallback copy may have been erased while staging). Try again."), "err");
   } catch (e) {
     progress(null);
     say(esc(e.message), "err");

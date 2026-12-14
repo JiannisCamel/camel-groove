@@ -1,0 +1,76 @@
+# Per-section edits survive stop + autosave + reboot (0.2.36 regression):
+# generate ethnic techno, stop on DROP, delete kick step 1 and add kick
+# step 4 in the DROP, let autosave write, reboot, check the DROP edits,
+# then BREAK edits likewise, and that INTRO does not inherit them.
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap ARP
+tap ARP
+key w6 down
+wait 200
+key w6 up
+tap SEL
+expect playing 1
+tap PLAY
+wait 500
+key w2 down
+wait 200
+key w2 up
+expect jamsection 2
+expect hit0.0.0 1
+turn ALGO -1
+wait 200
+turn ALGO -1
+wait 200
+turn ALGO -1
+wait 200
+turn ALGO -1
+wait 200
+turn ALGO -1
+wait 200
+tap EDIT
+wait 300
+tapkey b0
+tapkey w0
+expect hit0.0.0 0
+tapkey w3
+expect hit0.0.3 1
+wait 6000
+reboot
+wait 500
+expect hit0.0.0 0
+expect hit0.0.3 1
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+tap ARP
+wait 300
+key w0 down
+wait 200
+key w0 up
+expect jamsection 0
+expect hit0.0.0 1
+expect hit0.0.3 0
+key w2 down
+wait 200
+key w2 up
+expect jamsection 2
+expect hit0.0.0 0
+expect hit0.0.3 1
+key w3 down
+wait 200
+key w3 up
+expect jamsection 3
+expect hit0.0.0 0
+tap EDIT
+tapkey b0
+tapkey w8
+expect hit0.0.8 1
+wait 6000
+reboot
+wait 500
+expect hit0.0.8 1
