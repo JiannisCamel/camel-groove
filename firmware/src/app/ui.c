@@ -8,8 +8,9 @@
  * The screen is four bands (header, main top, main bottom, knob strip), each drawn into
  * Felucca's canvas and blitted only when its pixels changed: SPI time is the scarce thing.
  *
- * Keys: F3..G5; the 16 white keys are steps (HOME: patterns), the 11 black keys a drum
- * machine's tracks or the break's slice pads (HOME: part mutes). */
+ * Keys: F3..G5; the 16 white keys are steps (HOME: patterns; SYNTH page:
+ * presets 1-7), the 11 black keys a drum machine's tracks (HOME: part
+ * mutes; HOME MIXER / MIX: channel select). */
 #include "x0x.h"
 #include "../dsp/fastmath.h"
 #include "../dsp/master.h"
@@ -17,6 +18,8 @@
 #include "../dsp/synthva.h"                    /* Synth 2 VA parameters */
 #include "../dsp/synthfm.h"                    /* Synth 1 bass bank and Synth 2 FM parameters */
 #include "../dsp/pluck.h"                      /* Synth 2 plucked strings */
+#include "../dsp/oneshot.h"                    /* one-shot performance sounds */
+#include "../dsp/synth3.h"                     /* Synth 3 presets */
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -30,13 +33,13 @@ static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "G
  * (gfx.c C_ACCENT), so the first page follows THEME instead of staying X0X red. */
 static const uint16_t PART_COL[NPARTS] = {RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
                                           RGB(180, 150, 255), RGB(214, 120, 255)};
-static const char *const PART_N[NPARTS] = {"808", "303A", "SYNTH 1", "SYNTH 2", "BREAK"};
-static const char *const PART_S[NPARTS] = {"808", "303A", "SYNTH", "SYN2", "BRK"};   /* 4 chars: lane labels */
+static const char *const PART_N[NPARTS] = {"808", "303A", "SYNTH 1", "SYNTH 2", "SYNTH 3"};
+static const char *const PART_S[NPARTS] = {"808", "303A", "SYN1", "SYN2", "S3"};   /* lane labels; S3 = Synth 3 */
 
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
 enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_SONG_INS,
-       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST, ACT_REBETIKO };
+       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST, ACT_REBETIKO, ACT_TECHNO };
 
 typedef struct {
     uint8_t view, part, prev_view;
@@ -53,10 +56,8 @@ typedef struct {
     uint8_t step_edited;
     uint8_t step_preview;              /* the held step is sounding (only while stopped) */
     uint8_t step_created;              /* the press turned the held step on (its release keeps it) */
-    int8_t brk_held;                   /* BREAK: the white key (16th) held, -1 none */
     int8_t hold_step;                  /* a drum machine: the step (white key) held, -1 none */
-    uint8_t hold_created, hold_used;   /* drums / BREAK: the press turned the step on; a knob or a slice used it */
-    uint16_t brk_pinkeys;              /* BREAK: black keys used to give a held step its slice (their release is not live) */
+    uint8_t hold_created, hold_used;   /* drums: the press turned the step on; a knob used it */
     uint8_t gen_stale[NSEQ_BASS];          /* TB-3PO's knobs changed since the line was written */
     uint8_t reb_seed[2];                 /* REBETIKO: the last two notes played (the seed) */
     uint8_t reb_nseed;                   /* how many of them are set */
@@ -81,8 +82,6 @@ typedef struct {
     uint8_t help;                      /* the help card on screen: its button + 1, 0 none */
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last encoder turn */
-    uint8_t outline[232];              /* the break loop's outline */
-    uint8_t outline_ok, outline_slot;
     uint8_t song_sel;                  /* the SONG screen's bar */
 } ui_t;
 static ui_t ui;
@@ -91,11 +90,34 @@ static uint8_t any_button;             /* a button has been pressed since power-
 static uint16_t footer_text(const char **a, const char **b, const char **c);
 static int reb_page(void);              /* the REBETIKO page of V_GEN (defined before key_event) */
 static int komp_page(void);             /* the KOMPANIA page beside it */
+static int jam_page(void);              /* the JAM page: sections + AUTO (0.2.17) */
 static int reb_or_komp(void) { return reb_page() || komp_page(); }
 static int perf_fx_page(void);          /* the PERFX page of V_FX (defined before key_event) */
+static int oneshot_page(void);          /* HOME's ONESHOT page (defined before key_event) */
+static int mixer_page(void);            /* HOME's MIXER page */
+static int synth3_page(void);           /* Synth 3's SYNTH page (preset keys) */
+/* the one-shots' knobs, runtime only (never saved, so they live in the pool,
+ * not the project): LEVEL, ROOT (0 = follow the song's root, 1-12 = C..B),
+ * REV and DLY sends; and the last white sound, which the black keys throw */
+static uint8_t os_cfg[9] X0X_POOL;      /* level, root, rev, dly, last,
+                                           REC LOOP: rec, bars-1, play, clear */
+/* the PERFX page's knobs, runtime only like the one-shots': WET, TONE, DEPTH,
+ * SPACE; and the latch state (double-tap a white key to latch its effect) */
+static uint8_t pf_cfg[4] X0X_POOL;
+static uint16_t pf_latched, pf_suppress;   /* latched effects; unlatched-but-still-held keys */
+static uint32_t pf_last_down_t, pf_last_up_t;
+static int8_t pf_last_key;
+static const char *const FX16_NAMES[16] = {"ECHO", "SPRING", "PHASER", "CHORUS",
+    "LOW", "HIGH", "FLANGE", "BAND", "SHIMMER", "DRIVE", "CRUSH", "DUB",
+    "TREMOLO", "PAN", "PITCH", "SUB"};
+static void pf_cfg_push(void) { engine_perf_cfg(pf_cfg[0], pf_cfg[1], pf_cfg[2], pf_cfg[3]); }
+static void perf_clear(void);           /* defined with perf_key, below */
+static void os_cfg_push(void);          /* defined after cur_pat, below */
 
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
-static void mark_dirty(void) { ui.dirty = 1; }
+static uint8_t undo_user_edit;         /* a user edit is waiting for its undo commit:
+                                        * runtime (AUTO) changes alone resync instead */
+static void mark_dirty(void) { ui.dirty = 1; undo_user_edit = 1; }
 
 /* the encoders, read for the UI: a turn counts as being touched (the autosave waits for quiet) */
 static int32_t enc(int role)
@@ -109,7 +131,7 @@ static int32_t enc(int role)
 /* PERF (the performance screen and its test; see "performance" below) */
 enum { PT_IDLE = -1, PT_DONE = 3 };
 static struct {
-    uint32_t t_ms, ticks, cyc, frames, prof[ENG_PROF_N], st[3];
+    uint32_t t_ms, ticks, cyc, frames, prof[ENG_PROF_N], prof_ticks[2], st[3];
     uint16_t mhz10;                    /* the CPU clock x 10; 0 = not known (no cycle counter) */
     uint8_t load, peak, stalls_on, have;
     uint16_t stage[ENG_PROF_N];        /* each stage's share of the CPU, x 10 (%) */
@@ -121,6 +143,7 @@ static struct {
     uint16_t res_load[3], res_cps[3];  /* per scenario: the render's share x 10, cycles per sample */
     uint16_t res_synth1[3], res_synth2[3];
     uint8_t res_peak[3];
+    uint8_t worst_on;                  /* WORST CASE extras applied (0.2.26) */
     pattern_t *pat;                    /* what the test changes, to put back */
     uint8_t ppat[NPARTS], song_on, ca, cb;
     uint32_t mute;
@@ -129,14 +152,87 @@ static struct {
 
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
+/* ROOT FOLLOW (0.2.44): the one-shots follow the playing song's root
+ * AND scale -- techno rebetiko Hijaz, TECHNO the generator's
+ * minor/dorian/phrygian (Hijaz in the ethnic style), a manual pattern
+ * read from its playing notes (pattern_follow_key). The ROOT knob
+ * overrides the root only; the scale still follows, transposed with
+ * it. Pushed on every key/throw and whenever the follow key changes
+ * (ui_frame), so held loops and the REC LOOP adapt to a new AUTO
+ * track or song bar at their next hit. */
+static int os_follow_root = -1, os_follow_scale = -1;
+static void os_cfg_push(void)
+{
+    const pattern_t *song = pat_of(PART_808);
+    const bpart_t *lanes[NSEQ_BASS];
+    int b, root_pc, scale;
+    if (!(song->komp & (KOMP_TECHNO | KOMP_REBETIKO)) &&
+        (pat_of(PART_SYNTH2)->komp & (KOMP_TECHNO | KOMP_REBETIKO)))
+        song = pat_of(PART_SYNTH2);   /* the arrangement, wherever cued */
+    for (b = 0; b < NSEQ_BASS; b++)
+        lanes[b] = &pat_of(PART_303A + b)->bass[b];
+    pattern_follow_key(song, lanes, &root_pc, &scale);
+    os_follow_root = os_cfg[1] ? os_cfg[1] - 1 : root_pc;
+    os_follow_scale = scale;
+    engine_oneshot_cfg(os_cfg[0], 48 + os_follow_root, scale,
+                       os_cfg[2], os_cfg[3]);
+}
+static void os_follow_tick(void)
+{
+    const pattern_t *song = pat_of(PART_808);
+    const bpart_t *lanes[NSEQ_BASS];
+    int b, root_pc, scale, root;
+    if (!(song->komp & (KOMP_TECHNO | KOMP_REBETIKO)) &&
+        (pat_of(PART_SYNTH2)->komp & (KOMP_TECHNO | KOMP_REBETIKO)))
+        song = pat_of(PART_SYNTH2);
+    for (b = 0; b < NSEQ_BASS; b++)
+        lanes[b] = &pat_of(PART_303A + b)->bass[b];
+    pattern_follow_key(song, lanes, &root_pc, &scale);
+    root = os_cfg[1] ? os_cfg[1] - 1 : root_pc;
+    if (root != os_follow_root || scale != os_follow_scale)
+        os_cfg_push();
+}
 static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_GEN; }
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
-static int is_303(void) { return ui.part == PART_303A || ui.part == PART_SYNTH || ui.part == PART_SYNTH2; }
+static int is_303(void) { return ui.part >= PART_303A && ui.part <= PART_SYNTH3; }   /* a melodic lane */
 static int is_drum(void) { return ui.part == PART_808; }
 static int bidx(void) { return ui.part - PART_303A; }
 static int kbd_on(void) { return is_303() && (ui.rec || ui.freeplay[bidx()]); }   /* the keys a keyboard */
 static uint8_t kbd_held_note[NSEQ_BASS];
+/* Preview notes the keys are sounding right now, one bit per melodic lane
+ * (SYNTH 3 preset keys, REBETIKO seed notes, FREE PLAY / REC keyboard,
+ * held-step preview). Their key-up is only routed back while the same
+ * page/context is up: change page/view/part, toggle the keyboard, or open
+ * a question (key events are swallowed under O_ASK) and the release never
+ * lands, leaving the note stuck. So every preview start is tracked here
+ * and preview_release_all() lets them all go on any such transition. */
+static uint8_t preview_held;
+static uint8_t preview_key[NSEQ_BASS]; /* the physical key (index + 1) sounding each
+                                        * lane's preview: a release is matched by key,
+                                        * not by note -- changing OCTAVE while a key
+                                        * is held changed the note its release computed,
+                                        * the match failed, and the preview stuck */
+static void preview_on(int b) { preview_held = (uint8_t)(preview_held | (1u << b)); }
+static void preview_off(int b) { preview_held = (uint8_t)(preview_held & ~(1u << b)); }
+static void preview_release_all(void)
+{
+    int b;
+    if (!preview_held)
+        return;
+    for (b = 0; b < NSEQ_BASS; b++)
+        if (preview_held & (1u << b)) {
+            engine_bass_off(b);
+            kbd_held_note[b] = 0;
+            preview_key[b] = 0;
+        }
+    preview_held = 0;
+    ui.step_preview = 0;
+    if (ui.held_step >= 0) {          /* its release will not be routed here */
+        ui.held_step = -1;
+        ui.step_edited = 0;
+    }
+}
 static int held_note_of(const bpart_t *bp, int s);
 static void sp_step(int s, int accent);       /* a step put on / off, to a screen reader */
 
@@ -195,10 +291,10 @@ static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
 /* =============================================================== param refs === */
-enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_BRKSET,
-       R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
+enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN,
+       R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
-       R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_MIXCH, R_ONESHOT, R_PERFX };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -236,12 +332,12 @@ static const x0x_param_t ACT_P[] = {
     {"", 0, 0, 0}, {"SAVE PROJECT", 0, 0, 0}, {"CLEAR THIS PART", 0, 0, 0}, {"CLEAR PATTERN", 0, 0, 0},
     {"COPY PATTERN", 0, 0, 0}, {"FACTORY RESET", 0, 0, 0}, {"ABOUT CAMEL GROOVE", 0, 0, 0}, {"INSERT BAR", 0, 0, 0},
     {"DELETE BAR", 0, 0, 0}, {"CLEAR SONG", 0, 0, 0}, {"PERFORMANCE", 0, 0, 0}, {"RUN PERF TEST", 0, 0, 0},
-    {"REBETIKO SONG", 0, 0, 0},
+    {"REBETIKO SONG", 0, 0, 0}, {"TECHNO", 0, 0, 0},   /* ACT_TECHNO */
 };
 static const x0x_param_t STALLS_P = {"STALLS", 1, 0, ONOFF_N};
 static const x0x_param_t MIDICH_P[NPARTS] = {   /* 0 = OFF (no notes in or out), 1-16 */
     {"808 MIDI CH", 16, 10, 0}, {"303A MIDI CH", 16, 1, 0}, {"SYNTH 1 MIDI CH", 16, 2, 0},
-    {"SYNTH 2 MIDI CH", 16, 3, 0}, {"BREAK MIDI CH", 16, 4, 0}};
+    {"SYNTH 2 MIDI CH", 16, 3, 0}, {"SYNTH 3 MIDI CH", 16, 4, 0}};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
 static const x0x_param_t OUT_P = {"OUTPUT", 1, 0, OUT_N};
 static const char *const USBA_N[] = {"FOLLOWS KNOB", "FULL"};
@@ -252,12 +348,26 @@ static const char *const CCOUT_N[] = {"OFF", "KNOBS", "ALL"};
 static const x0x_param_t CCOUT_P = {"CC OUT", 2, 0, CCOUT_N};       /* proj.set.cc_out: CC_OUT_* */
 static const x0x_param_t MIXCH_P = {"MIX MIDI CH", 16, 1, 0};       /* 0 = OFF, 1-16 */
 static const x0x_param_t FREEPLAY_P = {"FREE PLAY", 1, 0, ONOFF_N};
+static const char *const OS_ROOT_N[] = {"FOLLOW", "C", "C#", "D", "D#", "E", "F",
+                                        "F#", "G", "G#", "A", "A#", "B"};
+static const char *const OS_REC_N[] = {"OFF", "ARM"};
+static const char *const OS_BARS_N[] = {"1 BAR", "2 BARS", "3 BARS", "4 BARS"};
+static const char *const OS_CLEAR_N[] = {"OFF", "CLEAR"};
+/* 0-3 the 1-SHOT page, 4-7 the 1-SHOT REC page (the REC LOOP, 0.2.21):
+ * REC arms (recording starts at the next barline, REC again overdubs),
+ * BARS the loop length, PLAY the loop on/muted, CLEAR wipes it */
+static const x0x_param_t OS_P[8] = {{"LEVEL", 127, 100, 0}, {"ROOT", 12, 0, OS_ROOT_N},
+                                    {"REV", 127, 24, 0}, {"DLY", 127, 18, 0},
+                                    {"REC", 1, 0, OS_REC_N}, {"BARS", 3, 1, OS_BARS_N},
+                                    {"PLAY", 1, 1, ONOFF_N}, {"CLEAR", 1, 0, OS_CLEAR_N}};
+static const x0x_param_t PF_P[4] = {{"WET", 127, 127, 0}, {"TONE", 127, 64, 0},
+                                    {"DEPTH", 127, 100, 0}, {"SPACE", 127, 100, 0}};
 static const x0x_param_t SREP_P = {"REPEAT", 7, 0, 0};    /* the bar plays 1-8 times */
 static const char *const BATT_N[] = {"EMPTY", "1/3", "2/3", "FULL", "USB POWER", "..."};
 static const x0x_param_t BATT_P = {"BATTERY", 5, 0, BATT_N};   /* read only (plat_battery) */
 static const x0x_param_t SONG_P[] = {
-    {"808", NPAT - 1, 0, 0}, {"303A", NPAT - 1, 0, 0}, {"SYNTH", NPAT - 1, 0, 0},
-    {"SYNTH 2", NPAT - 1, 0, 0}, {"BREAK", NPAT - 1, 0, 0},
+    {"808", NPAT - 1, 0, 0}, {"303A", NPAT - 1, 0, 0}, {"SYNTH 1", NPAT - 1, 0, 0},
+    {"SYNTH 2", NPAT - 1, 0, 0}, {"SYNTH 3", NPAT - 1, 0, 0},
     {"LENGTH", NSONG, 0, 0},
 };
 
@@ -284,7 +394,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
     case R_GEN: return &GEN_P[r.c % NGEN];
-    case R_BRKSET: return breaks_param(r.c);
     case R_SWING: return &SEQ_P[SQ_SWING];
     case R_DLEN: return &SEQ_P[SQ_DLEN];
     case R_DRATE: return &SEQ_P[SQ_DRATE];
@@ -292,12 +401,6 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_BRATE: return &SEQ_P[SQ_BRATE];
     case R_BDIR: return &SEQ_P[SQ_BDIR];
     case R_BTRANS: return &SEQ_P[SQ_BTRANS];
-    case R_BRKSLOT: {
-        static x0x_param_t d = {"LOOP", 0, 0, 0};
-        d.max = (uint8_t)(engine_brk_nslots() - 1);
-        d.names = engine_brk_slot_names();
-        return &d;
-    }
     case R_TEMPO: return &SEQ_P[SQ_TEMPO];
     case R_ACCENT: return &SEQ_P[SQ_ACCENT];
     case R_CLKOUT: return &SEQ_P[SQ_CLK];
@@ -306,7 +409,7 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_KEYLED: return &SEQ_P[SQ_KEYLED];
     case R_KEYSOUND: return &SEQ_P[SQ_KEYSOUND];
     case R_AUTOSAVE: return &SEQ_P[SQ_AUTOSAVE];
-    case R_ACT: return &ACT_P[r.a];
+    case R_ACT: return &ACT_P[r.a < sizeof ACT_P / sizeof ACT_P[0] ? r.a : 0];
     case R_SBAR: {
         static x0x_param_t d = {"BAR", 0, 0, 0};
         d.max = (uint8_t)(song()->len < NSONG ? song()->len : NSONG - 1);
@@ -320,6 +423,8 @@ static const x0x_param_t *pref_desc(pref_t r)
     case R_CCOUT: return &CCOUT_P;
     case R_MIXCH: return &MIXCH_P;
     case R_FREEPLAY: return &FREEPLAY_P;
+    case R_ONESHOT: return &OS_P[r.a & 7];
+    case R_PERFX: return &PF_P[r.a & 3];
     case R_SREP: return &SREP_P;
     case R_BATT: return &BATT_P;
     case R_SLEN: return &SONG_P[NPARTS];
@@ -360,8 +465,6 @@ static int pref_get(pref_t r)
         default: return g->mutate_bars;
         }
     }
-    case R_BRKSET: return p->brk.set[r.c];
-    case R_BRKSLOT: return r.a ? p->brk.slot_b : p->brk.slot_a;
     case R_TEMPO: return (int)(seq.bpm + 0.5f) - 20;
     case R_ACCENT: return seq.accent_q7;
     case R_CLKOUT: return seq.send_clock;
@@ -383,6 +486,15 @@ static int pref_get(pref_t r)
     case R_CCOUT: return proj.set.cc_out <= CC_OUT_ALL ? proj.set.cc_out : CC_OUT_OFF;
     case R_MIXCH: return !proj.set.mix_ch ? 1 : proj.set.mix_ch > 16 ? 0 : proj.set.mix_ch;
     case R_FREEPLAY: return ui.freeplay[r.a];
+    case R_ONESHOT:
+        if (r.a == 4) {               /* REC shows the engine's truth */
+            int st = engine_oneshot_loop_state();
+            return st == OSL_ARMED || st == OSL_RECORDING;
+        }
+        if (r.a == 7)
+            return 0;                 /* CLEAR is a momentary knob */
+        return os_cfg[(r.a & 7) < 4 ? (r.a & 7) : (r.a & 7) + 1];
+    case R_PERFX: return pf_cfg[r.a & 3];
     case R_SREP: return ui.song_sel < song()->len ? song()->bar[ui.song_sel].mute >> 5 : 0;
     case R_BATT: return plat_battery() < 0 ? 5 : plat_battery();
     case R_SLEN: return song()->len;
@@ -395,15 +507,53 @@ static int pref_get(pref_t r)
 static void pref_set(pref_t r, int v)
 {
     pattern_t *p = cur_pat();
+    undo_user_edit = 1;
     const x0x_param_t *d = pref_desc(r);
+    int vmax;
     if (!d || r.kind == R_ACT)
         return;
-    v = v < 0 ? 0 : v > d->max ? d->max : v;
-    mark_dirty();
+    vmax = d->max;
+    if (r.kind == R_ENG && r.a == T_303 && r.b == 2 &&
+        r.c == SYNTHVA_NPARAMS + 1) {
+        /* Synth 2 preset: clamp by the engine in the saved mirror,
+         * not engine_param's descriptor -- that reads camel2_engine,
+         * which the audio ISR updates asynchronously, so an AUTO
+         * press right after rebetiko (PLUCK engine, max 3) clamped
+         * every VA preset above 3 down to 3 (Rave PWM) even though
+         * the engine had just been set to VA in the same apply.
+         * The first instrument stuck, whatever the cast drew. */
+        int eng = proj.sound.v[T_303][2][SYNTHVA_NPARAMS];
+        vmax = eng == 2 ? 3 : eng == 1 ? 7 : SYNTHVA_PRESETS - 1;
+    }
+    v = v < 0 ? 0 : v > vmax ? vmax : v;
+    if (r.kind != R_ONESHOT && r.kind != R_PERFX)   /* runtime only: nothing to save */
+        mark_dirty();
     switch (r.kind) {
     case R_ENG:
+        if (r.a == T_S3 && r.c == S3_PRESET && v != proj.sound.v[T_S3][0][S3_PRESET]) {
+            /* Synth 3: the knobs are remembered per preset (slots in
+             * T_S3's unused voices, engine.c sound defaults) */
+            int old = proj.sound.v[T_S3][0][S3_PRESET], k;
+            if (old >= SYNTH3_PRESETS) old = 0;
+            for (k = 0; k < 4; k++)
+                proj.sound.v[T_S3][1 + old / 4][(old % 4) * 4 + k] =
+                    proj.sound.v[T_S3][0][S3_CUTOFF + k];
+            proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
+            engine_set(r.a, r.b, r.c, v);
+            for (k = 0; k < 4; k++) {
+                int kv = proj.sound.v[T_S3][1 + v / 4][(v % 4) * 4 + k];
+                proj.sound.v[T_S3][0][S3_CUTOFF + k] = (uint8_t)kv;
+                engine_set(T_S3, 0, S3_CUTOFF + k, kv);
+            }
+            break;
+        }
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
         engine_set(r.a, r.b, r.c, v);
+        if (r.a == T_S3 && r.c >= S3_CUTOFF && r.c <= S3_MOD) {
+            int pr = proj.sound.v[T_S3][0][S3_PRESET];
+            if (pr < SYNTH3_PRESETS)
+                proj.sound.v[T_S3][1 + pr / 4][(pr % 4) * 4 + (r.c - S3_CUTOFF)] = (uint8_t)v;
+        }
         if (r.a == T_303 && r.b == 1 && r.c == SYNTHFM_NPARAMS) {
             int k;
             /* Keep the saved parameter mirror and the visible knobs in sync
@@ -414,24 +564,24 @@ static void pref_set(pref_t r, int v)
                 engine_set(T_303, 1, k, pv);
             }
         }
-        if (r.a == T_303 && r.b == 2 && r.c == SYNTHVA_NPARAMS + 1 &&
-            proj.sound.v[T_303][2][SYNTHVA_NPARAMS] == 2) {
-            int k;
-            /* The same for the plucked instrument: its five pots follow it. */
-            for (k = 0; k < PLUCK_NPARAMS; k++) {
-                int pv = pluck_preset_value(v, k);
-                proj.sound.v[T_303][2][k] = (uint8_t)pv;
-                engine_set(T_303, 2, k, pv);
-            }
-        }
-        if (r.a == T_303 && r.b == 2 && r.c == SYNTHVA_NPARAMS && v == 2) {
-            int k, preset = proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1];
-            /* The engine just changed to the plucked strings: the live pots are
-             * the new instrument's preset defaults, so the saved mirror must
-             * follow them too (it kept the old engine's values, which a later
-             * save/load would have restored over the preset). */
-            for (k = 0; k < PLUCK_NPARAMS; k++) {
-                int pv = pluck_preset_value(preset, k);
+        if (r.a == T_303 && r.b == 2 &&
+            (r.c == SYNTHVA_NPARAMS || r.c == SYNTHVA_NPARAMS + 1)) {
+            /* Synth 2 preset/engine: the engine just loaded a preset's
+             * pots (VA, FM or plucked strings), so the saved mirror and
+             * the visible knobs must follow them -- for every engine, not
+             * only the pluck. A stale mirror was shown on screen and a
+             * later save/load restored it over the preset. */
+            int k, eng = proj.sound.v[T_303][2][SYNTHVA_NPARAMS];
+            int preset = proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1];
+            if (eng > 2) eng = 2;
+            if (eng == 2 && preset > 3) preset = 0;   /* as the engine clamps it */
+            { int pmax = eng == 2 ? 3 : eng == 1 ? 7 : SYNTHVA_PRESETS - 1;
+              if (preset > pmax) preset = pmax; }
+            proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1] = (uint8_t)preset;
+            for (k = 0; k < SYNTHVA_NPARAMS; k++) {
+                int pv = eng == 2 ? (k < PLUCK_NPARAMS ? pluck_preset_value(preset, k) : 0)
+                         : eng == 1 ? (k < SYNTHFM_NPARAMS ? synthfm_preset_value(preset, k) : 0)
+                         : synthva_preset_value(preset, k);
                 proj.sound.v[T_303][2][k] = (uint8_t)pv;
                 engine_set(T_303, 2, k, pv);
             }
@@ -470,15 +620,6 @@ static void pref_set(pref_t r, int v)
             ui.gen_stale[r.a] = 1;
         break;
     }
-    case R_BRKSET: p->brk.set[r.c] = (uint8_t)v; break;
-    case R_BRKSLOT:
-        if (r.a)
-            p->brk.slot_b = (uint8_t)v;
-        else
-            p->brk.slot_a = (uint8_t)v;
-        engine_brk_loops();
-        ui.outline_ok = 0;
-        break;
     case R_TEMPO: seq.bpm = (float)(v + 20); break;
     case R_ACCENT: seq.accent_q7 = (uint8_t)v; break;
     case R_CLKOUT: seq.send_clock = (uint8_t)v; break;
@@ -503,10 +644,37 @@ static void pref_set(pref_t r, int v)
         break;
     case R_CCOUT: proj.set.cc_out = (uint8_t)v; project_apply_cc(); break;
     case R_MIXCH: proj.set.mix_ch = (uint8_t)(v ? v : 17); project_apply_cc(); break;
+    case R_ONESHOT:
+        if (r.a < 4) {
+            os_cfg[r.a] = (uint8_t)v;
+            os_cfg_push();
+        } else if (r.a == 4) {        /* REC: arm / cancel */
+            os_cfg[5] = (uint8_t)v;
+            engine_oneshot_loop(v ? 1 : 2, 0);
+            say(v ? (seq.playing ? "REC LOOP ARMED" : "REC LOOP ARMED, PRESS PLAY")
+                  : "REC LOOP OFF", 0);
+        } else if (r.a == 5) {        /* BARS */
+            os_cfg[6] = (uint8_t)v;
+            engine_oneshot_loop(3, v + 1);
+            say("LOOP ", OS_BARS_N[v]);
+        } else if (r.a == 6) {        /* PLAY: the loop on / muted */
+            os_cfg[7] = (uint8_t)v;
+            engine_oneshot_loop(4, v);
+            say(v ? "LOOP PLAY" : "LOOP MUTE", 0);
+        } else if (v) {               /* CLEAR */
+            engine_oneshot_loop(0, 0);
+            say("LOOP CLEARED", 0);
+        }
+        break;
+    case R_PERFX:
+        pf_cfg[r.a & 3] = (uint8_t)v;
+        pf_cfg_push();
+        break;
     case R_FREEPLAY:
         ui.freeplay[r.a] = (uint8_t)v;
         if (!v && kbd_held_note[r.a]) {                /* a key still down: let it go */
             engine_bass_off(r.a);
+            preview_off(r.a);
             kbd_held_note[r.a] = 0;
         }
         break;
@@ -564,7 +732,6 @@ static int in_pattern(pref_t r)
 {
     switch (r.kind) {
     case R_SWING: case R_DLEN: case R_DRATE: case R_BLEN: case R_BRATE: case R_BDIR: case R_BTRANS: case R_GEN:
-    case R_BRKSET: case R_BRKSLOT:
         return 1;
     default:
         return 0;
@@ -574,20 +741,20 @@ static int in_pattern(pref_t r)
 /* a knob's label: mixer refs name their part */
 static const char *pref_name(pref_t r)
 {
-    static const char *const MIXN[NPARTS][MX_NPARAMS] = {{"808", "808 RV", "808 DL", "808 PAN"},
-                                                         {"303 A", "A REV", "A DLY", "A PAN"},
-                                                         {"BASS SYNTH 1", "S1 REV", "S1 DLY", "S1 PAN"},
-                                                         {"VA SYNTH 2", "S2 REV", "S2 DLY", "S2 PAN"},
-                                                         {"BREAK", "BRK RV", "BRK DL", "BRK PAN"}};
+    static const char *const MIXN[NPARTS][MX_NPARAMS] = {{"808", "808 RV", "808 DL", "808 PAN", "808 FILT"},
+                                                         {"303 A", "A REV", "A DLY", "A PAN", "A FILT"},
+                                                         {"BASS SYNTH 1", "S1 REV", "S1 DLY", "S1 PAN", "S1 FILT"},
+                                                         {"VA SYNTH 2", "S2 REV", "S2 DLY", "S2 PAN", "S2 FILT"},
+                                                         {"SYNTH 3", "S3 REV", "S3 DLY", "S3 PAN", "S3 FILT"}};
     static const char *const PATN[6][2] = {{"808 LEN", "808 LEN"}, {"808 RATE", "808 RATE"}, {"A LEN", "B LEN"},
                                            {"A RATE", "B RATE"}, {"A DIR", "B DIR"}, {"A TRANSP", "B TRANSP"}};
-    static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN"};
+    static const char *const CHN[MX_NPARAMS] = {"LEVEL", "REV", "DLY", "PAN", "FILTER"};
     const x0x_param_t *d = pref_desc(r);
     static const char *const SEQN[6] = {"LENGTH", "RATE", "LENGTH", "RATE", "DIRECTION", "TRANSP"};
     if (r.kind >= R_DLEN && r.kind <= R_BTRANS)       /* SEQ: the part's own; a list elsewhere: whose */
         return ui.view == V_SEQ ? SEQN[r.kind - R_DLEN] : PATN[r.kind - R_DLEN][r.a & 1];
-    if (r.kind == R_ENG && r.a == T_MIX && ui.view == V_MIX && r.c < MX_NPARAMS)
-        return CHN[r.c];                               /* MIX's PARTS: the picked part's */
+    if (r.kind == R_ENG && r.a == T_MIX && (ui.view == V_MIX || ui.view == V_HOME) && r.c < MX_NPARAMS)
+        return CHN[r.c];                               /* MIX / HOME MIXER: the picked part's */
     if (r.kind == R_ENG && (r.a == T_808) && r.b == NDRUM && r.c == 1)
         return "ACCENT";                               /* the kits' depth of accents */
     if (r.kind == R_ENG && r.a == T_MIX && r.b < NPARTS && r.c < MX_NPARAMS)
@@ -607,15 +774,11 @@ static const char *pref_name(pref_t r)
         default: break;
         }
     }
-    if (r.kind == R_BRKSET && r.c == BRK_BCHANCE)
-        return "B CHANCE";
     if (r.kind == R_ENG && (r.a == T_808) && r.b < NDRUM && ui.view == V_MIX && ui.overlay == O_LIST) {
         static char t[24];                             /* MIX's list: the 808 track and its parameter */
         put_s(put_s(put_s(put_s(t, "808 "), engine_voice_name(r.a, r.b)), " "), d ? d->name : "");
         return t;
     }
-    if (r.kind == R_BRKSLOT)
-        return r.a ? "LOOP B" : "LOOP A";
     return d ? d->name : "";
 }
 
@@ -672,7 +835,7 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
             put_s(num, t);
             return;
         }
-        if (r.a == T_BRK && r.c == 2) {                  /* the break's FILTER, as the master's: OFF, LP 40%, HP 20% */
+        if (r.a == T_MIX && r.c == MX_FILTER) {          /* the DJ filter, as the master's: OFF, LP 40%, HP 20% */
             int a = v < 60 ? (60 - v) * 100 / 60 : v > 68 ? (v - 68) * 100 / 59 : 0;
             if (!a)
                 put_s(num, "OFF");
@@ -736,7 +899,6 @@ static void pref_value_of(pref_t r, int v, char *num, char *unit)
             put_s(unit, "%");
         }
         return;
-    case R_BRKSET: put_i(num, v); put_s(unit, "%"); return;
     case R_TEMPO: put_i(num, v + 20); put_s(unit, "bpm"); return;
     case R_SBAR: put_i(num, v + 1); return;
     case R_SPAT: num[0] = 'P'; put_i(num + 1, v + 1); return;
@@ -858,6 +1020,23 @@ static void build_pages(void)
     pg_grp = GR_NONE;
     switch (ui.view) {
     case V_HOME:                                       /* the pattern: how the parts run through it */
+        add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
+                 PR(R_ENG, T_MST, 0, MST_PUMP));
+        /* the one-shots: SELECT one click right from PERFORM. PERFORM keeps
+         * its white patterns and black mutes exactly as before; here the
+         * white keys are the sounds and the black keys throw them. */
+        add_page("1-SHOT", PR(R_ONESHOT, 0, 0, 0), PR(R_ONESHOT, 1, 0, 0),
+                 PR(R_ONESHOT, 2, 0, 0), PR(R_ONESHOT, 3, 0, 0));
+        /* the REC LOOP: SELECT one more click right. The keys are still
+         * the sounds/throws (oneshot_page matches the title), so you
+         * record from this very page; the knobs arm/size/play/clear. */
+        add_page("1-SHOT REC", PR(R_ONESHOT, 4, 0, 0), PR(R_ONESHOT, 5, 0, 0),
+                 PR(R_ONESHOT, 6, 0, 0), PR(R_ONESHOT, 7, 0, 0));
+        /* HOME MIXER: black keys 1-5 pick the channel (again = mute), the
+         * knobs are its LEVEL / FILTER (DJ low-high) / REV / DLY */
+        add_page("MIXER", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_FILTER),
+                 PR(R_ENG, T_MIX, ui.mixsel, MX_REV), PR(R_ENG, T_MIX, ui.mixsel, MX_DLY));
+        break;
     case V_GLO:
         add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
                  PR(R_ENG, T_MST, 0, MST_PUMP));
@@ -871,15 +1050,6 @@ static void build_pages(void)
             add_page("SEQUENCE", PR(R_BLEN, b, 0, 0), PR(R_BRATE, b, 0, 0), PR(R_BDIR, b, 0, 0), PR(R_BTRANS, b, 0, 0));
             pg_grp = GR_NONE;                          /* (not the pattern's: no P1 in its name) */
             add_page("KEYS", PR(R_FREEPLAY, b, 0, 0), NONE, NONE, NONE);
-        }
-        else {
-            add_page("GROOVE", PR(R_BRKSET, 0, 0, BRK_COMPLEX), PR(R_BRKSET, 0, 0, BRK_ANCHOR),
-                     PR(R_BRKSET, 0, 0, BRK_ROLL), PR(R_BRKSET, 0, 0, BRK_FILL));
-            add_page("RETRIG", PR(R_BRKSET, 0, 0, BRK_R2), PR(R_BRKSET, 0, 0, BRK_R3), PR(R_BRKSET, 0, 0, BRK_R4),
-                     PR(R_BRKSET, 0, 0, BRK_R8));
-            more(PR(R_BRKSET, 0, 0, BRK_PHRASE));
-            more(PR(R_BRKSET, 0, 0, BRK_ALEN));
-            more(PR(R_BRKSET, 0, 0, BRK_BLEN));
         }
         break;
     case V_PART:                                       /* the part's sound */
@@ -910,6 +1080,13 @@ static void build_pages(void)
                 add_page("ENVELOPE", PR(R_ENG, T_303, b, 3), PR(R_ENG, T_303, b, 4),
                          PR(R_ENG, T_303, b, 5), PR(R_ENG, T_303, b, 6));
                 add_page("OUTPUT", PR(R_ENG, T_303, b, 7), NONE, NONE, NONE);
+            } else if (b == 3) {
+                /* Synth 3: white keys 1-7 pick the preset on this page,
+                 * the knobs are CUTOFF / RESO / ENV / MOD on every preset */
+                add_page("SYNTH", PR(R_ENG, T_S3, 0, S3_CUTOFF), PR(R_ENG, T_S3, 0, S3_RESO),
+                         PR(R_ENG, T_S3, 0, S3_ENV), PR(R_ENG, T_S3, 0, S3_MOD));
+                more(PR(R_ENG, T_S3, 0, S3_PRESET));
+                more(PR(R_ENG, T_S3, 0, S3_LEVEL));
             } else if (proj.sound.v[T_303][b][SYNTHVA_NPARAMS] == 2) {
                 /* Synth 2 plucked strings: the instrument, and its body, pick
                  * and damping. (The engine is 2 = PLUCK; see engine.c.) */
@@ -932,11 +1109,6 @@ static void build_pages(void)
                 add_page("VOICE", PR(R_ENG, T_303, b, 6), PR(R_ENG, T_303, b, 7),
                          PR(R_ENG, T_303, b, 8), PR(R_ENG, T_303, b, 9));
             }
-        } else {
-            pg_grp = GR_PAT;                           /* (its groove and retrigs: SEQ) */
-            add_page("LOOPS", PR(R_BRKSLOT, 0, 0, 0), PR(R_BRKSLOT, 1, 0, 0), PR(R_BRKSET, 0, 0, BRK_BCHANCE),
-                     PR(R_ENG, T_BRK, 0, 1));
-            add_page("SOUND", PR(R_ENG, T_BRK, 0, 2), PR(R_ENG, T_BRK, 0, 0), NONE, NONE);   /* FILTER (#14), LEVEL */
         }
         break;
     case V_GEN:
@@ -947,13 +1119,15 @@ static void build_pages(void)
                      PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));   /* the melody lane's knobs */
             add_page("KOMPANIA", PR(R_ENG, T_303, 2, 12), PR(R_ENG, T_303, 2, 13),
                      PR(R_ENG, T_303, 2, 14), PR(R_ENG, T_303, 2, 15));  /* the accompaniment */
+            /* JAM: live sections + AUTO (0.2.17); the knobs are the melody's,
+             * as on REBETIKO, so the next song's density/root/scale are here too */
+            add_page("JAM", PR(R_GEN, 2, 0, G_DENS), PR(R_GEN, 2, 0, G_ROOT),
+                     PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));
         } else if (is_303()) {
             add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
                      PR(R_GEN, b, 0, G_OCTS));
             add_page("SCALE", PR(R_GEN, b, 0, G_ROOT), PR(R_GEN, b, 0, G_SCALE), PR(R_GEN, b, 0, G_BASE),
                      PR(R_GEN, b, 0, G_MUT));
-        } else {
-            add_page("GENERATOR", NONE, NONE, NONE, NONE);   /* stale view after changing to BREAK */
         }
         break;
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
@@ -963,8 +1137,9 @@ static void build_pages(void)
                  PR(R_ENG, T_FX, 0, FX_RV_LEVEL), PR(R_ENG, T_FX, 0, FX_DL_LEVEL));
         add_page("DELAY", PR(R_ENG, T_FX, 0, FX_DL_TIME), PR(R_ENG, T_FX, 0, FX_DL_FDBK),
                  PR(R_ENG, T_FX, 0, FX_DL_LEVEL), PR(R_TAPE, 0, 0, 0));
-        add_page("PERFX", NONE, NONE, NONE, NONE);     /* the performance effects: the keys, not the knobs */
-        add_page("PERFX2", NONE, NONE, NONE, NONE);    /* ROLL / TAPE STOP / TRANCE GATE / RISER */
+        /* the 16 performance effects: white keys, knobs WET/TONE/DEPTH/SPACE */
+        add_page("PERFX", PR(R_PERFX, 0, 0, 0), PR(R_PERFX, 1, 0, 0),
+                 PR(R_PERFX, 2, 0, 0), PR(R_PERFX, 3, 0, 0));
         more(PR(R_ENG, T_FX, 0, FX_RV_HPF));
         more(PR(R_ENG, T_FX, 0, FX_RV_LEVEL));
         more(PR(R_ENG, T_FX, 0, FX_DL_HPF));
@@ -973,8 +1148,9 @@ static void build_pages(void)
         more(PR(R_ENG, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH)));
         break;
     case V_MIX:                                        /* a channel picked with a black key, its four knobs */
-        add_page("PARTS", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_PAN),
+        add_page("PARTS", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_FILTER),
                  PR(R_ENG, T_MIX, ui.mixsel, MX_REV), PR(R_ENG, T_MIX, ui.mixsel, MX_DLY));
+        more(PR(R_ENG, T_MIX, ui.mixsel, MX_PAN));
         for (p = 0; p < NKIT; p++) {                    /* each drum machine's tracks: LEVEL, PAN, REV, DLY */
             int t = T_808, v = ui.sel[p];
             add_page("808 MIX", find_ref(t, v, "Level"), find_ref(t, v, "Pan"), find_ref(t, v, "Rev"),
@@ -999,9 +1175,9 @@ static void build_pages(void)
         add_page("PERF", PR(R_STALLS, 0, 0, 0), NONE, NONE, NONE);
         break;
     case V_SONG:
-        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_808, 0, 0), PR(R_SPAT, PART_808, 0, 0),
-                 PR(R_SPAT, PART_303A, 0, 0));
-        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_SYNTH2, 0, 0), PR(R_SPAT, PART_BRK, 0, 0),
+        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_808, 0, 0), PR(R_SPAT, PART_303A, 0, 0),
+                 PR(R_SPAT, PART_SYNTH, 0, 0));   /* SYNTH 1, not a second 808 */
+        add_page("BAR", PR(R_SBAR, 0, 0, 0), PR(R_SPAT, PART_SYNTH2, 0, 0), PR(R_SPAT, PART_SYNTH3, 0, 0),
                  PR(R_SREP, 0, 0, 0));
         break;
     default: break;
@@ -1140,6 +1316,7 @@ static void open_global(void)
 /* ================================================================ questions === */
 static void ask(int act, int arg, const char *q1, const char *q2)
 {
+    preview_release_all();            /* key-ups are swallowed under O_ASK */
     ui.ask_act = (uint8_t)act;
     ui.ask_arg = (uint16_t)arg;
     put_s(ui.ask_q[0], q1);
@@ -1157,8 +1334,6 @@ static int part_used(const pattern_t *pt, int part)
                 return 1;
         return 0;
     }
-    if (part == PART_BRK)
-        return pt->brk.steps != 0;
     for (s = 0; s < NSTEPS; s++)
         if (bstep_gate(&pt->bass[part - NKIT].step[s]) != G_REST)
             return 1;
@@ -1167,7 +1342,7 @@ static int part_used(const pattern_t *pt, int part)
 
 static int pattern_used(const pattern_t *pt)
 {
-    int v, s, used = pt->brk.steps != 0;
+    int v, s, used = 0;
     for (v = 0; v < NDRUM; v++)
         used |= sm_any(pt->drum[0].hit[v]);
     for (s = 0; s < NSTEPS; s++)
@@ -1200,10 +1375,8 @@ static int copy_part(int dst, int src, int part)
         d->drum[part] = a->drum[part];
         if (part == PART_808)
             d->swing = a->swing;                      /* the 808 is the bar: its groove goes with it */
-    } else if (part < PART_BRK)
+    } else
         d->bass[part - NKIT] = a->bass[part - NKIT];
-    else
-        d->brk = a->brk;
     clear_lanes(dst, part);
     for (k = 0; k < NLANE; k++) {                     /* a copy lands on pattern dst: never copied again */
         const lane_t *l = &proj.arr.lane[k];
@@ -1223,6 +1396,12 @@ static int copy_part(int dst, int src, int part)
 static void clear_part(pattern_t *p, int part)
 {
     int i;
+    /* 0.2.43: clearing a part breaks any generated arrangement --
+     * komp/rsv go too, or sections/kompania kept playing over the
+     * cleared pattern as if the song were still there. */
+    p->komp = 0;
+    p->rsv[0] = p->rsv[1] = 0;
+    p->drum[0].rsv[0] = p->drum[0].rsv[1] = 0;
     if (part < NKIT) {
         int w;
         for (w = 0; w < NSW; w++) {
@@ -1230,13 +1409,9 @@ static void clear_part(pattern_t *p, int part)
                 p->drum[part].hit[i][w] = 0;
             p->drum[part].accent[w] = 0;
         }
-    } else if (part < PART_BRK) {
+    } else {
         for (i = 0; i < NSTEPS; i++)
             p->bass[part - NKIT].step[i].flags = G_REST;
-    } else {
-        p->brk.steps = 0;
-        for (i = 0; i < 16; i++)
-            p->brk.slice[i] = 0;
     }
 }
 
@@ -1254,18 +1429,16 @@ static const char *const BTN_LABEL[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GL
 static int help_lines(int b, const char *l[HELP_LINES])
 {
     int n = 0, gen = ui.view == V_GEN, kbd = is_303() && ui.rec;
-#define L(s) (l[n++] = (s))
+#define L(s) do { if (n < HELP_LINES) l[n++] = (s); } while (0)
     switch (b) {
     case B_FX:
-        if (perf_fx_page() == 2) {
-            L("PERFORMANCE EFFECTS 2:"); L("WHITE 1-4: ROLL TAPE STOP");
-            L("TRANCE GATE RISER (HOLD)"); L("BLACK: ONE-SHOT DRUMS");
-        } else if (perf_fx_page()) {
-            L("PERFORMANCE EFFECTS:"); L("WHITE 1-8: ECHO FREEZE FILTER");
-            L("BREAK HALF GATE FILL REPEAT"); L("BLACK: ONE-SHOT DRUMS");
-            L("FX AGAIN: PERFX2 (ROLL...)");
+        if (perf_fx_page()) {
+            L("16 PERFORMANCE EFFECTS:"); L("WHITE: HOLD AN EFFECT");
+            L("DOUBLE-TAP: LATCH IT ON"); L("BLACK: ONE-SHOT DRUMS");
+            L("KNOBS: WET TONE DEPTH SPACE");
         } else {
-            L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND KIT DRIVE"); L("AGAIN: THE NEXT PAGE");
+            L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND THE 16 PERFX"); L("AGAIN: THE NEXT PAGE");
+            L("WHITE: ONE-SHOT SOUNDS"); L("BLACK 1-8: THROW THE LAST");
         }
         break;
     case B_SEL: L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES"); break;
@@ -1276,17 +1449,32 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD + KNOB: ITS DEFAULT");
         break;
     case B_LFO:
-        L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
-        if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
+        L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE"); L("WHITE: ONE-SHOT SOUNDS");
+        if (ui.view == V_MIX) { L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE"); }
         if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
         break;
-    case B_EDIT: L("THE PART'S SOUND"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + KNOB: P-LOCK");
-        L("HOLD A STEP + SELECT: ITS CHANCE"); break;
+    case B_EDIT:
+        if (ui.part == PART_SYNTH3 && ui.view == V_PART) {
+            L("SYNTH 3: WHITE 1-8 PRESET"); L("KNOBS: CUTOFF RESO ENV MOD");
+        } else {
+            L("THE PART'S SOUND"); L("AGAIN: THE NEXT PAGE"); L("HOLD A STEP + KNOB: P-LOCK");
+            L("HOLD A STEP + SELECT: ITS CHANCE");
+        }
+        break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
-        if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
-        L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
+        if (mixer_page()) {
+            L("HOME MIXER"); L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE");
+            L("KNOBS: LEVEL FILTER REV DLY"); L("FILTER: LP LEFT, HP RIGHT");
+        } else if (oneshot_page()) {
+            L("ONE-SHOT SOUNDS"); L("WHITE: A SOUND, HOLD: REPEAT");
+            L("BLACK 1-8: THROW THE LAST"); L("SELECT LEFT: THE PATTERNS");
+        }
+        if (!mixer_page() && !oneshot_page()) {
+            L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+            if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
+            L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
+        }
         break;
     case B_SAVE: {                                   /* the pattern a copy takes */
         static char cp[40], cl[32];
@@ -1300,14 +1488,21 @@ static int help_lines(int b, const char *l[HELP_LINES])
         if (is_drum()) {
             if (komp_page()) {
                 L("KOMPANIA: THE ACCOMPANIMENT"); L("LEVEL 0: OFF"); L("INSTR: KITHARA / BAGLAMAS");
-                L("CHOP DENS: HOW BUSY"); L("DAMP: HOW SHORT"); L("OCT+: A NEW SONG");
+                L("CHOP DENS: HOW BUSY"); L("DAMP: HOW SHORT"); L("OCT+: SONG  AGAIN: JAM");
             } else if (reb_page()) {
-                L("REBETIKO: ZEIBEKKIKO 9/8"); L("OCT+: A NEW SONG"); L("303A LINE: ASKED FIRST");
+                L("TECHNO REBETIKO 9/8"); L("OCT+: A NEW SONG"); L("CLEARS PATTERN: ASKED");
                 L("OCT-: CONTINUE IT"); L("KEYS: SEED NOTES, 1-2"); L("AGAIN: KOMPANIA");
+            } else if (jam_page()) {
+                L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION"); L("WHITE 5: AUTO ON/OFF");
+                L("WHITE 6: FILL"); L("WHITE 7: TECHNO TRACK"); L("WHITE 8: REBETIKO TRACK");
             } else {
                 L("808 GROOVE GENERATOR"); L("OCT+: GENERATE GROOVE"); L("OCT-: MUTATE GROOVE");
                 L("AGAIN: REBETIKO");
             }
+        } else if (ui.part == PART_SYNTH3) {
+            L("SYNTH 3 GENERATOR"); L("HIJAZ LINE, 64 STEPS");
+            if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
+            L("AGAIN: THE NEXT PAGE");
         } else {
             L("TB-3PO: THE 303 LINE"); L("GENERATOR (303A)");
             if (gen) { L("OCT+: A NEW LINE"); L("OCT-: MUTATE IT"); }
@@ -1325,7 +1520,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (gen && is_drum() && reb_or_komp()) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
+        if (gen && is_drum() && jam_page() && (cur_pat()->komp & KOMP_TECHNO))
+            L(b == B_OCTUP ? "A NEW TECHNO TRACK" : "TECHNO VARIATION");
+        else if (gen && is_drum() && (reb_or_komp() || jam_page())) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
         else if (gen && is_drum()) L(b == B_OCTUP ? "GENERATE 808 GROOVE" : "MUTATE 808 GROOVE");
         else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
@@ -1389,32 +1586,60 @@ static void help_tick(uint32_t btn, uint32_t keys)
 static undo_t undo X0X_POOL;
 static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
 static uint8_t undo_lanes;             /* the last undo / redo touched the knob motion */
+static uint8_t undo_sound;             /* ... or the sound (re-applied whole, below) */
 
-static void undo_start(void) { undo_init(&undo, (uint8_t *)&proj + UNDO_OFF, undo_shadow, sizeof undo_shadow); }
+static uint32_t undo_gen_seen;         /* seq.runtime_gen at the last commit/resync */
+static void undo_start(void)
+{
+    undo_init(&undo, (uint8_t *)&proj + UNDO_OFF, undo_shadow, sizeof undo_shadow);
+    undo_gen_seen = seq.runtime_gen;
+    undo_user_edit = 0;
+}
+
+/* Commit a user gesture -- but not the runtime's own writes. AUTO section
+ * changes, fills, auto-mutate and song record rewrite the project from
+ * the ISR (seq.runtime_gen); taking each bar's rewrite for a gesture
+ * filled the undo pool with section changes and made UNDO revert the
+ * arrangement instead of the player's edit. When only the runtime moved,
+ * resync the shadow (history kept) so the next diff starts from here.
+ * A user edit in the same window still commits as one gesture. */
+static void undo_commit_maybe(void)
+{
+    uint32_t gen = seq.runtime_gen;
+    if (gen != undo_gen_seen && !undo_user_edit)
+        undo_resync(&undo);
+    else
+        undo_commit(&undo);            /* -2: ISR moved mid-commit; shadow resynced */
+    undo_gen_seen = gen;               /* a move during the commit is caught next tick */
+    undo_user_edit = 0;
+}
 
 static void undo_tick(void)
 {
     if (perf_testing() || (ui.rec && seq.playing) || ui.btn || ui.keys || plat_ms() - ui.act_t < UNDO_QUIET ||
         (ui.frame & 3u))
         return;
-    undo_commit(&undo);
+    undo_commit_maybe();
 }
 
-/* a run of the project changed under the engine: the sound's pots go to the engine again */
+/* a run of the project changed under the engine. The sound is NOT sent
+ * pot by pot in byte order: a preset pot sits after its pots (Synth 1's
+ * at index 8, Synth 2's engine/preset at 10/11), so the preset load
+ * landed last and reset the engine's pots to factory values while the
+ * mirror kept the user's -- sound and screen disagreed after an undo.
+ * Worse, a preset-only change sends no pots at all. So flag it here and
+ * do_undo re-applies the whole sound with engine_apply_sound (preset
+ * first, then the pots, as on load). */
 static void undo_changed(uint32_t off, uint32_t len)
 {
     const uint32_t s0 = __builtin_offsetof(project_t, sound), s1 = s0 + sizeof(sound_t);
     const uint32_t l0 = __builtin_offsetof(project_t, arr) + __builtin_offsetof(arrange_t, lane);
     uint32_t a = off + UNDO_OFF, k;
     for (k = a; k < a + len; k++) {
-        if (k >= s0 && k < s1) {
-            uint32_t x = k - s0, t = x / (NVOICES_MAX * NPARAMS_MAX), v = (x / NPARAMS_MAX) % NVOICES_MAX,
-                     i = x % NPARAMS_MAX;
-            if ((int)v < engine_nvoices((int)t) && (int)i < engine_nparams((int)t, (int)v))
-                engine_set((int)t, (int)v, (int)i, proj.sound.v[t][v][i]);
-        } else if (k >= l0) {
+        if (k >= s0 && k < s1)
+            undo_sound = 1;
+        else if (k >= l0)
             undo_lanes = 1;
-        }
     }
 }
 
@@ -1429,11 +1654,11 @@ static void undo_name(uint32_t lo, uint32_t hi, char *t)
     } else if (a >= p0 && b < a0 && (a - p0) / sizeof(pattern_t) == (b - p0) / sizeof(pattern_t)) {
         uint32_t pi = (a - p0) / sizeof(pattern_t), x = (a - p0) % sizeof(pattern_t), y = (b - p0) % sizeof(pattern_t);
         int pa = (int)(x < __builtin_offsetof(pattern_t, bass) ? x / sizeof(dpart_t)
-                       : x < __builtin_offsetof(pattern_t, brk) ? NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : PART_BRK);
+                       : NKIT + (x - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t));
         int pb = (int)(y < __builtin_offsetof(pattern_t, bass) ? y / sizeof(dpart_t)
-                       : y < __builtin_offsetof(pattern_t, brk) ? NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t)
-                       : PART_BRK);
+                       : NKIT + (y - __builtin_offsetof(pattern_t, bass)) / sizeof(bpart_t));
+        if (pa >= NPARTS) pa = PART_SYNTH3;    /* swing/komp tail */
+        if (pb >= NPARTS) pb = PART_SYNTH3;
         char *q = put_s(t, pa == pb ? PART_N[pa] : "PATTERN");
         put_i(put_s(q, " P"), (int)pi + 1);
     } else if (a >= p0 && b < a0) {
@@ -1451,20 +1676,24 @@ static void do_undo(int redo)
 {
     uint32_t lo, hi;
     char t[24];
-    undo_commit(&undo);                              /* what was just done is a step too */
+    undo_commit_maybe();                             /* what was just done is a step too */
     undo_lanes = 0;
+    undo_sound = 0;
     if (!(redo ? undo_redo : undo_undo)(&undo, undo_changed, &lo, &hi)) {
         say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
         return;
     }
+    if (undo_sound || undo_lanes)
+        engine_apply_sound(&proj.sound);             /* preset first, then pots; lanes too:
+                                                      * a lane applying under the swap may
+                                                      * have left a knob off its mirror value */
     if (undo_lanes)
         engine_motion_reset();
-    engine_brk_loops();
-    ui.outline_ok = 0;
     if (ui.song_sel > song()->len)
         ui.song_sel = song()->len;
     build_pages();
     mark_dirty();
+    undo_user_edit = 0;                              /* the undo itself is not a new gesture */
     cc_snapshot();                                   /* a controller's rings: the values as they are now */
     undo_name(lo, hi, t);
     say(redo ? "REDO " : "UNDO ", t);
@@ -1501,7 +1730,7 @@ static void save_project(void)
  * patterns, sound, tempo, mutes, chain and song mode. The project itself is never written. */
 static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST CASE"};
 static pattern_t perf_bench[3] X0X_POOL;  /* PERF-only patterns live in the large pool, not the tight 96 KiB .bss. */
-static sound_t perf_snd;
+static sound_t perf_snd X0X_POOL;   /* likewise: 1,152 B out of the tight .bss (RAM headroom) */
 
 static void perf_window(int force)
 {
@@ -1521,6 +1750,16 @@ static void perf_window(int force)
             sum += d;
             perf.stage[k] = (uint16_t)((float)d * 1000.0f / ((float)df * ups) + 0.5f);
         }
+        /* 808 + SYNTH 3 run on core 1 and time themselves in 24 MHz
+         * ticks (0.2.26; they read 0 / wait-time before) */
+        {
+            float tick_ups = 24000000.0f / 44100.0f;   /* ticks per sample at 100% */
+            uint32_t d0 = eng_prof_ticks[0] - perf.prof_ticks[0];
+            uint32_t d1 = eng_prof_ticks[1] - perf.prof_ticks[1];
+            perf.stage[PR_808] = (uint16_t)((float)d0 * 1000.0f / ((float)df * tick_ups) + 0.5f);
+            perf.stage[PR_SYNTH3] = (uint16_t)((float)d1 * 1000.0f / ((float)df * tick_ups) + 0.5f);
+            sum += (uint32_t)(((float)(d0 + d1)) * (ups / tick_ups));
+        }
         perf.cps = plat_cycles_cpu() ? (uint16_t)(sum / df) : 0;
         perf.load = (uint8_t)plat_cpu_pct();
         perf.peak = (uint8_t)plat_cpu_peak_pct();
@@ -1535,13 +1774,15 @@ static void perf_window(int force)
     perf.frames = f;
     for (k = 0; k < ENG_PROF_N; k++)
         perf.prof[k] = eng_prof[k];
+    perf.prof_ticks[0] = eng_prof_ticks[0];
+    perf.prof_ticks[1] = eng_prof_ticks[1];
     if (plat_stalls(st) == 0)
         for (k = 0; k < 3; k++)
             perf.st[k] = st[k];
     perf.have = 1;
 }
 
-/* The performance patterns exercise the surviving 808, all three melodic parts and BREAK. */
+/* The performance patterns exercise the 808 and all four melodic parts. */
 static void perf_build(void)
 {
     enum { D8_BD, D8_SD, D8_LT, D8_MT, D8_HT, D8_RS, D8_CP, D8_CB, D8_CY, D8_OH, D8_CH };
@@ -1553,7 +1794,7 @@ static void perf_build(void)
         tb3po_generate(&p->bass[0]);
         if (i) tb3po_generate(&p->bass[1]);
         if (i == 2) tb3po_generate(&p->bass[2]);
-        p->brk.steps = 0xFFFFu;
+        if (i) tb3po_generate(&p->bass[3]);   /* Synth 3 sounds in ALL FIVE + WORST */
         d->hit[D8_BD][0] = 0x1111u;
         d->hit[D8_CP][0] = 0x1010u;
         d->hit[D8_OH][0] = 0x4444u;
@@ -1563,6 +1804,11 @@ static void perf_build(void)
             d->hit[D8_CB][0] = 0x0808u;
         }
         if (i == 2) {
+            /* WORST CASE (0.2.26) is a dense AUTO-like load, not just
+             * drums: a rebetiko melody lane so the kompania chops, on
+             * top of all five parts (sound/extras in perf_test_tick) */
+            p->komp = 1;
+            p->bass[2].len = 18;
             d->hit[D8_SD][0] = 0x1010u;
             d->hit[D8_CH][0] = 0xFFFFu;
             d->hit[D8_CY][0] = 0x0101u;
@@ -1573,9 +1819,19 @@ static void perf_build(void)
 }
 
 
+static void perf_worst_off(void)
+{
+    if (!perf.worst_on)
+        return;
+    perf.worst_on = 0;
+    seq.perf16 = 0;
+    engine_oneshot_key(6, 0);
+    engine_oneshot_key(11, 0);
+}
 static void perf_restore(void)
 {
     int p;
+    perf_worst_off();
     seq.pat = perf.pat;
     for (p = 0; p < NPARTS; p++) {
         seq.ppat[p] = perf.ppat[p];
@@ -1588,7 +1844,6 @@ static void perf_restore(void)
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
-    engine_brk_loops();
 }
 
 static void perf_test_start(void)
@@ -1647,12 +1902,35 @@ static void perf_test_tick(void)
         engine_apply_sound(&perf_snd);
         engine_motion_enable(0);
         engine_guard_enable(0);
-        engine_brk_loops();
-        seq_start(&seq);
+            seq_start(&seq);
         perf.phase = 1;
         perf.test_t0 = now;
         break;
     case 1:                                           /* settle on the scenario's pattern */
+        if (perf.test == 2 && !perf.worst_on) {
+            /* WORST CASE extras (0.2.26): pluck + kompania, SYNTH 3
+             * TECHNO PAD, every DJ filter off centre, a six-effect PERF16
+             * stack and two held one-shots -- the dense-AUTO-plus-
+             * performance load that distorted on the real device.
+             * (The mirror is main-loop work, not audio; it is not in
+             * this test -- see CPU-OVERLOAD-NOTES.) */
+            int pp;
+            perf.worst_on = 1;
+            perf_snd.v[T_303][2][SYNTHVA_NPARAMS] = 2;        /* PLUCK */
+            perf_snd.v[T_303][2][SYNTHVA_NPARAMS + 1] = 0;    /* Bouzouki */
+            perf_snd.v[T_303][2][12] = 100;                   /* Komp Lev */
+            perf_snd.v[T_303][2][13] = 0;                     /* Kithara */
+            perf_snd.v[T_303][2][14] = 96;                    /* Chop Dens */
+            perf_snd.v[T_303][2][15] = 40;                    /* Komp Damp */
+            perf_snd.v[T_S3][0][0] = 1;                       /* TECHNO PAD */
+            for (pp = 0; pp < NPARTS; pp++)
+                perf_snd.v[T_MIX][pp][MX_FILTER] = (uint8_t)(pp & 1 ? 95 : 30);
+            engine_apply_sound(&perf_snd);
+            seq.perf16 = FX16_PHASER | FX16_CHORUS | FX16_FLANGE |
+                         FX16_SHIMMER | FX16_DRIVE | FX16_TREMOLO;
+            engine_oneshot_key(6, 1);                         /* ARP hold (dense loop) */
+            engine_oneshot_key(11, 1);                        /* OCTARP hold (dense loop) */
+        }
         if (!seq.playing && now - perf.test_t0 > 200u) {
             perf_test_abort();
             return;
@@ -1674,7 +1952,13 @@ static void perf_test_tick(void)
             perf_window(1);
             for (k = 0; k < ENG_PROF_N; k++)
                 sum += perf.stage[k];
-            perf.res_load[perf.test] = (uint16_t)sum;
+            {
+                /* the load that drops out is the busiest core's:
+                 * core 1 = 808 + SYNTH 3, core 0 = everything else */
+                uint32_t core1 = (uint32_t)perf.stage[PR_808] + perf.stage[PR_SYNTH3];
+                uint32_t core0 = sum - core1;
+                perf.res_load[perf.test] = (uint16_t)(core0 > core1 ? core0 : core1);
+            }
             perf.res_peak[perf.test] = perf.peak;
             perf.res_cps[perf.test] = perf.cps;
             perf.res_synth1[perf.test] = perf.stage[PR_303B];
@@ -1706,7 +1990,9 @@ static void perf_test_tick(void)
 
 static void set_view(int v);
 static void perf_apply_fx(void);
-static void rebetiko_generate(void);    /* OCT+ on the REBETIKO page, and its SEL answer */
+static void rebetiko_generate(int auto_mode);  /* OCT+ on the REBETIKO page (0), JAM white 8 AUTO (1) */
+static void techno_generate(void);      /* JAM white 7: a whole techno track, AUTO, playing */
+static void jam_intro_start(const char *what);  /* PLAY the intro loop, for the one-press tracks */
 
 static void run_action(int act, int arg)
 {
@@ -1734,6 +2020,11 @@ static void run_action(int act, int arg)
         for (i = 0; i < NPARTS; i++)
             if (seq.ppat[i] != dst)
                 rc |= copy_part(dst, seq.ppat[i], i);
+        if (seq.ppat[PART_808] != dst) {              /* 0.2.43: the arrangement goes with the parts */
+            proj.pat[dst].komp = proj.pat[seq.ppat[PART_808]].komp;
+            proj.pat[dst].rsv[0] = proj.pat[seq.ppat[PART_808]].rsv[0];
+            proj.pat[dst].rsv[1] = proj.pat[seq.ppat[PART_808]].rsv[1];
+        }
         mark_dirty();
         q = put_i(put_s(t, "P"), seq.ppat[PART_808] + 1);
         put_i(put_s(q, " PASTED TO P"), dst + 1);
@@ -1771,10 +2062,8 @@ static void run_action(int act, int arg)
     case ACT_RESET:
         project_defaults();
         engine_apply_sound(&proj.sound);
-        engine_brk_loops();
-        palette_set(proj.set.palette);
+            palette_set(proj.set.palette);
         mark_dirty();
-        ui.outline_ok = 0;
         cc_snapshot();
         say("FACTORY SOUND + PATTERNS", 0);
         break;
@@ -1787,7 +2076,13 @@ static void run_action(int act, int arg)
         say("PERF TEST: 15 SECONDS", 0);
         break;
     case ACT_REBETIKO:                       /* the answer was yes: the song, 303A line and all */
-        rebetiko_generate();
+        rebetiko_generate(arg);              /* arg 1: the JAM page's REBETIKO AUTO key */
+        if (arg)
+            jam_intro_start("TECHNO REBETIKO INTRO");
+        mark_dirty();
+        break;
+    case ACT_TECHNO:                         /* the answer was yes: clear it for the track */
+        techno_generate();
         mark_dirty();
         break;
     case ACT_ABOUT:
@@ -1832,14 +2127,10 @@ static void set_view(int v)
         ui.prev_view = ui.view;
     ui.view = (uint8_t)v;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.overlay = O_NONE;
-    if (was_perf && v != old_view) {
-        seq.perf = 0;
-        seq.perf2 = 0;
-        perf_apply_fx();
-    }
+    if (was_perf && v != old_view)
+        perf_clear();
     build_pages();
 }
 
@@ -1906,7 +2197,7 @@ static int lock_step(void)
         return -1;
     if (is_303())
         return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : ui.brk_held;
+    return is_drum() ? ui.hold_step : -1;
 }
 static int lockable(pref_t r) { return r.kind == R_ENG && engine_motion_part(r.a, r.b) == ui.part; }
 static int lock_of(pref_t r, int s)                  /* step s's own value of r, -1 none */
@@ -1944,7 +2235,9 @@ static void lock_turn(pref_t r, int e, int role)
             any |= l->val[j] != MOT_NONE;
         if (!any)
             motion_clear(proj.arr.lane, k);
-        if (!seq.playing)
+        if (!seq.playing || !any)         /* lane gone: the knob back now, playing
+                                           * or not (else it stuck at the lane's
+                                           * value; motion.c also releases it) */
             engine_set(r.a, r.b, r.c, proj.sound.v[r.a][r.b][r.c]);
         mark_dirty();
         say("P-LOCK CLEARED: ", caps_of(pref_name(r)));
@@ -1978,14 +2271,14 @@ static void lock_release(void)                        /* the held step let go: s
     }
 }
 /* probability: SEQ or EDIT, a step held, SELECT sets its chance (5..100 %, a T_PROB lane: motion.h's
- * MOT_NONE = always). Drums: the selected track's step; the 303s and the break: the step */
+ * MOT_NONE = always). Drums: the selected track's step; a melodic lane: the step */
 static int held_any_step(void)
 {
     if (!steps_view() || ui.overlay != O_NONE)
         return -1;
     if (is_303())
         return ui.rec ? -1 : ui.held_step;
-    return is_drum() ? ui.hold_step : ui.brk_held;
+    return is_drum() ? ui.hold_step : -1;
 }
 static void prob_turn(int e)
 {
@@ -2168,6 +2461,8 @@ static void bass_kbd(int key, int down)
     int b = bidx(), n = kbd_note(key);
     if (down) {
         engine_bass_on(b, n, (ui.btn & (1u << B_ENV)) != 0, kbd_held_note[b] != 0);
+        preview_on(b);
+        preview_key[b] = (uint8_t)(key + 1);
         kbd_held_note[b] = (uint8_t)n;
         if (ui.rec && !seq.playing) {
             bass_write(b, n, G_NOTE);
@@ -2178,8 +2473,10 @@ static void bass_kbd(int key, int down)
             bp->step[s].flags = (uint8_t)(G_NOTE | ((ui.btn & (1u << B_ENV)) ? BS_ACCENT : 0));
             mark_dirty();
         }
-    } else if (kbd_held_note[b] == n) {
+    } else if (preview_key[b] == (uint8_t)(key + 1)) {   /* by key, not note (octave) */
         engine_bass_off(b);
+        preview_off(b);
+        preview_key[b] = 0;
         kbd_held_note[b] = 0;
     }
 }
@@ -2202,16 +2499,20 @@ static void bass_step_key(int white, int down)
             sp_step(s, 0);
         }
         ui.step_preview = key_sounds();               /* as the drum keys */
-        if (ui.step_preview)
+        if (ui.step_preview) {
             engine_bass_on(b, bp->step[s].note + bp->transpose - 24, (bp->step[s].flags & BS_ACCENT) != 0, 0);
+            preview_on(b);
+        }
     } else if (ui.held_step == s) {
         if (!ui.step_created && !ui.step_edited && key_tap_ms < STEP_TAP_MS) {   /* a tap takes it off */
             bp->step[s].flags = G_REST;
             mark_dirty();
             sp_step(s, 0);
         }
-        if (ui.step_preview)
+        if (ui.step_preview) {
             engine_bass_off(b);
+            preview_off(b);
+        }
         if (ui.step_edited && lock_step() >= 0)
             lock_release();
         ui.step_preview = 0;
@@ -2229,7 +2530,8 @@ static int all_on(int w)                               /* every part plays patte
 }
 
 static const uint32_t MUTE_MASK[NPARTS] = {(1u << NDRUM) - 1u, 1u << MUTE_BASS0,
-                                           1u << (MUTE_BASS0 + 1), 1u << (MUTE_BASS0 + 2), 1u << MUTE_BRK};
+                                           1u << (MUTE_BASS0 + 1), 1u << (MUTE_BASS0 + 2),
+                                           1u << (MUTE_BASS0 + 3)};
 static int part_muted(int p) { return (seq.mute & MUTE_MASK[p]) == MUTE_MASK[p]; }
 
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
@@ -2241,7 +2543,7 @@ static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
  * behind the 0.2.8 report -- the parts playing different patterns, so the
  * generated song's melody lane is not the one Synth 2 is playing. */
 enum { KOMP_ST_NOT_REBETIKO, KOMP_ST_READY, KOMP_ST_ON, KOMP_ST_LEVEL0,
-       KOMP_ST_MUTED, KOMP_ST_OTHER_PATTERN, KOMP_ST_HALF };
+       KOMP_ST_MUTED, KOMP_ST_OTHER_PATTERN };
 static int kompania_status(void)
 {
     const pattern_t *mel = pat_of(PART_SYNTH2), *drums = pat_of(PART_808);
@@ -2249,8 +2551,6 @@ static int kompania_status(void)
         return KOMP_ST_LEVEL0;
     if (part_muted(PART_SYNTH2))
         return KOMP_ST_MUTED;
-    if (seq.playing && (seq.perf & PERF_HALF))
-        return KOMP_ST_HALF;            /* HALF held: every second chop is held back */
     if (!(mel->komp & 1u) || mel->bass[2].len != 18)
         return (drums->komp & 1u) && drums->bass[2].len == 18 &&
                seq.ppat[PART_808] != seq.ppat[PART_SYNTH2]
@@ -2265,7 +2565,6 @@ static const char *kompania_status_text(void)
     case KOMP_ST_LEVEL0: return "KOMPANIA OFF: LEVEL 0";
     case KOMP_ST_MUTED: return "KOMPANIA OFF: SYN2 MUTED";
     case KOMP_ST_OTHER_PATTERN: return "KOMPANIA OFF: OTHER PATTERN";
-    case KOMP_ST_HALF: return "KOMPANIA HALF: PERF HELD";
     default: return "KOMPANIA OFF: NOT REBETIKO";
     }
 }
@@ -2284,6 +2583,7 @@ static void held_note_by(int by)
     mark_dirty();
     if (key_sounds()) {                                /* as the drum keys: playing, the line is heard */
         engine_bass_on(bidx(), st->note + bp->transpose - 24, 0, 1);
+        preview_on(bidx());
         ui.step_preview = 1;
     }
 }
@@ -2320,72 +2620,180 @@ static int komp_page(void)
     return ui.view == V_GEN && is_drum() && t[0] == 'K' && t[1] == 'O' && t[2] == 'M';
 }
 
-/* the PERFX pages of V_FX (FX x3, then FX x4): the performance effects, on
- * the keys, over the whole system. 1 = PERFX, 2 = PERFX2, 0 = neither. */
+static void reb_key(int k, int down);
+
+/* the JAM page beside KOMPANIA (0.2.17, Phase C): white 1-4 call the sections
+ * live (they land at the next bar line), 5 is AUTO on/off, 6 the fill bar,
+ * 7 a whole techno track, 8 a whole rebetiko track; the black keys still play
+ * the seed notes. Jam by hand, or AUTO evolves it -- a hand call always wins. */
+static int jam_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_GEN && is_drum() && t[0] == 'J' && t[1] == 'A' && t[2] == 'M';
+}
+static const char *const SEC_N_REB[NSEC] = {"INTRO", "THEME", "ANSWER", "ENDING"};
+static const char *const SEC_N_TEC[NSEC] = {"INTRO", "BUILD", "DROP", "BREAK"};
+static const char *sec_name(int section)
+{
+    return (cur_pat()->komp & KOMP_TECHNO) ? SEC_N_TEC[section & 3] : SEC_N_REB[section & 3];
+}
+static void rebetiko_align_parts(void);
+static void jam_section_call(int section)
+{
+    if (seq.song_on) {
+        warn("SONG MODE: SECTIONS OFF", 0);
+        return;
+    }
+    if (!(cur_pat()->komp & KOMP_ARRANGE)) {
+        warn("NO SONG YET: OCT+ OR 7/8", 0);
+        return;
+    }
+    rebetiko_align_parts();                /* every part on the arrangement pattern */
+    seq_jam_call(&seq, section);
+    if (seq.playing && section != seq_jam_section(&seq))
+        say(sec_name(section), " NEXT BAR");
+    else if (seq.playing)
+        say("FILL NEXT BAR", 0);
+    else
+        say("SECTION ", sec_name(section));
+    mark_dirty();
+}
+static void jam_key(int k, int down, int w, int bl)
+{
+    (void)bl;
+    if (w < 0) {                           /* black keys: the seed notes, as REBETIKO */
+        reb_key(k, down);
+        return;
+    }
+    if (!down || w > 7)
+        return;
+    if (w < 4) {
+        jam_section_call(w);
+    } else if (w == 4) {                   /* AUTO on/off: it evolves, you can stop it */
+        if (!(cur_pat()->komp & KOMP_ARRANGE)) {
+            warn("NO SONG YET: OCT+ OR 7/8", 0);
+            return;
+        }
+        if (seq.song_on) {
+            warn("SONG MODE: SECTIONS OFF", 0);
+            return;
+        }
+        rebetiko_align_parts();
+        seq_jam_auto(&seq, !seq_jam_auto_on(&seq));
+        say(seq_jam_auto_on(&seq) ? "AUTO ON" : "AUTO OFF", 0);
+    } else if (w == 5) {                   /* white 6: the fill bar, next bar */
+        jam_section_call(seq_jam_section(&seq));
+    } else if (w == 6) {                   /* white 7: a whole techno track */
+        if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_TECHNO))
+            ask(ACT_TECHNO, 0, "NEW TECHNO TRACK?", "CLEARS THIS PATTERN");
+        else {
+            techno_generate();
+            mark_dirty();
+        }
+    } else if (w == 7) {                   /* white 8: a whole rebetiko track */
+        if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_REBETIKO))
+            ask(ACT_REBETIKO, 1, "NEW TECHNO REBETIKO?", "CLEARS THIS PATTERN");
+        else {
+            rebetiko_generate(1);
+            jam_intro_start("TECHNO REBETIKO INTRO");
+            mark_dirty();
+        }
+    }
+}
+
+/* the PERFX page of V_FX (FX x3): the 16 performance effects on the white
+ * keys, over the whole system. 1 = on the page, 0 = not. */
 static int perf_fx_page(void)
 {
     const char *t = pg.title[cur_page()];
-    if (ui.view != V_FX || t[0] != 'P' || t[1] != 'E' || t[2] != 'R' || t[3] != 'F' || t[4] != 'X')
-        return 0;
-    return t[5] == '2' ? 2 : 1;
+    return ui.view == V_FX && t[0] == 'P' && t[1] == 'E' && t[2] == 'R' && t[3] == 'F' &&
+           t[4] == 'X' && t[5] == 0;
 }
 
-/* the performance effects' FX overrides: restore the saved values first, then
- * the held effects' (the last one wins, so FREEZE beats ECHO's feedback) */
-static void perf_apply_fx(void)
+/* ECHO and DUB work the send delay in the engine (perf_delay_control),
+ * gliding with their amounts and the WET/SPACE knobs, and restoring the
+ * saved values as they fall away. Nothing steps here any more. */
+static void perf_apply_fx(void) { }
+
+/* leaving the page: nothing sticks, latched or held */
+static void perf_clear(void)
 {
-    engine_set(T_FX, 0, FX_DL_FDBK, proj.sound.v[T_FX][0][FX_DL_FDBK]);
-    engine_set(T_FX, 0, FX_DL_LEVEL, proj.sound.v[T_FX][0][FX_DL_LEVEL]);
-    engine_set(T_MST, 0, MST_DJF, proj.sound.v[T_MST][0][MST_DJF]);
-    engine_set(T_MST, 0, MST_RESO, proj.sound.v[T_MST][0][MST_RESO]);
-    engine_perf_freeze(0);
-    engine_set(T_MIX, PART_303A, MX_DLY, proj.sound.v[T_MIX][PART_303A][MX_DLY]);
-    engine_set(T_MIX, PART_SYNTH2, MX_DLY, proj.sound.v[T_MIX][PART_SYNTH2][MX_DLY]);
-    if (seq.perf & PERF_ECHO) {          /* a dub throw: the melodic parts are */
-        engine_set(T_FX, 0, FX_DL_FDBK, 96);    /* thrown into a loud, decaying delay */
-        engine_set(T_FX, 0, FX_DL_LEVEL, 127);
-        engine_set(T_MIX, PART_303A, MX_DLY, 115);
-        engine_set(T_MIX, PART_SYNTH2, MX_DLY, 115);
+    seq.perf16 = 0;
+    pf_latched = 0;
+    pf_suppress = 0;
+    pf_last_key = -1;
+    perf_apply_fx();
+}
+
+/* Leaving the page a held key belongs to must not leave it stuck: the
+ * PERFX effects (latched or held) clear, and a held one-shot stops
+ * repeating. Checked after every input pass, so every way of changing
+ * page/view (buttons, SELECT encoder, the page list) is covered, not
+ * only set_view. Moving between one-shot pages (MIX <-> FX) keeps the
+ * hold, since the release still lands on a one-shot page. */
+static int pg_was_perf = -1, pg_was_os = -1;
+static int pg_was_ctx = -1;
+static void page_transition_cleanup(void)
+{
+    int perf = perf_fx_page();
+    int os = oneshot_page() || ((ui.view == V_MIX || ui.view == V_FX) && !perf);
+    /* the context a preview note's key-up is routed by: view, page, part,
+     * overlay, keyboard on/off, step/pattern bank. Any change while a
+     * preview sounds means its release may never land: let it go here. */
+    int ctx = ui.view | cur_page() << 4 | ui.part << 8 | ui.overlay << 11 |
+              kbd_on() << 13 | ui.spage << 14 | ui.pbank << 16;
+    if (pg_was_perf > 0 && !perf)
+        perf_clear();
+    if (pg_was_os > 0 && !os) {
+        int i;
+        for (i = 0; i < 16; i++)
+            engine_oneshot_key(i, 0);
     }
-    if (seq.perf & PERF_FREEZE) {        /* not more echo: the input is cut and */
-        engine_set(T_FX, 0, FX_DL_FDBK, 127);   /* the loop sustains what it holds */
-        engine_set(T_FX, 0, FX_DL_LEVEL, 120);
-        engine_perf_freeze(1);
-    }
-    if (seq.perf & PERF_FILTER) {        /* a DJ drop to ~900 Hz with resonance, */
-        engine_set(T_MST, 0, MST_DJF, 30);      /* swept (master.c), not a 200 Hz muffle */
-        engine_set(T_MST, 0, MST_RESO, 72);
-    }
+    if (pg_was_ctx >= 0 && ctx != pg_was_ctx)
+        preview_release_all();
+    pg_was_perf = perf;
+    pg_was_os = os;
+    pg_was_ctx = ctx;
 }
 
 static void perf_key(int k, int down, int w, int bl)
 {
-    static const uint8_t bit[8] = {PERF_ECHO, PERF_FREEZE, PERF_FILTER, PERF_BREAK,
-                                   PERF_HALF, PERF_GATE, PERF_FILL, PERF_REPEAT};
-    static const uint8_t bit2[4] = {PERF2_ROLL, PERF2_TAPE, PERF2_TRANCE, PERF2_RISER};
+    uint16_t bit;
+    uint32_t now;
     (void)k;
-    if (bl >= 0) {                          /* one-shot drums */
+    if (bl >= 0) {                          /* black keys: one-shot drums, as before */
         if (down && bl < NDRUM)
             engine_drum(0, bl, 0.9f);
         return;
     }
-    if (perf_fx_page() == 2) {              /* PERFX2: white 1-4, momentary */
-        if (w < 0 || w >= 4)
-            return;
-        seq.perf2 = (uint8_t)(down ? seq.perf2 | bit2[w] : seq.perf2 & ~bit2[w]);
+    if (w < 0 || w >= 16)
         return;
-    }
-    if (w < 0 || w >= 8)
-        return;
+    bit = (uint16_t)(1u << w);
+    now = plat_ms();
     if (down) {
-        seq.perf = (uint8_t)(seq.perf | bit[w]);
-        if (bit[w] == PERF_FILL)
-            say("FILL", 0);
-        perf_apply_fx();
-    } else if (bit[w] != PERF_FILL) {       /* FILL plays its bar out; the sequencer clears it */
-        seq.perf = (uint8_t)(seq.perf & ~bit[w]);
-        perf_apply_fx();
+        if (pf_latched & bit) {             /* tap a latched effect: off, and it */
+            pf_latched = (uint16_t)(pf_latched & ~bit);   /* stays off while held */
+            pf_suppress = (uint16_t)(pf_suppress | bit);
+            seq.perf16 = (uint16_t)(seq.perf16 & ~bit);
+            say("OFF ", FX16_NAMES[w]);
+        } else if (pf_last_key == w && now - pf_last_down_t < 450u &&
+                   pf_last_up_t > pf_last_down_t && pf_last_up_t - pf_last_down_t < 400u) {
+            pf_latched = (uint16_t)(pf_latched | bit);    /* double-tap: latch on */
+            seq.perf16 = (uint16_t)(seq.perf16 | bit);
+            say("LATCH ", FX16_NAMES[w]);
+        } else {                            /* hold = on, release = off */
+            seq.perf16 = (uint16_t)(seq.perf16 | bit);
+            say(FX16_NAMES[w], 0);
+        }
+        pf_last_key = (int8_t)w;
+        pf_last_down_t = now;
+    } else {
+        pf_last_up_t = now;
+        pf_suppress = (uint16_t)(pf_suppress & ~bit);
+        if (!(pf_latched & bit))
+            seq.perf16 = (uint16_t)(seq.perf16 & ~bit);
     }
+    perf_apply_fx();
 }
 
 static void reb_key(int k, int down)
@@ -2393,13 +2801,67 @@ static void reb_key(int k, int down)
     int note = kbd_note(k) + 12;              /* the bouzouki's register */
     if (down) {
         engine_bass_on(2, note, 0, 0);
+        preview_on(2);
+        preview_key[2] = (uint8_t)(k + 1);
         /* the seed: the last two notes, the first one sets the key */
         ui.reb_seed[0] = ui.reb_seed[1];
         ui.reb_seed[1] = (uint8_t)note;
         if (ui.reb_nseed < 2)
             ui.reb_nseed++;
-    } else {
+    } else if (preview_key[2] == (uint8_t)(k + 1)) {
         engine_bass_off(2);
+        preview_off(2);
+        preview_key[2] = 0;
+    }
+}
+
+/* HOME's second page: the one-shot sounds (SELECT right from PERFORM) */
+static int oneshot_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_HOME && t[0] == '1' && t[1] == '-' && t[2] == 'S';
+}
+
+/* HOME's REC LOOP page (SELECT right twice from PERFORM): the title is
+ * "1-SHOT REC", so the R is at index 7 (index 8 is 'E'); the plain
+ * "1-SHOT" page has its NUL there, which is how the two differ */
+static int oneshot_rec_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_HOME && t[0] == '1' && t[1] == '-' && t[2] == 'S' &&
+           t[6] == ' ' && t[7] == 'R';
+}
+
+/* HOME's third page: the mixer (SELECT right twice from PERFORM) */
+static int mixer_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_HOME && t[0] == 'M' && t[1] == 'I' && t[2] == 'X';
+}
+
+/* Synth 3's sound page: white keys 1-7 are the presets there */
+static int synth3_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_PART && ui.part == PART_SYNTH3 &&
+           t[0] == 'S' && t[1] == 'Y' && t[2] == 'N';
+}
+
+/* a one-shot key, on a page whose keys choose nothing: white = the sound
+ * (tap once, hold to repeat evolving), black 1-8 = throw the last sound */
+static void os_key_event(int down, int w, int bl)
+{
+    if (w >= 0) {
+        if (down) {
+            os_cfg[4] = (uint8_t)w;
+            os_cfg_push();              /* ROOT FOLLOW: the song as it is now */
+            say("ONESHOT ", oneshot_name(w));
+        }
+        engine_oneshot_key(w, down);
+    } else if (bl >= 0 && bl < OS_NTHROW && down) {
+        os_cfg_push();
+        say("THROW ", oneshot_throw_name(bl));
+        engine_oneshot_throw(bl, os_cfg[4]);
     }
 }
 
@@ -2419,6 +2881,39 @@ static void key_event(int k, int down)
             ask(ACT_COPY, wp, t, "IT HAS NOTES");
         } else
             run_action(ACT_COPY, wp);
+        return;
+    }
+    if (mixer_page() && ui.overlay == O_NONE && bl >= 0 && !(ui.btn & (1u << B_HOME))) {
+        if (down && bl < NPARTS) {          /* black 1-5: pick the channel; again: mute it */
+            if (ui.mixsel == bl)
+                mute_part(bl);
+            else {
+                ui.mixsel = (uint8_t)bl;
+                build_pages();
+                say("MIXER ", PART_N[bl]);
+            }
+        }
+        return;
+    }
+    if (synth3_page() && ui.overlay == O_NONE && !kbd_on() && w >= 0 && w < SYNTH3_PRESETS &&
+        !(ui.btn & (1u << B_HOME)) && !(ui.btn & (1u << B_SAVE))) {
+        if (down) {                         /* white 1-7: the preset, heard at once */
+            pref_set(PR(R_ENG, T_S3, 0, S3_PRESET), w);
+            say("SYNTH 3 ", synth3_preset_name(w));
+            if (key_sounds()) {
+                engine_bass_on(3, 60 + (cur_pat()->bass[3].gen.root % 12), 1, 0);
+                preview_on(3);
+                preview_key[3] = (uint8_t)(w + 1);
+            }
+        } else if (preview_key[3] == (uint8_t)(w + 1)) {
+            engine_bass_off(3);
+            preview_off(3);
+            preview_key[3] = 0;
+        }
+        return;
+    }
+    if (oneshot_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
+        os_key_event(down, w, bl);       /* HOME held + white still chooses the pattern */
         return;
     }
     if (ui.view == V_SONG && !(ui.btn & (1u << B_HOME))) {   /* SONG: white = the bar's pattern, black = its mutes */
@@ -2467,20 +2962,26 @@ static void key_event(int k, int down)
             mute_part(bl);
         return;
     }
-    if (bl >= 0 && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black keys 1-5 pick the part */
-        if (down && bl < NPARTS) {
-            ui.mixsel = (uint8_t)bl;
-            build_pages();
+    if (bl >= 0 && bl < NPARTS && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black 1-5 pick, again mute */
+        if (down) {
+            if (ui.mixsel == bl)
+                mute_part(bl);
+            else {
+                ui.mixsel = (uint8_t)bl;
+                build_pages();
+                say("MIXER ", PART_N[bl]);
+            }
         }
         return;
     }
     if (bl >= 0 && drum_mix_page() >= 0) {            /* MIX, a drum machine's page: black keys pick the track */
-        if (down) {
+        if (down && bl < NDRUM) {
             int km = drum_mix_page();
             ui.sel[km] = (uint8_t)bl;
             if (proj.set.keysound || !seq.playing)
                 engine_drum(km, bl, 0.75f);
             build_pages();
+            say("808 ", engine_voice_name(T_808, bl));
         }
         return;
     }
@@ -2489,15 +2990,23 @@ static void key_event(int k, int down)
             mute_part(bl);
         return;
     }
-    if (ui.view == V_MIX || ui.view == V_FX) {        /* MASTER, FX: the keys choose nothing, except */
+    if (ui.view == V_MIX || ui.view == V_FX) {        /* the keys choose nothing here, except */
         if (perf_fx_page())                           /* PERFX: the performance effects */
             perf_key(k, down, w, bl);
+        else if (ui.overlay == O_NONE)                /* MIX, REVERB, DELAY: the one-shots.
+                                                       * (MIX's black part/track keys were
+                                                       * handled above and still choose.) */
+            os_key_event(down, w, bl);
         return;
     }
     if (is_drum() && bl >= 0 && (ui.btn & (1u << B_HOME))) {   /* HOME + black key: mute that track */
         ui.btn_used |= 1u << B_HOME;
         if (down)
             mute_track(ui.part, bl);
+        return;
+    }
+    if (jam_page()) {                       /* JAM: white = sections/AUTO, black = seed notes */
+        jam_key(k, down, w, bl);
         return;
     }
     if (reb_or_komp()) {                    /* the REBETIKO/KOMPANIA pages: keys play notes, not drums */
@@ -2514,44 +3023,9 @@ static void key_event(int k, int down)
             bass_kbd(k, down);
         else if (w >= 0)
             bass_step_key(w, down);
-    } else {
-        brkpart_t *bp = &cur_pat()->brk;
-        if (bl >= 0 && bl < 8 && down && ui.brk_held >= 0) {     /* a step held + black 1-8: its own slice */
-            int st = ui.brk_held;
-            bp->slice[st] = (uint8_t)(bp->slice[st] == bl + 1 ? 0 : bl + 1);
-            bp->steps |= 1u << st;
-            ui.hold_used = 1;                          /* its release keeps the step */
-            ui.brk_pinkeys |= (uint16_t)(1u << bl);
-            mark_dirty();
-            if (bp->slice[st]) {
-                char t[24];
-                put_i(put_s(put_i(put_s(t, "STEP "), st + 1), ": SLICE "), bl + 1);
-                say(t, 0);
-            } else
-                say("STEP: THE GENERATOR'S SLICE", 0);
-        } else if (bl >= 0 && !down && (ui.brk_pinkeys & (1u << bl))) {
-            ui.brk_pinkeys &= (uint16_t)~(1u << bl);
-        } else if (bl >= 0)
-            engine_brk_live(bl, down);
-        else if (w >= 0 && down) {                     /* as the drums: empty on at once, a tap takes it off */
-            ui.brk_held = (int8_t)w;
-            ui.hold_used = 0;
-            ui.hold_created = !((bp->steps >> w) & 1u);
-            if (ui.hold_created) {
-                bp->steps |= 1u << w;
-                mark_dirty();
-            }
-        } else if (w >= 0 && ui.brk_held == w) {
-            if (!ui.hold_created && !ui.hold_used && key_tap_ms < STEP_TAP_MS) {
-                bp->steps &= ~(1u << w);
-                mark_dirty();
-            }
-            if (ui.hold_used)
-                lock_release();
-            ui.brk_held = -1;
-        }
     }
 }
+
 
 static void list_move(int d)
 {
@@ -2595,28 +3069,199 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
-/* A rebetiko song is a whole pattern -- drums, the cleared 303A lane, the
- * following Synth 1 bass and the Synth 2 melody -- but each part plays its
+/* A techno-rebetiko song is a whole pattern -- drums, 303A, the following
+ * Synth 1 bass, the Synth 2 melody and Synth 3 -- but each part plays its
  * own pattern (PRESETS on a part screen moves only that part). Generating
  * into the 808's pattern while the other parts still pointed elsewhere left
  * the melody, bass and kompania behind on another pattern: the preview chop
- * still sounded, playback accompaniment did not. Bring the song's four parts
- * to the generated pattern (BREAK keeps its own); stopped, the cues land at
+ * still sounded, playback accompaniment did not. Bring all five parts
+ * to the generated pattern; stopped, the cues land at
  * once, playing, at the next bar. In song playback the song's bars still
  * decide, and the KOMPANIA footer says so through its status line. */
 static void rebetiko_align_parts(void)
 {
     int p;
-    for (p = PART_808; p <= PART_SYNTH2; p++)
+    for (p = PART_808; p <= PART_SYNTH3; p++)
         seq_cue_part(&seq, p, seq.ppat[PART_808]);
 }
 
-/* REBETIKO OCT+: a new song on the pattern on screen. Apart from button_tap so the question
+/* REBETIKO OCT+: a new techno-rebetiko song on the pattern on screen. Apart from button_tap so the question
  * (ask/ACT_REBETIKO) can run it too: the seed is spent here, and Synth 2 goes to the plucked
- * strings. pattern_generate_rebetiko clears the 303A lane, so this runs only with an empty
- * lane or after the user said yes to the question. The whole step (song, 303A clear, Synth 2
+ * strings. pattern_generate_rebetiko rewrites the whole pattern, so this runs only with an
+ * empty pattern (or a rebetiko one) or after the user said yes to the question. The whole step (song, 303A clear, Synth 2
  * switch) is one undo step: HOME + REC brings the line back. */
-static void rebetiko_generate(void)
+
+/* AUTO variety (0.2.23): apply the cast pattern_auto_vary drew from the
+ * seed -- presets, 303 pots, kit character, kompania, swing and the
+ * section-form variant -- so every AUTO press is a different track with
+ * the same ethnic-techno / techno-rebetiko identity. Everything goes
+ * through pref_set, so the screen, the saved sound and the engine agree
+ * (preset knob mirrors included). Tempo/root are the caller's, drawn
+ * from the same vary struct. */
+static void auto_apply_vary(const auto_vary_t *v, int techno)
+{
+    int i;
+    pattern_t *p = cur_pat();
+    pref_set(PR(R_ENG, T_S3, 0, S3_PRESET), v->s3_preset);
+    for (i = 0; i < 4; i++)
+        pref_set(PR(R_ENG, T_S3, 0, S3_CUTOFF + i), v->s3_knob[i]);
+    pref_set(PR(R_ENG, T_303, 1, SYNTHFM_NPARAMS), v->s1_preset);   /* Synth 1 bass */
+    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), v->s2_engine);   /* Synth 2 engine */
+    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), v->s2_preset);
+    for (i = 0; i < 4; i++)                                          /* kompania pots 12..15 */
+        pref_set(PR(R_ENG, T_303, 2, 12 + i), v->komp[i]);
+    for (i = 0; i < 12; i++)                                         /* 303 pots (255 = leave) */
+        if (v->p303[i] != 255)
+            pref_set(PR(R_ENG, T_303, 0, i), v->p303[i]);
+    /* 0.2.43 AUTO seating: factory defaults first, drawn character
+     * over them. Before, a previous session's drum levels/drive/pan/
+     * sends/tune/decay, kit level, SYNTH 3 LEVEL and reverb settings
+     * leaked into every AUTO track, so the same press sounded
+     * different depending on history. */
+    {
+        int vv, ii;
+        for (vv = 0; vv < engine_nvoices(T_808); vv++)
+            for (ii = 0; ii < engine_nparams(T_808, vv); ii++) {
+                const x0x_param_t *d = engine_param(T_808, vv, ii);
+                if (d)
+                    pref_set(PR(R_ENG, T_808, vv, ii),
+                             vv == NDRUM && ii == 0 ? 127 : d->def);
+            }
+        pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL),
+                 engine_param(T_S3, 0, S3_LEVEL)->def);
+        for (ii = FX_RV_DECAY; ii <= FX_RV_LEVEL; ii++)
+            pref_set(PR(R_ENG, T_FX, FX_VOICE(ii), FX_INDEX(ii)),
+                     engine_param(T_FX, FX_VOICE(ii), FX_INDEX(ii))->def);
+    }
+    /* 808 kit character (kit[] order: pattern.c): BD 0, SD 1, LT 2,
+     * MT 3, HT 4, RS 5, CP 6, CB 7, CY 8, OH 9, CH 10, KIT 11 */
+    pref_set(PR(R_ENG, T_808, 0, 1), v->kit[0]);     /* BD tone */
+    pref_set(PR(R_ENG, T_808, 0, 2), v->kit[1]);     /* BD decay */
+    pref_set(PR(R_ENG, T_808, 0, 3), v->kit[2]);     /* BD tune */
+    pref_set(PR(R_ENG, T_808, 0, 4), v->kit[3]);     /* BD attack */
+    pref_set(PR(R_ENG, T_808, 0, 5), v->kit[4]);     /* BD drive */
+    pref_set(PR(R_ENG, T_808, 1, 1), v->kit[5]);     /* SD tone */
+    pref_set(PR(R_ENG, T_808, 1, 2), v->kit[6]);     /* SD snappy */
+    pref_set(PR(R_ENG, T_808, 1, 4), v->kit[7]);     /* SD decay */
+    pref_set(PR(R_ENG, T_808, 1, 3), v->kit[8]);     /* SD tune */
+    pref_set(PR(R_ENG, T_808, 2, 3), v->kit[9]);     /* tom sound */
+    pref_set(PR(R_ENG, T_808, 3, 3), v->kit[9]);
+    pref_set(PR(R_ENG, T_808, 4, 3), v->kit[9]);
+    pref_set(PR(R_ENG, T_808, 5, 3), v->kit[10]);    /* rim sound */
+    pref_set(PR(R_ENG, T_808, 6, 4), v->kit[11]);    /* clap sound */
+    pref_set(PR(R_ENG, T_808, 10, 1), v->kit[12]);   /* CH tune */
+    pref_set(PR(R_ENG, T_808, 10, 2), v->kit[13]);   /* CH decay */
+    pref_set(PR(R_ENG, T_808, 9, 1), v->kit[14]);    /* OH decay */
+    pref_set(PR(R_ENG, T_808, 7, 1), v->kit[15]);    /* CB tune */
+    pref_set(PR(R_ENG, T_808, 11, 1), v->kit[16]);   /* kit accent */
+    /* BD/CH/OH at the factory 64 in both modes (0.2.38 ethnic: the
+     * 0.2.37 hat-forward seating goes with the dub redesign). */
+    pref_set(PR(R_ENG, T_808, 0, 0), 64);                 /* BD level */
+    pref_set(PR(R_ENG, T_808, 10, 0), 64);                /* CH level */
+    pref_set(PR(R_ENG, T_808, 9, 0), 64);                 /* OH level */
+    /* A new AUTO track comes out whole: mutes cleared, DJ filters
+     * centred. 0.2.36: AUTO also seats mixer/master per mode -- it
+     * used to inherit whatever mixer/master/scale/density state the
+     * last session left, so the same press sounded different (and
+     * sometimes buried) depending on history. Levels are moderate:
+     * kick+bass one dry body, strings in front, answer behind. */
+    seq.mute = 0;
+    seq.vmute = 0;                        /* drum-track mutes too: a new track whole */
+    for (i = 0; i < NPARTS; i++)
+        pref_set(PR(R_ENG, T_MIX, i, MX_FILTER), 64);   /* DJ filter centred, every part */
+    {
+        /* part order: 808, 303A, SYNTH1, SYNTH2, SYNTH3.
+         * Ethnic (0.2.38) seats the FACTORY mixer explicitly -- the
+         * seating the liked 0.2.26 tracks played with, written out so
+         * no previous mode's mixer leaks in. Rebetiko keeps its exact
+         * praised seating, byte for byte. */
+        /* 0.2.42 levels measured solo (intro+drop, 4 styles): drums
+         * dominated (-26..-29 dB RMS), 303 buried (-37..-40 drop,
+         * -39..-45 intro), SYNTH 3 inaudible (-44..-52), Synth 2
+         * piercing above its RMS. Rebalanced: drums eased, 303 in
+         * front, bass up a little, Synth 2 down ~4 dB, SYNTH 3 up
+         * ~3.5 dB -- no part dominates, 303 leads the melodic parts. */
+        /* 0.2.43 balance (solo RMS measured): drums eased 114->100,
+         * 303 up 108->116, Synth 2 up 64->76, SYNTH 3 up 100->112,
+         * bass held 82; pans opened (Synth 2 left, SYNTH 3 right)
+         * and returns lifted -- the track was near-mono. */
+        static const uint8_t lvl_tec[5] = {100, 122, 82, 76, 122};  /* 303/S3 measured still under drums solo */
+        static const uint8_t pan_tec[5] = {64, 64, 64, 45, 85};
+        /* Synth 2 sends are drawn per track (0.2.42, s2_rev/s2_dly
+         * below): the fixed 14/28 here gave every stab the same wet
+         * echo tail. The table seats it dry, the draw wets it a
+         * little -- or not at all. */
+        static const uint8_t rev_tec[5] = {0, 14, 0, 0, 32};
+        static const uint8_t dly_tec[5] = {0, 42, 0, 0, 46};
+        static const uint8_t lvl_reb[5] = {108, 82, 100, 112, 86};
+        static const uint8_t pan_reb[5] = {64, 58, 64, 54, 76};
+        static const uint8_t rev_reb[5] = {8, 10, 0, 14, 20};
+        static const uint8_t dly_reb[5] = {0, 36, 0, 40, 30};
+        const uint8_t *lvl = techno ? lvl_tec : lvl_reb;
+        const uint8_t *pan_ = techno ? pan_tec : pan_reb;
+        const uint8_t *rev_ = techno ? rev_tec : rev_reb;
+        const uint8_t *dly_ = techno ? dly_tec : dly_reb;
+        for (i = 0; i < NPARTS && i < 5; i++) {
+            pref_set(PR(R_ENG, T_MIX, i, MX_LEVEL), lvl[i]);
+            pref_set(PR(R_ENG, T_MIX, i, MX_PAN), pan_[i]);
+            pref_set(PR(R_ENG, T_MIX, i, MX_REV), rev_[i]);
+            pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly_[i]);
+        }
+        if (techno) {                     /* drawn Synth 2 sends (0.2.42) */
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), v->s2_rev);
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), v->s2_dly);
+        }
+        /* The send delay is seated per mode: ethnic back to the
+         * factory dotted-8th tape (as rebetiko), so no dub delay
+         * leaks in either direction. */
+        {
+            static const uint8_t dl_fac[3] = {7, 52, 51};
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_TIME), dl_fac[0]);
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_FDBK), dl_fac[1]);
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_TONE), dl_fac[2]);
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_TYPE), 1);       /* tape */
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_WEAR), 64);
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_LEVEL), 85);
+            pref_set(PR(R_ENG, T_FX, 0, FX_DL_HPF), 62);
+            /* 0.2.43: techno delay width 20->64 (near-mono before);
+             * rebetiko keeps its praised seating exactly. */
+            pref_set(PR(R_ENG, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH)),
+                     techno ? 64 : 20);
+        }
+        if (techno) {
+            /* factory master, explicitly (engine_sound_defaults):
+             * COMP 95 first (its macro), then the exact factory pots */
+            /* 0.2.43: makeup 85->72 with threshold 64->72, so the
+             * limiter is no longer permanently engaged; measured
+             * full-mix RMS holds vs 0.2.42 (65 measured -1.4 dB,
+             * too much when the user already found levels low). */
+            pref_set(PR(R_ENG, T_MST, 0, MST_COMP1), 88);
+            pref_set(PR(R_ENG, T_MST, 0, MST_THRESH), 72);
+            pref_set(PR(R_ENG, T_MST, 0, MST_RATIO), 4);
+            pref_set(PR(R_ENG, T_MST, 0, MST_MAKEUP), 72);
+            pref_set(PR(R_ENG, T_MST, 0, MST_ATTACK), 85);
+            pref_set(PR(R_ENG, T_MST, 0, MST_RELEASE), 58);
+            pref_set(PR(R_ENG, T_MST, 0, MST_PUMP), 14);  /* 0.2.42: less ducking, steadier/louder */
+            pref_set(PR(R_ENG, T_MST, 0, MST_DJF), 64);
+        } else {
+            /* rebetiko master: gentle glue, unchanged */
+            pref_set(PR(R_ENG, T_MST, 0, MST_THRESH), 72);
+            pref_set(PR(R_ENG, T_MST, 0, MST_RATIO), 3);
+            pref_set(PR(R_ENG, T_MST, 0, MST_MAKEUP), 58);
+            pref_set(PR(R_ENG, T_MST, 0, MST_ATTACK), 85);
+            pref_set(PR(R_ENG, T_MST, 0, MST_RELEASE), 62);
+            pref_set(PR(R_ENG, T_MST, 0, MST_PUMP), 14);
+            pref_set(PR(R_ENG, T_MST, 0, MST_DJF), 64);
+        }
+    }
+    p->swing = v->swing;
+    p->komp = (uint8_t)((p->komp & ~KOMP_FORM_MASK) |
+                        ((unsigned)v->form << KOMP_FORM_SHIFT));
+    seq.bpm = (float)v->tempo;
+    proj.set.bpm_x10 = (uint16_t)(v->tempo * 10);
+}
+
+static void rebetiko_generate(int auto_mode)
 {
     pattern_t *p = cur_pat();
     bpart_t *mel = &p->bass[2];
@@ -2628,13 +3273,72 @@ static void rebetiko_generate(void)
         if (bstep_gate(&mel->step[i]) == G_NOTE) { empty = 0; break; }
     if (empty && scale != 6)
         scale = 6;                    /* the first song: Hijaz */
-    pattern_generate_rebetiko(p, mel->gen.root, scale, seed, seed_notes, ui.reb_nseed);
+    if (auto_mode) {
+        /* AUTO (JAM white 8): a drawn root/tempo/cast each press;
+         * seed notes still set the root (the generator continues them) */
+        auto_vary_t v;
+        pattern_auto_vary(seed, 0, &v);
+        scale = 6;                  /* AUTO is Hijaz, whatever was set before */
+        mel->gen.density = 62;      /* AUTO seats density too (0.2.36) */
+        pattern_generate_rebetiko(p, ui.reb_nseed ? mel->gen.root : v.root,
+                                  scale, seed, seed_notes, ui.reb_nseed);
+        rebetiko_align_parts();
+        seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
+        ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
+        auto_apply_vary(&v, 0);     /* strings lead, tempo 120-128 techno-led */
+    } else {
+        /* OCT+ on the REBETIKO page (0.2.30): the user's knobs are
+         * respected -- ROOT, tempo, presets, kompania and mixer stay as
+         * set (was: everything re-drawn on every press, so a setting
+         * never survived a generation). 0.2.37: the song opens on the
+         * INTRO and stays there, AUTO off (was: the THEME at once) --
+         * the player calls theme/answer/ending by hand on the JAM
+         * page. Only the JAM white 8 AUTO track advances by itself
+         * (intro 4 bars, then the sequence). The generation and
+         * sound are unchanged. */
+        if (empty)   /* the first song: the strings lead (a set cast is respected after) */
+            pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
+        pattern_generate_rebetiko(p, mel->gen.root, scale, seed,
+                                  seed_notes, ui.reb_nseed);
+        rebetiko_align_parts();
+        seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
+        ui.reb_nseed = 0;
+    }
+    say("TECHNO REBETIKO", 0);
+}
+
+/* PLAY the intro loop: the one-press tracks (JAM white 7/8) open on
+ * the INTRO and stay there (0.2.37, the user's call) -- no automatic
+ * section advance after generation. The player moves build -> drop
+ * -> break by hand (white 1-4), or switches AUTO on himself (white
+ * 5) and the form sequence runs from the intro. */
+static void jam_intro_start(const char *what)
+{
+    seq.song_on = 0;                       /* sections, not the song, decide now */
+    if (!seq.playing) {
+        seq.song_start = 0;
+        seq_start(&seq);
+    }
+    say(what, 0);
+}
+
+/* JAM white 7: a whole ethnic-techno track in this pattern -- 808
+ * groove, acid 303 in front, Synth 1 bass, electronic Synth 2/3,
+ * sections stored -- opening on the intro loop; the player calls
+ * build/drop/break by hand or switches AUTO on (white 5). */
+static void techno_generate(void)
+{
+    pattern_t *p = cur_pat();
+    uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
+    auto_vary_t v;
+    pattern_auto_vary(seed, 1, &v);   /* AUTO variety: drawn electronic cast */
+    pattern_generate_techno(p, v.root, seed, v.style);
     rebetiko_align_parts();
-    ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
-    /* the rebetiko plays on the plucked strings */
-    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
-    pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), 0);
-    say("REBETIKO GENERATED", 0);
+    seq_jam_restart_intro(&seq, 0);   /* intro from the downbeat, and stay */
+    auto_apply_vary(&v, 1);
+    jam_intro_start(v.style == 1 ? "TECHNO DUB INTRO" :
+                    v.style == 2 ? "TECHNO ENERGY INTRO" :
+                    v.style == 3 ? "TECHNO ETHNIC INTRO" : "TECHNO ACID INTRO");
 }
 
 static void button_tap(int b)
@@ -2722,11 +3426,8 @@ static void button_tap(int b)
         break;
     case B_FX:
         if (ui.view == V_FX && ui.overlay == O_NONE) {
-            if (perf_fx_page()) {       /* leaving PERFX/PERFX2 for the next FX page: as set_view */
-                seq.perf = 0;
-                seq.perf2 = 0;
-                perf_apply_fx();
-            }
+            if (perf_fx_page())        /* leaving PERFX for the next FX page: as set_view */
+                perf_clear();
             *page_of(V_FX) = (uint8_t)((cur_page() + 1) % pg.n);
         } else
             set_view(V_FX);
@@ -2765,21 +3466,68 @@ static void button_tap(int b)
         } else if (ui.view == V_GEN) {
             if (is_drum()) {
                 uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
-                if (reb_or_komp()) {
+                if (reb_or_komp() || jam_page()) {
                     pattern_t *p = cur_pat();
-                    if (up) {
-                        if (part_used(p, PART_303A)) {
-                            /* the song clears the 303A line: ask first, so a line is never
-                             * lost to one press. SEL runs it (ACT_REBETIKO), HOME says no
-                             * and the seed notes stay, so the user can answer again. */
-                            ask(ACT_REBETIKO, 0, "NEW REBETIKO SONG?", "CLEARS THE 303A LINE");
+                    if (jam_page() && (p->komp & KOMP_TECHNO)) {
+                        if (up) {
+                            /* JAM OCT+ on a techno track: a NEW ethnic techno
+                             * track, like white 7 -- never a rebetiko song.
+                             * No question, as white 7 on a techno pattern. */
+                            techno_generate();
+                        } else {
+                            /* JAM OCT-: a new techno variation, same section/AUTO.
+                             * 0.2.43: form, swing and loop length are the
+                             * track's, not the variation's -- keep them,
+                             * and align every part on the pattern. */
+                            int sec = seq_jam_section(&seq), aut = seq_jam_auto_on(&seq);
+                            float bpm = seq.bpm;
+                            uint8_t swing = p->swing;
+                            uint8_t form = (uint8_t)(p->komp & KOMP_FORM_MASK);
+                            uint8_t loop = (uint8_t)(p->drum[0].rsv[1] & 3u);
+                            pattern_generate_techno(p, p->bass[2].gen.root, seed,
+                                                    (uint8_t)pattern_ethnic_style(p));
+                            p->swing = swing;
+                            p->komp = (uint8_t)((p->komp & ~KOMP_FORM_MASK) | form);
+                            if (loop)
+                                p->drum[0].rsv[1] = loop;
+                            rebetiko_align_parts();
+                            pattern_apply_section(p, sec, 0);
+                            /* 0.2.30: a variation keeps its cast/tempo --
+                             * only OCT+ / white 7 draw a new track */
+                            seq.bpm = bpm;
+                            proj.set.bpm_x10 = (uint16_t)(bpm * 10.0f + 0.5f);
+                            seq_jam_reset(&seq, sec);
+                            if (aut)
+                                seq_jam_auto(&seq, 1);
+                            say("TECHNO VARIATION", 0);
+                        }
+                    } else if (up) {
+                        if (pattern_used(p) && !(p->komp & KOMP_REBETIKO)) {
+                            /* the song rewrites the whole pattern: ask first, so a
+                             * track is never lost to one press (0.2.38: was only the
+                             * 303A line, so an ethnic track with an empty 303 lane
+                             * was cleared silently). SEL runs it, HOME says no. */
+                            ask(ACT_REBETIKO, 0, "NEW TECHNO REBETIKO?", "CLEARS THIS PATTERN");
                             break;   /* nothing changed: no dirty mark */
                         }
-                        rebetiko_generate();
+                        rebetiko_generate(0);
+                    } else if (p->komp & KOMP_TECHNO) {
+                        /* 0.2.43: OCT- on the REBETIKO page over a techno
+                         * track used to mutate it as rebetiko and set the
+                         * komp bits. Refuse, pointing at the right page. */
+                        warn("TECHNO TRACK: JAM OCT- VARIES", 0);
+                        break;
+                    } else if (pattern_used(p) && !(p->komp & KOMP_REBETIKO)) {
+                        /* a plain pattern: ask first, as OCT+ does */
+                        ask(ACT_REBETIKO, 0, "NEW TECHNO REBETIKO?", "CLEARS THIS PATTERN");
+                        break;
+                    } else if (!(p->komp & KOMP_REBETIKO)) {
+                        warn("NO SONG YET: OCT+ MAKES ONE", 0);
+                        break;
                     } else {
                         pattern_mutate_rebetiko(p, seed);
                         rebetiko_align_parts();
-                        say("REBETIKO MUTATED", 0);
+                        say("TECHNO REBETIKO MUTATED", 0);
                     }
                 } else if (up) {
                     pattern_generate_drums(&cur_pat()->drum[0], seed);
@@ -2938,26 +3686,46 @@ static void input(void)
             list_move(e > 0 ? 1 : -1);
         } else {
             int p = cur_page() + (e > 0 ? 1 : -1);
+            /* MIX's three pages cycle (PARTS -> 808 MIX -> MASTER ->
+             * PARTS, both ways): clamped, SELECT felt stuck at MASTER
+             * and the 808 tracks were hard to get back to (0.2.21) */
+            if (ui.view == V_MIX && pg.n > 0)
+                p = (p + pg.n) % pg.n;
             *page_of(ui.view) = (uint8_t)(p < 0 ? 0 : p >= pg.n ? pg.n - 1 : p);
         }
     }
     if ((e = enc(EN_ALGO)) != 0) {               /* ALGORITHM: the part; in a list, the value */
         if (ui.overlay == O_LIST) {
             turn_ref(list_rows[ui.list_sel], e, EN_ALGO);
+        } else if (drum_mix_page() >= 0) {
+            /* 808 MIX: ALGO picks the drum instrument, cycling the 11
+             * tracks and staying on the page (0.2.21: it changed part
+             * and turned the page, so no instrument could be chosen
+             * with the encoder -- the user's report). SELECT still
+             * turns the MIX pages; PARTS/MASTER keep ALGO = part. */
+            int v = ui.sel[0] + (e > 0 ? 1 : -1);
+            ui.sel[0] = (uint8_t)((v + NDRUM) % NDRUM);
+            build_pages();
+            say("808 ", engine_voice_name(T_808, ui.sel[0]));
         } else {
+            /* ALGO cycles the five parts, both ways (0.2.21: clamped at
+             * the ends, the 808 could not be reached again from SYNTH 3
+             * going right, nor SYNTH 3 from the 808 going left) */
             int p = ui.part + (e > 0 ? 1 : -1);
-            ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
+            ui.part = (uint8_t)((p + NPARTS) % NPARTS);
             if (ui.view == V_GEN && !is_303() && !is_drum())
                 set_view(V_PART);
-            ui.outline_ok = 0;
             build_pages();
-            if (ui.view == V_MIX) {                   /* MIX follows: a drum machine's tracks, else that part on PARTS */
-                int k;
+            if (ui.view == V_MIX) {
+                /* MIX follows on PARTS for every part, the 808 included:
+                 * landing the 808 on its 808 MIX track page instead
+                 * looked like ALGO had turned the page, and the part
+                 * could not be found again (the user's report). The
+                 * tracks are one SELECT click right from PARTS. */
                 ui.mixsel = ui.part;
+                *page_of(V_MIX) = 0;
                 build_pages();
-                for (k = 0; k < pg.n; k++)
-                    if (is_drum() ? pg.title[k][0] == PART_N[ui.part][0] && pg.title[k][4] == 'M' : !k)
-                        *page_of(V_MIX) = (uint8_t)k;
+                say("MIXER ", PART_N[ui.part]);
             }
         }
     }
@@ -3537,6 +4305,37 @@ static int step_of(int col) { return ui.spage * 16 + col; }
 static int32_t col_x(int c) { return GX + c * 13 + (c >> 2); }   /* a pixel between beats */
 
 #define DROW 11                                    /* drum rows: 12 of them over both bands, a gap under */
+/* JAM (0.2.17): the four sections big, the one playing lit, the queued one
+ * blinking; below, AUTO / FILL / TECHNO / REBETIKO as the white keys 5-8. */
+static void draw_jam(int band)
+{
+    int i, cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
+    int blink = (ui.frame & 8u) != 0;
+    static const char *const row2[4] = {"AUTO", "FILL", "TECHNO", "REBETIKO"};
+    for (i = 0; i < 4; i++) {
+        int x = 4 + (i & 1) * 118, y = (i >> 1) * 46 + 2 - band * BAND_H;
+        int on = i == cur && (cur_pat()->komp & KOMP_ARRANGE);
+        char num[2] = {(char)('1' + i), 0};
+        if (y < -44 || y >= BAND_H)
+            continue;
+        box(x, y, 114, 42, on ? C_AMB : (i == pend && blink) ? dim(C_AMB, 4) : C_LINE);
+        text_c(x + 57, y + 8, &FONT_B, sec_name(i), on ? C_BLACK : C_WHITE);
+        text_c(x + 57, y + 28, &FONT_XS, num, on ? C_BLACK : C_GRAY);
+    }
+    for (i = 0; i < 4; i++) {
+        int x = 4 + i * 59, y = 94 - band * BAND_H;
+        int on = i == 0 && seq_jam_auto_on(&seq);
+        char num[2] = {(char)('5' + i), 0};
+        if (y < -40 || y >= BAND_H)
+            continue;
+        box(x, y, 55, 40, on ? C_AMB : C_LINE);
+        text_c(x + 27, y + 8, &FONT_XS, row2[i], on ? C_BLACK : C_WHITE);
+        text_c(x + 27, y + 24, &FONT_XS, num, on ? C_BLACK : C_GRAY);
+    }
+    if (!(cur_pat()->komp & KOMP_ARRANGE) && band == 1)
+        text_c(120, 122 - band * BAND_H, &FONT_XS, "7 TECHNO - 8 REBETIKO - OCT+ SONG", C_AMB);
+}
+
 static void draw_drum(int band)
 {
     int k = ui.part, v, c, len = cur_pat()->drum[k].len;
@@ -3671,61 +4470,32 @@ static void draw_303(int band, int gen)
     }
 }
 
-static void draw_break(int band)
+static void lane(int y, int p, uint32_t bits, int ph, int len, int base);
+/* SYNTH 3's SYNTH page: the eight presets (white keys 1-8), the lane below */
+static void draw_synth3(int band)
 {
-    const brkpart_t *bp = &cur_pat()->brk;
-    int c, ph = seq.playing ? eng_step[TRK_BRK] : -1, slice, bank, div, running;
-    uint16_t col = part_col();
-    uint32_t lmarks = lock_marks(-1, -1, 0);           /* (the break: its 16 steps) */
-    engine_brk_state(&slice, &bank, &div, &running);
-    if (!ui.outline_ok || ui.outline_slot != bp->slot_a) {
-        ui.outline_ok = (uint8_t)engine_brk_outline(0, ui.outline, 232);
-        ui.outline_slot = bp->slot_a;
-    }
-    if (band == 0) {                                   /* loop A, its 8 slices, the one sounding */
-        int x;
-        for (c = 0; c < 8; c++) {
-            int x0 = 4 + c * 29;
-            char t[2] = {(char)('1' + c), 0};
-            if (running && c == slice && bank == 0)
-                box(x0, 1, 28, 56, dim(col, 5));
-            text_c(x0 + 14, 59, &FONT_XS, t, running && c == slice && bank == 0 ? C_WHITE : C_DIM);
+    int i, preset = proj.sound.v[T_S3][0][S3_PRESET] % SYNTH3_PRESETS;
+    uint16_t col = part_color(PART_SYNTH3);
+    if (band == 0) {
+        for (i = 0; i < SYNTH3_PRESETS; i++) {
+            int x = 4 + (i & 1) * 120, y = 3 + (i >> 1) * 16, on = i == preset;
+            char num[4];
+            if (on)
+                box(x - 2, y - 2, 116, 15, dim(col, 4));
+            put_i(num, i + 1);
+            cv_text(x, y, &FONT_XS, num, C_DIM);
+            cv_text(x + 12, y, &FONT_XS, synth3_preset_name(i), on ? C_WHITE : C_GRAY);
         }
-        for (x = 0; x < 232 && ui.outline_ok; x++) {
-            int h = ui.outline[x] * 26 / 255, sl = x / 29;
-            if (h)
-                cv_rect(4 + x, 29 - h, 1, 2 * h, running && sl == slice && bank == 0 ? C_WHITE : col);
-        }
-        for (c = 1; c < 8; c++)
-            cv_rect(4 + c * 29, 1, 1, 56, C_LINE);
     } else {
-        const char *const *sn = engine_brk_slot_names();
-        int ns = engine_brk_nslots();
-        char t[40], *q = t;
-        for (c = 0; c < 16; c++) {
-            int x = col_x(c), on = (bp->steps >> c) & 1u;
-            box(x, 2, 12, 10, on ? (c == ph ? C_WHITE : col) : (c == ph ? C_DIM : C_LINE));
-            if (on && ((lmarks >> c) & 1u))            /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, 3, 3, 3, C_BLACK);
-            if (bp->slice[c]) {                        /* the step's own slice */
-                char d[2] = {(char)('0' + bp->slice[c]), 0};
-                text_c(x + 6, vc(&FONT_XS, 2, 10), &FONT_XS, d, on ? C_BLACK : C_GRAY);
-            }
-        }
-        cv_text(3, 1, &FONT_XS, "ON", C_GRAY);
-        {
-            char ta[16], tb[16];
-            put_s(put_s(ta, "A  "), sn[bp->slot_a % ns]);
-            put_s(put_s(tb, "B  "), sn[bp->slot_b % ns]);
-            segs(4, 18, &FONT_S, C_HI, 18, ta, tb, 0, 0);
-            (void)q;
-        }
-        if (running) {
-            q = put_s(t, bank ? "PLAYING B" : "PLAYING A");
-            if (div > 1)
-                put_i(put_s(q, "   RETRIG X"), div);
-            cv_text(4, 36, &FONT_S, t, bank ? C_AMB : C_GRAY);
-        }
+        const bpart_t *bp = &pat_of(PART_SYNTH3)->bass[3];
+        uint32_t bits = 0;
+        int s, base = seq.playing ? (eng_step[TRK_BASS0 + 3] & ~15) : 0;
+        for (s = 0; s < 16; s++)
+            if (bstep_gate(&bp->step[base + s]) != G_REST)
+                bits |= 1u << s;
+        lane(2, PART_SYNTH3, bits, eng_step[TRK_BASS0 + 3], bp->len, base);
+        cv_text(4, 24, &FONT_B, synth3_preset_name(preset), C_HI);
+        cv_text(4, 46, &FONT_XS, "WHITE 1-8: PRESET (HOLD: HEAR IT)", C_DIM);
     }
 }
 
@@ -3745,6 +4515,62 @@ static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
 static void draw_home(int band)
 {
     int p, c;
+    if (mixer_page()) {                /* five channel strips; black 1-5 pick, again mutes */
+        if (band == 0) {
+            for (p = 0; p < NPARTS; p++) {
+                int x = 6 + p * 44, lvl = proj.sound.v[T_MIX][p][MX_LEVEL];
+                int pk = eng_peak[p] * 58 / 32768, flt = proj.sound.v[T_MIX][p][MX_FILTER];
+                if (p == ui.mixsel)
+                    box(x - 2, 0, 36, BAND_H, dim(part_color(p), 3));
+                rbox(x + 13, 4, 6, 58, 3, C_LINE);
+                if (pk > 1)
+                    rbox(x + 13, 62 - pk, 6, pk, 3, part_muted(p) ? C_DIM : part_color(p));
+                rbox(x + 6, 61 - lvl * 58 / 127, 20, 3, 1, C_WHITE);
+                if (flt < 60 || flt > 68)    /* its DJ filter is on: LP left, HP right */
+                    cv_text(x + 4, 64, &FONT_XS, flt < 60 ? "LP" : "HP", C_AMB);
+            }
+        } else {
+            char t[36], *q;
+            for (p = 0; p < NPARTS; p++)
+                text_c(6 + p * 44 + 16, 0, &FONT_XS, PART_S[p],
+                       part_muted(p) ? C_LINE : part_color(p));
+            q = put_s(put_s(t, "KNOBS: "), PART_N[ui.mixsel]);
+            if (part_muted(ui.mixsel))
+                put_s(q, " (MUTED)");
+            cv_text(4, 18, &FONT_B, t, C_HI);
+            cv_text(4, 42, &FONT_XS, "BLACK 1-5: CHANNEL, AGAIN: MUTE", C_DIM);
+            cv_text(4, 54, &FONT_XS, "FILTER CENTRE OFF, LEFT LP, RIGHT HP", C_DIM);
+        }
+        return;
+    }
+    if (oneshot_page()) {               /* the sixteen sounds, the last one lit */
+        int i;
+        for (i = 0; i < 8; i++) {
+            int snd = band * 8 + i, x = 4 + (i & 3) * 60, y = 4 + (i >> 2) * 30;
+            int last = snd == os_cfg[4], held = (ui.keys >> WHITE_KEY[snd]) & 1u;
+            char num[4];
+            if (last || held)
+                box(x - 2, y - 2, 56, 26, dim(C_AMB, held ? 4 : 7));
+            put_i(num, snd + 1);
+            cv_text(x, y, &FONT_XS, num, C_DIM);
+            cv_text(x, y + 11, &FONT_XS, oneshot_name(snd), last || held ? C_WHITE : C_GRAY);
+        }
+        if (band == 1 && oneshot_rec_page()) {
+            static const char *const ST_N[5] = {"LOOP EMPTY", "REC ARMED",
+                                                "RECORDING", "LOOP PLAYING", "LOOP MUTED"};
+            char t[40], *q;
+            int st = engine_oneshot_loop_state();
+            q = put_s(t, ST_N[st > 4 ? 0 : st]);
+            q = put_s(q, "  ");
+            q = put_s(q, OS_BARS_N[os_cfg[6] & 3]);
+            q = put_s(q, "  ");
+            q = put_i(q, engine_oneshot_loop_count());
+            put_s(q, " HITS");
+            cv_text(4, 58, &FONT_XS, t, st == OSL_RECORDING ? C_AMB : C_DIM);
+        } else if (band == 1)
+            cv_text(4, 58, &FONT_XS, "BLACK 1-8: THROW THE LAST SOUND", C_DIM);
+        return;
+    }
     if (band == 0) {                                   /* the 16 patterns; in each, a bar per part playing it */
         int cue = seq_cue_of(&seq, PART_808), c0 = ui.pbank * 16;
         for (c = c0; c < c0 + 16; c++) {
@@ -3781,16 +4607,12 @@ static void draw_home(int band)
         for (p = PART_303A; p < NPARTS; p++) {
             uint32_t bits = 0;
             int s;
-            if (p < PART_BRK) {
-                const bpart_t *bp = &pat_of(p)->bass[p - NKIT];
-                int base = seq.playing ? (eng_step[TRK_BASS0 + p - NKIT] & ~15) : 0;
-                for (s = 0; s < 16; s++)
-                    if (bstep_gate(&bp->step[base + s]) != G_REST)
-                        bits |= 1u << s;
-                lane((p - PART_303A) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
-            } else {
-                lane((p - PART_303A) * 16 + 1, p, pat_of(p)->brk.steps, eng_step[TRK_BRK], 16, 0);
-            }
+            const bpart_t *bp = &pat_of(p)->bass[p - NKIT];
+            int base = seq.playing ? (eng_step[TRK_BASS0 + p - NKIT] & ~15) : 0;
+            for (s = 0; s < 16; s++)
+                if (bstep_gate(&bp->step[base + s]) != G_REST)
+                    bits |= 1u << s;
+            lane((p - PART_303A) * 16 + 1, p, bits, eng_step[TRK_BASS0 + p - NKIT], bp->len, base);
         }
     }
 }
@@ -3838,25 +4660,23 @@ static void draw_song(int band)
 static void draw_fx(int band)
 {
     int p;
-    if (perf_fx_page()) {                            /* the performance effects: which key does what */
-        static const char *const fx[8] = {"ECHO", "FREEZE", "FILTER", "BREAK",
-                                          "HALF", "GATE", "FILL", "REPEAT"};
-        static const char *const fx2[4] = {"ROLL", "TAPE", "TRANCE", "RISER"};
-        int page2 = perf_fx_page() == 2;
-        if (band == 0) {
-            for (p = 0; p < (page2 ? 4 : 8); p++) {
-                int x = 4 + (p & 3) * 60, y = 4 + (p >> 2) * 24;
-                int on = ((page2 ? seq.perf2 : seq.perf) >> p) & 1u;
-                cv_text(x, y, &FONT_S, page2 ? fx2[p] : fx[p], on ? C_WHITE : C_GRAY);
+    if (perf_fx_page()) {                            /* the 16 effects in four rows of four */
+        int row;
+        for (row = 0; row < 2; row++) {
+            int rr = band * 2 + row;
+            for (p = 0; p < 4; p++) {
+                int fx = rr * 4 + p, x = 4 + p * 60, y = 4 + row * 24;
+                int on = (seq.perf16 >> fx) & 1u, lat = (pf_latched >> fx) & 1u;
+                char num[4];
                 if (on)
-                    box(x - 2, y + 12, 54, 3, C_WHITE);
+                    box(x - 2, y - 2, 56, 20, dim(C_AMB, lat ? 5 : 3));
+                put_i(num, fx + 1);
+                cv_text(x, y, &FONT_XS, num, C_DIM);
+                cv_text(x, y + 10, &FONT_S, FX16_NAMES[fx], on ? C_WHITE : C_GRAY);
             }
-            cv_text(4, 56, &FONT_XS, "WHITE: EFFECT  BLACK: DRUM", C_GRAY);
-        } else {
-            cv_text(4, 4, &FONT_B, page2 ? "PERFORMANCE 2" : "PERFORMANCE", C_HI);
-            cv_text(4, 24, &FONT_S, "HOLD A WHITE KEY: THE EFFECT", C_GRAY);
-            cv_text(4, 38, &FONT_S, page2 ? "ROLL TAPE TRANCE RISER" : "FILL PLAYS ONE BAR", C_GRAY);
         }
+        if (band == 1)
+            cv_text(4, 54, &FONT_XS, "HOLD: EFFECT  2xTAP: LATCH  BLACK: DRUM", C_GRAY);
         return;
     }
     if (band == 0) {                                   /* five parts x reverb / delay */
@@ -3970,8 +4790,11 @@ static void draw_mix(int band)
         put_s(put_i(a, (int)plat_cpu_pct()), "%");
         cv_text(4, 50, &FONT_XS, "AUDIO LOAD", C_DIM);
         cv_text(70, 50, &FONT_XS, a, plat_cpu_pct() > 85u ? RGB(255, 60, 60) : C_GRAY);
-        if (engine_guard_active())                    /* the overload guard is saving the CPU */
-            cv_text(100, 50, &FONT_XS, "GUARD", C_AMB);
+        if (engine_guard_level() > 0) {               /* the overload guard, graded L1-L3 */
+            char gt[10];
+            put_i(put_s(gt, "GUARD L"), engine_guard_level());
+            cv_text(100, 50, &FONT_XS, gt, C_AMB);
+        }
     }
 }
 
@@ -3985,7 +4808,7 @@ static char *put_pct10(char *q, int v)                /* 123 -> "12.3%" */
 }
 static void draw_perf(int band)
 {
-    static const char *const SN[ENG_PROF_N] = {"808", "303A", "SYNTH 1", "SYNTH 2", "BREAK", "FX", "MASTER", "SEQ"};
+    static const char *const SN[ENG_PROF_N] = {"808", "303A", "SYNTH 1", "SYNTH 2", "SYNTH 3", "FX", "MASTER", "SEQ", "MIX"};
     char t[40], *q;
     int k;
     if (band == 0) {
@@ -4086,11 +4909,11 @@ static void draw_perf(int band)
         }
         return;
     }
-    for (k = 0; k < ENG_PROF_N; k++) {                /* each stage's share of the CPU */
-        int x = (k & 1) * 118 + 4, y = (k >> 1) * 12;
+    for (k = 0; k < ENG_PROF_N; k++) {                /* each stage's share of one CPU */
+        int x = (k % 3) * 80 + 4, y = (k / 3) * 12;
         cv_text(x, y, &FONT_XS, SN[k], C_GRAY);
         put_pct10(t, perf.stage[k]);
-        text_r(x + 108, y, &FONT_XS, t, C_WHITE);
+        text_r(x + 74, y, &FONT_XS, t, C_WHITE);
     }
     {
         uint32_t c[5];
@@ -4111,7 +4934,8 @@ static void draw_perf(int band)
             cv_text(4, 55, &FONT_XS, "SEL: RUN PERF TEST", C_DIM);
         }
     }
-    q = put_s(t, engine_guard_active() ? "GUARD ON  " : "GUARD ");   /* the overload guard: engaged, times */
+    q = put_i(put_s(t, "GUARD L"), engine_guard_level());   /* the overload guard: level L0-L3, times */
+    q = put_s(q, "  ");
     put_s(put_i(q, (int)eng_guard_count), "x");
     text_r(236, 55, &FONT_XS, t, engine_guard_active() ? C_AMB : C_DIM);
 }
@@ -4280,11 +5104,21 @@ static int help_fits(void)
                         any_button = (uint8_t)(b != 0);
                         footer_text(&fa, &fb, &fc);
                         w = 4 + tw(&FONT_T, fa) + (fb ? FOOT_GAP + tw(&FONT_T, fb) : 0) + (fc ? FOOT_GAP + tw(&FONT_T, fc) : 0);
+#ifndef X0X_HOST_FONT_FALLBACK
+                        /* The host simulator may use the bundled Terminus face when the
+                         * release Barlow TTFs and the generated font header are both
+                         * absent. Its wider bitmap metrics are not a valid proxy for
+                         * the device footer-fit check; help-card width checks stay.
+                         * X0X_HOST_FONT_FALLBACK is only ever defined by
+                         * host/build_host.sh, never by a device build. */
                         if (w > 236) {
                             if (ok)
                                 printf("footer too wide: \"%s / %s / %s\" (%d px)\n", fa, fb ? fb : "", fc ? fc : "", (int)w);
                             ok = 0;
                         }
+#else
+                        (void)w;
+#endif
                     }
                     n = help_lines(b, l);
                     if (n < 1 || n > HELP_LINES)
@@ -4318,6 +5152,21 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *a = "SELECT: MOVE";
         *b = "ALGO: CHANGE";
         *c = "HOME: BACK";
+    } else if (oneshot_rec_page()) {
+        *a = "REC: ARM";
+        *b = "PLAY THE KEYS";
+        *c = "LOOP REPEATS";
+    } else if (oneshot_page()) {
+        *a = "WHITE: SOUND";
+        *b = "HOLD: REPEAT";
+        *c = "BLACK: THROW";
+    } else if (mixer_page()) {
+        *a = "BLACK 1-5: CHANNEL";
+        *b = "AGAIN: MUTE";
+        *c = "WHITE: PATTERN";
+    } else if (synth3_page()) {
+        *a = "WHITE 1-8: PRESET";
+        *b = "HOLD: HEAR IT";
     } else if (ui.view == V_HOME) {
         *a = "WHITE: PATTERN";
         *b = "TWO: CHAIN";
@@ -4327,16 +5176,18 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "BLACK: MUTE";
     } else if (ui.view == V_MIX && cur_page() == 0) {
         *a = "BLACK 1-5: PART";
-        *b = "HOME+BLK: MUTE";
+        *b = "WHITE: SOUND";
     } else if (drum_mix_page() >= 0) {
         *a = "BLACK: TRACK";
-        *b = "HOME+BLK: MUTE";
+        *b = "WHITE: SOUND";
     } else if (ui.view == V_FX && perf_fx_page()) {
         *a = "WHITE: EFFECT";
-        *b = "BLACK: DRUM";
+        *b = "2xTAP: LATCH";
+        *c = "BLACK: DRUM";
     } else if (ui.view == V_FX || ui.view == V_MIX) {
-        *a = "AGAIN: NEXT PAGE";
-        *b = "SEL: ALL AS A LIST";
+        *a = "WHITE: SOUND";
+        *b = "BLACK: THROW";
+        *c = "AGAIN: NEXT PAGE";
     } else if (ui.view == V_GEN) {
         if (is_drum() && komp_page()) {
             *a = kompania_status_text();
@@ -4347,6 +5198,11 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         if (is_drum() && reb_page()) {
             *a = "OCT+: NEW SONG";
             *b = "OCT-: CONTINUE";
+            return C_AMB;
+        }
+        if (is_drum() && jam_page()) {
+            *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
+            *b = "5 AUTO 6 FILL 7 TEC 8 REB";
             return C_AMB;
         }
         if (is_drum()) {
@@ -4378,8 +5234,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "TAP: OFF";
         *c = "HOLD + KNOBS: EDIT";
     } else {
-        *a = "STEP + 1-8: PIN A SLICE";                /* (1-8 play the slices numbered above) */
-        *b = "9 REV 10 HALF 11 STUT";
+        *a = "WHITE: STEP";
     }
     return C_DIM;
 }
@@ -4415,12 +5270,14 @@ static void draw_main(void)
             draw_song(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
+        else if (jam_page())
+            draw_jam(band);
         else if (is_drum())
             draw_drum(band);
-        else if (is_303())
-            draw_303(band, ui.view == V_GEN);
+        else if (synth3_page())
+            draw_synth3(band);
         else
-            draw_break(band);
+            draw_303(band, ui.view == V_GEN);
         if (band == 1 && readout)
             draw_readout();
     }
@@ -4454,6 +5311,8 @@ static uint32_t knobs_sig(void)
     MIXIN(ui.sel[0] | ui.sel[1] << 8);
     MIXIN(seq.ppat[ui.part]);
     MIXIN(ui.song_sel);
+    MIXIN(ui.mixsel);
+    MIXIN(proj.sound.v[T_S3][0][S3_PRESET]);
     {
         const char *fa, *fb, *fc;
         MIXIN(footer_text(&fa, &fb, &fc));
@@ -4496,6 +5355,8 @@ static void knob_tag(char *t)
         put_i(put_s(put_s(t, PART_N[ui.part]), " STEP "), ui.held_step + 1);
     else if (dm >= 0)
         put_s(put_s(put_s(t, ti), ": "), engine_voice_name(dm ? T_808 : T_808, ui.sel[dm]));
+    else if (mixer_page())
+        put_s(put_s(t, "MIXER: "), PART_N[ui.mixsel]);
     else if (ui.view == V_MIX && cur_page() == 0)
         put_s(put_s(t, "PARTS: "), PART_N[ui.mixsel]);
     else if (g == GR_PAT)
@@ -4596,7 +5457,7 @@ static void draw_knobs(void)
                 box(cx - w0 / 2 + k * (pw + gap), 33, pw, 9, k == val ? col : C_LINE);
         } else {
             arc(cx, 38, 12, d->max ? (float)val / (float)d->max : 0.0f, C_LINE, col,
-                r.kind == R_BTRANS || is_pan(r) || (r.kind == R_ENG && r.a == T_MST && r.c == MST_DJF));   /* from the middle */
+                r.kind == R_BTRANS || is_pan(r) || (r.kind == R_ENG && ((r.a == T_MST && r.c == MST_DJF) || (r.a == T_MIX && r.c == MX_FILTER))));   /* from the middle */
         }
         pref_value_of(r, val, num, unit);
         cell_value(cx, vc(&FONT_B, 53, 13), num, unit, touched ? C_WHITE : C_HI);
@@ -4634,7 +5495,13 @@ static void leds(void)
     if (ui.dirty && blink && ui.view == V_GLO)
         b |= 1u << B_SAVE;
     if (proj.set.keyled) {                           /* bright: on / chosen; dim: there, not chosen */
-        if (ui.view == V_HOME || ui.view == V_SONG) {
+        if (oneshot_page()) {
+            for (i = 0; i < 16; i++)
+                d |= 1u << WHITE_KEY[i];
+            k |= 1u << WHITE_KEY[os_cfg[4] & 15];
+            for (i = 0; i < OS_NTHROW; i++)
+                d |= 1u << BLACK_KEY[i];
+        } else if (ui.view == V_HOME || ui.view == V_SONG) {
             const song_t *sg = song();
             int bar = ui.view == V_SONG && ui.song_sel < sg->len;
             int pp = (bar ? sg->bar[ui.song_sel].pat[PART_808] : seq.ppat[PART_808]) - ui.pbank * 16;
@@ -4648,7 +5515,12 @@ static void leds(void)
                 k |= 1u << WHITE_KEY[cu];
             for (i = 0; i < NPARTS; i++) {            /* the parts: playing bright, muted dim */
                 int muted = ui.view == V_HOME ? part_muted((int)i) : bar ? (int)(sg->bar[ui.song_sel].mute >> i & 1u) : 1;
-                if (muted)
+                if (mixer_page()) {                   /* MIXER: the knobs' channel bright, muted blinking */
+                    if ((int)i == ui.mixsel ? !muted || blink : 0)
+                        k |= 1u << BLACK_KEY[i];
+                    else if ((int)i != ui.mixsel && !muted)
+                        d |= 1u << BLACK_KEY[i];
+                } else if (muted)
                     d |= 1u << BLACK_KEY[i];
                 else
                     k |= 1u << BLACK_KEY[i];
@@ -4662,8 +5534,41 @@ static void leds(void)
                 else if ((int)i != on && !mu)
                     d |= 1u << BLACK_KEY[i];
             }
+            for (i = 0; i < 16; i++)    /* the white keys are the one-shot sounds */
+                d |= 1u << WHITE_KEY[i];
+            if (dm < 0)                 /* PARTS: black 6-11 throw (1-5 pick the part) */
+                for (i = NPARTS; i < OS_NTHROW; i++)
+                    d |= 1u << BLACK_KEY[i];
+        } else if (perf_fx_page()) {    /* white dim, active bright, latched blinking */
+            for (i = 0; i < 16; i++) {
+                if ((seq.perf16 >> i) & 1u) {
+                    if (!((pf_latched >> i) & 1u) || blink)
+                        k |= 1u << WHITE_KEY[i];
+                    else
+                        d |= 1u << WHITE_KEY[i];
+                } else
+                    d |= 1u << WHITE_KEY[i];
+            }
+            for (i = 0; i < NDRUM && i < 11u; i++)
+                d |= 1u << BLACK_KEY[i];
         } else if (ui.view == V_MIX || ui.view == V_FX) {
-            /* the master and the effects: the keys have nothing to choose */
+            if (!perf_fx_page()) {      /* the one-shots: white dim, throws dim */
+                for (i = 0; i < 16; i++)
+                    d |= 1u << WHITE_KEY[i];
+                if (ui.view == V_FX || cur_page() == pg.n - 1)
+                    for (i = 0; i < OS_NTHROW; i++)
+                        d |= 1u << BLACK_KEY[i];
+            }
+        } else if (jam_page()) {          /* sections 1-4, AUTO/TECHNO/REB/FILL 5-8 */
+            int cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
+            for (i = 0; i < 8; i++) {
+                int on = (i < 4 && (int)i == cur && (cur_pat()->komp & KOMP_ARRANGE)) ||
+                         (i == 4 && seq_jam_auto_on(&seq));
+                if (on || (i < 4 && (int)i == pend && blink))
+                    k |= 1u << WHITE_KEY[i];
+                else
+                    d |= 1u << WHITE_KEY[i];
+            }
         } else if (is_drum()) {
             const dpart_t *d0 = &cur_pat()->drum[ui.part];
             const uint32_t *bits = (ui.btn & (1u << B_ENV)) ? d0->accent : d0->hit[ui.sel[ui.part]];
@@ -4682,6 +5587,12 @@ static void leds(void)
                 else if ((int)i != ui.sel[ui.part] && sm_any(d0->hit[i]) && !mu)
                     d |= 1u << BLACK_KEY[i];
             }
+        } else if (synth3_page()) {                   /* the eight presets: the chosen one bright */
+            for (i = 0; i < SYNTH3_PRESETS; i++)
+                if ((int)i == proj.sound.v[T_S3][0][S3_PRESET] % SYNTH3_PRESETS)
+                    k |= 1u << WHITE_KEY[i];
+                else
+                    d |= 1u << WHITE_KEY[i];
         } else if (is_303() && !kbd_on()) {           /* notes bright, ties dim */
             const bpart_t *bp = &cur_pat()->bass[bidx()];
             int ph = eng_step[TRK_BASS0 + bidx()];
@@ -4698,17 +5609,6 @@ static void leds(void)
             for (i = 0; i < NKEYS; i++)
                 if (i % 12u == 7u)                    /* F3 = 0: C4 = 7, C5 = 19 */
                     d |= 1u << i;
-        } else if (ui.part == PART_BRK) {
-            int ph = eng_step[TRK_BRK];
-            for (i = 0; i < 16; i++) {
-                int on = (cur_pat()->brk.steps >> i) & 1u;
-                if (seq.playing && (int)i == ph)
-                    on = !on;
-                if (on)
-                    k |= 1u << WHITE_KEY[i];
-            }
-            for (i = 0; i < 8; i++)                   /* the slice pads */
-                d |= 1u << BLACK_KEY[i];
         }
     }
     k |= ui.keys;
@@ -4805,6 +5705,8 @@ static void sp_screen(void)
                 sp_cat(i ? ", " : ": ");
                 sp_row(pg.r[pgi][i]);
             }
+        if (oneshot_page())
+            sp_cat(". WHITE KEYS: ONE-SHOT SOUNDS, HOLD TO REPEAT. BLACK 1 TO 8: THROW THE LAST SOUND");
         if (komp_page()) {              /* will it speak in playback, and if not, why */
             sp_cat(". ");
             sp_cat(kompania_status_text());
@@ -5147,12 +6049,15 @@ void ui_init(void)
     ui.prev_view = V_PART;
     ui.part = PART_808;
     ui.held_step = -1;
-    ui.brk_held = -1;
     ui.hold_step = -1;
     ui.chain_first = -1;
     ui.touched = -1;
     ui.overlay = O_NONE;
-    ui.outline_ok = 0;
+    os_cfg[0] = 100; os_cfg[1] = 0; os_cfg[2] = 24; os_cfg[3] = 18; os_cfg[4] = 1;
+    os_cfg[5] = 0; os_cfg[6] = 1; os_cfg[7] = 1; os_cfg[8] = 0;   /* REC off, 2 bars, PLAY on */
+    pf_cfg[0] = 127; pf_cfg[1] = 64; pf_cfg[2] = 100; pf_cfg[3] = 100; pf_last_key = -1;
+    pf_cfg_push();
+    os_cfg_push();
     palette_set(proj.set.palette);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
@@ -5196,7 +6101,21 @@ static void autosave(void)
 void ui_frame(void)
 {
     uint32_t i;
+    mir_set_playing(seq.playing);             /* mirror repair rounds cap while playing */
+    static int osl_prev_state = -1, osl_prev_full;
+    int osl_state = engine_oneshot_loop_state();
+    if (osl_prev_state == OSL_ARMED && osl_state == OSL_RECORDING)
+        say("REC LOOP RECORDING", 0);
+    else if (osl_prev_state == OSL_RECORDING &&
+             (osl_state == OSL_PLAYING || osl_state == OSL_MUTED))
+        say(osl_state == OSL_PLAYING ? "LOOP PLAYING" : "LOOP MUTED", 0);
+    if (engine_oneshot_loop_full() && !osl_prev_full)
+        say("LOOP FULL", 0);
+    osl_prev_state = osl_state;
+    osl_prev_full = engine_oneshot_loop_full();
     input();
+    page_transition_cleanup();
+    os_follow_tick();                 /* one-shots follow root/scale live */
     undo_tick();
     autosave();
     perf_test_tick();
@@ -5218,7 +6137,7 @@ void ui_frame(void)
     ui.frame++;
 }
 
-void ui_input_only(void) { input(); }
+void ui_input_only(void) { input(); page_transition_cleanup(); }
 int ui_dirty(void) { return ui.dirty != 0; }
 void ui_say(const char *a, const char *b) { say(a, b); }
 void ui_warn(const char *a, const char *b) { warn(a, b); }
@@ -5265,7 +6184,13 @@ void app_restored(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();
     engine_motion_reset();
-    engine_brk_loops();
+    /* runtime performance state is not in the backup and must not leak
+     * into the restored project: JAM section/AUTO, latched PERFX, the
+     * REC LOOP (session-only) and any preview note still sounding. */
+    seq_jam_reset(&seq, SEC_INTRO);
+    perf_clear();
+    engine_oneshot_loop(0, 0);        /* CLEAR: events, arm/record, held repeats */
+    preview_release_all();
     save_wait = 0;
     ui.dirty = 0;
     ui.song_sel = 0;

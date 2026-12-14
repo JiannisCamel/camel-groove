@@ -3,14 +3,16 @@
  * (@kurogedelic), Hugelton Instruments. */
 /* X0X's subset of Felucca's editor protocol (web/EDITOR_PROTOCOL.md):
  *   F0 7D 46 4C cmd args.. F7
- * INFO (1), PING (25) and the sample-slot commands SMP_BEGIN .. SMP_INFO (11..15), so
- * tools/fm1_sample_upload.py loads break loops into the three slots unchanged. The
- * parameter / preset / track commands are Felucca's instrument and are not answered. */
+ * INFO (1) and PING (25). The sample-slot commands SMP_BEGIN .. SMP_READ
+ * (11..16) are answered with an error since 0.2.19: the BREAK part and its
+ * loop slots are gone (SYNTH 3 is synthesized), so an old upload tool fails
+ * at once instead of writing loops nothing would play. The old slot area in
+ * flash is left untouched. The parameter / preset / track commands are
+ * Felucca's instrument and are not answered. */
 #define ED_HDR0 0x7D
 #define ED_HDR1 0x46
 #define ED_HDR2 0x4C
 enum { ED_INFO = 1, ED_SMP_BEGIN = 11, ED_SMP_WRITE, ED_SMP_END, ED_SMP_ERASE, ED_SMP_INFO, ED_SMP_READ, ED_PING = 25 };
-#define ED_READ_MAX 224u                     /* X0X: SMP_READ's bytes a frame (the break page draws the slots) */
 
 static uint8_t ed_out[288];
 static uint32_t ed_n;
@@ -40,58 +42,6 @@ static void ed_send(void)
 {
     ed_out[ed_n++] = 0xF7;
     ota_wire_send(ed_out, ed_n);
-}
-
-static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t max)
-{
-    uint32_t n = 0;
-    while (na && n < max) {
-        uint32_t m = *a++, j;
-        na--;
-        for (j = 0; j < 7u && na && n < max; j++, na--)
-            out[n++] = (uint8_t)(*a++ | ((m >> j) & 1u) << 7);
-    }
-    return n;
-}
-static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
-static uint32_t ed_smp_slot(uint32_t k) { return SMP_USER_BASE + k * SMP_USER_SIZE; }
-static void ed_smp_inval(uint32_t k)
-{
-    fm1_irq_off();
-    fl_inval(ed_smp_slot(k), SMP_USER_SIZE);
-    fm1_irq_on();
-}
-static int ed_smp_erase(uint32_t k, uint32_t all)
-{
-    uint32_t i, took;
-    int rc = 0;
-    usr_nz[k] = 0;
-    engine_brk_loops();                               /* nothing may read the slot now */
-    for (i = 0; i < (all ? SMP_USER_SIZE / 0x1000u : 1u) && !rc; i++) {
-        audio_silence();
-        rc = fl_erase4k(ed_smp_slot(k) + i * 0x1000u, &took);
-        fm1_wdt_feed();
-    }
-    ed_smp_inval(k);
-    return rc;
-}
-static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
-{
-    const smp_user_hdr_t *h = (const smp_user_hdr_t *)ed_smp_buf;
-    if (ed_unpack7(a, na, ed_smp_buf, sizeof(smp_user_hdr_t)) != sizeof(smp_user_hdr_t))
-        return 1;
-    if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
-        h->data_len > SMP_USER_SIZE - SMP_USER_DATA)
-        return 2;
-    ed_smp_inval(k);
-    if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
-        return 3;
-    if (fl_write(ed_smp_slot(k), ed_smp_buf, sizeof(smp_user_hdr_t)))
-        return 4;
-    ed_smp_inval(k);
-    smp_user_scan(k);
-    engine_brk_loops();
-    return usr_nz[k] ? 0 : 5;
 }
 
 #ifndef X0X_DEBUG
@@ -188,7 +138,7 @@ static int ed_debug(uint32_t cmd, const uint8_t *a, uint32_t na)
 
 static void ed_handle(const uint8_t *f, uint32_t n)
 {
-    uint32_t cmd = f[3], i;
+    uint32_t cmd = f[3];
     const uint8_t *a = f + 4;
     uint32_t na = n - 4u;
     ed_begin(cmd);
@@ -205,43 +155,18 @@ static void ed_handle(const uint8_t *f, uint32_t n)
     case ED_PING:
         ed_b(0);
         break;
-    case ED_SMP_BEGIN:
+    case ED_SMP_BEGIN:                        /* no sample slots since 0.2.19 (see above) */
     case ED_SMP_ERASE:
-        if (na < 1u || a[0] >= SMP_USER_SLOTS || !flash_ok)
-            return;
-        ed_b(a[0]);
-        ed_b(ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u);
-        break;
-    case ED_SMP_WRITE: {
-        uint32_t off, len, rc = 0, took;
-        if (na < 5u || a[0] >= SMP_USER_SLOTS || !flash_ok)
-            return;
-        off = (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)a[3] << 14;
-        len = ed_unpack7(a + 4, na - 4u, ed_smp_buf, 256u);
-        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > SMP_USER_SIZE)
-            rc = 1;
-        else if (usr_nz[a[0]])
-            rc = 4;
-        else {
-            if (!(off & 0xFFFu)) {
-                audio_silence();
-                rc = fl_erase4k(ed_smp_slot(a[0]) + off, &took) ? 2u : 0u;
-            }
-            if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
-                rc = 3;
-        }
-        ed_b(a[0]);
-        ed_b(off);
-        ed_b(off >> 7);
-        ed_b(off >> 14);
-        ed_b(rc);
-        break;
-    }
+    case ED_SMP_WRITE:
     case ED_SMP_END:
-        if (na < 2u || a[0] >= SMP_USER_SLOTS || !flash_ok)
-            return;
-        ed_b(a[0]);
-        ed_b((uint32_t)ed_smp_end(a[0], a + 1, na - 1u));
+    case ED_SMP_READ:
+        if (na >= 1u)
+            ed_b(a[0]);
+        ed_b(1u);                             /* error: unsupported */
+        break;
+    case ED_SMP_INFO:
+        ed_b(0);                              /* no slots */
+        ed_b(0);
         break;
 #if X0X_DEBUG
     case ED_PEEK:
@@ -253,48 +178,6 @@ static void ed_handle(const uint8_t *f, uint32_t n)
             return;
         break;
 #endif
-    case ED_SMP_READ: {                              /* X0X: slot, offset (3 x 7 bits, from the slot's start,
-                                                      * its header included), count -> slot, offset, the bytes
-                                                      * packed 7 to 8 (as WRITE takes them) */
-        uint32_t off, n, k, j;
-        const uint8_t *src;
-        if (na < 5u || a[0] >= SMP_USER_SLOTS)
-            return;
-        off = (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)a[3] << 14;
-        n = a[4] > ED_READ_MAX / 2u ? ED_READ_MAX : a[4] * 2u;   /* the count is in pairs (7 bits) */
-        if (off >= SMP_USER_SIZE)
-            return;
-        if (n > SMP_USER_SIZE - off)
-            n = SMP_USER_SIZE - off;
-        src = smp_user_xip(a[0]) + off;
-        ed_b(a[0]);
-        ed_b(off);
-        ed_b(off >> 7);
-        ed_b(off >> 14);
-        for (k = 0; k < n; k += 7) {
-            uint32_t m = 0;
-            for (j = 0; j < 7u && k + j < n; j++)
-                m |= (uint32_t)(src[k + j] >> 7) << j;
-            ed_b(m);
-            for (j = 0; j < 7u && k + j < n; j++)
-                ed_b(src[k + j]);
-        }
-        break;
-    }
-    case ED_SMP_INFO:
-        ed_b(SMP_USER_SLOTS);
-        ed_b(SMP_USER_SIZE / 1024u);
-        for (i = 0; i < SMP_USER_SLOTS; i++) {
-            const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(i);
-            char nm[9] = {0};
-            uint32_t j;
-            ed_b(usr_nz[i]);
-            for (j = 0; usr_nz[i] && j < 8u; j++)
-                nm[j] = h->name[j] >= 32 && h->name[j] < 127 ? h->name[j] : 0;
-            ed_str(nm, 8);
-            ed_b(usr_nz[i] ? (h->data_len + 1023u) / 1024u : 0u);
-        }
-        break;
     default:
         return;                                       /* not ours: no reply */
     }

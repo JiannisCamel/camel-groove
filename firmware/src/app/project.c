@@ -15,6 +15,7 @@
  * converted as it loads: its steps land on steps 1-32, its patterns on 1-16. */
 #include "x0x.h"
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
+#include "../dsp/synthva.h"            /* SYNTHVA_NPARAMS: Synth 2 engine/preset slots */
 #include "lz.c"
 
 project_t proj;
@@ -70,7 +71,9 @@ void project_defaults(void)
 int project_mem_pct(void) { return (int)((packed_len * 100u + STREAM_CAP - 1u) / STREAM_CAP); }
 
 /* object payload: format word + body */
-static uint8_t io_buf[PLAT_STORE_MAX] __attribute__((aligned(4)));
+/* in the pool since 0.2.19: the patterns grew by the Synth 3 lane (32 x
+ * 108 B in .bss) and BREAK's pool state paid for this buffer instead */
+static uint8_t io_buf[PLAT_STORE_MAX] X0X_POOL __attribute__((aligned(4)));
 
 /* what each object last held on the flash (a hash of its payload), so a save writes only the
  * objects that changed: an autosave usually erases one or two sectors, not six */
@@ -265,18 +268,79 @@ static int st_get(void *ctx)
     return io_buf[s->pos++];
 }
 
+/* The pre-0.2.19 stream: patterns held BREAK (36 B) instead of the Synth 3
+ * lane (a 144 B bpart), so each pattern was 108 B shorter and the whole raw
+ * stream 32 x 108 = 3456 B shorter. It decompresses into the tail of the
+ * new raw area -- which puts the arrangement exactly where it belongs --
+ * and the patterns expand in place, first pattern first: each new pattern
+ * ends before the next old one starts, and sits below its own old copy, so
+ * a forward copy never eats anything unconverted. The
+ * Synth 3 lane starts empty with its defaults; everything else, the song
+ * and the motion lanes included, is byte-identical. BREAK's data is dropped. */
+#define OLD_PAT_LEN 572u
+typedef char pat_layout[(sizeof(pattern_t) == 680u &&
+                         __builtin_offsetof(pattern_t, bass) + 3u * sizeof(bpart_t) == 532u) ? 1 : -1];
+#define OLD_RAW_LEN (RAW_LEN - NPAT * (sizeof(pattern_t) - OLD_PAT_LEN))
+static void convert_old_patterns(uint8_t *raw)
+{
+    int i;
+    uint32_t j;
+    for (i = 0; i < NPAT; i++) {
+        uint8_t *dst = raw + (uint32_t)i * sizeof(pattern_t);
+        const uint8_t *src = raw + (RAW_LEN - OLD_RAW_LEN) + (uint32_t)i * OLD_PAT_LEN;
+        /* drum + three melodic lanes: the first 532 bytes (dst is below
+         * src, so the forward copy is safe) */
+        for (j = 0; j < 532u; j++)
+            dst[j] = src[j];
+        dst[676] = src[568];                  /* swing, komp, rsv[2] */
+        dst[677] = src[569];
+        dst[678] = src[570];
+        dst[679] = src[571];
+        /* the Synth 3 lane: empty, defaults (as pattern_init writes them) */
+        {
+            bpart_t *s3 = &((pattern_t *)dst)->bass[3];
+            uint32_t s;
+            for (j = 0; j < sizeof *s3; j++)
+                ((uint8_t *)s3)[j] = 0;
+            s3->len = 16;
+            s3->rate = RATE_16;
+            s3->dir = DIR_FWD;
+            s3->transpose = 24;
+            s3->gen.density = 70;
+            s3->gen.accent = 40;
+            s3->gen.slide = 25;
+            s3->gen.oct_range = 2;
+            s3->gen.root = 9;
+            s3->gen.scale = 6;                /* Hijaz */
+            s3->gen.base_oct = 2;
+            s3->gen.seed = (0x5A1u + (uint32_t)i * 613u) ^ (0x9E3779B9u * 3u);
+            for (s = 0; s < NSTEPS; s++) {
+                s3->step[s].note = (uint8_t)(12 * 3 + 9);
+                s3->step[s].flags = G_REST;
+            }
+        }
+    }
+}
+
 /* 0 = loaded; -1 = not there or not good (proj's patterns and arrangement then hold garbage) */
 static int load_stream(int n, uint32_t prev)
 {
     uint8_t *raw = (uint8_t *)&proj + RAW_OFF;
     uint32_t crc = get32(io_buf + 8), plen = get32(io_buf + 12);
+    uint32_t raw_len = get32(io_buf + 4);
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
-    if (n < (int)STREAM_HDR || get32(io_buf + 4) != RAW_LEN || plen > STREAM_CAP)
+    if (n < (int)STREAM_HDR || (raw_len != RAW_LEN && raw_len != OLD_RAW_LEN) || plen > STREAM_CAP)
         return -1;
     stored_known[STREAM_OBJ[0]] = !(prev & 1u);
     stored_hash[STREAM_OBJ[0]] = hash_of(io_buf, (uint32_t)n);
-    if (lz_decompress(&src, raw, RAW_LEN) || crc32_of(raw, RAW_LEN) != crc)
+    if (raw_len == OLD_RAW_LEN) {
+        uint8_t *old = raw + (RAW_LEN - OLD_RAW_LEN);
+        if (lz_decompress(&src, old, OLD_RAW_LEN) || crc32_of(old, OLD_RAW_LEN) != crc)
+            return -1;
+        convert_old_patterns(raw);
+        stored_known[STREAM_OBJ[0]] = 0;      /* the next save writes the new layout */
+    } else if (lz_decompress(&src, raw, RAW_LEN) || crc32_of(raw, RAW_LEN) != crc)
         return -1;
     packed_len = plen;
     return 0;
@@ -296,9 +360,9 @@ typedef struct {
     uint8_t len, rate, dir, transpose;
     tb3po_cfg_t gen;
 } bpart1_t;
-typedef struct {
+typedef struct {                              /* format 1's BREAK, dropped on load */
     uint32_t steps;
-    uint8_t set[BRK_NSET];
+    uint8_t set[12];
     uint8_t slot_a, slot_b, rsv[2];
 } brkpart1_t;
 typedef struct {
@@ -334,12 +398,8 @@ static void pattern_from1(pattern_t *p, const pattern1_t *o)
         p->bass[k].transpose = o->bass[k].transpose;
         p->bass[k].gen = o->bass[k].gen;
     }
-    /* The new Synth 2 lane starts empty; defaults already initialized its settings. */
-    p->brk.steps = o->brk.steps;
-    for (k = 0; k < BRK_NSET; k++)
-        p->brk.set[k] = o->brk.set[k];
-    p->brk.slot_a = o->brk.slot_a;
-    p->brk.slot_b = o->brk.slot_b;
+    /* The Synth 2 / Synth 3 lanes start empty; defaults already set them.
+     * Format 1's BREAK is dropped (0.2.19). */
     p->swing = o->swing;
 }
 
@@ -453,7 +513,7 @@ void project_flash_changed(void)
  * path in project_load, before the project is used. */
 static void sanitize_patterns(void)
 {
-    int i, k;
+    int i, k, j;
     for (i = 0; i < NPAT; i++) {
         pattern_t *p = &proj.pat[i];
         for (k = 0; k < NKIT; k++) {
@@ -475,6 +535,26 @@ static void sanitize_patterns(void)
             if (bp->gen.oct_range > 3) bp->gen.oct_range = 3;
             if (bp->gen.root > 11) bp->gen.root = 0;
             if (bp->gen.scale > 6) bp->gen.scale = 6;
+            if (bp->gen.base_oct > 4) bp->gen.base_oct = 4;
+            /* mutate_bars is a divisor guard (0 = off) and a byte: any
+             * value is safe; seed is any word. The step loop has its own
+             * counter: reusing the pattern loop's i here ended the whole
+             * sanitize after pattern 1, leaving every later pattern (its
+             * lengths, its zeibekiko shape for the kompania) unchecked. */
+            for (j = 0; j < NSTEPS; j++) {
+                /* Synth 1 steps 33-64 hold the per-section edit store
+                 * (0.2.36, magic 'ED'): those bytes are not notes and
+                 * must not be clamped away on load -- that was the
+                 * save/reload half of the drop/break edits bug. */
+                if (k == 1 && j >= 32 && (p->komp & KOMP_EDITSTORE) &&
+                    p->bass[1].step[32].note == 'E' &&
+                    p->bass[1].step[32].flags == 'D')
+                    continue;
+                if (bp->step[j].note > 127) bp->step[j].note = 127;
+                bp->step[j].flags &= BS_GATE_MASK | BS_ACCENT | BS_SLIDE;
+                if (bstep_gate(&bp->step[j]) > G_TIE)
+                    bp->step[j].flags = (uint8_t)((bp->step[j].flags & ~BS_GATE_MASK) | G_REST);
+            }
         }
         if (p->swing > 100) p->swing = 100;
         /* a rebetiko song saved before the kompania existed has no komp flag:
@@ -486,10 +566,90 @@ static void sanitize_patterns(void)
             p->bass[1].len == 18)
             p->komp |= 1u;
     }
-    for (i = 0; i < proj.arr.song.len && i < NSONG; i++)
+    if (proj.arr.song.len > NSONG)
+        proj.arr.song.len = NSONG;
+    for (i = 0; i < NSONG; i++) {
         for (k = 0; k < NTRACKS; k++)
             if (proj.arr.song.bar[i].pat[k] >= NPAT)
                 proj.arr.song.bar[i].pat[k] = 0;
+        proj.arr.song.bar[i].mute &= (uint8_t)((1u << NTRACKS) - 1u) | 0xE0u;  /* part mutes + repeat */
+    }
+    /* motion lanes: a lane the ISR would read out of bounds (or apply to
+     * a parameter that does not exist) is dropped, never trusted */
+    for (i = 0; i < NLANE; i++) {
+        lane_t *l = &proj.arr.lane[i];
+        int ok;
+        if (!l->used)
+            continue;
+        l->used = 1;
+        ok = l->pat < NPAT && l->part < MOT_PARTS;
+        if (ok && l->t == T_PROB)
+            ok = (l->v >> 4) < NPARTS && (l->v & 15) < NDRUM && l->i == 0;
+        else if (ok && l->t < NTARGETS)
+            ok = l->v < engine_nvoices(l->t) && l->i < engine_nparams(l->t, l->v);
+        else
+            ok = 0;
+        if (!ok) {
+            l->used = 0;
+            continue;
+        }
+        for (k = 0; k < NSTEPS; k++) {
+            if (l->val[k] == MOT_NONE)
+                continue;
+            if (l->t == T_PROB) {
+                if (l->val[k] > PROB_COND + PROB_NCOND - 1)
+                    l->val[k] = 100;
+            } else {
+                const x0x_param_t *d = l->t == T_303 && l->v == 2
+                    ? engine_param_synth2(proj.sound.v[T_303][2][SYNTHVA_NPARAMS] > 2
+                                              ? 2 : proj.sound.v[T_303][2][SYNTHVA_NPARAMS], l->i)
+                    : engine_param(l->t, l->v, l->i);
+                int mx = d ? d->max : 127;
+                if (l->val[k] > mx)
+                    l->val[k] = (uint8_t)mx;
+            }
+        }
+    }
+}
+
+/* One central clamp for the sound and the settings, run on every load
+ * (and before a save): a stored project is bytes, not a promise -- every
+ * pot lands inside its descriptor's range, every setting inside its
+ * documented range, so no caller has to re-check (or forget to). */
+static void sanitize_sound_settings(void)
+{
+    int t, v, i;
+    settings_t *st = &proj.set;
+    /* 0.2.43: Synth 2 clamps by the saved engine, not the running
+     * one (engine_param reads camel2_engine -- the old project). */
+    if (proj.sound.v[T_303][2][SYNTHVA_NPARAMS] > 2)
+        proj.sound.v[T_303][2][SYNTHVA_NPARAMS] = 2;
+    for (t = 0; t < NTARGETS; t++)
+        for (v = 0; v < NVOICES_MAX; v++)
+            for (i = 0; i < NPARAMS_MAX; i++) {
+                const x0x_param_t *d = t == T_303 && v == 2
+                    ? engine_param_synth2(proj.sound.v[T_303][2][SYNTHVA_NPARAMS], i)
+                    : v < engine_nvoices(t) ? engine_param(t, v, i) : 0;
+                int mx = d ? d->max : 127;   /* spare slots (Synth 3 knob memory): a pot's range */
+                if (proj.sound.v[t][v][i] > mx)
+                    proj.sound.v[t][v][i] = (uint8_t)mx;
+            }
+    if (st->palette > 4) st->palette = 2;
+    if (st->keyled > 2) st->keyled = 1;
+    st->clk_out = (uint8_t)(st->clk_out != 0);
+    st->notes_out = (uint8_t)(st->notes_out != 0);
+    if (st->bpm_x10 < 200) st->bpm_x10 = 200;
+    if (st->bpm_x10 > 3000) st->bpm_x10 = 3000;
+    if (st->accent_q7 > 127) st->accent_q7 = 127;
+    st->keysound = (uint8_t)(st->keysound != 0);
+    st->autosave_off = (uint8_t)(st->autosave_off != 0);
+    st->out_loud = (uint8_t)(st->out_loud != 0);
+    st->usb_full = (uint8_t)(st->usb_full != 0);
+    st->one_core = (uint8_t)(st->one_core != 0);
+    if (st->cc_out > CC_OUT_ALL) st->cc_out = CC_OUT_OFF;
+    if (st->mix_ch > 17) st->mix_ch = 17;
+    for (i = 0; i < NPARTS; i++)
+        if (st->midi_ch[i] > 17) st->midi_ch[i] = 17;
 }
 
 int project_load(void)
@@ -551,8 +711,7 @@ int project_load(void)
         sound_rev2();
     if (sound_ok && proj.set.snd_rev < 4)             /* before the 808 voices' REV and DLY sends */
         sound_rev4();
-    if (sound_ok && proj.set.snd_rev < 5)             /* before the break's FILTER: off (its pot held a 0) */
-        proj.sound.v[T_BRK][0][2] = engine_param(T_BRK, 0, 2)->def;
+    /* (revision 5 was the break's FILTER pot; BREAK is gone since 11) */
     if (sound_ok && proj.set.snd_rev < 6)             /* before PING WIDTH: PING-PONG on is full width, off 0 */
         proj.sound.v[T_FX][FX_VOICE(FX_DL_WIDTH)][FX_INDEX(FX_DL_WIDTH)] =
             proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
@@ -565,13 +724,33 @@ int project_load(void)
             proj.sound.v[T_303][2][i] = p ? p->def : 0;
         }
     }
+    if (sound_ok && proj.set.snd_rev < 11) {          /* BREAK -> Synth 3 + the mixer's DJ filter */
+        int i2, p2;
+        for (i2 = 0; i2 < NPARAMS_MAX; i2++) {
+            const x0x_param_t *pp = engine_param(T_S3, 0, i2);
+            proj.sound.v[T_S3][0][i2] = pp ? pp->def : 0;
+        }
+        for (p2 = 1; p2 <= 2; p2++)                   /* Synth 3 per-preset knobs: centre */
+            for (i2 = 0; i2 < NPARAMS_MAX; i2++)
+                proj.sound.v[T_S3][p2][i2] = 64;
+        for (p2 = 0; p2 < NPARTS; p2++)
+            proj.sound.v[T_MIX][p2][MX_FILTER] = 64;  /* off */
+        proj.sound.v[T_MIX][PART_SYNTH3][MX_LEVEL] = 100;
+        proj.sound.v[T_MIX][PART_SYNTH3][MX_REV] = 18;
+        proj.sound.v[T_MIX][PART_SYNTH3][MX_DLY] = 24;
+        for (i2 = 0; i2 < NLANE; i2++)                /* lanes that played BREAK's pots: gone */
+            if (proj.arr.lane[i2].used && proj.arr.lane[i2].t == T_S3)
+                proj.arr.lane[i2].used = 0;
+    }
     proj.set.snd_rev = PROJ_SND_REV;
+    sanitize_patterns();          /* again: the revisions touched lanes/pots */
+    sanitize_sound_settings();
     return bad ? -1 : 0;
 }
 
 void project_apply_io(void)
 {
-    static const uint8_t DEF[NPARTS] = {10, 1, 2, 3, 4};   /* 808, 303 A, Synth 1, Synth 2, Break */
+    static const uint8_t DEF[NPARTS] = {10, 1, 2, 3, 4};   /* 808, 303 A, Synth 1, Synth 2, Synth 3 */
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
@@ -590,7 +769,19 @@ void project_apply_cc(void)
                      !proj.set.mix_ch ? 0 : proj.set.mix_ch > 16 ? (int)SEQ_CH_OFF : (int)proj.set.mix_ch - 1);
 }
 
-/* 0 = saved and verified; -7 = the patterns, song and motion do not fit (nothing was written) */
+/* measure the packed stream without writing: 0 = it fits */
+static int stream_fits(void)
+{
+    const uint8_t *raw = (const uint8_t *)&proj + RAW_OFF;
+    st_out_t o = {1, 0, 0, 0, 0};
+    lz_sink_t sink = {st_put, &o};
+    return lz_compress(raw, RAW_LEN, &sink) ? -7 : 0;
+}
+
+/* 0 = saved and verified; -7 = the patterns, song and motion do not fit.
+ * The stream is measured BEFORE anything is written, so -7 really means
+ * nothing was written (the settings/sound used to go first, and the
+ * "MEMORY FULL" message then lied about a half-saved project). */
 int project_save(void)
 {
     int p;
@@ -600,6 +791,14 @@ int project_save(void)
     proj.set.accent_q7 = seq.accent_q7;
     proj.set.clk_out = seq.send_clock;
     proj.set.notes_out = seq.send_notes;
+    sanitize_sound_settings();
+    /* an edit in the playing window (DROP/BREAK) saved without a
+     * section change first: capture it into the per-section store
+     * before the bytes go to flash (0.2.36) */
+    for (p = 0; p < NPAT; p++)
+        pattern_capture_edits(&proj.pat[p]);
+    if (stream_fits())
+        return -7;
     if (save_obj(OBJ_SET, &proj.set, sizeof proj.set))
         return -1;
     if (save_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound))

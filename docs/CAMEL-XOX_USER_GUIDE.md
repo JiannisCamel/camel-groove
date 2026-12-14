@@ -2,19 +2,19 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.13-beta
+**Version:** 0.2.44-beta
 
 CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 
 | Part | Role | Notes |
 |---|---|---|
 | 808 | Drum machine | Eleven percussion voices, selected from the drum grid |
-| 303 A | Acid bassline | The original TB-303-style voice and TB-3PO melodic generator |
+| 303 A | Acid bassline | The original TB-303-style voice and TB-3PO melodic generator; since 0.2.21 new projects start it sweet and round (Soft drive, tamed resonance), saved projects keep their own settings |
 | Synth 1 | Dedicated bass synthesizer | Eleven bass-focused factory patches and its own sequencer lane |
 | Synth 2 | Independent synthesizer | Selectable Virtual Analog (VA), FM or PLUCK (synthesized strings) engine, separate preset and voice state |
-| BREAK | Breakbeat player | Built-in loops and user loop slots, sliced and sequenced |
+| SYNTH 3 | Preset synthesizer | 8 techno presets (ACID LEAD … CHORD STAB), 64-step lane, CUTOFF/RESO/ENV/MOD |
 
-The 909 is not an active instrument in CAMEL GROOVE. Legacy 909 DSP code remains only in the offline process that renders the factory break loops; it is not the live drum machine. The 808 is the active drum machine and the bar/swing clock source.
+The 909 is not an active instrument in CAMEL GROOVE, and since 0.2.19 there is no BREAK part or loop/sample player. The 808 is the active drum machine and the bar/swing clock source.
 
 Camel Groove includes REBETIKO zeibekiko generation with the KOMPANIA accompaniment, the PLUCK string engine on Synth 2, and PERFX performance effects — see the sections below.
 
@@ -42,29 +42,45 @@ The Synth 1 sound pages expose Harmonics, Bite, Growl, Attack, Decay, Sustain, R
 
 Synth 2 remains the general-purpose synthesizer. Its engine selector switches between Virtual Analog, FM and PLUCK (synthesized string instruments; see the PLUCK section below). It has its own preset bank, parameters, note allocation, MIDI channel and mixer path; it does not share Synth 1's bass-preset state.
 
-The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, Industrial Bite, Sub Square, Detuned Lead and Short Pluck. The FM palette includes FM Rumble Bass, Metallic Stab, Acid FM, Digital Rave, Industrial Clang, Sub FM, FM Lead and Hard Digital.
+The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, Industrial Bite, Sub Square, Detuned Lead, Short Pluck and Dub Stab. The FM palette includes FM Rumble Bass, Metallic Stab, Acid FM, Digital Rave, Soft Clang, Sub FM, FM Lead and Hard Digital.
 
 ## Sequencing and patterns
 
-The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The three melodic lanes are 303 A, Synth 1 and Synth 2; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
+The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The four melodic lanes are 303 A, Synth 1, Synth 2 and SYNTH 3; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
 
-Patterns can be arranged into a song. The BREAK part has its own step pattern and slice choices. Each part has its own mixer channel; the shared effects and master processing act on the combined output.
+Patterns can be arranged into a song. Each part has its own mixer channel — HOME → MIXER picks a channel with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 120–128 BPM (techno draws by style: dub 118–124, acid 126–132, energy 132–140, ethnic 124–130 BPM), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
 
 ## REBETIKO generation
 
-REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP to open TB-3PO, then press ARP again to reach the REBETIKO page, and ARP once more for the KOMPANIA page.
+REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP once and check the title (**808 GROOVE**), then press ARP again to reach the REBETIKO page, and ARP once more for the KOMPANIA page.
 
-The rhythm is zeibekiko 9/8 (2+2+2+3), 18 steps: kick on the group starts (steps 1, 5, 9, 13), snare on steps 11 and 17, closed hi-hat on the even steps, open hi-hat on step 18 and a tom run at the end (steps 15–17). The mode is Hijaz (`HIJ`, the seventh scale, also available in TB-3PO). The melody plays on Synth 2 (bouzouki) with the kompania accompaniment underneath; the Synth 1 bass follows the harmony, playing the root of each group and the fifth at the tail/push (step 17).
+Since 0.2.21 the techno beat leads: generating sets a drawn
+**120–128 BPM**, and the rebetiko follows it. TECHNO (go to the JAM
+page, then press the 7th white key) is clean electronic techno:
+each press draws a style — **acid** (126–132 BPM), **dub**
+(118–124), **energy** (132–140) or **ethnic** (124–130; ethnic is
+only a Hijaz colour on the 303 line) — and a matched cast: drums,
+the acid 303 line, Synth 1 bass, a sparse Synth 2 stab whose
+rhythmic figure, pitch scheme and sound are drawn per track (16
+two-bar figures, silent and sparse ones included), and a SYNTH 3
+pad/stab layer (a non-chord preset in the ethnic style, so no minor
+chord fights the Hijaz colour). No string sounds and no kompania in
+techno; the strings live only in kompania/techno rebetiko. A
+generated track opens on its INTRO and holds it until you call
+BUILD/DROP/BREAK by hand or switch AUTO on. Both modes draw a loop
+length of 1, 2 or 4 bars (techno 16/32/64 steps, rebetiko 18/36/72
+zeibekiko steps), larger preferred, with a turnaround variation in
+later bars. The rhythm is zeibekiko 9/8 (2+2+2+3), 18 steps, with four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) and on the last group's push (step 17), snare/clap backbeat on steps 5 and 13, closed hi-hat on every 16th and open hi-hat on the offbeats; the 9/8 grouping rides on top in the accents and melody. The mode is Hijaz (`HIJ`, the seventh scale, also available in TB-3PO). The melody plays on Synth 2 (bouzouki) with the kompania accompaniment underneath; the Synth 1 bass rolls in 16ths (8ths in INTRO/ENDING), following the harmony — each group's root, the fifth at the tail/push (step 17); 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 
-OCT+ writes a new song; OCT− continues/mutates it — it never asks and never touches the 303A line. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm. If the 303A line has notes, OCT+ asks first — `NEW REBETIKO SONG? / CLEARS THE 303A LINE` (`SEL`: yes, `HOME`: no). The question stays until you answer; there is no timeout. `SEL` writes the new song and clears the 303A line; `HOME` cancels and changes nothing, and your seed notes stay. With an empty 303A line, OCT+ writes a new song immediately. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and becomes the new root; the phrase starts from those notes, and each generation still varies. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (melody density), ROOT (key), SCALE (scale) and MUTATE (OFF, or auto-mutate the melody every 1–16 bars). The first song in an empty melody uses Hijaz and leaves HIJ selected. The scale on screen is the scale that plays (MIN is natural minor, MAJ is major; HARM plays as natural minor in REBETIKO).
+OCT+ writes a new song; OCT− continues/mutates it — on a rebetiko song it never asks, but over a techno track the REBETIKO/KOMPANIA pages warn and change nothing (vary techno from the JAM page), and on an empty pattern OCT− says there is no song yet; and the 303A/SYNTH 3 techno layers are re-derived from the mutated harmony. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm. If the pattern has notes and is not already rebetiko, OCT+ asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. `SEL` writes the new song; `HOME` cancels and changes nothing, and your seed notes stay. With an empty pattern, OCT+ writes a new song immediately. Play 1–2 notes on the keys first to seed it: the first note sets the key (for example D gives a song in D) and becomes the new root; the phrase starts from those notes, and each generation still varies. With no notes played, it creates on its own. The four knobs on the REBETIKO page are DENS (melody density), ROOT (key), SCALE (scale) and MUTATE (OFF, or auto-mutate the melody every 1–16 bars). The first song in an empty melody uses Hijaz and leaves HIJ selected. The scale on screen is the scale that plays (MIN is natural minor, MAJ is major; HARM plays as natural minor in REBETIKO).
 
-Pressing OCT+ automatically switches Synth 2 to PLUCK / Bouzouki so the song sounds as intended; you can change instrument afterwards from Synth 2. The 303A line is cleared when a new rebetiko song is generated (after confirmation, see above). If you change your mind after generating, HOME + REC (Undo) brings the old line back. Generation changes the open pattern — press SAVE to keep it.
+Since 0.2.30 OCT+ on the REBETIKO page respects your settings: ROOT, tempo, presets, kompania and mixer stay as you set them. Since 0.2.37 the song opens on the INTRO and holds it (AUTO off) until you call THEME/ANSWER/ENDING by hand or switch AUTO on (the 5th white key). Only the first song in an empty pattern switches Synth 2 to the plucked strings. The 8th white key on the JAM page still draws a whole new cast and tempo each press, and likewise opens and holds the intro. The 303A and SYNTH 3 lanes are rewritten when a new techno-rebetiko song is generated (after confirmation, see above). If you change your mind after generating, HOME + REC (Undo) brings the old lines back. Generation changes the open pattern — press SAVE to keep it.
 
 ### KOMPANIA accompaniment and the following bass
 
-New in 0.2.7-beta, a rebetiko song gets a kompania: a second synthesized voice — no samples — playing short chord chops under the bouzouki in the zeibekiko 9/8 rhythm, following the song's Hijaz harmony and melody live. Its page, KOMPANIA, sits next to REBETIKO: from the 808, press ARP for TB-3PO, ARP again for REBETIKO, and ARP once more for KOMPANIA. The keys (1–2 seed notes) and OCT+/OCT− work there exactly as on the REBETIKO page.
+New in 0.2.7-beta, a rebetiko song gets a kompania: a second synthesized voice — no samples — playing short chord chops under the bouzouki in the zeibekiko 9/8 rhythm, following the song's Hijaz harmony and melody live. Its page, KOMPANIA, sits next to REBETIKO: from the 808, press ARP once and check the title (**808 GROOVE**), ARP again for REBETIKO, and ARP once more for KOMPANIA. The keys (1–2 seed notes) and OCT+/OCT− work there exactly as on the REBETIKO page.
 
-Its four knobs are Komp Lev (the accompaniment's level; 0 switches it off), Instrument (Kithara, warm and deep and the default, or Baglamas, one octave higher, much brighter, with a very short chop — the screen shows which is selected), Chop Dens (how busy the chops are) and Komp Damp (how much each chord is damped and cut short). Turning Komp Lev, Instrument or Komp Damp plays one preview chop at once with the new setting, even while the sequencer is stopped. The kompania plays only on a rebetiko song, whatever engine the Synth 2 lead is using; outside a rebetiko song it stays silent. The kompania lives on the Synth 2 channel together with the bouzouki, in the background; Synth 1 plays only the following bass, so isolating/soloing Synth 1 leaves just the bass and muting Synth 2 silences bouzouki and kompania together. The bottom line of the KOMPANIA page says whether it will speak in playback — `KOMPANIA ON`, `KOMPANIA READY: PLAY`, or `KOMPANIA OFF` with the reason (`LEVEL 0`, `SYN2 MUTED`, `NOT REBETIKO`, `OTHER PATTERN`) — because the preview chop sounds even when playback accompaniment cannot. Generating or continuing a rebetiko song brings the 808, 303A, Synth 1 and Synth 2 to the song’s pattern, so the melody, bass and kompania cannot be left behind on another pattern. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania without regenerating, and the kompania settings are saved with the project.
+Its four knobs are Komp Lev (the accompaniment's level; 0 switches it off), Instrument (Kithara, warm and deep and the default, or Baglamas, one octave higher, much brighter, with a very short chop — the screen shows which is selected), Chop Dens (how busy the chops are) and Komp Damp (how much each chord is damped and cut short). Turning Komp Lev, Instrument or Komp Damp plays one preview chop at once with the new setting, even while the sequencer is stopped. The kompania plays only on a rebetiko song, whatever engine the Synth 2 lead is using; outside a rebetiko song it stays silent. The kompania lives on the Synth 2 channel together with the bouzouki, in the background; Synth 1 plays only the following bass, so isolating/soloing Synth 1 leaves just the bass and muting Synth 2 silences bouzouki and kompania together. The bottom line of the KOMPANIA page says whether it will speak in playback — `KOMPANIA ON`, `KOMPANIA READY: PLAY`, or `KOMPANIA OFF` with the reason (`LEVEL 0`, `SYN2 MUTED`, `NOT REBETIKO`, `OTHER PATTERN`) — because the preview chop sounds even when playback accompaniment cannot. Generating or continuing a rebetiko song brings all five parts to the song’s pattern, so the melody, bass and kompania cannot be left behind on another pattern. Rebetiko songs saved with older versions are recognised when the project loads and gain the kompania without regenerating, and the kompania settings are saved with the project.
 
 The Synth 1 bass follows the harmony too: the root of each group's harmony, with the fifth at the tail/push of the bar. Continuing the song with OCT− retunes the bass to the new harmony while keeping its rhythm; outside a rebetiko song, Synth 1 is unchanged.
 
@@ -72,13 +88,105 @@ The Synth 1 bass follows the harmony too: the root of each group's harmony, with
 
 Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no samples (Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo). Go to Synth 2 and turn the first knob (Engine) to PLUCK; the page becomes PLUCK and the second knob (Instrument) picks the instrument: Bouzouki (the default — medium body, long decay), Tzouras (one octave up, sharper), Baglamas (one octave up, tighter and shorter), or Kithara (one octave down, deep and long). Body and Pick are on the PLUCK page; Damp, Sustain and Volume are on the STRING page. Your PLUCK tweaks are saved with the project and restored when it loads.
 
-## PERFX performance effects
+## One-shot sounds (1-SHOT) — layered loops + drum fills in 0.2.29-beta
 
-Press FX three times — REVERB, DELAY, PERFX. On the PERFX page the eight white keys are effects (their names are shown on screen) and the black keys play one-shot drums. PERFX works everywhere, on everything playing at the time (rebetiko, techno, 303, break, all together), in all parts and on all pages.
+Sixteen synthesized performance loops, no samples: SUBDUB, KICKFIL,
+ACID, ETHBASS, STAB, DARKCHD, ARP, ETHARP, PLUCK, HOOK, PULSE,
+OCTARP, SNRROLL, TOMFILL, HATFILL, SWELL — twelve layered synth loops
+(main waveform + aux layer + sub) and four drum FX fills (kick, snare
+roll, toms, hat bursts) with a synth body underneath, each a half-bar
+or one-bar techno-ethnic loop with its own register, rhythm and
+tempo-aware gate. They follow the playing song's root and scale
+(0.2.44): Hijaz over techno rebetiko, the generator's
+minor/dorian/phrygian over TECHNO (Hijaz in the ethnic style), the
+key read from your own notes over a manual pattern — every pitched
+layer, held loops and the REC LOOP included, adapting at the next
+hit when a new track is generated. They play
+on the white keys where the keys choose nothing: HOME's second page
+`1-SHOT` (turn SELECT one click right from `PERFORM` — `PERFORM`
+itself keeps its white patterns and black mutes exactly as before),
+every MIX page, and FX `REVERB`/`DELAY`. On the PERFX page are the 16
+effects (below); the step/note pages are unchanged. Tap to play the
+loop once (quantized to the nearest 16th while playing, swing
+included, immediate while stopped; the pattern rotates to the bar, so
+offbeats and fills land musically whenever you press — first hit at
+most 3 steps later, the long pads start at the press); hold to repeat
+it evolving over an 8-repeat cycle (filter, velocity, pan; arps and
+melodic loops walk by scale degrees, bass/chords stay on the tonic
+so a held loop never wanders off the track). Releasing in the gap after
+the last hit cancels the pending repeat. A new bass or top hit chokes
+the previous one. Black keys 1–8 throw the last sound: TRIPLET, CLIMB,
+FALL, RISER, DOWN, LONG, PUSH (steps 0, 3, 6, 10, 14, 15) and
+STUTTER, the transpose adapted to the sound's class and kept inside
+the song's scale (bass on root/fifth/octave, the rest by scale degrees). On MIX `PARTS`
+black 1–5 still pick the part (6–8 throw) and on `808 MIX` the black
+keys still pick tracks. The `1-SHOT` knobs are LEVEL, ROOT (`FOLLOW` =
+the song's root and scale; a root you pick yourself still keeps the
+following scale, transposed with it), REV and DLY; they are not saved
+with the project.
+Since 0.2.21 the next HOME page, `1-SHOT REC`, is the **REC LOOP**:
+turn SELECT right once more from `1-SHOT`, check the title, set
+`BARS` (1–4), turn `REC` to `ARM` while playing, and what you
+tap/hold/throw during those bars repeats by itself with the sequencer,
+quantized to the 16th grid. `PLAY` mutes/brings back the loop in
+time, `CLEAR` wipes it, `REC` again overdubs, `REC` back left cancels
+an arm or ends a take early (keeping it). The page's bottom line shows
+the state, bars and hit count; several sounds held together record and
+replay together, and a sound held by both you and the loop keeps
+repeating until both let go (0.2.22). The loop holds up to 96 events
+(`FULL` on screen when it fills). The loop is session-only: never
+saved, forgotten at power-off.
 
-The effects are: 1 ECHO (the delay swells while held), 2 FREEZE (the delay holds while held), 3 FILTER (low-pass DJ filter while held), 4 BREAK (drums only while held), 5 HALF (every second step while held), 6 GATE (short staccato notes while held), 7 FILL (a one-bar drum fill, once — it plays to the end of the bar), 8 REPEAT (drums repeat/stutter while held). All of them are momentary — hold the key and it happens, release and it goes back — except FILL, which plays one bar. ECHO is a dub throw into a loud decaying delay, FREEZE cuts the delay input and sustains the loop, and FILTER is a resonant DJ drop to about 900 Hz.
+## PERFX performance effects — 16 on one page (0.2.17-beta layout)
 
-Press FX once more for PERFX2 (new in 0.2.13-beta): white keys 1–4, momentary, over the whole system, black keys still one-shot drums, and nothing from PERFX removed: 1 ROLL (the last 16th loops while held), 2 TAPE (tape stop — winds down while held, spins back up on release), 3 TRANCE (trance gate chopping on the 16th grid), 4 RISER (a rising sweep that grows while held). The reverb/delay returns (RvLvl, DlLvl) are now on the main FX knobs, and a new project's 303A delay send starts at 48 instead of 80.
+Press FX three times — REVERB, DELAY, PERFX. The sixteen white keys are
+effects in four rows (names on screen), the black keys play one-shot
+drums, and the effects work on everything playing (rebetiko, techno,
+303, SYNTH 3). Hold a white key = the effect glides in; release = it
+glides out. Double-tap a white key to latch its effect on; tap it once
+more to switch it off. Effects stack. Leaving the page switches
+everything off. The knobs are live: WET, TONE, DEPTH, SPACE (not saved).
+Rows: 1-4 ECHO (dotted-eighth, over the dry), SPRING (spring reverb),
+PHASER, CHORUS; 5-8 LOW, HIGH, FLANGE, BAND (smooth sweeps, as 0.2.16);
+9-12 SHIMMER (octave halo), DRIVE (warm soft clip), CRUSH (bit/sample
+crunch), DUB (delay throw); 13-16 TREMOLO, PAN (auto-pan), PITCH
+(octave-up blend), SUB DROP (sine falling 120 to 38 Hz each beat). The
+0.2.15 REPEAT/WASH/FREEZE/REVERSE/TAPE/RISER/STAIRS/GATE are gone. Since 0.2.20 ECHO is a true dotted-eighth on the send delay, DUB glides with WET/SPACE, PITCH/SHIMMER really rise an octave, SUB DROP follows MASTER volume, stacked effects pass a soft ceiling, and knob 0 means 0.
+
+## JAM sections and AUTO (0.2.18-beta)
+
+One more generator page after KOMPANIA: JAM. To reach it: press ARP
+once and check the title (**808 GROOVE**), press ARP again (title:
+**REBETIKO**), press ARP again (title: **KOMPANIA**), press ARP once
+more (title: **JAM**). A generated rebetiko song stores its THEME
+(melody steps 19–36) and ANSWER (37–54); on the JAM page, press the
+1st white key for INTRO, the 2nd for THEME, the 3rd for ANSWER and
+the 4th for ENDING — the section lands at the next bar line while
+the loop runs. Press the 6th white key for a fill bar. Press the
+5th white key to switch AUTO on or off: the arrangement evolves by
+itself (intro, theme, answer, theme, answer, ending, with fills; a
+hand section call, the 5th white key again, or STOP takes charge
+back). Press the 8th white key to make a whole techno rebetiko
+track; it plays its intro loop and holds it. Press the 7th white
+key to make a whole techno track (acid, dub, energy or ethnic
+style, drawn per press; electronic cast, no kompania, no strings);
+it likewise holds the intro — call BUILD, DROP and BREAK with the
+2nd, 3rd and 4th white keys, or switch AUTO on with the 5th white
+key (the form intro is 4 bars). On a techno track the 1st to 4th
+white keys are INTRO/BUILD/DROP/BREAK. Nothing is erased without
+asking first. OCT+ on the JAM page regenerates the current kind
+(new techno on techno, new rebetiko on rebetiko); OCT− makes a
+variation of the current kind, keeping its form, swing and loop
+length. Section edits are remembered up to 36 edits in total across
+the four sections; beyond that, every section keeps a fair share.
+Every generate press draws a different cast — tempo (techno
+rebetiko 120–128 BPM; techno by style: dub 118–124, acid 126–132,
+energy 132–140, ethnic 124–130 BPM), root, SYNTH 3/Synth 1/Synth 2
+presets (rebetiko stays on the plucked strings; techno is
+electronic VA + SYNTH 3 techno voices), kompania (rebetiko only —
+techno has none), 303 settings, 808 kit character, groove, swing,
+section form and loop length (1/2/4 bars, larger preferred) — so
+consecutive tracks no longer sound alike.
 
 ## MIDI defaults
 
@@ -86,11 +194,11 @@ The default part MIDI channels are:
 
 | Part | Default channel |
 |---|---:|
-| 808 | 10 |
-| 303 A | 1 |
-| Synth 1 | 2 |
-| Synth 2 | 3 |
-| BREAK | 4 |
+| 808 | 11 |
+| 303 A | 2 |
+| Synth 1 | 3 |
+| Synth 2 | 4 |
+| SYNTH 3 | 5 |
 
 The channels can be changed in the firmware's global MIDI settings. A channel can be set to OFF to disable MIDI notes and control changes for that part. The mixer has its own configurable MIDI channel.
 
@@ -106,11 +214,9 @@ Announcements cover the page name when you move to another page, the parameter n
 
 CAMEL GROOVE can also show the FM-1 screen itself, exactly as it is, large on your computer, while you work the physical buttons and knobs. The screen reader above lets you *hear* the screen; mirroring lets you *see* it big. Both are side by side on the home page, under "Your FM-1 screen on your computer".
 
-Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the mirroring page in Chrome, Edge or Opera — [camel-x0x.netlify.app/mirror](https://camel-x0x.netlify.app/mirror/) — and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Keep the page open while you play; the picture follows the FM-1 screen. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
+Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the mirroring page in Chrome, Edge or Opera — [the mirroring page](../../mirror/) — and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Keep the page open while you play; the picture follows the FM-1 screen. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
 
-Fixed in 0.2.11-beta: in 0.2.10-beta the mirroring page connected but showed a black picture, because it decoded the screen data wrongly. The page now decodes it correctly, so the picture appears; that page fix alone works with 0.2.10-beta already installed, and the 0.2.11-beta firmware also cleans up a rare boundary that could reset the picture's colours.
-
-In 0.2.13-beta the mirror also adapts to your computer: if it falls behind, the FM-1 sends smaller pieces less often and skips stale picture parts instead of queueing them, so there is no seconds-long lag, and it speeds back up by itself when the computer keeps up. Since 0.2.12-beta the mirror is much faster, in playback and in the menus: a button press or knob turn shows almost at once, even while the sequencer is playing; changing page fills in quickly, over about half a second at most; the playhead and meters follow smoothly without the picture freezing, though still not as fluidly as video. The FM-1 sends only the parts of the screen that actually changed and the page redraws only those parts; install 0.2.12-beta (with a backup first) for the full speed-up. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
+The FM-1 sends only the parts of the screen that changed, adapts to how fast your computer takes them, and skips stale picture parts instead of queueing them, so button presses and knob turns show quickly and the picture follows what is on the screen now. Fast-moving parts (meters, playhead) update at a calmer rate on purpose, and during playback the picture can still lag or stutter on some computers/cables — it is a playing aid, not video. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
 
 ## Screen colour (THEME)
 
@@ -139,15 +245,30 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.13-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.44-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 
 The command-line installer needs `mido` and `python-rtmidi`. The Web MIDI installer is served from the CAMEL GROOVE site and requires Chrome or Edge, a secure page context (HTTPS or localhost), and the FM-1 connected over a USB data cable. Over USB, the FM-1 shows up on the computer as a MIDI device called `Camel Groove FM-1`.
 
-## Project backup and break loops
+## Project backup
 
-Use the publication site's **Back up your project** page to save the FM-1 project to a file and restore it later. The backup does not include uploaded break-loop audio; keep the original WAV files separately. The **Your own breaks** page transfers supported audio loops to the FM-1's user sample slots over Web MIDI. The command-line alternatives are `tools/x0x_backup.py` and `tools/upload_breaks.py`.
+Use the publication site's **Back up your project** page to save the FM-1 project to a file and restore it later; `tools/x0x_backup.py` is the command-line alternative.
+
+**Move a project between the browser emulator and the FM-1, step by step:**
+
+Emulator → FM-1:
+1. In the emulator, press **SAVE** first (export includes the last saved project, not unsaved edits).
+2. Under the emulator, press **Export project (.x0b)** and keep the downloaded file.
+3. Connect the FM-1 by USB, open the site's **Back up your project** page in Chrome or Edge, and connect.
+4. Stop playback on the FM-1 (press PLAY so it stops).
+5. Under **Restore**, choose the `.x0b` file and press **Restore**.
+6. On the FM-1 screen, `RESTORE FROM USB?` appears: press **SEL** to restore, or **HOME** to keep what you have. Nothing changes until you press SEL.
+
+FM-1 → emulator:
+1. Connect the FM-1 by USB and open **Back up your project**; make a backup file from the FM-1.
+2. Open the emulator page and press **Import project (.x0b)**.
+3. Choose the backup file and confirm. The emulator reloads with that project. (Export your current browser project first if you want to keep it — import replaces it.) **Back up before upgrading from a version with BREAK (0.2.18 or older):** BREAK is gone since 0.2.19, old projects open with an empty SYNTH 3 lane where BREAK was, and BREAK patterns, loop choices and uploaded loops do not come back. Keep the old backup if you might return to an older firmware.
 
 
 ## Credits and licence

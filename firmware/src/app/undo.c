@@ -17,7 +17,7 @@
 #include <stdint.h>
 
 #ifndef UNDO_POOL
-#define UNDO_POOL 20480u                 /* X0X 0.11: 4 KB less, for the 64-step project's shadow (pool headroom) */
+#define UNDO_POOL 16384u                 /* 0.2.19: 4 KB less again, for the Synth 3 lane's shadow (pool headroom) */
 #endif
 #define UNDO_MAX 32
 #define UNDO_GAP 8u                    /* unchanged bytes between changes cheaper to keep than a new run */
@@ -55,6 +55,18 @@ static void undo_init(undo_t *u, void *region, void *shadow, uint32_t len)
 /* forget the history and take the region as it is (a load, a factory reset kept as is) */
 static void undo_reset(undo_t *u) { undo_init(u, u->region, u->shadow, u->len); }
 
+/* take the region as it is WITHOUT forgetting the history: the shadow is
+ * brought up to date so the next diff starts from here. For changes the
+ * runtime made itself (AUTO sections rewriting the pattern at a bar line,
+ * auto-mutate, song record): those are not user gestures and must not
+ * become undo entries, but older entries still swap their bytes back. */
+static void undo_resync(undo_t *u)
+{
+    uint32_t i;
+    for (i = 0; i < u->len; i++)
+        u->shadow[i] = u->region[i];
+}
+
 static void ud_drop_oldest(undo_t *u)
 {
     uint32_t sz = u->at[1], i;
@@ -69,11 +81,20 @@ static void ud_drop_oldest(undo_t *u)
 }
 
 /* the changes since the last commit, as one entry. 1 = an entry was made, 0 = nothing changed,
- * -1 = too big to keep (the history is emptied; the region is the new starting point) */
+ * -1 = too big to keep (the history is emptied; the region is the new starting point),
+ * -2 = the region changed under the commit (the audio ISR rewrote it between the two
+ * passes: an AUTO section at a bar line); no entry was made and the shadow was resynced,
+ * so the runtime change is not taken for a gesture and nothing was written out of bounds.
+ * The second pass is hard-bounded by the first pass's size and run count: before, an ISR
+ * write between the passes made it write past the entry (and past the pool). */
 static int undo_commit(undo_t *u)
 {
     uint32_t i = 0, sz = 8, runs = 0, lo = 0, hi = 0;
     uint8_t *e;
+    if (u->len > 0xFFFFu) {               /* offsets/lengths are u16 in an entry */
+        undo_reset(u);
+        return -1;
+    }
     /* first pass: the runs and the entry's size */
     while (i < u->len) {
         uint32_t s, end, q;
@@ -102,12 +123,51 @@ static int undo_commit(undo_t *u)
     }
     if (!runs)
         return 0;
-    u->n = u->cur;                                        /* what was undone is gone */
-    u->used = u->at[u->n];
     if (sz > UNDO_POOL) {
         undo_reset(u);
         return -1;
     }
+    /* 0.2.43: validate before touching the history. The truncation
+     * of the redo tail and the dropping of the oldest entries used
+     * to happen before the second pass, so an abort (the ISR changed
+     * the region between passes) still lost redo and the oldest
+     * entries. A dry recount first: if it disagrees with pass one,
+     * abort with the history exactly as it was. */
+    {
+        uint32_t vruns = 0, vsz = 8, vlo = 0, vhi = 0;
+        i = 0;
+        while (i < u->len) {
+            uint32_t s, end, q;
+            if (u->region[i] == u->shadow[i]) {
+                i++;
+                continue;
+            }
+            s = end = i;
+            while (end + 1u < u->len) {
+                uint32_t nxt = end + 1u, lim = end + 1u + UNDO_GAP, found = 0;
+                for (q = nxt; q < u->len && q < lim; q++)
+                    if (u->region[q] != u->shadow[q]) {
+                        found = q;
+                        break;
+                    }
+                if (!found)
+                    break;
+                end = found;
+            }
+            if (!vruns)
+                vlo = s;
+            vhi = end;
+            vruns++;
+            vsz += 4u + ((end - s + 1u + 1u) & ~1u);
+            i = end + 1u;
+        }
+        if (vruns != runs || vsz != sz || vlo != lo || vhi != hi) {
+            undo_resync(u);
+            return -2;
+        }
+    }
+    u->n = u->cur;                                        /* what was undone is gone */
+    u->used = u->at[u->n];
     while (u->n > 0 && (u->n >= UNDO_MAX || u->used + sz > UNDO_POOL))
         ud_drop_oldest(u);
     e = u->pool + u->used;
@@ -116,36 +176,53 @@ static int undo_commit(undo_t *u)
     ud_put16(e + 4, hi);
     ud_put16(e + 6, 0);
     e += 8;
-    /* second pass, the same runs: the previous bytes into the entry, the shadow brought up to date */
-    i = lo;
-    while (i <= hi) {
-        uint32_t s, end, q, k;
-        if (u->region[i] == u->shadow[i]) {
-            i++;
-            continue;
-        }
-        s = end = i;
-        while (end + 1u < u->len) {
-            uint32_t nxt = end + 1u, lim = end + 1u + UNDO_GAP, found = 0;
-            for (q = nxt; q < u->len && q < lim; q++)
-                if (u->region[q] != u->shadow[q]) {
-                    found = q;
+    /* second pass, the same runs: the previous bytes into the entry, the shadow brought up to date.
+     * Bounded by the first pass: a run outside [lo, hi], more runs than counted, or a byte
+     * past the entry's end means the ISR changed the region between the passes -- abort
+     * (the pool write never happens) and resync the shadow instead. */
+    {
+        uint8_t *e_end = u->pool + u->used + sz;
+        uint32_t written = 0;
+        i = lo;
+        while (i <= hi) {
+            uint32_t s, end, q, k, need;
+            if (u->region[i] == u->shadow[i]) {
+                i++;
+                continue;
+            }
+            s = end = i;
+            while (end + 1u < u->len) {
+                uint32_t nxt = end + 1u, lim = end + 1u + UNDO_GAP, found = 0;
+                for (q = nxt; q < u->len && q < lim; q++)
+                    if (u->region[q] != u->shadow[q]) {
+                        found = q;
+                        break;
+                    }
+                if (!found)
                     break;
-                }
-            if (!found)
-                break;
-            end = found;
+                end = found;
+            }
+            need = 4u + ((end - s + 1u + 1u) & ~1u);
+            if (end > hi || written >= runs || (uint32_t)(e_end - e) < need) {
+                undo_resync(u);           /* history kept; the runtime change is the new base */
+                return -2;
+            }
+            written++;
+            ud_put16(e, s);
+            ud_put16(e + 2, end - s + 1u);
+            e += 4;
+            for (k = s; k <= end; k++) {
+                *e++ = u->shadow[k];
+                u->shadow[k] = u->region[k];
+            }
+            if ((end - s + 1u) & 1u)
+                *e++ = 0;
+            i = end + 1u;
         }
-        ud_put16(e, s);
-        ud_put16(e + 2, end - s + 1u);
-        e += 4;
-        for (k = s; k <= end; k++) {
-            *e++ = u->shadow[k];
-            u->shadow[k] = u->region[k];
+        if (written != runs || e != e_end) {   /* a change vanished between the passes */
+            undo_resync(u);
+            return -2;
         }
-        if ((end - s + 1u) & 1u)
-            *e++ = 0;
-        i = end + 1u;
     }
     u->used += sz;
     u->n++;

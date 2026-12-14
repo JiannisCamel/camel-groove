@@ -343,11 +343,15 @@ static void rs_reload(void) { app_restored(); }
 static int rs_rec_erase(void) { return ota_erase(RS_REC); }
 static int rs_rec_prog(uint32_t off, const void *src, uint32_t n) { return ota_prog(RS_REC + off, src, n); }
 static int rs_rec_read(uint32_t off, void *dst, uint32_t n) { return ota_fread(RS_REC + off, dst, n); }
-static int bu_room(void)                            /* the SysEx ring empty: a frame goes in whole; -1: USB gone */
+static int bu_room(void)                            /* a backup frame fits the SysEx ring; -1: USB gone */
 {
     if (!usb.config || usb.suspended)
         return -1;
-    return so_w == so_r;
+    /* 0.2.43 frame-fits, not ring-empty: a mirror viewer streaming
+     * chunks kept the ring non-empty forever and the backup stalled
+     * out. A frame is ~47 packets; the ring holds SXQ (128). The
+     * mirror also pauses while a backup streams (main loop). */
+    return so_w - so_r <= SXQ - 48u;
 }
 static int bu_send(const uint8_t *p, uint32_t n) { return ota_wire_send(p, n); }
 static void bu_flush(void) { ui_flush(); }
@@ -383,8 +387,7 @@ static void backup_service(uint32_t req)
 static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
-    uint32_t last_frame = 0, k;
-    uint8_t last_pat = 0xFF;
+    uint32_t last_frame = 0;
     {
         uint32_t f = irq_save();
         fm1_vdc14_raise(7);                         /* M-VAVE's own supplies before anything loads them: */
@@ -395,9 +398,8 @@ static void fm1_main(void)
         irq_restore(f);
         if (flash_ok) {
             rs_boot();                              /* a restore's commit cut short by a power loss: finished */
-            fl_plain_window_init();                 /* user sample slots read as plaintext through XIP */
-            for (k = 0; k < SMP_USER_SLOTS; k++)
-                smp_user_scan(k);
+            /* (0.2.19: no sample slots -- the old loop area in flash is
+             * left untouched and unused; SYNTH 3 is synthesized) */
             ota_boot_cleanup();
         }
     }
@@ -442,7 +444,6 @@ static void fm1_main(void)
     seq.bpm = (float)proj.set.bpm_x10 / 10.0f;
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
-    engine_brk_loops();
     if (plat_cpu2_barred() && !proj.set.one_core) { /* it crashed (or was given up) with two cores: one from now on */
         proj.set.one_core = 1;
         project_save_settings();                    /* written now, on one core, not in the session that crashed;
@@ -518,8 +519,9 @@ static void fm1_main(void)
             if (ota_frame_get(&p, &n) && (ann_frame(p, n, fm1_ms) || mir_frame(p, n, fm1_ms)))
                 ota_frame_done();
         }
-        mir_tick(fm1_ms);                   /* the mirror stream: a chunk every 3 ms, repairs */
-        ed_service();                               /* sample upload SysEx */
+        if (!bu.on)
+            mir_tick(fm1_ms);               /* the mirror stream (paused during a backup, 0.2.43) */
+        ed_service();                               /* editor protocol SysEx (INFO/PING) */
         backup_service(ota_service());              /* M-UPGRADE handshake; backup and restore */
         if (usb.ota_req) {
             usb.ota_req = 0;
@@ -534,14 +536,13 @@ static void fm1_main(void)
 #if X0X_CDC
         cdc_task();
 #endif
-        if (seq.ppat[TRK_BRK] != last_pat) {        /* the break's new pattern may name other loops */
-            last_pat = seq.ppat[TRK_BRK];
-            engine_brk_loops();
-        }
         if (fm1_ms - last_frame >= 16u) {           /* ~60 frames/s at most; input in between */
             last_frame = fm1_ms;
             x0x_dbg.ui_frames++;
             ui_frame();
+            if (!bu.on)
+            mir_tick(fm1_ms);   /* 0.2.17: a chunk queued by the frame goes at once,
+                                 * not after the next main-loop turn (PLAY freezes) */
         } else {
             ui_input_only();
         }

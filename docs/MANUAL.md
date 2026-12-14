@@ -1,6 +1,6 @@
 # X0X
 
-> **Historical X0X manual — not the current CAMEL GROOVE manual.** This document describes the earlier 909 / 808 / 303A / 303B layout. CAMEL GROOVE now uses 808, 303 A, Synth 1 Bass, Synth 2 VA/FM and BREAK. Use [`CAMEL-XOX_USER_GUIDE.md`](CAMEL-XOX_USER_GUIDE.md) for the current project layout and release guidance.
+> **Historical X0X manual — not the current CAMEL GROOVE manual.** This document describes the earlier 909 / 808 / 303A / 303B layout. CAMEL GROOVE now uses 808, 303 A, Synth 1 Bass, Synth 2 VA/FM/PLUCK and SYNTH 3 (BREAK was removed in 0.2.19). Use [`CAMEL-XOX_USER_GUIDE.md`](CAMEL-XOX_USER_GUIDE.md) for the current project layout and release guidance.
 
 
 X0X turns your M-VAVE FM-1 into a groovebox. It has a 909, an 808, two 303s and a breakbeat

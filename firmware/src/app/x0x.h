@@ -9,7 +9,6 @@
 #include "../seq/sequencer.h"
 #include "../seq/tb3po.h"
 #include "../seq/motion.h"
-#include "../dsp/breaks.h"
 #include "../dsp/fxbus.h"            /* FX_* param indices (the send pages) */
 
 #ifndef X0X_VERSION                     /* a release build passes its own (tools/build.py --release) */
@@ -18,7 +17,9 @@
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
 #define PROJ_FORMAT 3u
 #define PROJ_STEREO 2u
-#define PROJ_SND_REV 10u                 /* revision 10: the kompania's pots (Synth 2's 12..15);
+#define PROJ_SND_REV 11u                 /* revision 11: BREAK removed, Synth 3 in its target slot,
+                                          * the mixer's DJ filter pot (T_MIX 4, 64 = off);
+                                          * revision 10: the kompania's pots (Synth 2's 12..15);
                                           * revision 9: Synth 1 changed from selectable VA/FM to a dedicated bass bank;
                                           * revision 8: 909 removed; 808 + 303A + Synth 1 + Synth 2 + break;
                                           * 2: the master's one-knob COMP and FILTER, the delay's TAPE;

@@ -39,6 +39,7 @@ void plat_play_red(int red);           /* PLAY lights green; red (its other LED)
 
 /* USB MIDI, 4-byte USB-MIDI event packets (cable 0) */
 int plat_midi_in(uint32_t *pkt);       /* 1 = got one (called from the audio ISR) */
+int plat_usb_midi_connected(void);     /* USB configured and not suspended (disconnect = release USB-held notes) */
 void plat_midi_out(uint32_t pkt);      /* queue one (audio ISR) */
 void plat_midi_out_main(uint32_t pkt); /* the same from the main loop (the interrupts held off while it queues) */
 int plat_midi_out_room(void);          /* packets the out queue still takes */
@@ -52,17 +53,9 @@ enum { OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_PANEL, OBJ_SONG, OBJ_MOTION, 
 /* flash: OBJ_SET 0xFC000; SOUND / PAT0 / PAT1 / SONG 0x97000.. (2 sectors each); OBJ_PANEL 0xDC000,
  * OBJ_MOTION 0xDE000 (all inside Felucca's data area, 0x97000..0xDFFFF) */
 
-/* user sample slots (break loops), read in place; 0 = empty slot */
-#define PLAT_NSLOTS 3
-/* every zone of a slot is one loop (tools/upload_breaks.py packs several bars per slot) */
-#define PLAT_SLOT_ZONES 16
-int plat_slot_zones(int k);            /* loops in slot k, 0 = empty */
-/* slot k, zone z: IMA ADPCM from predictor 0 / index 0, *nsamples, *rate in Hz; name = the slot's */
-const uint8_t *plat_slot(int k, int z, uint32_t *nsamples, uint32_t *rate, char name[9]);
-
 /* audio load in % of the render budget, and xruns since boot (device: from the ISR) */
 uint32_t plat_cpu_pct(void);
-/* the second core: the 808 and break render there while the first renders the synth parts (engine.c) */
+/* the second core: the 808 and Synth 3 render there while the first renders the synth parts (engine.c) */
 int plat_cpu2_set(int on);             /* main loop: 0 = done; -1 = it did not start (one core) */
 int plat_cpu2_on(void);
 int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg);   /* ISR: 1 = the second core has it */

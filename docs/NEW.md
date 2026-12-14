@@ -2,7 +2,807 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. Install it with the [web installer](../install/); the [manual](../manual/) covers everything in detail.
+The newest version first. **0.2.44-beta is the production
+release** (14 December 2026); the 0.2.14–0.2.43 entries below were
+draft previews on the way to it, and 0.2.13-beta was the previous
+production release. Install with the
+[web installer](../install/); the [manual](../manual/) covers
+everything in detail.
+
+## 0.2.44-beta · 14 December 2026
+
+- **The one-shot loops follow the song — root and scale, both
+  modes.** They used to be natural minor over the root whatever was
+  playing, and a held bass/chord loop transposed itself through a
+  minor progression under a track that stayed on the tonic, so some
+  loops changed note and wandered off the music. Now every pitched
+  layer (main note, chord tone underneath, tuned drum fills) lands
+  in the playing song's scale: Hijaz over techno rebetiko (major
+  third, flat second — no minor third against the bouzouki), the
+  generator's minor/dorian/phrygian over TECHNO (Hijaz colour in the
+  ethnic style), and the key read from your own notes over a manual
+  pattern. Bass/chord holds stay on the tonic (filter, strength and
+  stereo still evolve), arps and throws move by scale degrees, bass
+  throws land on the root/fifth/octave, and held loops plus the REC
+  LOOP adapt at the next hit when a new track is generated. The ROOT
+  knob still overrides the root; the scale follows, transposed with
+  it. TECHNO style, techno rebetiko sound, levels, intro hold and
+  loop lengths are unchanged.
+
+## 0.2.43-beta · 14 December 2026 (draft preview)
+
+- **Deep-audit fixes after 0.2.42; the TECHNO style and the techno
+  rebetiko sound are kept.** Generate: three scale masks corrected
+  (phrygian, minor pentatonic, major pentatonic — notes outside the
+  scale could be drawn); the ethnic style's SYNTH 3 is a non-chord
+  preset now, so no minor chord fights the Hijaz colour; loop
+  lengths really draw 20/35/45 (1/2/4 bars); OCT− keeps form, swing
+  and loop length, and is genre-safe (on the REBETIKO/KOMPANIA page
+  over a techno track it warns and changes nothing; on an empty
+  pattern it says there is no song yet); a generated track seats
+  factory defaults first (drum levels/tune/decay/sends, kit level,
+  SYNTH 3 level, reverb) so hand tweaks cannot leak into the next
+  track; clearing a part clears its arrangement, copying carries
+  it; section fills no longer land in intro/break; the Synth 2
+  figure is never silent through the whole DROP; section edits
+  beyond 36 in total are shared fairly between sections.
+- **Sound, measured and moderate:** TECHNO levels rebalanced
+  (drums down a little, 303 and SYNTH 3 up, Synth 2 stab present),
+  gentler master compressor so the limiter is not always engaged,
+  wider delay and left/right Synth 2 / SYNTH 3 so TECHNO uses the
+  stereo field, PERFX makeup seated (DRIVE/SUB/LOW down a little,
+  HIGH/BAND up, LOW+HIGH together no longer near-silent, SPRING and
+  SHIMMER trimmed), SYNTH 3 chord presets no longer jump with voice
+  count, one-shots about 3 dB louder with trims, kompania baglamas
+  louder and less harsh. Techno rebetiko generation is unchanged
+  apart from the scale-mask and drum-rate bug fixes and the
+  baglamas level.
+- **Code/USB/emulator:** restore clamps Synth 2 by the saved
+  engine (a VA preset no longer collapses when the running engine
+  is pluck); a SysEx abort can no longer interleave with the next
+  transfer; the screen mirror reconnects cleanly after a port
+  change or reload; backup no longer fights the mirror; unplugging
+  USB releases only USB-held notes; the installer always closes its
+  link and verifies the rebooted identity; undo aborts keep redo
+  history; the backup page states honestly that staging a restore
+  erases the previous-save fallback copy.
+
+## 0.2.42-beta · 14 December 2026 (draft preview)
+
+- **The Synth 2 stab changes with every TECHNO track.** It used to be
+  the same high beep-beep on every press (steps 2/10/14, note
+  60+root, Resonant Stab/Sub Square, fixed wet reverb/delay sends).
+  Now each press draws a rhythmic figure (16 two-bar figures, silent
+  and one-hit ones included; dub sparse and dark, energy denser), a
+  pitch scheme in a lower register, and a **matched cast combo**:
+  Synth 1 bass + Synth 2 stab + SYNTH 3 pad/stab are drawn as one of
+  32 curated combinations (8 per style) so all three synthesizers
+  play and fit each other. Synth 2 sounds rotate through Hard Saw,
+  Acid Pulse, Resonant Stab, Rave PWM, Sub Square, Short Pluck and
+  (dub only) Dub Stab, with low, per-track reverb/delay sends —
+  mostly dry, sometimes completely dry. BUILD/BREAK keep the drawn
+  figure's own hits instead of forcing step 2/10. A real preset bug
+  is fixed too: a TECHNO press right after rebetiko clamped every
+  drawn Synth 2 VA preset above 3 down to 3, because the clamp read
+  the engine state before the audio side had applied the engine
+  change -- the first instrument stuck, whatever the cast drew.
+  Levels are rebalanced by measurement: 303 in front, Synth 2 down,
+  SYNTH 3 up, and the intro is audible (303 on 8ths, bass quarters,
+  both pad hits) while still holding. Loop lengths and techno
+  rebetiko are unchanged.
+
+## 0.2.41-beta · 14 December 2026 (draft preview)
+
+- The mode is called **TECHNO** now, clean and simple. Each press draws
+  a style -- **acid, dub techno, energy techno or ethnic** -- all
+  electronic techno music; ethnic is only a Hijaz colour on the 303. It is drums +
+  303 acid line in minor/dorian/phrygian (no Hijaz) + Synth 1 bass +
+  sparse Synth 2 stab + SYNTH 3 pad/chord stab only. The three
+  independent melodic lines that read as organ/tsifteteli are gone,
+  swing is 0-4, no zeibekiko rim/cowbell, 126-134 BPM, levels
+  re-seated (drums front, bass under). No strings, no kompania, no
+  FM lead in techno. Techno rebetiko untouched.
+
+## 0.2.40-beta · 14 December 2026 (draft preview)
+
+- Deep sound pass: the child-organ/laterna colour is gone. SYNTH 3 now
+  uses real PolyBLEP saw/pulse oscillators instead of an additive sine
+  stack; FM Lead (was ratio-2 hollow), Sub Square (was 50% square with
+  organ sustain), Sub FM, Detuned Lead and the Synth 1 pedal basses
+  revoiced with shorter sustains/releases; voice-count gain no longer
+  pumps levels; ethnic AUTO opens the SYNTH 3 filter. Drums, 303 and
+  kompania strings unchanged.
+
+## 0.2.39-beta · 14 December 2026 (draft preview)
+
+**SYNTH 3 is a techno synthesizer now.** All eight presets were
+rebuilt as electronic techno sounds — **ACID LEAD, TECHNO PAD, TECHNO
+STAB, ACID LINE, TECHNO PLUCK, ROLLING BASS, TECHNO BASS, CHORD
+STAB** — saw-like harmonic stacks, fast attacks and resonant filter
+envelopes, no vibrato and no string body. Ethnic techno draws only
+TECHNO STAB / ACID LEAD / ACID LINE / TECHNO PAD / CHORD STAB from
+SYNTH 3, so ethnic means the Hijaz line over a techno foundation, not
+guitar-like sounds: the plucked strings live only in the
+kompania/techno rebetiko side, which still sounds Greek. Techno
+rebetiko generation, cast and seating are unchanged (its SYNTH 3 layer
+behind the strings is now TECHNO PLUCK / TECHNO PAD / ACID LINE).
+Draft preview, not production; **back up before installing**.
+
+## 0.2.38-beta · 14 December 2026 (draft preview)
+
+**Ethnic techno is acid techno again, on the liked 0.2.26 base, with
+an electronic cast — and both modes draw a longer loop.** The 0.2.37
+dub/deep/hypnotic redesign is gone: ethnic techno (the 7th white key on the JAM page)
+restores the 0.2.26/0.2.34 generation — Hijaz independent-note lines
+with the acid 303 in front (density 48–77), Synth 2/3 lines above,
+zeibekiko rim/cowbell figures in the techno grid, drawn bass figures,
+124–134 BPM, and the full 0.2.26 INTRO (stored kick/hat groove, Synth
+2 line whole), still opening on the INTRO and holding it. The cast is
+electronic only: Synth 2 VA Resonant Stab / Sub Square / Detuned Lead
+or FM Sub FM / FM Lead, SYNTH 3 ETHNIC LEAD / SWEET LINE / DUB PAD —
+no plucked strings, no kompania, and the 0.2.37 `Dub Stab` / `DUB
+CHORD` are not drawn (they stay in their banks to pick by hand). The
+factory mixer/master and BD/CH/OH at 64 are seated explicitly.
+Techno rebetiko's generation, cast and seating are untouched. Both
+modes now draw a **loop length of 1, 2 or 4 bars** (ethnic 16/32/64
+steps, rebetiko 18/36/72 zeibekiko steps; larger preferred): bars
+after the first carry a turnaround variation inside the same section,
+so the exact loop turns around later, not every bar. And switching
+genre always asks first: the 8th white key / `OCT+` on an ethnic pattern (and
+the 7th white key on a rebetiko pattern) show `CLEARS THIS PATTERN` — `SEL`
+yes, `HOME` no — even when the 303 lane is empty. Draft preview, not
+production; **back up before installing**.
+
+## 0.2.37-beta · 14 December 2026 (draft preview)
+
+**Ethnic techno is techno now, and every track opens on the intro.**
+Techno rebetiko is untouched — it was praised on the device, so its
+generation, cast and seating are exactly as before. Ethnic techno is
+redesigned as a pure techno foundation in four drawn styles: **dub**
+(118–124 BPM, space, dotted-eighth tape delay), **deep** (122–128,
+offbeat open hats and bass), **hypnotic** (126–132, driving hats,
+rolling/gallop bass) and **acid-lite** (128–134, a sweet 303 lead).
+Fixed roles: 808 groove (kick tuned to the root), Synth 1 sub bass,
+Synth 2 dub chord stabs (new VA preset `Dub Stab`), SYNTH 3 chord
+top (new preset `DUB CHORD`) or pad, 303 off or sparse. No
+bouzouki/string sounds, no Hijaz motif, no zeibekiko figures:
+natural-minor harmony with an occasional ♭2 colour note. And a
+generated track — ethnic (the 7th white key on the JAM page), techno rebetiko (the 8th white key) or
+`OCT+` on REBETIKO — **opens on the INTRO and holds it**: no
+automatic advance. Call BUILD/DROP/BREAK (or THEME/ANSWER/ENDING) by
+hand, or switch AUTO on (the 5th white key) and the form runs from a 4-bar
+intro. Draft preview, not production; **back up before installing**.
+
+## 0.2.36-beta · 14 December 2026 (draft preview)
+
+**The generators learn arranging, and every preset is measured.**
+Both AUTO modes now write one small motif and repeat it (A A A B)
+over a shared i–♭II–i–V Hijaz progression, with pauses, stepwise
+melodies and a cadence home — instead of independent random notes.
+One lead at a time: the strings lead, SYNTH 3 and the kompania
+answer in the pauses, the 303 is a low ostinato. A generated track
+starts sparse on the INTRO and builds in order — intro, build,
+drop, break (techno rebetiko: intro, theme, answer, ending, the
+same flow) — then loops; no form jumps from intro to drop. AUTO
+seats its own mixer, master, scale (Hijaz) and density every press.
+Presets, measured before/after: FM ratios snap to musical values
+with an index envelope, a post lowpass and DC blocker (inharmonic
+energy 44–97% → ~0%); VA gets a real 2-pole resonant filter, pulse
+DC removal and symmetric detune; bouzouki/tzouras/baglamas/kithara
+and the kompania get tuning compensation (flat up to −25 cents →
+within ±3.5 cents), a peaking wooden body instead of a lowpass
+(the string's harmonics are back) and balanced levels; SYNTH 3
+gains its missing 4th harmonic, a true filter cutoff and seated
+gains; defaults now match the preset name on screen. Arranging
+principles are general practice, clean-room — no code, patterns or
+presets copied from other firmwares. Edits you make in any
+section (drop/break included) now stay in that section — across
+section changes, stop, save and reboot. LOW/HIGH sweep stronger
+and smoother; TREMOLO, PAN, PITCH and SUB DROP hit harder.
+Draft preview, not
+production; **back up before installing**.
+
+## 0.2.35-beta · 14 December 2026 (draft preview)
+
+**Targeted fixes on the restored 0.2.26 sound — generate structure
+unchanged.** Synth defaults that sounded out of tune/distorted inside
+AUTO tracks are cleaned up: FM bass/lead presets use harmonic ratios
+(~1/~2) with lower index (no bell clang), Detuned Lead/SYNTH 3 detune
+and vibrato are gentler, pluck/kompania excitation no longer clips,
+the double course is +2.6 cents instead of +6.9, Analog Punch is less
+hot, and AUTO now centres the 303 tune and sets its volume. Techno
+rebetiko leads with bouzouki (62.5%) + baglamas (25%), kompania is
+75% baglamas, SYNTH 3 no longer draws the rival ETHNIC LEAD and sits
+behind the strings, and the 303 is seated lower. Ethnic techno gets a
+little more energy: tempo 127–137 BPM (was 124–134) and kick/hats a
+touch forward; melodies, forms and cast are otherwise the restored
+0.2.26 ones. Draft preview, not production; **back up before
+installing**.
+
+## 0.2.34-beta · 14 December 2026 (draft preview)
+
+**The 0.2.26 sound is back.** On the device, both AUTO modes — ethnic
+techno above all — sounded right in 0.2.26 and wrong after the
+0.2.27–0.2.33 sound/generate passes, so those passes are reverted as a
+whole: the generators (melodic phrases, harmony, casts, tempos, forms,
+sections), synth voicing (FM/VA/SYNTH 3/pluck/kompania presets and
+engines), factory mixer/master seating, half-step gates, flat
+velocities and the master/fxbus/808 levels are exactly 0.2.26 again —
+host renders of both AUTO modes are bit-identical to 0.2.26. Kept from
+the later drafts: the new one-shots, the mirror fix, the site
+(donation links, Emulator icon, warm headings) and the bug fixes
+(undo/USB/MIDI/stuck notes, PERFX smoothing, guard cost budget,
+kompania level-0, seed-note clamp; `octave_range` is live again with
+the restored generator). Draft preview, not production; **back up
+before installing**.
+
+## 0.2.33-beta · 14 December 2026 (draft preview)
+
+**Sound and mix: hollow synths and a squashed AUTO, fixed by
+measurement.** Two audits rendered every preset and sixteen AUTO
+tracks. The synths were near-sines (fundamental 65–100% of sustain):
+the VA filter was a one-pole that topped out at 1666 Hz with no
+envelope, FM ratios sat between integers (48–58% inharmonic clang in
+the attack, and half-step gates meant AUTO heard only that attack),
+the bouzouki's body was a 420 Hz lowpass replacing the dry string
+(fundamental 100%), SYNTH 3 was organ sines. AUTO had every part
+raised additively since 0.2.29: 808+303+bass were 95% of ethnic
+power, makeup +15 dB, limiter gain reduction −5.7…−7.9 dB constantly,
+crest 13.7/12.8 dB against 17.7/16.0 in 0.2.23. Fixes: VA 2-pole SVF
+with filter envelope and log cutoff to 8 kHz; FM ratio snap to exact
+integer/half, index floor, post lowpass; pluck/kompania dry string
+dominant with parallel peaking body and presence; SYNTH 3 harmonics
+4/6/7/8 and FM floor; per-part highpass; 75% gates; velocity
+phrasing; preset levels seated; AUTO mixer/master seated calmly
+(levels 100/78/88/96/96 ethnic, 98/76/86/100/96 rebetiko, COMP
+95→50, makeup +6 dB) with cast caps (no SYNTH 3 bass/stab in AUTO,
+303/kompania/kick caps). Measured after: AUTO crest 17.2/17.0 dB,
+limiter mostly idle, FM attack inharmonic under 3%, lead fundamentals
+mostly 45–75%. AUTO is a few dB quieter at the same MASTER — turn it
+up. Draft preview, not production; **back up before installing**;
+the ear verdict on the device is still pending.
+
+## 0.2.32-beta · 14 December 2026 (draft preview)
+
+**A deep audit pass: faults fixed everywhere, sound seated.** Three
+audits (firmware code, DSP, docs/site/tools) were worked through.
+Firmware: undo is bounded and resyncs, and AUTO no longer records
+gestures; USB SysEx aborts cleanly; MIDI maps and stuck notes fixed;
+ping-pong, motion clear, transport and seed clamp corrected; AUTO
+resets its filter; kompania level 0 is truly off; PERFX BAND smooths,
+FLANGE TONE, HIGH makeup, DRIVE unity and SPACE floor corrected;
+ethnic bass follows sections; one-shot fills sit at the right levels.
+DSP: SYNTH 3 polyphony gain, VA pulse DC, FM DC blocker and preset
+trims, 808 rimshot/clap/cowbell trim, pluck high register and
+retrigger, master/FX makeup. Docs/site/tools: NEW restore page,
+manuals, installer/emulator version labels, fail-closed page
+generation, PDF generation and link check, test identity, and build
+RAM/SDK/CDC and target-budget checks. The FX help card no longer
+promises a KIT DRIVE that is not there (REVERB, DELAY, TAPE, PERFX).
+Draft preview, not production; **back up before installing**.
+
+## 0.2.31-beta · 14 December 2026 (draft preview)
+
+**Ethnic techno: the techno foundation first.** On the device the
+0.2.30 ethnic techno sounded like Greek rebetiko, not techno: the
+rebetiko layers stacked (kompania in the ethnic INTRO/BREAK, strings
+leading about 70% of the time, the Hijaz progression in the bass,
+Synth 2/3 over the bass in the mix, a sparse intro kick and a late
+DROP). Now the techno foundation leads from the first bar: no
+kompania in ethnic techno at all (it belongs to techno rebetiko),
+the plucked strings are colour about 30% of the time instead of the
+lead, SYNTH 3 draws a techno cast, the bass is a root pedal weighted
+to the offbeats, the mixer seats 808/303/bass over Synth 2/3, the
+intro is a full floor and the DROP lands by about bar 5, with a
+fixed offbeat open hat and sparse rimshot/cowbell. Tempos drawn by
+AUTO are ethnic techno 126–136 BPM and techno rebetiko 122–128 BPM;
+the kompania level draw for rebetiko is 60–84. The 0.2.30 phrase,
+harmony and seating work underneath is unchanged. Whether it now
+sounds like techno is the tester's ear on the device. Draft preview,
+not production; **back up before installing** as always.
+
+## 0.2.30-beta · 14 December 2026 (draft preview)
+
+**The generators learn phrases, harmony and seating.** A measured audit
+of both AUTO modes (64 seeds each, full-form renders) found the same
+roots everywhere: melodies were independent random notes (motif repeat
+~0%, mean leap 6 semitones), the Hijaz tonic chord was minor against a
+major-third melody, ethnic techno sat on a static root pedal with
+Synth 2 and Synth 3 in the same register (20% unison), sections were
+inverted (full INTRO, strings missing from the DROP), the kompania
+measured 11–17 dB under the lead, and the master limiter sat on its
+ceiling with the MASTER knob feeding it. Now: a phrase generator
+(motif stated, repeated, answered by its mirror, cadence home; tied
+long notes), the tonic is major {0,4,7} with V closing the bar,
+ethnic techno borrows the rebetiko progression (I–♭II–iv–V per
+quarter, bass follows, Synth 2 echoes the lead an octave below in its
+gaps), sections rise INTRO < BUILD < DROP, drums de-stacked (no
+snare/tom pile on the zeibekiko push, open hats ring, rolls are the
+fill's), kompania audible (cast level/density up, off-kick chops, and
+it joins ethnic INTRO/BREAK), cast fixes (DUB PAD and Detuned Lead out
+of AUTO, no double pluck, VA/FM seating), AUTO seats the mixer
+(levels, pans, reverb sends, unmute), and the MASTER volume sits
+after the limiter with gentler makeup. OCT+ on the REBETIKO page now
+respects your ROOT/tempo/presets/kompania and opens on the THEME (it
+looped the sparse INTRO); AUTO the 7th and 8th white keys still draw a whole new
+track. Measured after: motif repeat 29–35% (ethnic lead/303), unison
+0%, rebetiko melody 10.8 notes/bar with 51% stepwise motion, drums
+40.2 → 28.3 hits/bar, stereo side/mid roughly tripled. Whether it
+sounds right is the tester's ear on the device.
+
+## 0.2.29-beta · 14 December 2026 (draft preview)
+
+**One-shots you can hear, on the beat.** On the device some 0.2.28
+loops were too quiet or inaudible over the track and did not always
+sit with the beat. Measured: in-mix loudness spread 13.4 dB (RIM
+-21 dB under the track, CLAP -20, ACID -18, against SWELL -8) —
+sparse short hits, one waveform each, masked by kick/bass/hats, and
+the press was the loop's phase, so an offbeat loop tapped on the
+beat played on the beat. Now: twelve layered synth loops (main
+waveform + aux layer in its own waveform + sine sub) and four drum
+FX fills (KICKFIL double-kick, SNRROLL snare roll into 32nds,
+TOMFILL descending toms, HATFILL hat bursts — each over a synth
+body), denser patterns, levels seated in the mix (spread 3.1 dB,
+-9.4 to -6.4 dB under the reference track), the LEVEL-100 gain
+raised 0.65 to 0.85, and patterns in bar coordinates: a press
+quantizes to the nearest 16th and the loop rotates to the bar, so
+STAB/PULSE land on offbeats and fills fill the bar's end whenever
+you press (first hit at most 3 steps later; DARKCHD/SWELL pads start
+at the press). REC LOOP records and replays the same bar phase. Root
+still follows the song. Whether they sound right is the tester's ear.
+
+## 0.2.28-beta · 14 December 2026 (draft preview)
+
+**One-shots rebuilt as techno-ethnic loops.** The 0.2.27 set still
+sounded like bells, all the same, on the device — one FM-sine recipe
+at inharmonic ratios, index held for hundreds of milliseconds, tails
+of seconds. The core is new: subtractive waveforms (saw, pulse,
+square, sine-sub, noise, membrane) through a 2-pole filter with a
+cutoff envelope, soft-clip drive on bass/stab, choke groups for bass
+and hats, gates measured in sequencer steps (13 of 16 at most 2
+steps; SUBDUB, DARKCHD and SWELL are the deliberate long ones), and
+FM only as a 20–50 ms attack transient at index ≤ 0.9. Sixteen loops
+of a half-bar or a bar, each with its own waveform, register, rhythm,
+gate and stereo place: SUBDUB, RUMBLE, ACID, ETHBASS, STAB, DARKCHD,
+ARP, ETHARP, PLUCK, HOOK, HATS, SHAKER, CLAP, TOMS, RIM, SWELL — no
+instrument names, no Hijaz phrases; natural minor over the root with
+rare flat-2/flat-6 ethnic accents. A tap plays the loop once from
+your press (quantized to the nearest 16th, swing included — tap CLAP
+on the backbeat, HATS on the offbeat); holding repeats it evolving
+over an 8-repeat cycle (filter, velocity, pan, FM index and a class
+transpose); releasing in the gap after the last hit cancels the
+pending repeat. Throws keep their rhythms with the transpose adapted
+to the sound's class, and ZEIBEK becomes PUSH (steps 0, 3, 6, 10, 14,
+15, anticipating the bar). REC LOOP, quantization, swing and the
+overload guard cap are unchanged. Measured solo at 124 BPM: peaks
+0.29–0.47, no pair of loops above 0.84 spectrally similar, nothing
+ringing past its loop end. The short-gesture rules are inspired by
+RhinoTiger's one-shots (GPL-3.0, credited in the notices); the code
+and voicings are our own. Whether they now sound right is the
+tester's ear, not a measurement.
+
+**Guard stack budget, and a wording correction.** The overload
+guard's PERF16 cap counted effects and kept the three filters first,
+so cheap stacks were shed while heavy ones passed, and L3 could
+leave two filters and nothing musical. L2/L3 are now cost budgets
+spent in musical priority order (filter gesture, ECHO, DUB first;
+SPRING, SHIMMER, PITCH shed first; cheap effects may stay; a lone
+heavy effect still sounds). And the 0.2.26 entry below no longer
+claims more than was shown: the tester confirmed on his FM-1 with
+0.2.26 that the overload distortion he had heard was gone — that is
+the evidence, not a general guarantee for every track and stack.
+Draft preview, not production; **back up before installing** as
+always.
+
+## 0.2.27-beta · 14 December 2026 (draft preview)
+
+**Synth defaults without bells.** On the device some default synth
+sounds rang like bells, jumped out, or sounded strange. Every preset
+was measured solo and in a mix (spectrum, inharmonic energy, loudness,
+tail). The FM banks were the cause: their Ratio pots sat between
+integer ratios with a high index held constant for the whole note —
+30–97% of the sustain energy was inharmonic, centroid up to 7.2 kHz.
+Now all FM presets sit on integer ratios with a seated index/feedback,
+and the FM index itself decays with the Decay knob, so the attack keeps
+its character and the sustain settles round instead of ringing. The VA
+bank is level-seated (phrase RMS was 0.040–0.157 across presets, now
+0.054–0.089), tzouras/baglamas sit with the bouzouki instead of under
+it, and SYNTH 3's loudest presets (TECHNO STAB peaked 0.70) are seated
+with the rest. A fresh project now really starts on the Acid Pulse it
+shows, and the generic FM pots start on a round ratio. AUTO's cast
+widens a little — Acid Bite, Rubber FM, Acid Pulse and Acid FM return
+at low weight now that they measure as smooth as the rest; Reese Drive,
+Dark Growl and the clang/stab voices stay hand-pick only. Saved
+projects keep every setting and format; only the sustain of FM patches
+is less metallic, and re-picking a preset loads its new voicing.
+Rhythm, tempos and variety are unchanged.
+
+**Screen mirror without the PLAY freeze.** The mirror still froze on
+the real device (reported on 0.2.26). Diagnosis: the old adaptive pace
+collapsed on any computer whose USB transfers take a few ms to
+complete — one refusal shrank the chunk, the next stretched the
+interval, and the stream settled at ~7 KB/s, below the PLAY load, so
+the picture moved in bursts a second apart. Now chunks are always
+full-size, a refusal is retried at the next millisecond, two chunks
+may queue on USB, and repair rounds are rate-capped while playing so
+they cannot storm the main loop. The mirror page shows diagnostic
+numbers under the picture (fps, KB/s, worst gap, and the device's own
+counters) — if it still stutters, those numbers say where. Not yet
+proven on hardware; that verdict is the tester's.
+
+**One-shots that differ** (superseded by the 0.2.28 loop redesign
+above). On the device the 16 one-shots sounded the
+same, same rhythm — measured, they were: 13 of 16 taps were a single
+hit of the same bright FM pluck recipe (centroid 3–7.7 kHz), BOUZOUKI
+and TZOURAS spectrally 0.99 identical, levels from RMS 0.031 to
+0.120. Now every sound has its own rhythmic pattern (bouzouki
+tremolo figure, dum-tek-dum, muted guitar chop off the beat, santuri
+roll, one long klarino note, sub drop…), its own register, timbre
+and length, and seated levels; no pair measures above 0.88 similar.
+A tap plays the pattern, holding repeats it walked up the Hijaz,
+throws fire single hits as before, quantization and swing unchanged.
+Whether they now sound good is the tester's ear, not a measurement.
+Draft preview, not
+production; **back up before installing** as always.
+
+## 0.2.26-beta · 14 December 2026 (draft preview)
+
+**CPU pass — the overload distortion the tester heard, addressed.**
+The tester later confirmed on his FM-1 with 0.2.26 that the overload
+distortion he had heard was gone; that confirmation is the evidence
+for this entry, not a general guarantee. On the
+device (not the emulator) dense AUTO tracks sat at roughly 75–95% of a
+core and crossed 100% with a PERF16 stack or one-shots on top; the old
+overload guard only lightened the 303 and 808 tails, too late. Now:
+SYNTH 3 runs its filter/FM/vibrato coefficients at control rate and
+builds its harmonics from two sines instead of four (host time −45%,
+golden audio within 0.11% RMS); PERF16 with nothing held is capture
+only, and its amounts/LFOs run at control rate; the mixer is one fused
+pass per part and silent Synth 1/2 are not rendered or mixed; the
+plucked strings' per-sample divide is cached. The overload guard is
+graded with hysteresis: L1 (avg >76%) caps one-shots/SYNTH 3/kompania
+voices, L2 (avg >85%) adds the old 303/808 step and caps the PERF16
+stack (a count cap in 0.2.26, a cost budget since 0.2.28), L3 (avg
+>90%) caps harder (1 one-shot, 1 kompania string, tighter stack);
+it lets go only after a calm stretch, so it cannot
+flap. The PERF screen now measures honestly: 808 and SYNTH 3 time
+themselves on their own core (SYNTH 3 read 0% before), the mixer has
+its own MIX stage, the guard shows its level (GUARD L0–L3), and PERF
+TEST's WORST CASE is a dense-AUTO-like load (pluck + kompania, SYNTH 3
+pad, DJ filters off centre, a six-effect PERF16 stack, held one-shots)
+reporting the busiest core. No musical change, no format change;
+**back up before installing** as always.
+
+## 0.2.25-beta · 14 December 2026 (draft preview)
+
+**AUTO balance.** The master was not clipping (measured peak ~0.40,
+0% clip); individual parts were jumping out and sounding distorted.
+AUTO now draws only smooth voices: Synth 1 clean/round basses (never
+Acid Bite, Reese Drive, Dark Growl), ethnic techno strings about 70%
+of the time with only mild VA/FM otherwise, SYNTH 3 knobs capped
+(cutoff ≤82, reso ≤58, env ≤68, mod ≤52), 303 capped (reso ≤68,
+accent ≤64, Soft drive almost always, RAT rare and low), kompania
+level/density capped. The plucked strings and kompania guitar/baglamas
+are revoiced softer and seated lower (softer pick, lower gain/volume,
+a little excitation headroom): solo peaks drop from 0.63/0.76 to
+0.34/0.36 for kompania guitar/baglamas and from 0.66–0.74 to
+0.49–0.55 for the plucked strings. Tempo, root, kit,
+groove and form variety are unchanged; the rhythm is unchanged. Harsh
+presets remain available by hand. Draft preview, not production;
+**back up before installing** as always.
+
+## 0.2.24-beta · 14 December 2026 (draft preview)
+
+**A correction pass.** A fresh audit of the whole project found ten
+small faults; all are fixed, each with a test that proves it. No new
+features, no format change; **back up before installing** as always.
+This is a draft preview build, not a production release.
+
+- **REC LOOP throws no longer double.** A throw played into the
+  recording bar sounded twice on its step (the live throw plus the
+  loop's copy); now the recording bar hears exactly the throw, and
+  the loop repeats it from the next bar.
+- **A full REC LOOP keeps its endings.** When the 96-event list filled
+  up, a held sound's release could be lost and the hold stuck on
+  replay. Space is now reserved for the releases, so a full loop
+  always lets go.
+- **Undo/redo of a preset sounds like the screen.** Undoing a preset
+  change restored the preset's factory pots in the engine while the
+  screen kept your tweaks; now the sound and the screen agree after
+  undo and after redo.
+- **FILL plays once.** A hand-called FILL used to repeat every bar
+  until another section was called; now the plain section returns at
+  the next bar line.
+- **Preview notes let go.** A held preview note (SYNTH 3 preset,
+  REBETIKO/KOMPANIA/JAM seed, FREE PLAY/REC keyboard, held step)
+  could stick when you changed page or a question opened; it is now
+  released on the change.
+- **Every pattern is checked on load.** Only pattern 1 was sanitized
+  after loading, so a zeibekiko song on another pattern could lose
+  its kompania; all 32 patterns are checked now.
+- **Restore starts clean.** Restoring a USB backup left JAM/AUTO, a
+  latched PERFX effect and the REC LOOP running into the restored
+  project; they are cleared now.
+- **One-shots land on the rhythm.** A tap used to quantize to the
+  *next* 16th, so an on-the-beat press sounded a whole step late;
+  now it takes the nearest 16th. Hold repeats and throw hits follow
+  the swing instead of drifting a swing offset early on odd steps,
+  and the tremolo/shaker retriggers and the ANSWER phrase follow the
+  tempo grid instead of fixed milliseconds. The sixteen sounds are
+  redesigned: the first eight ethnic (BOUZOUKI, BAGLAMA, TZOURAS,
+  TAXIMI, DAOULI, DUM, TEK, ZILIA), the second eight
+  techno-rebetiko / Greek (KITHARA, SANTURI, KLARINO, VIOLI, STAB,
+  SUBDROP, SEISTRO, ANSWER) — more melodic, more rhythmic, made to
+  loop.
+- Small guards: Synth 2 resonance clamps at its design maximum,
+  mutated notes stay inside 0–127, and the screen reader learned the
+  REC LOOP phrases.
+
+## 0.2.23-beta · 14 December 2026 (draft preview)
+
+**The 16 PERFX, measured.** A new host test sweeps sine tones through
+the performance effects and checks what each one really does to the
+sound; three of them were not doing what their names say, and are
+corrected. No new features, no format change; **back up before
+installing** as always. This is a draft preview build, not a
+production release.
+
+- **BAND really bands.** It used to let the lows through (100 Hz was
+  +1.8 dB, louder than dry). Now, at TONE centre, 100 Hz is −4.9 dB,
+  the middle (400 Hz) +2.4 dB and 6.4 kHz −12.1 dB — a proper
+  band-pass voice.
+- **HIGH is gentler.** Its passband was +7 dB over dry; now +4.3 dB,
+  so holding HIGH lifts the top without jumping the whole level.
+- **LOW and HIGH answer at once.** They used to glide three times over
+  (amount, corner sweep and mix stacked), needing 1.4 s (LOW) and
+  0.9 s (HIGH) to reach 90% of their cut — they felt dead. Now one
+  smooth glide, like every other effect: 90% in 0.43 s / 0.29 s,
+  heard immediately, still musical. BAND likewise.
+- **DRIVE pushes less.** It added +5 dB RMS; now +3.5 dB — still
+  drive, less of a volume jump when you grab it.
+- **AUTO now mixes the cast every press.** Generating a track used to
+  give near-identical results — same tempo, same root, same presets,
+  same kit (measured: 32 ethnic-techno seeds made only 4 distinct drum
+  patterns). Now each press draws tempo (techno rebetiko 120–128,
+  ethnic techno 124–134 BPM), root/key, SYNTH 3 / Synth 1 / Synth 2
+  presets (rebetiko stays on bouzouki/tzouras/baglamas/kithara; ethnic
+  techno mixes strings with VA/FM), kompania, 303 settings, 808 kit
+  character, groove, densities, swing and section form. Same Hijaz
+  ethnic identity, a different track each time (32 seeds now: 8–9
+  roots, 8–11 tempos, 30–32 drum patterns).
+- Under the hood, a 1,152-byte UI sound buffer moved out of the tight
+  main RAM into the pool, giving the firmware more breathing room
+  (about 3 KB of main RAM free now).
+- Tests: the new sine-sweep response test covers LOW/HIGH/FLANGE/BAND
+  at all TONE positions, all 16 effects for level/peak/DC sanity, and
+  stacked pairs; the full test suite passes.
+
+## 0.2.22-beta · 14 December 2026 (draft preview)
+
+**REC LOOP fixes from a second audit.** No new sounds, no format
+change; **back up before installing** as always. This is a draft
+preview build, not a production release.
+
+- **The `1-SHOT REC` page now shows its loop state.** The bottom line
+  (`LOOP EMPTY / REC ARMED / RECORDING / LOOP PLAYING / LOOP MUTED`,
+  bars and hit count) and the footer instructions (`REC: ARM / PLAY
+  THE KEYS / LOOP REPEATS`) were never drawn — the page check looked
+  for the `R` of `REC` one letter too far right in the title.
+- **A hold shared by you and the loop no longer cuts out.** Holding a
+  sound live (say BAGLAMA) while the loop holds the same sound, then
+  letting go, used to stop the loop's repeats; the loop letting go
+  likewise cut your live hold. Ownership is now counted: the repeats
+  continue until both you and the loop have let go, and a second
+  press does not restart the hold's evolution. Muting or clearing the
+  loop still releases only the loop's holds, never yours.
+- **Manuals and site audited against this firmware (docs only, same
+  0.2.22-beta package):** current-guide MIDI channels corrected
+  (808=11, 303A=2, Synth 1=3, Synth 2=4, SYNTH 3=5), its rebetiko
+  rhythm/OCT−/JAM text brought up to the 124 BPM techno-led truth,
+  FX/PERFX/one-shot/REC LOOP (96-event FULL) details completed in the
+  English and Greek manuals, mirror speed claims made honest, stale
+  BREAK text removed from the emulator page, and the site generator
+  re-synced with the published pages so the whole site rebuilds from
+  source.
+- Tests: new scenarios for the shared hold in both directions and for
+  a completely full loop (96 events, 4 bars, four sounds held at
+  once, overdub past the cap sets FULL and stays at 96); the REC
+  LOOP's per-step code is now in the target cost budget.
+
+## 0.2.21-beta · 13 December 2026 (draft)
+
+**Sweet 303, a techno beat that leads, and a REC LOOP for your
+one-shot throws.** Three things Jiannis asked for after hearing
+0.2.20. **Back up before installing** (as always).
+
+- **The 303 starts sweet.** A new project no longer opens with the
+  screaming RAT acid line that fought the bouzouki: resonance and
+  envelope sweep are tamed, the accent is a nudge, and a little Soft
+  drive warms instead of fizzing (measured on the same Hijaz line:
+  spectral centroid 2215 → 1193 Hz). The acid is still in there —
+  turn RESO/ENVMOD up and it bites. Saved projects keep their own
+  303 settings exactly; nothing about the project format changed.
+- **Techno rebetiko: the techno beat leads.** It used to catch the
+  rebetiko rhythm (96 BPM, the floor limping through the long
+  zeibekiko group). Generating now sets **124 BPM**, the kick is
+  four-on-the-floor plus the last group's push, and the Synth 1 bass
+  rolls in 16ths — bouzouki, kompania and Hijaz follow the techno
+  groove, with the 9/8 grouping riding on top in the accents and the
+  melody. Ethnic techno is unchanged.
+- **REC LOOP (HOME → 1-SHOT REC).** Record your one-shot taps, holds
+  and throws into a 1–4 bar loop that repeats with the sequencer,
+  quantized to the 16th grid: set BARS, turn REC to ARM while playing
+  (recording starts at the next bar line by itself), play, and the
+  loop takes over. PLAY mutes/brings it back in time, CLEAR wipes
+  it, REC again overdubs another layer. A hold replays as an evolving
+  hold. Session-only: the loop is never saved and is forgotten at
+  power-off. The MIXER page moved one SELECT click further right.
+- **MIX navigation fixed.** ALGO now cycles through all five parts
+  and back to the 808 in both directions, always landing on PARTS
+  (it used to stop at both ends, and returning to the 808 dropped you
+  on the 808 MIX track page). On the 808 MIX page ALGO chooses the
+  drum instrument, cycling the 11 tracks without changing page (the
+  black keys 1–11 do the same), and SELECT cycles the MIX pages
+  PARTS → 808 MIX → MASTER → PARTS.
+
+## 0.2.20-beta · 13 December 2026 (draft)
+
+**Audit fixes: the effects and one-shots now do what their names say.**
+Nothing was replaced and no musical choices were changed; upgrading
+keeps your patterns and settings. **Back up before installing** (as
+always, and especially from 0.2.18 or older: BREAK is gone since
+0.2.19, old projects open with an empty SYNTH 3 lane).
+
+- **PITCH and SHIMMER really rise an octave** (a granular read-head bug
+  kept them pinned at the dry pitch). **ECHO is a true dotted-eighth**
+  on the send delay and follows the tempo; **DUB** glides with WET and
+  SPACE instead of stepping. **SUB DROP follows the MASTER volume**,
+  stacked effects pass a soft ceiling instead of clipping harshly, and
+  DRIVE/BAND/HIGH got a gentle makeup. Knob 0 means 0 now (WET 0 = no
+  effect; one-shot LEVEL 0 = silent).
+- **One-shots:** the auxiliary oscillator no longer jumps phase every
+  cycle (that DC/buzz under DRONE and friends is gone), and stealing a
+  voice fades the old hit out instead of clicking. SYNTH 3 retriggers
+  fade too; its RESO knob now scales each preset's own resonance, and
+  DUB PAD / ETHNIC BASS / TECHNO BASS peaks are trimmed.
+- **HOME MIXER DJ filter** sweeps at the same speed on every channel,
+  left and right together. **Ethnic techno BUILD/DROP** densities were
+  swapped; BUILD now builds and DROP drops.
+- **Firmware safety:** damaged motion lanes, song and generator fields
+  are sanitised on load; sound/settings are clamped centrally; a save
+  that does not fit now really writes nothing; Synth 2 VA/FM preset
+  changes sync the knobs you see and save; leaving PERFX or a one-shot
+  page stops held effects/repeats; SONG BAR page 1 shows SYNTH 1 (it
+  repeated 808); probability-skipped notes no longer go out over MIDI.
+- Site/manuals: backup + BREAK warning on the home page and installer,
+  BREAK remnants removed from texts and credits, broken anchors fixed,
+  licence names corrected, manuals updated in English and Greek.
+
+## 0.2.19-beta · 13 December 2026 (draft)
+
+**SYNTH 3 replaces BREAK, HOME gets a MIXER, and AUTO rebetiko is now
+TECHNO REBETIKO.** Asked for and approved by Jiannis: the fifth part is
+no longer a breakbeat player.
+
+- **SYNTH 3:** preset synthesizer (no samples), 7 presets on white keys
+  1–7 of its SYNTH page — ETHNIC LEAD, DUB PAD, TECHNO STAB, SWEET
+  LINE, PLUCK, ETHNIC BASS, TECHNO BASS. Knobs CUTOFF/RESO/ENV/MOD,
+  remembered per preset. Full 64-step lane, TB-3PO generator (Hijaz),
+  keyboard/recording/p-locks like the other melodic parts.
+- **HOME MIXER:** HOME now has PERFORM → 1-SHOT → MIXER. Black keys 1–5
+  pick the channel, the same key again mutes it; knobs LEVEL / FILTER
+  (DJ low/high-pass, centre off) / REV / DLY. MIX PARTS works the same
+  (PAN moved into its SEL list).
+- **TECHNO REBETIKO:** generating rebetiko (REBETIKO OCT+, the 8th white key on the JAM page)
+  no longer makes plain rebetiko — bouzouki, kompania and melody play
+  over a techno groove inside the zeibekiko 9/8: kick on the group
+  starts, snare/clap backbeat, hats on every 16th, rolling Synth 1
+  bass, a sparse Hijaz 303A offbeat line and SYNTH 3 chord stabs.
+  Ethnic techno (the 7th white key) generates as before, now with a SYNTH 3
+  TECHNO STAB lead line too.
+- **What is lost:** the BREAK part, its loops/slices/groove/retrig and
+  generator settings, and any loops uploaded into the sample slots —
+  they stay in the flash unused, but nothing plays them, and the upload
+  page/tool no longer writes them. **Back up before installing.** Old
+  projects and `.x0b` backups open with everything else kept and an
+  empty SYNTH 3 lane where BREAK was; saving converts the project.
+  Undo history is a little shorter (the pool now holds the bigger
+  patterns).
+- With BREAK gone, the BB Gen / schwung-breakbeat code and its
+  attribution question are gone too. Firmware image shrank by ~115 KB;
+  more RAM and pool free than before.
+
+## 0.2.18-beta · 13 December 2026 (draft)
+
+JAM fixes from playing it: **OCT+ regenerates the current kind** — on an
+ethnic techno track it makes a new ethnic techno track (it used to make
+a rebetiko song), on a rebetiko song a new rebetiko song; OCT- makes a
+variation of the current kind. Clearing still asks first, as before.
+And the JAM white keys moved: **the 6th FILL, the 7th TECHNO, the 8th REBETIKO** (the 5th AUTO
+unchanged), so FILL is no longer last.
+
+## 0.2.17-beta · 13 December 2026 (draft)
+
+Three things, all asked for: the **new effects layout**, **live jam
+sections with AUTO full tracks** (rebetiko and techno), and a **smoother
+screen mirror**.
+
+- **PERFX, new layout:** 1 ECHO, 2 SPRING, 3 PHASER, 4 CHORUS, 5 LOW,
+  6 HIGH, 7 FLANGE, 8 BAND, 9 SHIMMER, 10 DRIVE, 11 CRUSH, 12 DUB,
+  13 TREMOLO, 14 PAN, 15 PITCH, 16 SUB DROP. REPEAT/WASH/FREEZE/
+  REVERSE/TAPE/RISER/STAIRS/GATE are gone. LOW/HIGH/FLANGE/BAND/DUB keep
+  their smooth 0.2.16 moves; every new effect glides in and out
+  musically. Hold = on, release = off, double-tap = latch, stackable,
+  knobs WET/TONE/DEPTH/SPACE live.
+- **JAM page** (ARP past KOMPANIA): the 1st to 4th white keys call INTRO/THEME/ANSWER/
+  ENDING live at the next bar line while the loop runs, 8 = fill. The
+  theme (melody steps 19-36) and answer (37-54) are stored and editable.
+- **AUTO** (the 5th white key): the arrangement evolves by itself with fills —
+  intro/theme/answer/ending for rebetiko. the 7th white key = a whole rebetiko
+  track in one press; the 6th white key = a whole ethnic techno track (Hijaz over a techno groove) (INTRO/BUILD/DROP/
+  BREAK, 128 BPM). A hand section call, the 5th white key again, or STOP takes
+  over at once. Nothing is cleared without asking first.
+- **Mirror:** screen pieces aligned to whole USB packets (the old pieces
+  could never keep up with a once-a-millisecond host, so PLAY froze),
+  smaller/later repair while playing, a piece sent right after each
+  frame, richer `__mirrorStats` diagnostics.
+
+## 0.2.16-beta · 13 December 2026 (draft)
+
+The performance effects learned to move musically: **LOW, HIGH, FLANGE,
+BAND and DUB sweep smoothly** in and out instead of stepping, with the
+knobs live while held. (This entry was missing from the changelog and
+was merged back in during the 0.2.20 audit; the layout itself was
+replaced by 0.2.17, keeping these smooth moves.)
+
+## 0.2.15-beta · 13 December 2026 (draft)
+
+The performance effects, redesigned: **16 effects on one page**,
+replacing PERFX and PERFX2. Upgrading keeps your patterns and settings;
+the old effects (ECHO, FILTER, BREAK, HALF, GATE, FILL, REPEAT, ROLL,
+TRANCE) are gone, replaced by these.
+
+- **Where:** press FX three times — REVERB, DELAY, PERFX. The sixteen
+  white keys are the effects, in four rows shown on screen; the black
+  keys still play one-shot drums. The one-shot sounds (0.2.14) are
+  unchanged everywhere else.
+- **REPEAT (the 1st to 4th white keys):** REP1/4, REP1/4T, REP1/8, REP1/8T — the last
+  quarter / triplet / eighth loops while held, starting exactly on the
+  next 16th-note grid line.
+- **FILTER (5-8):** LOW (deep, about 250 Hz), HIGH, FLANGE, BAND
+  (telephone).
+- **SPACE (9-12):** WASH (a smeared cloud over the dry sound), FREEZE
+  (the delay sustains), REVERSE, DUB (the old ECHO throw, stronger).
+- **MOTION (13-16):** TAPE stop, RISER (stronger), STAIRS (pitch steps
+  on the grid), GATE (hard chop, kick and bass left clean).
+- **Playing:** hold = on, 100% wet; release = back at once. Double-tap
+  a white key to latch its effect on, tap once more for off. Effects
+  stack. Knobs WET / TONE / DEPTH / SPACE are live on the page.
+  REPEAT/REVERSE/STAIRS/TAPE are mono while held.
+- Manuals updated in English and Greek.
+
+## 0.2.14-beta · 13 December 2026 (draft)
+
+One-shot performance sounds, everywhere the keys are free. Nothing was
+replaced, and upgrading keeps your patterns and settings.
+
+- **Sixteen synthesized sounds, no samples:** TAXIMI, BAGLAMA, RIP,
+  TZOURAS, DAOULI, DUM, TEK, SEISTRO, ZILIA, BELL, DRONE, KLAKETA,
+  SPOON, STAB, ANSWER and FINALE — Hijaz / rebetiko-techno character,
+  tuned to the song's root.
+- **Where:** the white keys of HOME's new second page `1-SHOT` (turn
+  SELECT one click right from `PERFORM`), every MIX page, and FX
+  `REVERB`/`DELAY`. `PERFORM` keeps its patterns and mutes, PERFX and
+  PERFX2 are unchanged, and the step/note pages choose exactly as
+  before.
+- **Playing:** a tap lands on the next 16th while the sequencer plays
+  (at once while stopped); holding repeats evolving — pitch walking
+  the Hijaz scale, breathing strength, drifting stereo. Black keys
+  1–8 throw the last sound: TRIPLET, CLIMB, FALL, RISER, DOWN, LONG,
+  ZEIBEK and STUTTER.
+- The `1-SHOT` knobs (LEVEL, ROOT, REV, DLY) are performance settings,
+  not saved. REC does not record one-shots yet.
+- Manuals updated in English and Greek.
 
 ## 0.2.13-beta · 11 December 2026
 
@@ -435,7 +1235,7 @@ Sound revision 9 migrates the incompatible Synth 1 sound block in older supporte
 - Each part has up to 64 steps, and there are 32 patterns.
 - A step can have p-locks and a probability. On EDIT, hold a step and turn a knob for a p-lock. Hold a step and turn SELECT for its probability.
 - The drums have a mixer with per-track mutes, sends and hit meters.
-- A new [break tool](../breaks/) loads and manages your own loops from the browser (BR1, BR2…).
+- A new break tool loads and manages your own loops from the browser (BR1, BR2…). (Removed in 0.2.19 with the BREAK part.)
 
 ![HOME: a line of steps for each part, 909, 808, 303A, 303B and BRK, and a row of pattern slots. PERFORM: TEMPO 125 bpm, SWING 50%, FILTER OFF, PUMP 4.0 dB.](img/new/1.0-home.png "HOME: a line per part in every pattern with notes")
 ![303A on SEQ: the notes on the piano roll, one long note where two are tied. The P1 SEQUENCE knobs: LENGTH 16 st, RATE 1/16, DIRECTION FWD, TRANSP 0 st.](img/new/1.0-303-steps.png "The 303's steps on SEQ, two ties as one long note")

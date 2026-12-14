@@ -4,7 +4,7 @@
 #include "plat.h"
 #include "../dsp/drum808.h"
 #include "../dsp/bass303.h"
-#include "../dsp/breaks.h"
+#include "../dsp/synth3.h"
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
@@ -12,6 +12,7 @@
 #include "../dsp/synthfm.h"
 #include "../dsp/pluck.h"
 #include "../dsp/kompania.h"
+#include "../dsp/oneshot.h"
 
 #define POOL X0X_POOL
 
@@ -43,13 +44,304 @@ static synthfm_t camel_fm POOL;
  * share note state, envelopes, phase, or preset state with Synth 1. */
 static synthva_t camel2_va POOL;
 static synthfm_t camel2_fm POOL;
-/* Synth 2's third engine, plucked strings: NOT in the pool (the pool must keep
- * 8 KiB spare and has ~1.2 KiB; the two delay lines are 2,800 B in .bss). */
+/* Synth 2's third engine, plucked strings: NOT in the pool (the two
+ * delay lines are 2,800 B in .bss; RAM headroom is ~1.9 KiB at 0.2.19). */
 static pluck_t camel2_pluck;
 /* The kompania: the rebetiko song's accompaniment strings (dsp/kompania.h),
  * also .bss, also not in the pool. It sounds only on a rebetiko pattern
  * while Synth 2 is the plucked strings; its pots are Synth 2's 12..15. */
 static kompania_t komp;
+/* the one-shots: in the pool like the perf16 state */
+static oneshot_t oneshot POOL;
+static volatile uint8_t os_level POOL, os_root POOL, os_rev POOL, os_dly POOL;
+static volatile uint8_t os_scale;   /* OS_SCALE_*: .bss, the pool is full */
+/* ---- REC LOOP (0.2.21): one-shot throws recorded into a 1-4 bar loop,
+ * quantized to the sequencer's 16th grid, played back with it (the
+ * RhinoTiger-style performance looper, our own design). Session only:
+ * the events live in the pool, never in the project (no format change,
+ * nothing to migrate; a power-off forgets the loop). Compact events,
+ * 2 bytes each: pos 7 bits (a 4-bar zeibekiko loop is 72 steps),
+ * type 2 (white down / white up / throw), sound 4, throw kind 3.
+ * 96 events = 192 pool bytes; RAM cost is the handful of state bytes
+ * below. Recording a white key records its down and up, so a hold
+ * replays as an evolving hold, not a frozen retrigger. REC again
+ * overdubs a new layer over the loop; CLEAR wipes it. */
+#define OSL_MAXEV 96
+#define OSL_EV(pos, type, sound, kind) \
+    ((uint16_t)((pos) & 127u) | (uint16_t)((type) << 7) | \
+     (uint16_t)(((sound) & 15u) << 9) | (uint16_t)(((kind) & 7u) << 13))
+static uint16_t osl_ev[OSL_MAXEV] POOL;
+static uint8_t osl_new[OSL_MAXEV / 8] POOL;  /* throws captured this pass: the live
+                                              * throw already sounds on their step, so
+                                              * the loop must not fire them again there */
+static uint8_t osl_mode;              /* 0 idle, 1 armed, 2 recording */
+static uint8_t osl_n;                 /* events stored */
+static uint8_t osl_len;               /* loop length, steps (0 = none yet) */
+static uint8_t osl_bars_cfg = 2;      /* the BARS knob: next recording */
+static uint8_t osl_play = 1;          /* the PLAY knob: 0 = loop muted */
+static uint8_t osl_full;              /* the event list filled up */
+static uint16_t osl_rec_held;         /* sounds whose down this pass recorded */
+static uint16_t osl_play_held;        /* sounds the loop is holding now */
+static uint16_t osl_live_held;        /* sounds the player's keys hold now */
+static uint32_t osl_abs;              /* clock steps fired (next step's index) */
+static uint32_t osl_origin;           /* abs index of loop step 0 */
+static uint32_t osl_rec_end;          /* abs index recording stops at */
+static uint8_t osl_realign;           /* PLAY pressed: loop restarts at step 0 */
+static uint8_t osl_was_playing;
+static volatile uint8_t osl_st_state, osl_st_count, osl_st_bars, osl_st_pos, osl_st_full;
+static volatile uint32_t osl_st_held;  /* play-held bits 0-15, live-held bits 16-31 */
+static void osl_publish(void)
+{
+    osl_st_state = (uint8_t)(osl_mode == 1 ? OSL_ARMED : osl_mode == 2 ? OSL_RECORDING :
+                             !osl_n ? OSL_EMPTY : osl_play ? OSL_PLAYING : OSL_MUTED);
+    osl_st_count = osl_n;
+    osl_st_bars = osl_bars_cfg;
+    osl_st_full = osl_full;
+    osl_st_held = (uint32_t)osl_play_held | (uint32_t)osl_live_held << 16;
+}
+int engine_oneshot_loop_state(void) { return osl_st_state; }
+int engine_oneshot_loop_count(void) { return osl_st_count; }
+int engine_oneshot_loop_bars(void) { return osl_st_bars; }
+int engine_oneshot_loop_pos(void) { return osl_st_pos; }
+int engine_oneshot_loop_full(void) { return osl_st_full; }
+int engine_oneshot_held(void) { return (int)osl_st_held; }
+/* One hold schedule per sound, two possible owners: the player's live
+ * key and the loop's replay. Ownership is refcounted by the two held
+ * masks: only the FIRST down and the LAST up reach oneshot_key. A down
+ * from the second owner must not restart the schedule (oneshot_key
+ * down replaces it, resetting the hold's evolution), and an up from
+ * one owner while the other still holds must not stop the repeats --
+ * e.g. holding ARP live over the loop's own ARP hold, then
+ * letting go, leaves the loop's hold playing, and vice versa. A tap
+ * over the other owner's hold adds no extra hit; the hold just
+ * continues. Throws are separate: a throw still takes over a hold of
+ * the same sound, as before. */
+static void osl_held_key(int sound, int down, int from_loop,
+                         uint32_t delay, uint32_t step, uint32_t swing, int parity,
+                         int bar_pos)
+{
+    uint16_t bit = (uint16_t)(1u << (sound & 15));
+    uint16_t *mine = from_loop ? &osl_play_held : &osl_live_held;
+    uint16_t other = from_loop ? osl_live_held : osl_play_held;
+    if (down) {
+        if (*mine & bit)
+            return;                   /* already ours: no restart */
+        *mine = (uint16_t)(*mine | bit);
+        if (other & bit) {
+            osl_publish();
+            return;                   /* shared: the hold continues */
+        }
+    } else {
+        *mine = (uint16_t)(*mine & ~bit);
+        if (other & bit) {
+            osl_publish();
+            return;                   /* the other owner still holds */
+        }
+    }
+    oneshot_key(&oneshot, sound, down, delay, step, swing, parity, bar_pos);
+    osl_publish();
+}
+/* stop the loop's held repeats (mute / clear / stop), unless the player
+ * is holding that sound live -- their hold is theirs (the same
+ * refcount as osl_held_key: the last owner lets go) */
+static void osl_release_held(void)
+{
+    int i;
+    uint32_t step = seq_step_q8(&seq, RATE_16) >> 8;
+    for (i = 0; i < 16; i++)
+        if ((osl_play_held & (1u << i)) && !(osl_live_held & (1u << i)))
+            oneshot_key(&oneshot, i, 0, 0, step, 0, 0, -1);
+    osl_play_held = 0;
+    osl_publish();
+}
+/* store an event; its index, or -1 when the list cannot take it. A down
+ * or a throw is refused while the room left is only what the recorded
+ * holds still need for their ups: a full loop must never lose an up, or
+ * the replayed hold repeats forever with no way to let go. */
+static int osl_add(int pos, int type, int sound, int kind)
+{
+    uint16_t ev = OSL_EV((unsigned)pos, (unsigned)type, (unsigned)sound, (unsigned)kind);
+    int i, ups = 0;
+    for (i = 0; i < osl_n; i++)
+        if (osl_ev[i] == ev)
+            return i;                 /* already there (an overdub repeat) */
+    if (type != 1) {
+        uint16_t held = osl_rec_held;
+        while (held) { ups += held & 1u; held = (uint16_t)(held >> 1); }
+        if (type == 0 && !(osl_rec_held & (1u << (sound & 15))))
+            ups++;                    /* this down's own up, still to come */
+        if (osl_n + 1 + ups > OSL_MAXEV) {
+            osl_full = 1;
+            return -1;
+        }
+    } else if (osl_n >= OSL_MAXEV) {
+        osl_full = 1;
+        return -1;
+    }
+    osl_ev[osl_n] = ev;
+    return osl_n++;
+}
+static void osl_new_clear(void)
+{
+    int i;
+    for (i = 0; i < OSL_MAXEV / 8; i++)
+        osl_new[i] = 0;
+}
+/* a live one-shot key/throw, from drain: record it if the loop is
+ * recording (or armed and this hit lands on the starting barline) */
+/* noinline: per-key/per-step work, not per-sample (target budget) */
+__attribute__((noinline)) static void osl_capture(int type, int sound, int kind, int back)
+{
+    /* the step this hit is quantized to; back: it sounded on the step that
+     * just fired (a press just after it), so it belongs to that step */
+    uint32_t next = osl_abs - (uint32_t)(back != 0);
+    int pos;
+    if (!seq.playing || !osl_len)
+        return;
+    if (osl_mode == 1) {              /* armed: only the barline hit counts */
+        int len = seq_part_len(&seq, TRK_CLOCK);
+        if (seq.t[TRK_CLOCK].started && seq.t[TRK_CLOCK].pos != len - 1 &&
+            !(back && seq.t[TRK_CLOCK].pos == 0))
+            return;
+        pos = osl_n ? (int)((next - osl_origin) % osl_len) : 0;
+    } else if (osl_mode == 2) {
+        if (next >= osl_rec_end)
+            return;
+        pos = (int)((next - osl_origin) % osl_len);
+    } else
+        return;
+    if (type == 0) {                  /* white down */
+        if (osl_add(pos, 0, sound, 0) >= 0)
+            osl_rec_held = (uint16_t)(osl_rec_held | (1u << (sound & 15)));
+    } else if (type == 1) {           /* white up: only a recorded down's */
+        if ((osl_rec_held & (1u << (sound & 15))) &&
+            osl_add(pos, 1, sound, 0) >= 0)
+            osl_rec_held = (uint16_t)(osl_rec_held & ~(1u << (sound & 15)));
+    } else {                          /* throw: mark it, so the loop does not
+                                       * fire it again on the step the live
+                                       * throw is already quantized to */
+        int idx = osl_add(pos, 2, sound, kind);
+        if (idx >= 0)
+            osl_new[idx >> 3] = (uint8_t)(osl_new[idx >> 3] | (1u << (idx & 7)));
+    }
+    osl_publish();
+}
+static void osl_finish_recording(void)
+{
+    int i;
+    /* a sound still held at the loop's end gets its up on the last step,
+     * so the replayed hold cannot repeat forever */
+    for (i = 0; i < 16; i++)
+        if (osl_rec_held & (1u << i))
+            osl_add(osl_len - 1, 1, i, 0);
+    osl_rec_held = 0;
+    osl_mode = 0;
+    osl_new_clear();                  /* from the next pass the loop fires them */
+    osl_publish();
+}
+/* the clock track fired step p (s_step): arm/record/playback advance */
+__attribute__((noinline)) static void osl_step(int p)
+{
+    uint32_t cur = osl_abs++;
+    int pos, i;
+    if (osl_realign && p == 0) {
+        osl_origin = cur;
+        osl_realign = 0;
+    }
+    if (osl_mode == 1 && p == 0) {    /* the barline: recording starts */
+        int bar = seq_part_len(&seq, TRK_CLOCK);
+        if (bar < 4 || bar > 18)
+            bar = 16;
+        if (!osl_n) {                 /* a fresh loop takes the BARS knob */
+            osl_len = (uint8_t)(bar * osl_bars_cfg);
+            osl_origin = cur;
+            osl_full = 0;
+        }
+        osl_rec_end = cur + osl_len;
+        osl_mode = 2;                 /* rec_held: a barline hit may already be in */
+        osl_publish();
+    }
+    if (osl_mode == 2 && cur >= osl_rec_end)
+        osl_finish_recording();
+    if (!osl_len || !osl_n) {
+        osl_st_pos = 0;
+        return;
+    }
+    pos = (int)((cur - osl_origin) % osl_len);
+    osl_st_pos = (uint8_t)pos;
+    if (!osl_play)
+        return;                       /* muted: the loop waits, in time */
+    {
+        uint32_t step = seq_step_q8(&seq, RATE_16) >> 8;
+        uint32_t swing = seq_swing_q8(&seq) >> 8;
+        for (i = 0; i < osl_n; i++) {
+            uint16_t ev = osl_ev[i];
+            int type, sound;
+            if ((ev & 127u) != (unsigned)pos)
+                continue;
+            type = (ev >> 7) & 3;
+            sound = (ev >> 9) & 15;
+            if (type == 2 && osl_mode == 2 && (osl_new[i >> 3] & (1u << (i & 7))))
+                continue;             /* captured this pass: the live throw
+                                       * is sounding on this very step */
+            oneshot_set_key(&oneshot, os_root, os_scale);
+            if (type == 2)
+                oneshot_throw(&oneshot, (ev >> 13) & 7, sound, 0, step, swing, pos & 1);
+            else
+                osl_held_key(sound, type == 0, 1, 0, step, swing, p & 1, p);
+        }
+    }
+}
+/* the 1-SHOT REC knobs, through the command queue (drain): action
+ * 0 clear, 1 arm, 2 cancel arm/recording, 3 BARS (value 1-4),
+ * 4 PLAY on/off (value) */
+__attribute__((noinline)) static void osl_control(int action, int value)
+{
+    switch (action) {
+    case 0:
+        osl_release_held();
+        osl_n = 0;
+        osl_len = 0;
+        osl_mode = 0;
+        osl_full = 0;
+        osl_rec_held = 0;
+        osl_new_clear();
+        break;
+    case 1:
+        if (!osl_mode) {
+            int bar = seq_part_len(&seq, TRK_CLOCK);
+            if (bar < 4 || bar > 18)
+                bar = 16;
+            if (!osl_len)
+                osl_len = (uint8_t)(bar * osl_bars_cfg);
+            osl_rec_held = 0;
+            osl_new_clear();
+            osl_mode = 1;
+        }
+        break;
+    case 2:
+        if (osl_mode == 2)
+            osl_finish_recording();   /* cancel = keep what was played */
+        else {
+            osl_mode = 0;
+            osl_new_clear();
+        }
+        break;
+    case 3:
+        osl_bars_cfg = (uint8_t)(value < 1 ? 1 : value > 4 ? 4 : value);
+        if (!osl_n && !osl_mode)
+            osl_len = 0;              /* the next recording re-measures */
+        break;
+    case 4:
+        osl_play = (uint8_t)(value != 0);
+        if (!osl_play)
+            osl_release_held();
+        break;
+    default:
+        break;
+    }
+    osl_publish();
+}
 static int komp_preview;                        /* frames a preview chop may ring while stopped */
 #define KOMP_POT0 12                    /* Synth 2 sound pots 12..15: the kompania's */
 static volatile uint8_t camel2_engine;    /* 0 = VA, 1 = FM, 2 = plucked strings */
@@ -66,12 +358,39 @@ uint8_t engine_host_synth2_pluck_param(int i)
     return pluck_get(&camel2_pluck, i);
 }
 #endif
-static breaks_t brk POOL;
+static synth3_t camel3 POOL;            /* Synth 3, in BREAK's old pool room */
+#ifdef X0X_HOST
+/* host-test only: is any voice of melodic lane b gated on right now?
+ * (stuck-preview scenarios: a released preview must read 0) */
+int engine_host_voice_gate(int b)
+{
+    int i;
+    switch (b) {
+    case 0: return b303[0].gate != 0;
+    case 1:
+        for (i = 0; i < SYNTHFM_VOICES; i++)
+            if (camel_fm.voice[i].gate) return 1;
+        return 0;
+    case 2:
+        for (i = 0; i < SYNTHVA_VOICES; i++)
+            if (camel2_va.voice[i].gate) return 1;
+        for (i = 0; i < SYNTHFM_VOICES; i++)
+            if (camel2_fm.voice[i].gate) return 1;
+        for (i = 0; i < PLUCK_VOICES; i++)
+            if (camel2_pluck.voice[i].gate) return 1;
+        return 0;
+    case 3:
+        for (i = 0; i < SYNTH3_VOICES; i++)
+            if (camel3.voice[i].gate) return 1;
+        return 0;
+    default: return 0;
+    }
+}
+#endif
 static fxbus_t fx POOL;
 static master_t mst;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
-static volatile uint8_t brk_hold;      /* main loop is rewriting the break loops: ISR leaves it alone */
 static motion_t mot;
 static const sound_t *mot_base_snd;    /* the knobs' own values (the project's mirror) */
 static uint8_t mot_playing;
@@ -81,64 +400,121 @@ void engine_motion_enable(int on) { mot_on = (uint8_t)(on != 0); }   /* the ISR 
 static volatile uint8_t mot_release_req;
 void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under it (undo): knobs back */
 
-/* overload guard: past the CPU (a block over 92%, or 85% on average) 303 A drops its
- * oversampling (~12% of the CPU: a little aliasing on bright notes) and the 808's voices end at
- * -50 dB instead of -90 (~2%); after 3 s back under 65% both return. The platform reports each
- * block's load after rendering it (engine_load, same context as engine_render); the change is
- * made at the start of the next block. Off during the PERF test, which measures the full cost. */
+/* Overload guard, graded (0.2.26; was one late step). Dense AUTO tracks
+ * on the real FM-1 sat at ~75-95% of a core and crossed 100% with a
+ * PERF16 stack / one-shots on top, so the old single step (303 lite +
+ * 808 tails at avg 85% / block 92%) arrived after the distortion. Now
+ * three levels with hysteresis, cheapest shedding first:
+ *   L1 (avg >76% or a block >88%): one-shots 4->3 voices, SYNTH 3
+ *      4->3, kompania 3->2 strings. Inaudible on a mono lane; only
+ *      stacked live chords / dense throws ever notice.
+ *   L2 (avg >85% or a block >92%): the old step (303 A drops its
+ *      oversampling, 808 tails end at -50 dB) + one-shots ->2,
+ *      SYNTH 3 ->2, kompania stays 2, PERF16 stack on a cost budget
+ *      (pf_guard_held_at: musical priority, heavy effects shed first).
+ *   L3 (avg >90% or a block >97%): one-shots ->1, kompania ->1 string,
+ *      PERF16 budget tightened to a filter + echo class of stack.
+ * Upgrades are immediate; downgrades step down one level after a calm
+ * stretch well under the level's threshold (L2/L1: 3 s under 65%, as
+ * before; L3: 2 s under 84% avg / 90% block), so it cannot flap.
+ * engine_guard_active() keeps its old meaning (L2+, the audible step,
+ * GUARD on the PERF screen); engine_guard_level() shows L1 too.
+ * Off during the PERF test, which measures the full cost. The platform
+ * reports each block's load after rendering it (engine_load, same
+ * context as engine_render); changes apply at the next block. */
+#define GUARD_L1_AVG 76u
+#define GUARD_L1_LAST 88u
 #define GUARD_ON_LAST 92u
 #define GUARD_ON_AVG 85u
+#define GUARD_L3_AVG 90u
+#define GUARD_L3_LAST 97u
 #define GUARD_OFF 65u
 #define GUARD_CALM_FRAMES (3u * 44100u)
+#define GUARD_L3_CALM_FRAMES (2u * 44100u)
 extern float drum808_quiet;
-static uint8_t guard_on, guard_applied, guard_enabled = 1;
+static uint8_t guard_level, guard_applied, guard_enabled = 1;
 static uint32_t guard_avg_q8, guard_calm;
 volatile uint32_t eng_guard_count;
 void engine_guard_enable(int on) { guard_enabled = (uint8_t)(on != 0); }
-int engine_guard_active(void) { return guard_on; }
+int engine_guard_active(void) { return guard_level >= 2; }
+int engine_guard_level(void) { return guard_level; }
 float engine_fx_dl_wb(void) { return fx.dl_wb; }
 int engine_fx_dl_ping(void) { return fx.dl_ping; }
 void engine_load(uint32_t pct, uint32_t frames)
 {
+    int want = 0;
     guard_avg_q8 = (guard_avg_q8 * 15u + pct * 256u) / 16u;
     if (!guard_enabled) {
-        guard_on = 0;
+        guard_level = 0;
         guard_calm = 0;
-    } else if (!guard_on) {
-        if (pct > GUARD_ON_LAST || guard_avg_q8 > GUARD_ON_AVG * 256u) {
-            guard_on = 1;
+        return;
+    }
+    if (pct > GUARD_L3_LAST || guard_avg_q8 > GUARD_L3_AVG * 256u)
+        want = 3;
+    else if (pct > GUARD_ON_LAST || guard_avg_q8 > GUARD_ON_AVG * 256u)
+        want = 2;
+    else if (pct > GUARD_L1_LAST || guard_avg_q8 > GUARD_L1_AVG * 256u)
+        want = 1;
+    if (want > guard_level) {
+        if (guard_level < 2 && want >= 2)
+            eng_guard_count++;            /* the audible step, as counted before */
+        guard_level = (uint8_t)want;
+        guard_calm = 0;
+    } else if (guard_level > 0 && pct < GUARD_OFF && guard_avg_q8 < GUARD_OFF * 256u) {
+        /* full calm: 3 s well under, every level lets go at once */
+        if ((guard_calm += frames) >= GUARD_CALM_FRAMES) {
+            guard_level = 0;
             guard_calm = 0;
-            eng_guard_count++;
         }
-    } else if (pct >= GUARD_OFF || guard_avg_q8 >= GUARD_OFF * 256u) {
-        guard_calm = 0;
-    } else if ((guard_calm += frames) >= GUARD_CALM_FRAMES) {
-        guard_on = 0;
+    } else if (guard_level == 3 && pct < 90u && guard_avg_q8 < 84u * 256u) {
+        if ((guard_calm += frames) >= GUARD_L3_CALM_FRAMES) {
+            guard_level = 2;
+            guard_calm = 0;
+        }
+    } else if (guard_level == 1 && guard_avg_q8 < 70u * 256u) {
+        if ((guard_calm += frames) >= GUARD_CALM_FRAMES) {
+            guard_level = 0;
+            guard_calm = 0;
+        }
+    } else if (guard_level > 0) {
+        guard_calm = 0;                   /* in the hysteresis band: hold */
     }
 }
 static void guard_apply(void)
 {
-    if (guard_on == guard_applied)
+    static const uint8_t os_cap[4] = {4, 3, 2, 1};
+    static const uint8_t s3_cap[4] = {4, 3, 2, 2};
+    static const uint8_t komp_cap[4] = {3, 2, 2, 1};
+    if (guard_level == guard_applied)
         return;
-    guard_applied = guard_on;
-    bass303_set_lite(&b303[0], guard_on);
-    drum808_quiet = guard_on ? 3.2e-3f : 3.2e-5f;
+    guard_applied = guard_level;
+    bass303_set_lite(&b303[0], guard_level >= 2);
+    drum808_quiet = guard_level >= 2 ? 3.2e-3f : 3.2e-5f;
+    oneshot_voice_cap(&oneshot, os_cap[guard_level]);
+    synth3_voice_cap(&camel3, s3_cap[guard_level]);
+    kompania_voice_cap(&komp, komp_cap[guard_level]);
 }
 
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
-                                               {"PAN", 127, 64, 0}};
-static const char *const VA_PRESET_NAMES[] = {"Hard Saw", "Acid Pulse", "Resonant Stab", "Rave PWM", "Industrial Bite", "Sub Square", "Detuned Lead", "Short Pluck"};
+                                               {"PAN", 127, 64, 0}, {"FILTER", 127, 64, 0}};
+static const char *const S3_PRESET_NAMES[SYNTH3_PRESETS] = {
+    "ACID LEAD", "TECHNO PAD", "TECHNO STAB", "ACID LINE", "TECHNO PLUCK", "ROLLING BASS", "TECHNO BASS", "CHORD STAB"};
+static const x0x_param_t S3_P[S3_NPARAMS] = {
+    {"Preset", SYNTH3_PRESETS - 1, 0, S3_PRESET_NAMES}, {"CUTOFF", 127, 64, 0},
+    {"RESO", 127, 64, 0}, {"ENV", 127, 64, 0}, {"MOD", 127, 64, 0}, {"LEVEL", 127, 114, 0}};
+static const char *const VA_PRESET_NAMES[] = {"Hard Saw", "Acid Pulse", "Resonant Stab", "Rave PWM", "Industrial Bite", "Sub Square", "Detuned Lead", "Short Pluck", "Dub Stab"};
 static const char *const FM_PRESET_NAMES[] = {"FM Rumble Bass", "Metallic Stab", "Acid FM", "Digital Rave", "Industrial Clang", "Sub FM", "FM Lead", "Hard Digital"};
 static const char *const SYNTH_ENGINE_NAMES[] = {"VA", "FM", "PLUCK"};
 static const x0x_param_t SYNTH_ENGINE_P = {"Engine", 2, 0, SYNTH_ENGINE_NAMES};
-static const x0x_param_t VA_PRESET_P = {"Preset", 7, 0, VA_PRESET_NAMES};
+static const x0x_param_t VA_PRESET_P = {"Preset", SYNTHVA_PRESETS - 1, 0, VA_PRESET_NAMES};
 static const x0x_param_t FM_PRESET_P = {"Preset", 7, 0, FM_PRESET_NAMES};
 static const char *const PLUCK_PRESET_NAMES[] = {"Bouzouki", "Tzouras", "Baglamas", "Kithara"};
 static const x0x_param_t PLUCK_PRESET_P = {"Instrument", 3, 0, PLUCK_PRESET_NAMES};
 static const x0x_param_t PLUCK_P[PLUCK_NPARAMS] = {
-    {"Body", 127, 90, 0}, {"Pick", 127, 108, 0}, {"Damp", 127, 70, 0},
-    {"Sustain", 127, 88, 0}, {"Volume", 127, 110, 0}
+    /* defaults = the Bouzouki preset the screen names (0.2.36) */
+    {"Body", 127, 55, 0}, {"Pick", 127, 84, 0}, {"Damp", 127, 40, 0},
+    {"Sustain", 127, 95, 0}, {"Volume", 127, 92, 0}
 };
 /* the kompania's pots (Synth 2's 12..15, whatever engine Synth 2 runs) */
 static const char *const KOMP_INSTR_NAMES[] = {"Kithara", "Baglamas"};
@@ -147,15 +523,18 @@ static const x0x_param_t KOMP_P[KOMP_NPARAMS] = {
     {"Chop Dens", 127, 48, 0}, {"Komp Damp", 127, 64, 0}
 };
 static const x0x_param_t VA_P[SYNTHVA_NPARAMS] = {
-    {"Cutoff",127,92,0}, {"Reso",127,24,0}, {"Attack",127,8,0},
-    {"Decay",127,48,0}, {"Sustain",127,88,0}, {"Release",127,35,0},
-    {"OscMix",127,64,0}, {"Detune",127,12,0}, {"Volume",127,92,0},
-    {"Pulse",127,64,0}
+    /* defaults = the Acid Pulse preset the screen names (0.2.36:
+     * was a different, dull sound under that label) */
+    {"Cutoff",127,96,0}, {"Reso",127,64,0}, {"Attack",127,0,0},
+    {"Decay",127,30,0}, {"Sustain",127,76,0}, {"Release",127,12,0},
+    {"OscMix",127,127,0}, {"Detune",127,3,0}, {"Volume",127,76,0},
+    {"Pulse",127,38,0}
 };
 static const x0x_param_t FM_P[SYNTHFM_NPARAMS] = {
-    {"Ratio",127,16,0}, {"Index",127,18,0}, {"Feedback",127,4,0},
-    {"Attack",127,2,0}, {"Decay",127,42,0}, {"Sustain",127,82,0},
-    {"Release",127,24,0}, {"Volume",127,70,0}
+    /* defaults = Sub FM (ratio pot 4 -> ratio 1, harmonic) */
+    {"Ratio",127,4,0}, {"Index",127,39,0}, {"Feedback",127,2,0},
+    {"Attack",127,0,0}, {"Decay",127,44,0}, {"Sustain",127,112,0},
+    {"Release",127,14,0}, {"Volume",127,100,0}
 };
 static const char *const BASS_PRESET_NAMES[SYNTHFM_BASS_PRESETS] = {
     "Deep Round", "Pure Sub", "Acid Bite", "Rubber FM",
@@ -169,16 +548,22 @@ static const x0x_param_t BASS_FM_P[SYNTHFM_NPARAMS] = {
     {"Release",127,16,0}, {"Volume",127,127,0}
 };
 static const x0x_param_t FM_RESERVED_P = {"Unused", 0, 0, 0};
-static const char *const PART_NAMES[NPARTS] = {"808", "303 A", "SYNTH 1", "SYNTH 2", "BREAK"};
+static const char *const PART_NAMES[NPARTS] = {"808", "303 A", "SYNTH 1", "SYNTH 2", "SYNTH 3"};
 static float mix_level[NPARTS], mix_rev[NPARTS], mix_dly[NPARTS];
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
 static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
+/* the HOME MIXER's DJ filter, one per part: 64 = off (bypassed sample-exact),
+ * below a lowpass closing down, above a highpass opening up. One-pole state
+ * per part and side; the coefficient glides (~120 ms) so turns sweep. */
+static float mix_filt[NPARTS] = {64, 64, 64, 64, 64};        /* knob, gliding */
+static float mix_filt_tgt[NPARTS] = {64, 64, 64, 64, 64};
+static float mix_filt_lp[NPARTS][4];                          /* lowpass state per buffer */
 
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_KOMP, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_KOMP, C_OS, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -205,7 +590,7 @@ int engine_nvoices(int t)
 {
     switch (t) {
     case T_808: return D8_NUM + 1;
-    case T_303: return NSEQ_BASS;
+    case T_303: return NSEQ_BASS - 1;   /* 303 A, Synth 1, Synth 2 (Synth 3 is T_S3) */
     case T_FX: return (fxbus_nparams() + NPARAMS_MAX - 1) / NPARAMS_MAX;
     case T_MIX: return NPARTS;
     default: return 1;
@@ -217,7 +602,7 @@ int engine_nparams(int t, int v)
     switch (t) {
     case T_808: return drum808_nparams(v);
     case T_303: return v == 0 ? bass303_nparams() : v == 1 ? SYNTHFM_NPARAMS + 1 : NPARAMS_MAX;
-    case T_BRK: return 3;                                /* Level, Pitch, Filter (sends: the mixer's; the rest: the pattern's) */
+    case T_S3: return S3_NPARAMS;                        /* Preset, CUTOFF, RESO, ENV, MOD, LEVEL */
     case T_FX: {
         const int n = fxbus_nparams() - v * NPARAMS_MAX;
         return v < 0 || n < 0 ? 0 : n > NPARAMS_MAX ? NPARAMS_MAX : n;
@@ -226,6 +611,25 @@ int engine_nparams(int t, int v)
     case T_MST: return master_nparams();
     default: return 0;
     }
+}
+
+/* Synth 2's descriptor for an explicit engine (0 VA, 1 FM, 2 pluck).
+ * 0.2.43: restore/sanitize must clamp by the SAVED engine in the
+ * project being loaded, not camel2_engine (the previous project's
+ * engine, updated asynchronously by the ISR) -- a VA preset 8 was
+ * clamped to 3 when the running engine was still pluck. */
+const x0x_param_t *engine_param_synth2(int eng, int i)
+{
+    if (i == SYNTHVA_NPARAMS) return &SYNTH_ENGINE_P;
+    if (i == SYNTHVA_NPARAMS + 1) {
+        if (eng == 2) return &PLUCK_PRESET_P;
+        return eng == 1 ? &FM_PRESET_P : &VA_PRESET_P;
+    }
+    if (i >= KOMP_POT0 && i < KOMP_POT0 + KOMP_NPARAMS) return &KOMP_P[i - KOMP_POT0];
+    if (i < 0 || i >= SYNTHVA_NPARAMS) return 0;
+    if (eng == 2) return i < PLUCK_NPARAMS ? &PLUCK_P[i] : &FM_RESERVED_P;
+    if (eng == 1) return i < SYNTHFM_NPARAMS ? &FM_P[i] : &FM_RESERVED_P;
+    return &VA_P[i];
 }
 
 const x0x_param_t *engine_param(int t, int v, int i)
@@ -238,17 +642,8 @@ const x0x_param_t *engine_param(int t, int v, int i)
             if (i == SYNTHFM_NPARAMS) return &BASS_PRESET_P;
             return i >= 0 && i < SYNTHFM_NPARAMS ? &BASS_FM_P[i] : 0;
         }
-        if (i == SYNTHVA_NPARAMS) return &SYNTH_ENGINE_P;
-        if (i == SYNTHVA_NPARAMS + 1) {
-            if (camel2_engine == 2) return &PLUCK_PRESET_P;
-            return camel2_engine ? &FM_PRESET_P : &VA_PRESET_P;
-        }
-        if (i >= KOMP_POT0 && i < KOMP_POT0 + KOMP_NPARAMS) return &KOMP_P[i - KOMP_POT0];
-        if (i < 0 || i >= SYNTHVA_NPARAMS) return 0;
-        if (camel2_engine == 2) return i < PLUCK_NPARAMS ? &PLUCK_P[i] : &FM_RESERVED_P;
-        if (camel2_engine) return i < SYNTHFM_NPARAMS ? &FM_P[i] : &FM_RESERVED_P;
-        return &VA_P[i];
-    case T_BRK: return breaks_param(BRK_NSET + i);
+        return engine_param_synth2(camel2_engine, i);
+    case T_S3: return (i >= 0 && i < S3_NPARAMS) ? &S3_P[i] : 0;
     case T_FX: return fxbus_param(fx_param_at(v, i));
     case T_MIX: return (i >= 0 && i < MX_NPARAMS) ? &MIX_P[i] : 0;
     case T_MST: return master_param(i);
@@ -264,7 +659,7 @@ const char *engine_voice_name(int t, int v)
     case T_808: return (v >= 0 && v <= D8_NUM) ? N808[v] : "";
     case T_303: return v == 0 ? "303 A" : v == 1 ? "SYNTH 1" : "SYNTH 2";
     case T_MIX: return (v >= 0 && v < NPARTS) ? PART_NAMES[v] : "";
-    case T_BRK: return "BREAK";
+    case T_S3: return "SYNTH 3";
     case T_FX: return "FX";
     case T_MST: return "MASTER";
     default: return "";
@@ -297,7 +692,9 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
                 else if (camel2_engine) synthfm_load_preset(&camel2_fm, camel2_preset);
                 else synthva_load_preset(&camel2_va, camel2_preset);
             } else if (i == SYNTHVA_NPARAMS + 1) {
-                camel2_preset = (uint8_t)(camel2_engine == 2 ? (val > 3 ? 3 : val) : (val > 7 ? 7 : val));
+                camel2_preset = (uint8_t)(camel2_engine == 2 ? (val > 3 ? 3 : val) :
+                                  camel2_engine == 1 ? (val > 7 ? 7 : val) :
+                                  (val > SYNTHVA_PRESETS - 1 ? SYNTHVA_PRESETS - 1 : val));
                 if (camel2_engine == 2) pluck_load_instrument(&camel2_pluck, camel2_preset);
                 else if (camel2_engine) synthfm_load_preset(&camel2_fm, camel2_preset);
                 else synthva_load_preset(&camel2_va, camel2_preset);
@@ -306,7 +703,7 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
             else synthva_set(&camel2_va, i, (uint8_t)val);
         }
         break;
-    case T_BRK: breaks_set(&brk, BRK_NSET + i, val); break;
+    case T_S3: synth3_set(&camel3, i, val); break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= NPARTS)
@@ -320,6 +717,8 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
             mix_dly[v] = (float)val / 127.0f;
         else if (i == MX_PAN)
             x0x_pan_gains(val, &mix_pl[v], &mix_pr[v]);
+        else if (i == MX_FILTER)
+            mix_filt_tgt[v] = (float)val;
         break;
     case T_MST: master_set(&mst, i, val); break;
     default: break;
@@ -328,173 +727,641 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
 
 void engine_set(int t, int v, int i, int val) { cq_put((uint32_t)t, (uint32_t)v, (uint32_t)i, (uint32_t)val); }
 
-/* PERFX FREEZE, straight to the delay (a byte the ISR reads): the loop sustains
+/* FREEZE, straight to the delay (a byte the ISR reads): the loop sustains
  * what it holds instead of taking new input, so FREEZE is not just ECHO with
  * more feedback. perf_apply_fx (ui.c) owns the on/off with the held key. */
 void engine_perf_freeze(int on) { fxbus_set_freeze(&fx, on); }
 
-/* PERFX2 (0.2.13): ROLL / TAPE STOP / TRANCE GATE / RISER on the master
- * output, momentary, over the whole system. No new RAM to speak of: the
- * capture ring is the delay line's last 8,192 samples (the delay gets
- * 80,008 instead of 88,200 -- its longest division halves below ~99 BPM
- * instead of ~90, still on the beat), and the state is a few words in the
- * pool. The ring always captures the post-master mono sum, so ROLL and
- * TAPE STOP engage on what just played, with no wait. With no key held
- * the output is untouched, sample for sample. */
-#define PERF2_CAP 8192u
+/* The 16 performance effects (0.2.17, the user's layout, replacing the
+ * 0.2.15 REPEAT/WASH/FREEZE/REVERSE/TAPE/RISER/STAIRS/GATE he rejected):
+ *   ECHO SPRING PHASER CHORUS / LOW HIGH FLANGE BAND /
+ *   SHIMMER DRIVE CRUSH DUB / TREMOLO PAN PITCH SUB DROP
+ * on the master output, over the whole system. Hold = on, release = off,
+ * double-tap = latch (ui.c), stackable. LOW/HIGH/FLANGE/BAND/DUB keep their
+ * 0.2.16 smooth musical moves; every new effect likewise glides in and out
+ * (~120 ms in, ~90 ms out, one-pole amounts) -- nothing steps, nothing is
+ * dry or abrupt (the 0.2.15 lesson). Character follows the prototype
+ * renders in work/fx-candidates-renders (rebetiko + techno).
+ *
+ * No new RAM to speak of: the capture ring is still the delay line's last
+ * 8,192 samples (186 ms; the delay gets 80,008 instead of 88,200), always
+ * capturing the post-master mono sum (pre-effect), and the state is a few
+ * dozen words in the pool. SPRING/SHIMMER/PITCH read the ring (mono
+ * additive over the untouched stereo dry, so kick/bass stay clean);
+ * PHASER/CHORUS/FLANGE modulate taps/stages per side. With nothing held
+ * the output is untouched, sample for sample, apart from the capture store.
+ * Knobs (runtime, ui.c): WET scales every effect, TONE the filter corners
+ * and drive/crush colour, DEPTH the modulation/drive/sub strength, SPACE
+ * the echo/spring/shimmer/dub amount. ECHO and DUB work the send delay
+ * (perf_delay_control). */
+#define PERF16_CAP 8192u
+static volatile uint8_t pf_cfg[4] POOL;   /* WET, TONE, DEPTH, SPACE (ui.c pushes; 0 = fully down) */
+void engine_perf_cfg(int wet, int tone, int depth, int space)
+{
+    /* 0 is a real knob position (fully down), never "unset": the defaults
+     * are seeded in engine_init, so a knob at 0 means 0. */
+    pf_cfg[0] = (uint8_t)(wet < 0 ? 0 : wet > 127 ? 127 : wet);
+    pf_cfg[1] = (uint8_t)(tone < 0 ? 0 : tone > 127 ? 127 : tone);
+    pf_cfg[2] = (uint8_t)(depth < 0 ? 0 : depth > 127 ? 127 : depth);
+    pf_cfg[3] = (uint8_t)(space < 0 ? 0 : space > 127 ? 127 : space);
+}
 static struct {
     uint32_t wpos;                    /* capture write position (samples, wrapping) */
-    uint32_t rpos_q8;                 /* TAPE STOP read position, Q8 */
-    uint32_t roll_start, roll_len, roll_pos;
-    float rate;                       /* TAPE STOP speed: 1 -> 0 held, -> 1.6 recovering */
-    float roll_mix, tape_mix;         /* engage/release crossfades, 0..1 */
-    float gate_g;                     /* TRANCE GATE smoothed gain */
-    float riser_ph, riser_t, riser_env, noise_lp;
-    uint32_t rng;
-    uint8_t prev, tape_state;         /* tape_state: 0 off, 1 held, 2 spinning back up */
-} perf2 POOL;
-static int16_t *perf2_ring(void) { return dly_buf + (DLY_LEN - PERF2_CAP); }
-static float perf2_at(uint32_t pos)   /* one captured sample, -1..1 */
+    float amt[16];                    /* per-effect smooth amount 0..1 (glide in/out) */
+    float low_amt, high_amt, band_amt, fl_mix;   /* 0.2.16 filter/flange amounts */
+    float lp1_l, lp1_r, lp2_l, lp2_r; /* LOW filter states */
+    float hp_l, hp_r, hp2_l, hp2_r;   /* HIGH filter states (2-pole) */
+    float bp_l, bp_r, bp2_l, bp2_r;   /* BAND filter states (own, not shared) */
+    float fl_lp_l, fl_lp_r;           /* FLANGE tap tone (TONE knob) */
+    float fl_ph, ch_ph, ph_ph, tr_ph; /* FLANGE/CHORUS/PHASER/TREMOLO+PAN LFO phases */
+    float ph_x[2][4], ph_y[2][4];     /* PHASER allpass states */
+    float echo_lp, spring_lp, spring_ap1, spring_ap2, shim_lp;
+    float crush_hold_l, crush_hold_r, crush_lp_l, crush_lp_r;
+    uint32_t crush_cnt;
+    uint32_t pitch_pos_q8;            /* PITCH/SHIMMER granular read position */
+    float sub_ph, sub_t, sub_env;
+    uint32_t sub_cnt;
+    uint16_t prev;
+    uint8_t dl_owned, dl_time_owned;  /* ECHO/DUB are working the send delay */
+} perf16 POOL;
+static int16_t *perf16_ring(void) { return dly_buf + (DLY_LEN - PERF16_CAP); }
+static float perf16_at(uint32_t pos)   /* one captured sample, -1..1 */
 {
-    return (float)perf2_ring()[pos & (PERF2_CAP - 1u)] * (1.0f / 22937.0f);
+    return (float)perf16_ring()[pos & (PERF16_CAP - 1u)] * (1.0f / 22937.0f);
 }
-__attribute__((noinline)) static void perf2_process(float *out_l, float *out_r, uint32_t n)
+static float perf16_tap(float delay)   /* interpolated tap, delay in samples */
 {
-    uint8_t held = seq.perf2;
+    uint32_t d = (uint32_t)delay;
+    float a = perf16_at(perf16.wpos - d);
+    return a + (perf16_at(perf16.wpos - d - 1u) - a) * (delay - (float)d);
+}
+static float pf_ramp(float m, float tgt, float step)
+{
+    if (tgt > m) { m += step; return m > tgt ? tgt : m; }
+    m -= step; return m < tgt ? tgt : m;
+}
+/* granular octave-up read (PITCH, and SHIMMER's halo): two heads half a
+ * 4096-sample window apart, triangle gains, reading at twice the speed */
+static float perf16_octave(void)
+{
+    uint32_t pos = perf16.pitch_pos_q8 >> 8;
+    float fr = (float)(perf16.pitch_pos_q8 & 255u) * (1.0f / 256.0f);
+    float a = perf16_at(pos), b = perf16_at(pos + 2048u);
+    float t = (float)(pos & 4095u) * (1.0f / 4096.0f);
+    float ga = t < 0.5f ? t * 2.0f : 2.0f - t * 2.0f;
+    a += (perf16_at(pos + 1u) - a) * fr;
+    b += (perf16_at(pos + 2049u) - b) * fr;
+    return a * ga + b * (1.0f - ga);
+}
+/* ECHO and DUB work the fxbus send delay, gliding with their amounts
+ * (which already carry the WET knob and the ~120/90 ms in/out glide), so
+ * nothing steps: SPACE scales how hard the throw lands, DEPTH the echo's
+ * feedback. The base is the project's own saved values (mot_base_snd);
+ * when both amounts fall away everything is restored exactly. ECHO also
+ * sets the division to 1/8. (7) for its dotted eighth and restores the
+ * saved division after. Called once a block, before the sample loop; the
+ * delay it sets is heard from the next block (fxbus ran already). */
+static int pf_base(int t, int v, int i, int def)
+{
+    return mot_base_snd ? mot_base_snd->v[t][v][i] : def;
+}
+static void perf_delay_control(float depth, float space)
+{
+    float ea = perf16.amt[0], da = perf16.amt[11];
+    float sf = 0.35f + 0.83f * space;          /* SPACE: 1.0 at its default */
+    int p;
+    if (ea < 0.001f && da < 0.001f) {
+        if (perf16.dl_owned) {
+            perf16.dl_owned = 0;
+            fxbus_set(&fx, FX_DL_FDBK, pf_base(T_FX, 0, FX_DL_FDBK, 52));
+            fxbus_set(&fx, FX_DL_LEVEL, pf_base(T_FX, 0, FX_DL_LEVEL, 85));
+            if (perf16.dl_time_owned) {
+                perf16.dl_time_owned = 0;
+                fxbus_set(&fx, FX_DL_TIME, pf_base(T_FX, 0, FX_DL_TIME, 7));
+            }
+            for (p = 0; p < NPARTS; p++)
+                mix_dly[p] = pf_base(T_MIX, p, MX_DLY, 0) * (1.0f / 127.0f);
+        }
+        return;
+    }
+    perf16.dl_owned = 1;
+    if (ea >= 0.001f && !perf16.dl_time_owned) {
+        perf16.dl_time_owned = 1;
+        fxbus_set(&fx, FX_DL_TIME, 7);         /* 1/8. : the dotted eighth */
+    } else if (ea < 0.001f && perf16.dl_time_owned) {
+        perf16.dl_time_owned = 0;
+        fxbus_set(&fx, FX_DL_TIME, pf_base(T_FX, 0, FX_DL_TIME, 7));
+    }
+    {
+        float bf = pf_base(T_FX, 0, FX_DL_FDBK, 52) * (0.85f / 127.0f);
+        float bl = pf_base(T_FX, 0, FX_DL_LEVEL, 85) * (1.2f / 127.0f);
+        float tf = bf, tl = bl, f, l;
+        float ef = 0.45f + 0.35f * depth, df = 104.0f * (0.85f / 127.0f);
+        float el = 1.0f * sf, dl = 1.2f * sf;
+        if (ef > tf) tf = bf + (ef - bf) * ea;
+        if (df > tf) tf = bf + (df - bf) * da > tf ? bf + (df - bf) * da : tf;
+        if (el > tl) tl = bl + (el - bl) * ea;
+        if (dl > tl) tl = bl + (dl - bl) * da > tl ? bl + (dl - bl) * da : tl;
+        f = tf; l = tl;
+        fx.dl_fdbk = f;
+        fx.dl_level = l;
+    }
+    for (p = 0; p < NPARTS; p++) {
+        float base = pf_base(T_MIX, p, MX_DLY, 0) * (1.0f / 127.0f);
+        float amt = ea, tgt = (105.0f / 127.0f) * sf;
+        if (p >= PART_303A && da > amt) { amt = da; tgt = (120.0f / 127.0f) * sf; }
+        mix_dly[p] = tgt > base ? base + (tgt - base) * amt : base;
+    }
+}
+/* Guard budget on the PERF16 stack (0.2.26, cost-weighted in 0.2.28).
+ * The old cap counted effects (L2: 4, L3: 2) and kept the three filters
+ * first, so a stack of cheap effects (TREMOLO/PAN/SUB/CRUSH) was shed
+ * while a heavy trio (SPRING+SHIMMER+PITCH) passed untouched, and L3
+ * could leave LOW+HIGH -- two filters and nothing musical. Now each
+ * effect carries a rough cost weight and L2/L3 are weight budgets
+ * (10 / 4), spent in musical priority order: a filter gesture first,
+ * then ECHO/DUB, the other filters, DRIVE, the cheap movers, and the
+ * granular/tap-heavy SPRING/SHIMMER/PITCH last. An effect that does not
+ * fit is skipped and cheaper ones behind it may still sound; the first
+ * held effect always sounds, so holding only PITCH at L3 keeps PITCH
+ * instead of silence. The held/latched state is untouched; amounts
+ * glide out/in smoothly as the level moves, and the full stack returns
+ * when the guard steps down (hysteresis). */
+static uint16_t pf_guard_held_at(uint16_t held, int level)
+{
+    /* priority: LOW ECHO DUB HIGH DRIVE BAND CHORUS TREMOLO PAN SUB
+     * CRUSH FLANGE PHASER SPRING SHIMMER PITCH */
+    static const uint8_t prio[16] = {4, 0, 11, 5, 9, 7, 3, 12,
+                                     13, 15, 10, 6, 2, 1, 8, 14};
+    /* cost by effect index: ECHO SPRING PHASER CHORUS LOW HIGH FLANGE
+     * BAND SHIMMER DRIVE CRUSH DUB TREMOLO PAN PITCH SUB */
+    static const uint8_t cost[16] = {3, 5, 4, 4, 1, 1, 4, 1,
+                                     6, 2, 1, 3, 1, 1, 6, 1};
+    int budget = level >= 3 ? 4 : level >= 2 ? 10 : 99;
+    int i, spent = 0, kept = 0;
+    uint16_t out = 0;
+    if (budget >= 99)
+        return held;
+    for (i = 0; i < 16; i++) {
+        int fx = prio[i];
+        if (!(held & (1u << fx)))
+            continue;
+        if (kept && spent + cost[fx] > budget)
+            continue;                       /* too heavy now; try cheaper */
+        out = (uint16_t)(out | (1u << fx));
+        spent += cost[fx];
+        kept++;
+    }
+    return out;
+}
+static uint16_t pf_guard_held(uint16_t held)
+{
+    return pf_guard_held_at(held, guard_level);
+}
+#ifdef X0X_HOST
+unsigned engine_host_guard_held(unsigned held, int level)
+{
+    return pf_guard_held_at((uint16_t)held, level);
+}
+#endif
+__attribute__((noinline)) static void perf16_process(float *out_l, float *out_r, uint32_t n, float vol)
+{
+    uint16_t held = pf_guard_held(seq.perf16);
     float bpm = seq_tempo_steady(&seq);
-    uint32_t i;
+    float wet = pf_cfg[0] * (1.0f / 127.0f);
+    float tone = pf_cfg[1] * (1.0f / 127.0f);
+    float depth = pf_cfg[2] * (1.0f / 127.0f);
+    float space = pf_cfg[3] * (1.0f / 127.0f);
+    uint32_t i, step16, echo_dly;
     if (bpm < 20.0f)
         bpm = 120.0f;
-    if ((held & PERF2_ROLL) && !(perf2.prev & PERF2_ROLL)) {
-        uint32_t slice = (uint32_t)(44100.0f * 60.0f / bpm / 4.0f);   /* one 16th */
-        if (slice < 1024u) slice = 1024u;
-        if (slice > PERF2_CAP - 256u) slice = PERF2_CAP - 256u;
-        perf2.roll_len = slice;
-        perf2.roll_start = perf2.wpos - slice;
-        perf2.roll_pos = 0;
+    step16 = (uint32_t)(44100.0f * 60.0f / bpm / 4.0f);
+    echo_dly = step16 * 3u;                    /* dotted eighth */
+    if (echo_dly > 3800u)
+        echo_dly = 3800u;
+    if ((held & FX16_SUB) && !(perf16.prev & FX16_SUB)) {
+        perf16.sub_t = 0.0f;                   /* the drop starts on the press */
+        perf16.sub_cnt = 0;
     }
-    if ((held & PERF2_TAPE) && !(perf2.prev & PERF2_TAPE)) {
-        perf2.rpos_q8 = (perf2.wpos - 128u) << 8;
-        perf2.rate = 1.0f;
-        perf2.tape_state = 1;
+    perf16.prev = held;
+    /* Idle fast path (0.2.26): nothing held, every amount settled to
+     * zero, no sub tail -- capture only. This was 16 amount glides +
+     * 4 filter/flange glides + every effect's branch test per sample,
+     * always, on the serial tail of core 0. The output is untouched,
+     * sample for sample, exactly as before. */
+    if (!held && perf16.sub_env <= 0.001f &&
+        perf16.low_amt + perf16.high_amt + perf16.band_amt + perf16.fl_mix <= 0.001f) {
+        int k, idle = 1;
+        for (k = 0; k < 16; k++)
+            if (perf16.amt[k] != 0.0f)
+                idle = 0;
+        if (idle) {
+            int16_t *ring = perf16_ring();
+            if (perf16.dl_owned)
+                perf_delay_control(depth, space);   /* restore the send delay once */
+            for (i = 0; i < n; i++) {
+                float v = (out_l[i] + out_r[i]) * 0.5f * 22937.0f;
+                ring[perf16.wpos & (PERF16_CAP - 1u)] =
+                    (int16_t)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
+                perf16.wpos++;
+            }
+            return;
+        }
     }
-    if (!(held & PERF2_TAPE) && (perf2.prev & PERF2_TAPE) && perf2.tape_state == 1)
-        perf2.tape_state = 2;                     /* released: spin back up to live */
-    if ((held & PERF2_RISER) && !(perf2.prev & PERF2_RISER)) {
-        perf2.riser_t = 0.0f;
-        perf2.riser_env = 0.0f;
-        if (!perf2.rng)
-            perf2.rng = 0x1234567u;
-    }
-    perf2.prev = held;
+    perf_delay_control(depth, space);
     {
-        uint32_t gate_slice = (uint32_t)(44100.0f * 60.0f / bpm / 4.0f);
-        for (i = 0; i < n; i++) {
+        /* Filter corners from TONE, applied at once (0.2.23): the ONE
+         * glide is the amount mix below. Before, three glides stacked
+         * -- amount tau 378 ms, a q^2 corner sweep on the same amount,
+         * and the mix -- so LOW needed 1.37 s and HIGH 0.94 s to reach
+         * 90% of their attenuation and felt dead (measured, sine at
+         * 6.4 kHz / 100 Hz). RhinoTiger glides depth once; so do we. */
+        /* 0.2.36: LOW/HIGH stronger and more musical -- deeper corners,
+         * and the corner itself sweeps with the amount (the filter
+         * closes/opens as the key lands, ~120 ms, instead of only
+         * crossfading to a fixed corner). */
+        float a_low = (0.034f + 0.034f * tone) *
+                      (1.6f - 0.6f * (perf16.low_amt > 1.0f ? 1.0f : perf16.low_amt));
+        float a_high = (0.075f + 0.075f * tone) *
+                       (0.45f + 0.55f * (perf16.high_amt > 1.0f ? 1.0f : perf16.high_amt));
+        float a_band = 0.071f + 0.071f * tone;
+        float crush_step = 8.0f + (1.0f - tone) * 56.0f;    /* quantize levels */
+        float crush_inv = 1.0f / crush_step;
+        uint32_t crush_hold = 3u + (uint32_t)(depth * 11.0f);
+        int16_t *ring = perf16_ring();
+        uint32_t base;
+        /* Control rate (0.2.26): amounts and LFOs update every 16
+         * samples with the compounded glide coefficient (the same
+         * ~120 ms in / ~90 ms out), held between ticks. Amount steps
+         * are <=0.004 -- no zipper -- and the LFO sines (phaser had
+         * two identical ones) run 16x less often. */
+        for (base = 0; base < n; base += 16u) {
+        uint32_t m = n - base > 16u ? 16u : n - base, ci;
+        float pf_gl = 0.55f, pf_gr = 0.55f, pf_ch_dly = 950.0f;
+        float pf_fl_dly = 150.0f, pf_tr_s = 0.0f;
+        int k;
+        for (k = 0; k < 16; k++) {
+            float tgt = (held >> k) & 1u ? wet : 0.0f;
+            perf16.amt[k] += (tgt - perf16.amt[k]) *
+                             ((held >> k) & 1u ? 0.0030357f : 0.0039925f);
+            if (perf16.amt[k] < 0.0005f && !((held >> k) & 1u))
+                perf16.amt[k] = 0.0f;
+        }
+        perf16.fl_mix = pf_ramp(perf16.fl_mix, (held & FX16_FLANGE) ? wet : 0.0f, 0.004f);
+        perf16.low_amt += (((held & FX16_LOW) ? wet : 0.0f) - perf16.low_amt) *
+                          ((held & FX16_LOW) ? 0.0030357f : 0.0039925f);
+        perf16.high_amt += (((held & FX16_HIGH) ? wet : 0.0f) - perf16.high_amt) *
+                           ((held & FX16_HIGH) ? 0.0030357f : 0.0039925f);
+        perf16.band_amt += (((held & FX16_BAND) ? wet : 0.0f) - perf16.band_amt) *
+                           ((held & FX16_BAND) ? 0.0030357f : 0.0039925f);
+        if (!held) {                      /* snap tails so the idle path can engage */
+            if (perf16.low_amt < 0.0005f) perf16.low_amt = 0.0f;
+            if (perf16.high_amt < 0.0005f) perf16.high_amt = 0.0f;
+            if (perf16.band_amt < 0.0005f) perf16.band_amt = 0.0f;
+            if (perf16.fl_mix < 0.0005f) perf16.fl_mix = 0.0f;
+            if (perf16.sub_env < 0.002f) perf16.sub_env = 0.0f;
+        }
+        if (perf16.amt[2] > 0.001f) {    /* PHASER LFO, one sine for both sides */
+            float sn;
+            perf16.ph_ph += 16.0f * 0.35f * (1.0f / 44100.0f);
+            if (perf16.ph_ph >= 1.0f) perf16.ph_ph -= 1.0f;
+            sn = fm_sinf(perf16.ph_ph * 6.2831853f);
+            pf_gl = 0.55f + 0.35f * depth * sn;
+            pf_gr = 0.55f - 0.35f * depth * sn;
+        }
+        if (perf16.amt[3] > 0.001f) {    /* CHORUS LFO */
+            perf16.ch_ph += 16.0f * 0.55f * (1.0f / 44100.0f);
+            if (perf16.ch_ph >= 1.0f) perf16.ch_ph -= 1.0f;
+            pf_ch_dly = 950.0f + 380.0f * depth * fm_sinf(perf16.ch_ph * 6.2831853f);
+        }
+        if (perf16.fl_mix > 0.001f) {    /* FLANGE LFO */
+            perf16.fl_ph += 16.0f * 0.18f * (1.0f / 44100.0f);
+            if (perf16.fl_ph >= 1.0f) perf16.fl_ph -= 1.0f;
+            pf_fl_dly = 150.0f + (30.0f + 55.0f * depth) * fm_sinf(perf16.fl_ph * 6.2831853f);
+        }
+        if (perf16.amt[12] > 0.001f || perf16.amt[13] > 0.001f) {  /* TREMOLO/PAN LFO */
+            perf16.tr_ph += 16.0f * (bpm * (1.0f / 30.0f)) * (1.0f / 44100.0f);
+            if (perf16.tr_ph >= 1.0f) perf16.tr_ph -= 1.0f;
+            pf_tr_s = fm_sinf(perf16.tr_ph * 6.2831853f);
+        }
+        for (ci = 0; ci < m; ci++) {
+        i = base + ci;
         float l = out_l[i], r = out_r[i], mono = (l + r) * 0.5f, v;
-        int16_t *ring = perf2_ring();
         v = mono * 22937.0f;
-        ring[perf2.wpos & (PERF2_CAP - 1u)] =
+        ring[perf16.wpos & (PERF16_CAP - 1u)] =
             (int16_t)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v);
-        perf2.wpos++;
-        /* ROLL: the last 16th, looped, crossfaded at the loop point */
-        {
-            float tgt = (held & PERF2_ROLL) && perf2.tape_state == 0 ? 1.0f : 0.0f;
-            perf2.roll_mix += tgt > perf2.roll_mix ? 0.004f : -0.004f;
-            if (perf2.roll_mix < 0.0f) perf2.roll_mix = 0.0f;
-            if (perf2.roll_mix > 1.0f) perf2.roll_mix = 1.0f;
-            if (tgt == 1.0f && perf2.roll_mix > 0.996f) perf2.roll_mix = 1.0f;
-            if (tgt == 0.0f && perf2.roll_mix < 0.004f) perf2.roll_mix = 0.0f;
+        perf16.wpos++;
+        /* ---- DRIVE: warm soft clip, makeup so it fattens, not just loudens
+         * (measured +5.0 dB RMS at 0.50 makeup; 0.42 lands near +3.5 dB) ---- */
+        if (perf16.amt[9] > 0.001f) {
+            /* DEPTH 0 is unity (small-signal): makeup 1/1.35 cancels the
+             * curve's slope at g = 1, gliding to the seated 0.42 at full
+             * depth. (Was a fixed 0.42: DEPTH 0 still dropped ~5 dB.) */
+            float g = 1.0f + 2.4f * depth, m = perf16.amt[9];
+            float mk = 0.7407f - 0.4257f * depth;  /* 0.2.43: -2.5 dB at full depth (was +3.5 dB RMS) */
+            float dl = l * g, dr = r * g;
+            dl = dl > 1.4f ? 1.4f : dl < -1.4f ? -1.4f : dl;
+            dr = dr > 1.4f ? 1.4f : dr < -1.4f ? -1.4f : dr;
+            dl = dl * (1.35f - 0.22f * dl * dl) * mk;
+            dr = dr * (1.35f - 0.22f * dr * dr) * mk;
+            l += (dl - l) * m;
+            r += (dr - r) * m;
         }
-        if (perf2.roll_mix > 0.0f && perf2.roll_len) {
-            float a = perf2_at(perf2.roll_start + perf2.roll_pos), m = perf2.roll_mix;
-            if (perf2.roll_pos >= perf2.roll_len - 128u) {
-                float t = (float)(perf2.roll_pos - (perf2.roll_len - 128u)) * (1.0f / 128.0f);
-                a = a * (1.0f - t) + perf2_at(perf2.roll_start + perf2.roll_pos -
-                                              (perf2.roll_len - 128u)) * t;
+        /* ---- CRUSH: held + quantized, smoothed so it crunches, not clicks ---- */
+        if (perf16.amt[10] > 0.001f) {
+            float m = perf16.amt[10];
+            if (++perf16.crush_cnt >= crush_hold) {
+                perf16.crush_cnt = 0;
+                perf16.crush_hold_l = (float)(int)(l * crush_step) * crush_inv;
+                perf16.crush_hold_r = (float)(int)(r * crush_step) * crush_inv;
             }
-            l += (a - l) * m;
-            r += (a - r) * m;
-            if (++perf2.roll_pos >= perf2.roll_len)
-                perf2.roll_pos = 0;
+            perf16.crush_lp_l += 0.35f * (perf16.crush_hold_l - perf16.crush_lp_l);
+            perf16.crush_lp_r += 0.35f * (perf16.crush_hold_r - perf16.crush_lp_r);
+            l += (perf16.crush_lp_l * 1.15f - l) * m;
+            r += (perf16.crush_lp_r * 1.15f - r) * m;
         }
-        /* TAPE STOP: read the capture ever slower; on release, faster than
-         * live until caught up, then hand back with a short crossfade */
-        if (perf2.tape_state) {
-            uint32_t lag;
-            float a, b, frac, g;
-            if (perf2.tape_state == 1)
-                perf2.rate += (0.0f - perf2.rate) * 0.00019f;   /* tau ~120 ms */
-            else
-                perf2.rate += (1.6f - perf2.rate) * 0.0003f;
-            perf2.rpos_q8 += (uint32_t)(perf2.rate * 256.0f);
-            lag = perf2.wpos - (perf2.rpos_q8 >> 8);
-            if (lag > PERF2_CAP - 512u)
-                perf2.rpos_q8 = (perf2.wpos - (PERF2_CAP - 512u)) << 8;
-            frac = (float)(perf2.rpos_q8 & 255u) * (1.0f / 256.0f);
-            a = perf2_at(perf2.rpos_q8 >> 8);
-            b = perf2_at((perf2.rpos_q8 >> 8) + 1u);
-            a += (b - a) * frac;
-            g = perf2.rate * 3.0f;
-            if (g > 1.0f) g = 1.0f;
-            perf2.tape_mix += 0.004f;
-            if (perf2.tape_mix > 1.0f) perf2.tape_mix = 1.0f;
-            l += (a * g - l) * perf2.tape_mix;
-            r += (a * g - r) * perf2.tape_mix;
-            if (perf2.tape_state == 2 && lag < 256u) {
-                perf2.tape_state = 0;
-                perf2.tape_mix = 0.0f;
-                perf2.rate = 1.0f;
+        /* ---- PHASER: four modulated allpasses a side, opposite phase ---- */
+        if (perf16.amt[2] > 0.001f) {
+            float m = perf16.amt[2], gl = pf_gl, gr = pf_gr, xl = l, xr = r;
+            int st;
+            for (st = 0; st < 4; st++) {
+                float yl = -gl * xl + perf16.ph_x[0][st] + gl * perf16.ph_y[0][st];
+                float yr = -gr * xr + perf16.ph_x[1][st] + gr * perf16.ph_y[1][st];
+                perf16.ph_x[0][st] = xl; perf16.ph_y[0][st] = yl; xl = yl;
+                perf16.ph_x[1][st] = xr; perf16.ph_y[1][st] = yr; xr = yr;
             }
-        } else
-            perf2.tape_mix = 0.0f;
-        /* TRANCE GATE: 1011 on the 16th grid, open 65% of an on-step */
-        if (held & PERF2_TRANCE) {
-            float target = 0.12f;
-            if (seq.playing && seq.t[TRK_DRUM].step_len) {
-                uint32_t step = eng_step[TRK_DRUM];
-                float frac = 1.0f - (float)seq.t[TRK_DRUM].to_next /
-                                        (float)seq.t[TRK_DRUM].step_len;
-                if ((step & 3u) != 1u && frac < 0.65f)
-                    target = 1.0f;
+            l += ((l + xl) * 0.62f - l) * m;
+            r += ((r + xr) * 0.62f - r) * m;
+        }
+        /* ---- CHORUS: slow modulated taps, opposite phase, gentle width ---- */
+        if (perf16.amt[3] > 0.001f) {
+            float m = perf16.amt[3], dly = pf_ch_dly;
+            l += (perf16_tap(dly) * 0.85f - l * 0.15f) * m * 0.55f;
+            r += (perf16_tap(1900.0f - dly) * 0.85f - r * 0.15f) * m * 0.55f;
+        }
+        /* ---- FLANGE: as 0.2.16 (modulated interpolated tap, smooth) ---- */
+        if (perf16.fl_mix > 0.001f) {
+            /* TONE works the tap's brightness (it did nothing here):
+             * centre is the old sound, below blends to a darkened tap,
+             * above adds the tap's highs back with emphasis. */
+            float dly = pf_fl_dly, a_l, a_r, m = perf16.fl_mix, tb = tone * 2.0f - 1.0f;
+            a_l = perf16_tap(dly);
+            a_r = perf16_tap(300.0f - dly);
+            perf16.fl_lp_l += 0.25f * (a_l - perf16.fl_lp_l);
+            perf16.fl_lp_r += 0.25f * (a_r - perf16.fl_lp_r);
+            if (tb < 0.0f) {
+                a_l += (perf16.fl_lp_l - a_l) * -tb;
+                a_r += (perf16.fl_lp_r - a_r) * -tb;
             } else {
-                /* stopped: free-run on the tempo, phase from the capture clock */
-                uint32_t slice = gate_slice;
-                uint32_t ph = slice ? perf2.wpos % (slice * 4u) : 0;
-                if (slice && (ph / slice) != 1u && (ph % slice) * 20u < slice * 13u)
-                    target = 1.0f;
+                a_l += (a_l - perf16.fl_lp_l) * tb * 0.8f;
+                a_r += (a_r - perf16.fl_lp_r) * tb * 0.8f;
             }
-            perf2.gate_g += (target - perf2.gate_g) * 0.004f;
-            l *= perf2.gate_g;
-            r *= perf2.gate_g;
-        } else
-            perf2.gate_g = 1.0f;
-        /* RISER: a rising tone + brightening noise while held, decaying after */
-        if ((held & PERF2_RISER) || perf2.riser_env > 0.001f) {
-            float t, freq, noise, hp, add;
-            if (held & PERF2_RISER) {
-                perf2.riser_t += 1.0f / 44100.0f;   /* a constant: no divide */
-                if (perf2.riser_t > 4.0f) perf2.riser_t = 4.0f;
-                perf2.riser_env += (1.0f - perf2.riser_env) * 0.0002f;
-            } else
-                perf2.riser_env *= 0.99995f;
-            t = perf2.riser_t * 0.25f;
-            freq = 180.0f + 1500.0f * t * t;
-            perf2.riser_ph += freq * (1.0f / 44100.0f);
-            if (perf2.riser_ph >= 1.0f) perf2.riser_ph -= 1.0f;
-            perf2.rng = perf2.rng * 1664525u + 1013904223u;
-            noise = (float)(int32_t)(perf2.rng >> 9) * (1.0f / 4194304.0f) - 1.0f;
-            perf2.noise_lp += (0.02f + 0.3f * t) * (noise - perf2.noise_lp);
-            hp = noise - perf2.noise_lp;
-            add = (fm_sinf(perf2.riser_ph * 6.2831853f) * 0.6f + hp * 0.4f) *
-                  perf2.riser_env * 0.22f;
+            l += ((l * 0.72f + a_l * 0.78f) - l) * m;
+            r += ((r * 0.72f + a_r * 0.78f) - r) * m;
+        }
+        /* ---- FILTER row: smooth common mixes, ~120 ms in / ~90 ms out
+         * like every other effect. LOW/HIGH share one mix (the larger
+         * amount) into the dry; BAND then crossfades from THAT result
+         * by its own amount, fed by it. Before, BAND's presence switched
+         * the output mix to band_amt alone with LOW/HIGH applied at full
+         * strength inside -- pressing BAND over a held LOW (or releasing
+         * LOW under a held BAND) stepped instead of gliding. All three
+         * held at full is the same chain as before. ---- */
+        if (perf16.low_amt + perf16.high_amt + perf16.band_amt > 0.001f) {
+            float fl = l, fr = r, dl0 = l, dr0 = r;
+            float m = perf16.low_amt > perf16.high_amt ? perf16.low_amt : perf16.high_amt;
+            if (perf16.low_amt > 0.001f) {
+                float a = a_low;
+                perf16.lp1_l += a * (fl - perf16.lp1_l);
+                perf16.lp2_l += a * (perf16.lp1_l - perf16.lp2_l);
+                perf16.lp1_r += a * (fr - perf16.lp1_r);
+                perf16.lp2_r += a * (perf16.lp1_r - perf16.lp2_r);
+                fl = perf16.lp2_l * 1.15f + (perf16.lp1_l - perf16.lp2_l) * 0.52f;  /* 0.2.43 makeup down */
+                fr = perf16.lp2_r * 1.15f + (perf16.lp1_r - perf16.lp2_r) * 0.52f;
+            }
+            if (perf16.high_amt > 0.001f) {   /* makeup 1.3: passband ~+2 dB (1.8 jumped +5) */
+                float a = a_high;
+                perf16.hp_l += a * (fl - perf16.hp_l);
+                perf16.hp2_l += a * ((fl - perf16.hp_l) - perf16.hp2_l);
+                perf16.hp_r += a * (fr - perf16.hp_r);
+                perf16.hp2_r += a * ((fr - perf16.hp_r) - perf16.hp2_r);
+                fl = ((fl - perf16.hp_l) - perf16.hp2_l) * 1.8f;  /* 0.2.43 makeup up */
+                fr = ((fr - perf16.hp_r) - perf16.hp2_r) * 1.8f;
+            }
+            /* 0.2.43: LOW+HIGH together left ~-24 dB (near silence);
+             * keep a dry residue scaled by the smaller amount. */
+            if (perf16.low_amt > 0.001f && perf16.high_amt > 0.001f)
+                m -= 0.18f * (perf16.low_amt < perf16.high_amt
+                                  ? perf16.low_amt : perf16.high_amt);
+            l = dl0 + (fl - dl0) * m;         /* the common LOW/HIGH mix */
+            r = dr0 + (fr - dr0) * m;
+            if (perf16.band_amt > 0.001f) {   /* bp2 0.045: lows cut ~9 dB at 100 Hz (0.018 let them through) */
+                float a = a_band, bl, br;
+                perf16.bp_l += a * (l - perf16.bp_l);
+                perf16.bp2_l += 0.045f * (l - perf16.bp2_l);
+                perf16.bp_r += a * (r - perf16.bp_r);
+                perf16.bp2_r += 0.045f * (r - perf16.bp2_r);
+                bl = (perf16.bp_l - perf16.bp2_l) * 2.6f;  /* 0.2.43 makeup up */
+                br = (perf16.bp_r - perf16.bp2_r) * 2.6f;
+                bl = bl > 1.0f ? 1.0f : bl < -1.0f ? -1.0f : bl * (1.5f - 0.5f * bl * bl);
+                br = br > 1.0f ? 1.0f : br < -1.0f ? -1.0f : br * (1.5f - 0.5f * br * br);
+                l += (bl - l) * perf16.band_amt;
+                r += (br - r) * perf16.band_amt;
+            }
+        }
+        /* ---- ECHO: a true dotted eighth from the fxbus send delay
+         * (perf_delay_control below, once a block): the capture ring is
+         * only 186 ms, so a tap from it could never be a dotted eighth
+         * below ~430 BPM -- it was an 86 ms slapback wearing the name.
+         * The send delay's division 7 is 1/8. at any tempo, it runs
+         * pre-master (volume and limiter apply), and its feedback gives
+         * the repeats. DUB works the same delay, harder. ---- */
+        /* ---- SPRING: irregular taps through allpass diffusion, bright boing
+         * over the dry (the bouzouki's own amp spring) ---- */
+        if (perf16.amt[1] > 0.001f) {
+            float tap = perf16_at(perf16.wpos - 613u) * 0.50f +
+                        perf16_at(perf16.wpos - 1429u) * 0.42f +
+                        perf16_at(perf16.wpos - 2711u) * 0.34f +
+                        perf16_at(perf16.wpos - 4397u) * 0.26f +
+                        perf16_at(perf16.wpos - 6121u) * 0.18f;
+            float ap, add;
+            ap = -0.55f * tap + perf16.spring_ap1;
+            perf16.spring_ap1 = tap + 0.55f * ap;
+            tap = -0.45f * ap + perf16.spring_ap2;
+            perf16.spring_ap2 = ap + 0.45f * tap;
+            perf16.spring_lp += 0.08f * (tap - perf16.spring_lp);
+            add = (tap - perf16.spring_lp * 0.7f) * perf16.amt[1] *
+                  (0.30f + 0.70f * space) * 0.68f;   /* SPACE floor: 0 still rings; 0.2.43 level down */
             l += add;
-            r += add;
+            r += add * 0.9f;
+        }
+        /* ---- PITCH / SHIMMER: granular octave up; PITCH blends it in,
+         * SHIMMER adds its halo with a quiet echo tail ---- */
+        if (perf16.amt[14] > 0.001f || perf16.amt[8] > 0.001f) {
+            float oct;
+            perf16.pitch_pos_q8 += 512u;       /* twice the speed: an octave */
+            /* The read head gains a sample a sample on the write head, so
+             * its lag shrinks: when the far head (pos + 2048) would catch
+             * the writer, jump back exactly one 4096 window. The jump is a
+             * whole window, so the triangle crossfade phase is unchanged
+             * and there is no click. (The old test reset whenever the lag
+             * exceeded 3584 -- including right after its own reset to
+             * 4096 -- so the head was re-pinned every sample and PITCH
+             * never actually rose an octave.) A stale/overshot lag (the
+             * effect was off a long while) re-seeds at 4096. */
+            if ((perf16.wpos - (perf16.pitch_pos_q8 >> 8)) <= 2304u)
+                perf16.pitch_pos_q8 -= 4096u << 8;
+            else if ((perf16.wpos - (perf16.pitch_pos_q8 >> 8)) > PERF16_CAP - 512u)
+                perf16.pitch_pos_q8 = (perf16.wpos - 4096u) << 8;
+            oct = perf16_octave();
+            if (perf16.amt[14] > 0.001f) {   /* 0.2.36: stronger octave, dry body kept under it */
+                float m = perf16.amt[14] * (0.55f + 0.45f * depth);
+                l = l * (1.0f - m * 0.8f) + oct * 1.5f * m;
+                r = r * (1.0f - m * 0.8f) + oct * 1.5f * m;
+            }
+            if (perf16.amt[8] > 0.001f) {
+                float add;
+                perf16.shim_lp += 0.06f * (oct - perf16.shim_lp);
+                add = ((oct - perf16.shim_lp) * 0.64f +  /* 0.2.43 level down */
+                       perf16_at(perf16.wpos - (echo_dly > 3800u ? 3800u : echo_dly)) * 0.18f) *
+                      perf16.amt[8] * (0.30f + 0.70f * space);   /* SPACE floor, as SPRING */
+                l += add;
+                r += add * 0.92f;
+            }
+        }
+        /* ---- TREMOLO / PAN: one LFO family, musical rates from the tempo ---- */
+        if (perf16.amt[12] > 0.001f || perf16.amt[13] > 0.001f) {
+            float s = pf_tr_s;            /* 8ths LFO, control rate above */
+            if (perf16.amt[12] > 0.001f) {   /* 0.2.36: deeper dip, makeup keeps the body */
+                float d = 0.5f - 0.5f * s;
+                float g = (1.0f - perf16.amt[12] * depth * 0.92f * d * (0.6f + 0.4f * d)) *
+                          (1.0f + 0.18f * perf16.amt[12]);
+                l *= g;
+                r *= g;
+            }
+            if (perf16.amt[13] > 0.001f) {   /* 0.2.36: opposite side lifts, power stays */
+                float p = s * perf16.amt[13] * depth;
+                float pl = p > 0.0f ? p : 0.0f, pr = p < 0.0f ? -p : 0.0f;
+                l *= 1.0f - pl * 0.92f + pr * 0.38f;
+                r *= 1.0f - pr * 0.92f + pl * 0.38f;
+            }
+        }
+        /* ---- SUB DROP: a sine that falls 120 -> 38 Hz, retriggered every
+         * beat while held, soft attack, long tail ---- */
+        if ((held & FX16_SUB) || perf16.sub_env > 0.001f) {
+            float freq, add;
+            if (held & FX16_SUB) {
+                if (++perf16.sub_cnt >= step16 * 4u) {
+                    perf16.sub_cnt = 0;
+                    perf16.sub_t = 0.0f;
+                }
+                perf16.sub_env += (1.0f - perf16.sub_env) * 0.001f;
+            } else
+                perf16.sub_env *= 0.99995f;
+            perf16.sub_t += 1.0f / 44100.0f;
+            freq = 38.0f + 82.0f * (perf16.sub_t < 0.45f ?
+                   (1.0f - perf16.sub_t * 2.2f) * (1.0f - perf16.sub_t * 2.2f) : 0.0f);
+            perf16.sub_ph += freq * (1.0f / 44100.0f);
+            if (perf16.sub_ph >= 1.0f) perf16.sub_ph -= 1.0f;
+            /* vol: the master volume the dry already went through -- the
+             * sub is generated here, after the master, so without it the
+             * drop stayed full level with the MASTER knob down. (USB FULL
+             * passes vol = 1 and engine_volume applies the knob after.) */
+            /* 0.2.36: a real drop -- louder, decaying per beat, the dry
+             * ducks under it; the old flat sine stepped down at 0.9 s. */
+            {
+                float dec = perf16.sub_t < 0.7f ?
+                            1.0f - 0.55f * perf16.sub_t * (1.0f / 0.7f) : 0.45f;
+                float duck = 1.0f - 0.30f * perf16.sub_env * dec * wet;
+                add = fm_sinf(perf16.sub_ph * 6.2831853f) * perf16.sub_env *
+                      (0.12f + 0.26f * depth) * wet * vol * dec;  /* 0.2.43: -2.5 dB */
+                l = l * duck + add;
+                r = r * duck + add;
+            }
+        }
+        /* soft ceiling, only while an effect is actually sounding: the
+         * master limiter ran before this stage, so stacked effects could
+         * push past it into the hard clamp. A knee at 0.89 (the limiter's
+         * own) bending to ~1.05; untouched when nothing is held. */
+        if (held || perf16.sub_env > 0.001f) {
+            float al = l < 0.0f ? -l : l, ar = r < 0.0f ? -r : r;
+            if (al > 0.89f) { float x = (al - 0.89f) * 6.25f; l = (l < 0.0f ? -1.0f : 1.0f) * (0.89f + 0.16f * x / (1.0f + x)); }
+            if (ar > 0.89f) { float x = (ar - 0.89f) * 6.25f; r = (r < 0.0f ? -1.0f : 1.0f) * (0.89f + 0.16f * x / (1.0f + x)); }
         }
         out_l[i] = l;
         out_r[i] = r;
         }
+        }
     }
 }
+
+#ifdef X0X_HOST
+/* perf16 sine test (tests/host/perf16_test.c): PITCH on a 220 Hz sine must
+ * come out an octave up (~880 crossings/s), SHIMMER likewise, SUB DROP
+ * must follow the master volume, WET 0 must mean no effect. */
+int engine_host_perf16_sine(float freq, unsigned held, float vol, float *peak)
+{
+    static float l[256], r[256];
+    int i, b, crossings = 0;
+    float prev = 0.0f, pk = 0.0f;
+    uint8_t *z = (uint8_t *)&perf16;
+    for (i = 0; i < (int)sizeof perf16; i++)
+        z[i] = 0;
+    seq.perf16 = (uint16_t)held;
+    if (!fx.dbuf)                    /* ECHO/DUB work the send delay */
+        fxbus_init(&fx, dly_buf, DLY_LEN - PERF16_CAP);
+    for (b = 0; b < 44100 / 256; b++) {
+        for (i = 0; i < 256; i++) {
+            float ph = freq * (float)(b * 256 + i) * (1.0f / 44100.0f);
+            l[i] = r[i] = 0.4f * fm_sin_turns(ph);
+        }
+        perf16_process(l, r, 256, vol);
+        if (b >= 44100 / 512) {                  /* second half: settled */
+            for (i = 0; i < 256; i++) {
+                if ((prev < 0.0f && l[i] >= 0.0f) || (prev > 0.0f && l[i] <= 0.0f))
+                    crossings++;
+                if (fm_fabsf(l[i]) > pk)
+                    pk = fm_fabsf(l[i]);
+                prev = l[i];
+            }
+        }
+    }
+    seq.perf16 = 0;
+    if (peak)
+        *peak = pk;
+    return crossings;                            /* per ~0.5 s */
+}
+/* capture variant for tests/host/perf16_response_test.c: the filter
+ * amounts glide with tau ~378 ms, so a response measurement needs a
+ * couple of seconds to settle before the tail is taken. */
+int engine_host_perf16_capture(float freq, unsigned held, float vol, float seconds,
+                               float *out_l, float *out_r, int max)
+{
+    static float l[256], r[256];
+    int i, b, blocks = (int)(seconds * 44100.0f / 256.0f), got = 0;
+    uint8_t *z = (uint8_t *)&perf16;
+    for (i = 0; i < (int)sizeof perf16; i++)
+        z[i] = 0;
+    seq.perf16 = (uint16_t)held;
+    if (!fx.dbuf)
+        fxbus_init(&fx, dly_buf, DLY_LEN - PERF16_CAP);
+    for (b = 0; b < blocks; b++) {
+        for (i = 0; i < 256; i++) {
+            float ph = freq * (float)(b * 256 + i) * (1.0f / 44100.0f);
+            l[i] = r[i] = 0.4f * fm_sin_turns(ph);
+        }
+        perf16_process(l, r, 256, vol);
+        if (b >= blocks - (max + 255) / 256) {
+            for (i = 0; i < 256 && got < max; i++, got++) {
+                out_l[got] = l[i];
+                out_r[got] = r[i];
+            }
+        }
+    }
+    seq.perf16 = 0;
+    return got;
+}
+#endif
 
 /* the output's scale: Felucca's -6 dBFS ceiling of the 24-bit codec (2^22), or its full scale (LOUD); the
  * clamp keeps an over from wrapping (normal: the codec's own full scale, as before) */
@@ -544,18 +1411,26 @@ void engine_sound_defaults(sound_t *s)
                 const x0x_param_t *p = engine_param(t, v, i);
                 s->v[t][v][i] = p ? p->def : 0;
             }
-    /* the factory mix: big beat (Chemical Brothers, Fatboy Slim), balanced by tools/mix_report.py
-     * against a funk break, an 808 kick under it and a 303 line. The break leads, the kick sits
-     * under it, the 303 screams through its RAT; the master squeezes and pumps. Each engine's
-     * own voicing (its pot defaults) is left as its original; only these are X0X's. */
+    /* the factory mix, balanced by tools/mix_report.py: the 808 sits under,
+     * the 303 sings sweet and round (0.2.21: the user found the old RAT
+     * acid scream too sharp to sit with ethnic techno / techno rebetiko),
+     * Synth 3 leads with a little space; the master squeezes and pumps.
+     * Each engine's own voicing (its pot defaults) is left as its original;
+     * only these are Camel Groove's. Saved projects keep their own pots:
+     * this is the new-project voicing only, no format change. */
     s->v[T_MIX][PART_808][MX_LEVEL] = 112;
     s->v[T_808][D8_KIT][0] = 127;                    /* kit level */
-    s->v[T_BRK][0][0] = 127;                         /* the break: full level, part a little over unity */
     s->v[T_MIX][PART_SYNTH2][MX_LEVEL] = 100;
     s->v[T_MIX][PART_SYNTH2][MX_DLY] = 60;
     s->v[T_MIX][PART_SYNTH2][MX_REV] = 12;
-    s->v[T_MIX][PART_BRK][MX_LEVEL] = 120;
-    s->v[T_MIX][PART_BRK][MX_REV] = 25;
+    s->v[T_MIX][PART_SYNTH3][MX_LEVEL] = 100;
+    s->v[T_MIX][PART_SYNTH3][MX_REV] = 18;
+    s->v[T_MIX][PART_SYNTH3][MX_DLY] = 24;
+    /* Synth 3's per-preset knob memory (CUTOFF/RESO/ENV/MOD x 8 presets)
+     * lives in T_S3's unused voice slots; centre = the preset as rendered */
+    for (v = 1; v <= 2; v++)
+        for (i = 0; i < NPARAMS_MAX; i++)
+            s->v[T_S3][v][i] = 64;
     for (i = 0; i < SYNTHVA_NPARAMS; i++)
         s->v[T_303][2][i] = VA_P[i].def;
     for (i = 0; i < SYNTHFM_NPARAMS; i++)
@@ -563,32 +1438,41 @@ void engine_sound_defaults(sound_t *s)
     s->v[T_303][1][SYNTHFM_NPARAMS] = 10;   /* Analog Punch: clean, firm, dry bass */
     s->v[T_303][2][SYNTHVA_NPARAMS] = SYNTH_ENGINE_P.def;
     s->v[T_303][2][SYNTHVA_NPARAMS + 1] = 1;
-    for (v = 0; v < NBASS; v++) {                    /* acid: low cutoff, high resonance, a long sweep, RAT */
+    for (v = 0; v < NBASS; v++) {                    /* sweet 303 (0.2.21): round, still acid */
         if (v == 1) {
             s->v[T_MIX][PART_303A + v][MX_LEVEL] = 96;
             s->v[T_MIX][PART_303A + v][MX_DLY] = 0;
             s->v[T_MIX][PART_303A + v][MX_REV] = 0;
             continue;
         }
-        s->v[T_303][v][BASS303_CUTOFF] = 48;
-        s->v[T_303][v][BASS303_RESO] = 100;
-        s->v[T_303][v][BASS303_ENVMOD] = 85;
-        s->v[T_303][v][BASS303_ACCENT] = 100;
-        s->v[T_303][v][BASS303_VOLUME] = 127;
-        s->v[T_303][v][BASS303_DRIVE] = 45;
-        s->v[T_303][v][BASS303_DRVTYPE] = 2;
-        s->v[T_MIX][PART_303A + v][MX_LEVEL] = 74;   /* the RAT makes it dense: -5 dB (square law) */
+        /* Was cutoff 48 / reso 100 / envmod 85 / accent 100 / RAT 45: a
+         * screaming acid line (solo centroid 2215 Hz) that fought the
+         * bouzouki. Now the resonance and the envelope sweep are tamed,
+         * the accent is a nudge not a bark, and a little Soft drive warms
+         * instead of the RAT's fizz (centroid ~1170 Hz, same Hijaz line).
+         * The acid is still there -- turn RESO/ENVMOD up and it bites --
+         * it just starts sweet. Volume/mix rebalanced for the un-squashed
+         * peak the Soft drive leaves. */
+        s->v[T_303][v][BASS303_CUTOFF] = 46;
+        s->v[T_303][v][BASS303_RESO] = 68;
+        s->v[T_303][v][BASS303_ENVMOD] = 60;
+        s->v[T_303][v][BASS303_DECAY] = 70;
+        s->v[T_303][v][BASS303_ACCENT] = 65;
+        s->v[T_303][v][BASS303_VOLUME] = 106;   /* 0.2.36: peak 0.85 -> ~0.63 */
+        s->v[T_303][v][BASS303_DRIVE] = 16;
+        s->v[T_303][v][BASS303_DRVTYPE] = 1;         /* Soft, not RAT */
+        s->v[T_MIX][PART_303A + v][MX_LEVEL] = 72;
         s->v[T_MIX][PART_303A + v][MX_DLY] = v ? 60 : 48;   /* 303A: 48 (was 80, too wet) */
         s->v[T_MIX][PART_303A + v][MX_REV] = 12;
     }
     s->v[T_FX][0][FX_DL_TYPE] = 1;                   /* tape delay, dotted eighths */
     s->v[T_MST][0][MST_RATIO] = 4;                   /* 4:1 */
-    s->v[T_MST][0][MST_THRESH] = 64;                 /* -24 dB */
-    s->v[T_MST][0][MST_MAKEUP] = 85;                 /* +16 dB: into the limiter */
+    s->v[T_MST][0][MST_THRESH] = 72;                 /* -21 dB (0.2.43: was -24) */
+    s->v[T_MST][0][MST_MAKEUP] = 72;                 /* 0.2.43: was 85/+16 dB, limiter always on; 65 measured too quiet */
     s->v[T_MST][0][MST_ATTACK] = 85;                 /* 10 ms: faster grabbed each kick hard enough to click */
     s->v[T_MST][0][MST_RELEASE] = 58;                /* 100 ms: it breathes with the beat */
     s->v[T_MST][0][MST_PUMP] = 21;                   /* 4 dB of kick-keyed pump */
-    s->v[T_MST][0][MST_COMP1] = 95;                  /* the one-knob COMP's nearest to the squash above */
+    s->v[T_MST][0][MST_COMP1] = 88;                  /* the one-knob COMP's nearest to the squash above */
     s->v[T_FX][1][0] = (uint8_t)(16 + s->v[T_FX][0][FX_DL_WEAR] * 111 / 127);   /* TAPE (ui.c R_TAPE): on, its wear */
 }
 
@@ -639,8 +1523,23 @@ void engine_bass_on(int part, int note, int accent, int slide)
     cq_put(C_BON, (uint32_t)part, (uint32_t)note, (uint32_t)((accent ? 1 : 0) | (slide ? 2 : 0)));
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
-void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 void engine_kompania_preview(void) { cq_put(C_KOMP, 0, 0, 0); }
+/* one-shots: a = sound (or throw kind), b = 0 key up / 1 key down / 2 throw,
+ * c = the throw's sound. The quantization is worked out in the ISR (drain),
+ * where the sequencer's grid is known exactly. */
+void engine_oneshot_key(int sound, int down) { cq_put(C_OS, (uint32_t)sound, (uint32_t)(down != 0), 0); }
+void engine_oneshot_loop(int action, int value) { cq_put(C_OS, (uint32_t)action, 3, (uint32_t)value); }
+void engine_oneshot_throw(int kind, int sound) { cq_put(C_OS, (uint32_t)kind, 2, (uint32_t)sound); }
+void engine_oneshot_cfg(int level, int root_midi, int scale, int rev, int dly)
+{
+    os_level = (uint8_t)(level < 0 ? 0 : level > 127 ? 127 : level);
+    os_root = (uint8_t)(root_midi < 0 ? 0 : root_midi > 127 ? 127 : root_midi);
+    os_scale = (uint8_t)(scale < 0 || scale >= OS_NSCALES ? OS_SCALE_MIN : scale);
+    os_rev = (uint8_t)(rev < 0 ? 0 : rev > 127 ? 127 : rev);
+    os_dly = (uint8_t)(dly < 0 ? 0 : dly > 127 ? 127 : dly);
+}
+uint32_t engine_oneshot_triggers(void) { return oneshot_triggers(&oneshot); }
+int engine_oneshot_active(void) { return oneshot_active(&oneshot); }
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -711,16 +1610,18 @@ static void camel_bass_off(int p)
         bass303_note_off(&b303[p]);
 }
 
-static void s_bon(void *x, int p, int note, int acc, int sl)
+static int s_bon(void *x, int p, int note, int acc, int sl)
 {
     (void)x;
-    if (prob_skip(PART_303A + p, 0))                  /* skipped: a rest */
-        camel_bass_off(p);
-    else
-        camel_bass_on(p, note, acc, sl);
+    if (prob_skip(PART_303A + p, 0)) {                /* skipped: a rest, and */
+        camel_bass_off(p);                            /* no MIDI note either */
+        return 0;
+    }
+    camel_bass_on(p, note, acc, sl);
+    return 1;
 }
 static void s_boff(void *x, int p) { (void)x; camel_bass_off(p); }
-static void s_synth2_on(void *x, int note, int acc, int sl)
+static int s_synth2_on(void *x, int note, int acc, int sl)
 {
     (void)x; (void)sl;
 #ifdef X0X_HOST
@@ -728,13 +1629,17 @@ static void s_synth2_on(void *x, int note, int acc, int sl)
 #endif
     if (prob_skip(PART_SYNTH2, 0)) {
         synthva_all_off(&camel2_va); synthfm_all_off(&camel2_fm); pluck_all_off(&camel2_pluck);
-        return;
+        return 0;
     }
 #ifdef X0X_HOST
     host_synth2_note_on_pass++;
 #endif
     if (camel2_engine == 2) {
         pluck_note_on(&camel2_pluck, (uint8_t)note, (uint8_t)(acc ? 120 : 100), sl);
+#ifdef X0X_HOST
+        if (host_synth2_voice_peak < PLUCK_VOICES)
+            host_synth2_voice_peak = PLUCK_VOICES;
+#endif
     } else if (camel2_engine) {
         synthfm_note_on(&camel2_fm, (uint8_t)note, (uint8_t)(acc ? 120 : 100));
     } else {
@@ -750,6 +1655,7 @@ static void s_synth2_on(void *x, int note, int acc, int sl)
         }
 #endif
     }
+    return 1;
 }
 static void s_synth2_note_off(int note)
 {
@@ -763,26 +1669,18 @@ static void s_synth2_off(void *x)
     synthva_all_off(&camel2_va); synthfm_all_off(&camel2_fm); pluck_all_off(&camel2_pluck);
 }
 
-static uint8_t brk_applied[BRK_NSET];  /* the pattern settings the break was last given */
-static void s_brk(void *x, int s16, int bar, float spb, int en)
+static int s_synth3_on(void *x, int note, int acc, int sl)
 {
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    int i;
-    if (en && prob_skip(PART_BRK, 0))
-        en = 0;
     (void)x;
-    if (brk_hold)
-        return;
-    breaks_set_quiet(&brk, bp->steps == 0 || (seq.mute & (1u << MUTE_BRK)));   /* unheard: stop decoding */
-    for (i = 0; i < BRK_NSET; i++)       /* follow the playing pattern's settings (12 compares) */
-        if (bp->set[i] != brk_applied[i]) {
-            brk_applied[i] = bp->set[i];
-            breaks_set(&brk, i, bp->set[i]);
-        }
-    breaks_pin(&brk, (int)bp->slice[s16 & 15] - 1);   /* the step's own slice, if it has one */
-    breaks_step(&brk, s16, bar, spb, en);
+    if (prob_skip(PART_SYNTH3, 0)) {
+        synth3_all_off(&camel3);
+        return 0;
+    }
+    synth3_note_on(&camel3, note, acc, sl);
+    return 1;
 }
-static void s_brkstop(void *x) { (void)x; breaks_stop(&brk); }
+static void s_synth3_note_off(int note) { synth3_note_off(&camel3, note); }
+static void s_synth3_off(void *x) { (void)x; synth3_all_off(&camel3); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -810,15 +1708,22 @@ static void kompania_step(int p)
         return;
     if ((seq.mute | seq.vmute) & (1u << (MUTE_BASS0 + 2)))
         return;
-    if ((seq.perf & PERF_HALF) && seq.t[TRK_BASS0 + 2].odd)
-        return;
     pat = &seq.pat[seq.ppat[TRK_BASS0 + 2]];
     if (!(pat->komp & 1u) || pat->bass[2].len != 18)
         return;
+    /* 0.2.36 section roles, same flow as ethnic: INTRO sparse chops
+     * (0/12), THEME builds, ANSWER full, ENDING only the cadence */
+    if (pat->komp & KOMP_ARRANGE) {
+        int sec = pat->rsv[0] & 3;
+        if (sec == 0 && p != 0 && p != 12 && p != 16)
+            return;
+        if (sec == 3 && p != 0 && p != 16)
+            return;
+    }
     if (p == 0 || p == 4 || p == 8 || p == 12)
-        vel = 0.95f;                                /* the group starts: down-strum */
+        vel = 0.82f;                                /* group starts, under the lead */
     else if (p == 16)
-        vel = 0.85f;                                /* the last group's push */
+        vel = 0.78f;                                /* the last group's push */
     else {
         /* Chop Dens, graduated: extra chops join one at a time as the knob
          * rises (tail, offbeats, pushes, then the in-between steps), each
@@ -848,6 +1753,8 @@ static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
+    if (t == TRK_CLOCK)
+        osl_step(p);                  /* the one-shot REC LOOP's grid */
     if (t == TRK_BASS0 + 2)
         kompania_step(p);
     if (mot_on)
@@ -858,8 +1765,10 @@ static void s_step(void *x, int t, int p)
 static int mot_base(void *x, int t, int v, int i)
 {
     (void)x;
-    if (t >= NTARGETS)
-        return 100;                                   /* T_PROB: always */
+    if (t == T_PROB)
+        return 100;                                   /* a chance lane: always */
+    if (t < 0 || t >= NTARGETS || v < 0 || v >= NVOICES_MAX || i < 0 || i >= NPARAMS_MAX)
+        return 0;                                     /* a corrupt lane reads nothing */
     return mot_base_snd ? mot_base_snd->v[t][v][i] : 0;
 }
 static void cc_motion(int t, int v, int i, int val);
@@ -869,7 +1778,7 @@ static void mot_apply(void *x, int t, int v, int i, int val)
     if (t == T_PROB) {
         if ((v >> 4) < NPARTS && (v & 15) < NDRUM)
             prob[v >> 4][v & 15] = (uint8_t)val;
-    } else if (t < NTARGETS) {
+    } else if (t >= 0 && t < NTARGETS && v >= 0 && v < NVOICES_MAX && i >= 0 && i < NPARAMS_MAX) {
         apply_param(t, v, i, val);
         cc_motion(t, v, i, val);                      /* CC OUT ALL: what the lane plays goes out too */
     }
@@ -880,7 +1789,7 @@ int engine_motion_part(int t, int v)
     switch (t) {
     case T_808: return PART_808;
     case T_303: return v >= 0 && v < NSEQ_BASS ? PART_303A + v : PART_808;
-    case T_BRK: return PART_BRK;
+    case T_S3: return PART_SYNTH3;
     case T_MIX: return v < NPARTS ? v : PART_808;
     case T_PROB: return (v >> 4) < NPARTS ? v >> 4 : PART_808;
     default: return PART_808;                     /* FX, master: the bar */
@@ -889,7 +1798,7 @@ int engine_motion_part(int t, int v)
 int engine_motion_value(int k) { return motion_value(&mot, k); }
 void engine_motion_rec(int k) { motion_req_rec(&mot, k); }
 void engine_motion_hold(int k) { motion_req_hold(&mot, k); }
-static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_brk, s_brkstop, s_midi, s_step, 0, s_synth2_on, s_synth2_off};
+static const seq_sink_t SINK = {s_drum_seq, s_bon, s_boff, s_midi, s_step, 0, s_synth2_on, s_synth2_off, s_synth3_on, s_synth3_off};
 
 /* ------------------------------------------------------------- MIDI CC --- */
 /* The fixed CC map (engine.h). A part's CCs on its own channel, the mixer's, the FX's and the master's on
@@ -905,7 +1814,7 @@ static const uint8_t DRUM_POT[NKIT][NDRUM][3] = {
      {0, 2, 1}, {0, 1, 2}}};
 static const uint8_t DRUM_CC0[3] = {102, 20, 70};       /* voice 1's Level, Tune, Decay; voice k: + k */
 static const uint8_t KIT_ACCENT[NKIT] = {1};            /* the 808 kit's Accent pot */
-static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10};   /* a part's level, sends, pan */
+static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10, 85};   /* level, sends, pan, DJ filter (85: 74 is cutoff/decay) */
 #define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the parts' levels, 102-106 */
 static const struct { uint8_t cc, t, v, i; } MIXCH_MAP[] = {   /* MIX MIDI CH; the aliases last */
     {16, T_FX, 0, FX_DRIVE},       {17, T_MST, 0, MST_COMP1},    {18, T_MST, 0, MST_PUMP},
@@ -967,9 +1876,10 @@ int engine_cc_param(int role, int cc, int *t, int *v, int *i)
         }
         *i = p;
         return p >= 0;
-    case PART_BRK:
-        *t = T_BRK;
-        *i = cc == 16 || cc == 74 ? 2 : cc == 17 ? 0 : cc == 18 ? 1 : -1;   /* Filter, Level, Pitch */
+    case PART_SYNTH3:
+        *t = T_S3;
+        *i = cc == 16 || cc == 74 ? S3_CUTOFF : cc == 17 || cc == 71 ? S3_RESO :
+             cc == 18 ? S3_ENV : cc == 19 ? S3_MOD : cc == 20 ? S3_PRESET : -1;
         return *i >= 0;
     default:
         if (cc >= MIX_LEVEL_CC && cc < MIX_LEVEL_CC + NPARTS) {
@@ -1013,9 +1923,10 @@ int engine_cc_of(int t, int v, int i, int *role)
                 return DRUM_CC0[k] + v;
         return -1;
     }
-    case T_BRK:
-        *role = PART_BRK;
-        return i == 0 ? 17 : i == 1 ? 18 : i == 2 ? 16 : -1;
+    case T_S3:
+        *role = PART_SYNTH3;
+        return i == S3_CUTOFF ? 16 : i == S3_RESO ? 17 : i == S3_ENV ? 18 :
+               i == S3_MOD ? 19 : i == S3_PRESET ? 20 : -1;
     default:
         *role = NPARTS;
         for (k = 0; k < MIXCH_SENT; k++)
@@ -1127,13 +2038,42 @@ int engine_cc_take(uint32_t *pkt)
 }
 
 /* ---------------------------------------------------------------- MIDI in --- */
-static uint8_t bass_held[NSEQ_BASS];       /* note held from MIDI, for legato = slide */
-static uint8_t brk_held POOL;          /* the break's slices held from MIDI (bit: key) */
+/* Notes held from MIDI, per melodic part: a small stack (note + 1, so
+ * note 0 is held like any other), the channel they came in on, and how
+ * many. Overlapping notes slide (legato); releasing the top falls back
+ * to the note still held under it instead of going silent, and a
+ * channel change while notes are held does not strand them (their
+ * note-offs are still accepted on the old channel). */
+#define BASS_HELD_MAX 4
+static uint8_t bass_held[NSEQ_BASS][BASS_HELD_MAX];
+static uint8_t bass_held_src[NSEQ_BASS][BASS_HELD_MAX];  /* 0 = USB, 1 = TRS jack (0.2.43) */
+static uint8_t bass_held_n[NSEQ_BASS];
+static uint8_t bass_held_ch[NSEQ_BASS];
+
+static void midi_note_on_part(int k, int note, int acc, int slide)
+{
+    if (k < NBASS) camel_bass_on(k, note, acc, slide);
+    else if (k == 2) s_synth2_on(0, note, acc, slide);
+    else s_synth3_on(0, note, acc, slide);
+}
+static void midi_note_off_part(int k, int note)
+{
+    if (k < NBASS) camel_bass_note_off(k, note);
+    else if (k == 2) s_synth2_note_off(note);
+    else s_synth3_note_off(note);
+}
+static void midi_all_off_part(int k)
+{
+    if (k < NBASS) camel_bass_off(k);
+    else if (k == 2) s_synth2_off(0);
+    else s_synth3_off(0);
+}
 
 static void midi_in(uint32_t pkt)
 {
     uint8_t st = (uint8_t)(pkt >> 8), d1 = (uint8_t)(pkt >> 16) & 0x7F, d2 = (uint8_t)(pkt >> 24) & 0x7F;
     uint8_t ch = st & 0x0F, ty = st & 0xF0;
+    uint8_t src = (uint8_t)((pkt >> 4) & 0xFu) ? 1 : 0;   /* cable: 0 USB, 1 TRS */
     int k, v;
     switch (st) {
     case 0xF8: seq_ext_clock(&seq); return;
@@ -1145,44 +2085,73 @@ static void midi_in(uint32_t pkt)
     if (ty == 0xB0) {
         if (d1 == 120 || d1 == 123) {                   /* all sound / notes off: the part's MIDI-held notes */
             for (k = 0; k < NSEQ_BASS; k++)
-                if (seq.ch[TRK_BASS0 + k] == ch && bass_held[k]) {
-                    if (k < NBASS) camel_bass_off(k); else s_synth2_off(0);
-                    bass_held[k] = 0;
+                if ((seq.ch[TRK_BASS0 + k] == ch ||
+                     (bass_held_n[k] && bass_held_ch[k] == ch)) && bass_held_n[k]) {
+                    midi_all_off_part(k);
+                    bass_held_n[k] = 0;
                 }
-            if (seq.ch[TRK_BRK] == ch) {
-                for (k = 0; k < 8; k++)
-                    if (brk_held >> k & 1u)
-                        breaks_live(&brk, k, 0);
-                brk_held = 0;
-            }
         } else
             cc_in_put(pkt);                             /* the main loop's (ui.c midicc.c) */
         return;
     }
     if (ty == 0x90 && d2 == 0)
         ty = 0x80;
-    for (k = 0; k < NKIT; k++)                          /* each part on its own channel (GLO): the drum */
-        if (seq.ch[k] == ch && ty == 0x90) {             /* machines on GM drum notes */
-            static const uint8_t GM[NDRUM] = {36, 38, 41, 45, 50, 37, 39, 42, 46, 49, 51};
+    for (k = 0; k < NKIT; k++)                          /* each part on its own channel (GLO): the 808
+                                                         * on GM drum notes (the same map the sequencer
+                                                         * sends: BD SD LT MT HT RS CP CB CY OH CH --
+                                                         * was the 909 map, so CB/CY/OH/CH played the
+                                                         * wrong voices from a GM controller) */
+        if (seq.ch[k] == ch && ty == 0x90) {
             static const uint8_t GM8[NDRUM] = {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42};
             for (v = 0; v < NDRUM; v++)
-                if ((k ? GM8 : GM)[v] == d1)
+                if (GM8[v] == d1)
                     s_drum(0, k, v, (float)d2 / 127.0f);
         }
-    for (k = 0; k < NSEQ_BASS; k++)                    /* the melodic parts: overlapping notes slide */
-        if (seq.ch[TRK_BASS0 + k] == ch) {
-            if (ty == 0x90) {
-                if (k < NBASS) camel_bass_on(k, d1, d2 >= 100, bass_held[k] != 0);
-                else s_synth2_on(0, d1, d2 >= 100, bass_held[k] != 0);
-                bass_held[k] = d1;
-            } else if (ty == 0x80 && bass_held[k] == d1) {
-                if (k < NBASS) camel_bass_note_off(k, d1); else s_synth2_note_off(d1);
-                bass_held[k] = 0;
+    for (k = 0; k < NSEQ_BASS; k++) {                   /* the melodic parts: overlapping notes slide */
+        int mine = seq.ch[TRK_BASS0 + k] == ch ||
+                   (bass_held_n[k] && bass_held_ch[k] == ch);
+        int j, at = -1;
+        if (!mine)
+            continue;
+        for (j = 0; j < bass_held_n[k]; j++)
+            if (bass_held[k][j] == (uint8_t)(d1 + 1u) &&
+                (at < 0 || bass_held_src[k][j] == src))
+                at = j;                   /* same note both cables: own source first */
+        if (ty == 0x90) {
+            int slide = bass_held_n[k] > 0 && at != bass_held_n[k] - 1;
+            if (at >= 0) {                              /* already held: to the top */
+                for (j = at; j + 1 < bass_held_n[k]; j++) {
+                    bass_held[k][j] = bass_held[k][j + 1];
+                    bass_held_src[k][j] = bass_held_src[k][j + 1];
+                }
+                bass_held_n[k]--;
             }
+            if (bass_held_n[k] >= BASS_HELD_MAX) {      /* full: the oldest falls off */
+                for (j = 0; j + 1 < BASS_HELD_MAX; j++) {
+                    bass_held[k][j] = bass_held[k][j + 1];
+                    bass_held_src[k][j] = bass_held_src[k][j + 1];
+                }
+                bass_held_n[k] = BASS_HELD_MAX - 1;
+            }
+            bass_held_src[k][bass_held_n[k]] = src;
+            bass_held[k][bass_held_n[k]++] = (uint8_t)(d1 + 1u);
+            bass_held_ch[k] = ch;
+            midi_note_on_part(k, d1, d2 >= 100, slide);
+        } else if (ty == 0x80 && at >= 0) {
+            int was_top = at == bass_held_n[k] - 1;
+            for (j = at; j + 1 < bass_held_n[k]; j++) {
+                bass_held[k][j] = bass_held[k][j + 1];
+                bass_held_src[k][j] = bass_held_src[k][j + 1];
+            }
+            bass_held_n[k]--;
+            if (k == 0 && was_top && bass_held_n[k])
+                /* the mono 303: fall back to the note still held under it */
+                midi_note_on_part(k, bass_held[k][bass_held_n[k] - 1] - 1, 0, 1);
+            else if (k == 0 && !was_top)
+                ;                       /* not sounding; the stack just forgets it */
+            else
+                midi_note_off_part(k, d1);   /* poly parts: every held note sounds */
         }
-    if (seq.ch[TRK_BRK] == ch && (ty == 0x90 || ty == 0x80) && d1 >= 36 && d1 <= 43) {   /* the break's slices */
-        breaks_live(&brk, d1 - 36, ty == 0x90);
-        brk_held = (uint8_t)(ty == 0x90 ? brk_held | 1u << (d1 - 36) : brk_held & ~(1u << (d1 - 36)));
     }
 }
 
@@ -1200,13 +2169,57 @@ static void drain(void)
             s_drum(0, (int)a, (int)b, (float)v / 4095.0f);
         else if (type == C_BON && a < NSEQ_BASS) {
             if (a < NBASS) camel_bass_on((int)a, (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
-            else s_synth2_on(0, (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
+            else if (a == 2) s_synth2_on(0, (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
+            else s_synth3_on(0, (int)b, (int)(v & 1u), (int)((v >> 1) & 1u));
         } else if (type == C_BOFF && a < NSEQ_BASS) {
-            if (a < NBASS) camel_bass_off((int)a); else s_synth2_off(0);
+            if (a < NBASS) camel_bass_off((int)a);
+            else if (a == 2) s_synth2_off(0);
+            else s_synth3_off(0);
         }
-        else if (type == C_BRK && !brk_hold)
-            breaks_live(&brk, (int)a, (int)b);
-        else if (type == C_KOMP) {
+        else if (type == C_OS) {
+            /* quantized to the NEAREST 16th of the drum track's grid (swing
+             * included) while playing; at once while stopped. A press in
+             * the first ~45% after a step sounds on that step -- quantizing
+             * it to the next one put every on-the-beat tap a whole 16th
+             * late, which is what "not in the rhythm" felt like. The REC
+             * LOOP captures it on the step it sounded on (back).
+             * An external clock arms to_next only on its ticks: past two
+             * steps it is not a grid, so fall back to one step from now. */
+            uint32_t step = seq_step_q8(&seq, RATE_16) >> 8, delay = 0;
+            uint32_t swing = seq_swing_q8(&seq) >> 8;
+            int parity = 0, back = 0, bar_pos = -1;  /* -1: stopped, no bar phase */
+            if (seq.playing) {
+                uint32_t tn = seq.t[TRK_CLOCK].to_next;
+                int len = seq_part_len(&seq, TRK_CLOCK);
+                int pos = seq.t[TRK_CLOCK].pos;
+                if (tn != 0xFFFFFFFFu && (tn >> 8) <= step * 2u) {
+                    delay = tn >> 8;
+                    if (seq.t[TRK_CLOCK].started && delay > step * 11u / 20u) {
+                        delay = 0;              /* just after a step: on it */
+                        back = 1;
+                        parity = pos & 1;
+                        bar_pos = pos;
+                    } else {
+                        parity = ((pos + 1) % len) & 1;
+                        bar_pos = (pos + 1) % len;
+                    }
+                } else {
+                    delay = step;
+                    parity = ((pos + 1) % len) & 1;
+                    bar_pos = (pos + 1) % len;
+                }
+            }
+            oneshot_set_key(&oneshot, os_root, os_scale);   /* clamped in oneshot_set_key */
+            if (b == 3)
+                osl_control((int)a, (int)v);       /* the REC LOOP knobs */
+            else if (b == 2) {
+                osl_capture(2, (int)v, (int)a, back);
+                oneshot_throw(&oneshot, (int)a, (int)v, delay, step, swing, parity);
+            } else {
+                osl_capture(b ? 0 : 1, (int)a, 0, back);
+                osl_held_key((int)a, (int)b, 0, delay, step, swing, parity, bar_pos);
+            }
+        } else if (type == C_KOMP) {
             /* KOMPANIA knob feedback: one chop of the current song's first
              * chord (or a plain D chord when there is no song yet), so the
              * instrument/level/damp is heard the moment the knob turns,
@@ -1221,23 +2234,41 @@ static void drain(void)
         }
     }
     cq_r = r;
+    {   /* 0.2.43 USB disconnect: release only the notes USB was
+         * holding (their note-offs will never come); TRS-held and
+         * sequencer notes play on. */
+        static int usb_was;
+        int usb_now = plat_usb_midi_connected();
+        if (usb_was && !usb_now) {
+            int k, j;
+            for (k = 0; k < NSEQ_BASS; k++) {
+                int w = 0;
+                for (j = 0; j < bass_held_n[k]; j++) {
+                    if (bass_held_src[k][j] == 0) {
+                        if (k != 0)
+                            midi_note_off_part(k, bass_held[k][j] - 1);
+                    } else {
+                        bass_held[k][w] = bass_held[k][j];
+                        bass_held_src[k][w] = bass_held_src[k][j];
+                        w++;
+                    }
+                }
+                if (k == 0 && w < bass_held_n[k]) {
+                    if (w)
+                        midi_note_on_part(k, bass_held[k][w - 1] - 1, 0, 1);
+                    else
+                        midi_all_off_part(k);
+                }
+                bass_held_n[k] = (uint8_t)w;
+            }
+        }
+        usb_was = usb_now;
+    }
     while (guard-- && plat_midi_in(&pkt))
         midi_in(pkt);
 }
 
 static float part_peak[NPARTS];
-__attribute__((noinline)) static void meter(int p, const float *x, float g, uint32_t n)
-{
-    uint32_t i;
-    float pk = part_peak[p];
-    for (i = 0; i < n; i++) {
-        float a = fm_fabsf(x[i]) * g;
-        if (a > pk)
-            pk = a;
-    }
-    part_peak[p] = pk;
-}
-
 /* dry into L and R by the part's pan; the sends stay mono (the reverb and delay make the width) */
 /* a mix gain that glides to its target (one pole, ~10 ms) instead of stepping each block, which
  * zippered on quick turns of LEVEL, PAN or a send. cur < 0: never used, takes the target at once
@@ -1249,24 +2280,6 @@ static void glide_set(glide_t *g, float t)
     g->tgt = t;
     if (g->cur < 0.0f)
         g->cur = t;
-}
-__attribute__((noinline)) static void add_glide(float *dst, const float *src, glide_t *g, uint32_t n)
-{
-    uint32_t i;
-    float c = g->cur, t = g->tgt;
-    if (c == t) {
-        if (c != 0.0f)
-            for (i = 0; i < n; i++)
-                dst[i] += src[i] * c;
-        return;
-    }
-    for (i = 0; i < n; i++) {
-        c += (t - c) * GLIDE_A;
-        dst[i] += src[i] * c;
-    }
-    if (fm_fabsf(t - c) < 1e-5f)
-        c = t;
-    g->cur = c;
 }
 /* each part's gains: dry left and right, its reverb and delay sends, and (drums) the voices' own sends */
 enum { GL_L, GL_R, GL_REV, GL_DLY, GL_VREV, GL_VDLY, GL_N };
@@ -1290,37 +2303,67 @@ volatile uint32_t eng_dbg_wait, eng_dbg_nsub;  /* 24 MHz ticks waiting for core 
 #endif
 
 /* the mix of one stretch between two events: dry left and right, the reverb and delay sends;
- * t0..tr the 808's scratch, kbuf the break's */
+ * t0..tr the 808's scratch, kbuf Synth 3's */
 static float dry_l[256], dry_r[256], rev[256], dly[256], t0[256], t1[256], t2[256], tr[256], kbuf[256], synth2_buf[256];
 
-/* a glide applied in place to a buffer that started at zero: buf * c is 0 + buf * c exactly, so this
- * is add_glide(zeros, buf) to the bit (the same steps of c) */
-__attribute__((noinline)) static void scale_glide(float *buf, glide_t *g, uint32_t n)
+/* the HOME MIXER DJ filter on one buffer of part p (see mix_filt above).
+ * Centre (60..68) is a true bypass; the state still tracks the input so
+ * engaging the highpass does not click. */
+static void __attribute__((noinline)) dj_filter(int p, int chan, float *buf, uint32_t n)
 {
+    float cur = mix_filt[p], tgt = mix_filt_tgt[p], fc, x, a, lp;
     uint32_t i;
-    float c = g->cur, t = g->tgt;
-    if (c == t) {
-        for (i = 0; i < n; i++)
-            buf[i] *= c;
+    /* The glide advances once per part per block, by the block's actual
+     * length (tau ~120 ms): chan 0 is each part's first buffer. The 808
+     * runs four buffers (L, R, two sends) -- advancing in each made its
+     * sweep four times too fast and put L and R at different corners. */
+    if (chan == 0) {
+        cur += (tgt - cur) * (1.0f - fm_expf(-(float)n * (1.0f / (0.120f * 44100.0f))));
+        if (fm_fabsf(tgt - cur) < 0.05f)
+            cur = tgt;
+        mix_filt[p] = cur;
+    }
+    lp = mix_filt_lp[p][chan];
+    if (cur >= 60.0f && cur <= 68.0f) {       /* off: exact bypass, state tracks */
+        if (n)
+            mix_filt_lp[p][chan] = buf[n - 1];
         return;
     }
-    for (i = 0; i < n; i++) {
-        c += (t - c) * GLIDE_A;
-        buf[i] *= c;
+    if (cur < 60.0f) {                        /* lowpass closing down */
+        fc = 12000.0f * fm_exp2f((cur - 60.0f) * 0.1f);
+        x = 6.2831853f * fc * (1.0f / 44100.0f);
+        a = x / (1.0f + x);
+        for (i = 0; i < n; i++) {
+            lp += (buf[i] - lp) * a;
+            buf[i] = lp;
+        }
+    } else {                                  /* highpass opening up */
+        fc = 80.0f * fm_exp2f((cur - 68.0f) * (1.0f / 12.0f));
+        x = 6.2831853f * fc * (1.0f / 44100.0f);
+        a = x / (1.0f + x);
+        for (i = 0; i < n; i++) {
+            lp += (buf[i] - lp) * a;
+            buf[i] -= lp;
+        }
     }
-    if (fm_fabsf(t - c) < 1e-5f)
-        c = t;
-    g->cur = c;
+    mix_filt_lp[p][chan] = lp;
 }
 
 /* the second core's job (or the first's, after its own part, with one core): the 808 into t0..tr
- * and the break into kbuf; arg bit 8: not timed (the cycle counter is the first core's). Nothing
+ * and Synth 3 into kbuf; arg bit 8: not timed (the cycle counter is the first core's). Nothing
  * here is mixed: the first core does that afterwards, in one core's order */
-static int brk_silent_now = 1;
+static int s3_silent_now = 1;
+static int s2_idle = 1;
 static uint8_t d808_was_active;
+/* 808 + SYNTH 3 stage times in 24 MHz ticks (eng_prof_ticks), measured
+ * on whichever core runs the job: the cycle counter is core 0's, so the
+ * old code timed nothing on core 1 and billed core 0's wait to the 808
+ * (SYNTH 3 read 0% with two cores). Ticks are wall time on both cores. */
+volatile uint32_t eng_prof_ticks[2];          /* [0] 808, [1] SYNTH 3 */
 static void core2_job(uint32_t arg)
 {
-    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u, i, timed = !(arg & 0x100u), pt = timed ? plat_cycles() : 0;
+    uint32_t n = arg & 0xFFu ? arg & 0xFFu : 256u, i, pt = plat_ticks24();
+    (void)arg;
     d808_was_active = (uint8_t)drum808_active(&d808);
     if (d808_was_active) {                                /* silent, it does nothing (and is not mixed) */
         for (i = 0; i < n; i++)
@@ -1328,27 +2371,107 @@ static void core2_job(uint32_t arg)
         drum808_render_st(&d808, t0, tr, t1, t2, (int)n);
     } else
         drum808_pan_settle(&d808);
-    if (timed) {
-        PROF_ADD(PR_808, pt);
-        pt = plat_cycles();
-    }
-    if (!brk_hold) {
-        brk_silent_now = breaks_silent(&brk);             /* the render writes zeros: nothing to mix */
-        breaks_render(&brk, kbuf, (int)n);
-    }
-    if (timed)
-        PROF_ADD(PR_BRK, pt);
+    eng_prof_ticks[0] += plat_ticks24() - pt;
+    pt = plat_ticks24();
+    s3_silent_now = !synth3_active(&camel3);
+    if (!s3_silent_now)
+        synth3_render(&camel3, kbuf, (int)n);
+    eng_prof_ticks[1] += plat_ticks24() - pt;
 }
 
-/* the 808's mix, from its render (L, R, voice sends; mono, its kit send) */
-__attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t n)
+/* Fused mixer (0.2.26): one pass per part instead of five (dry L, dry R,
+ * rev, dly, meter each re-read the part buffer). The glide evolution and
+ * the order of adds into each destination are exactly add_glide's, so a
+ * settled or gliding mix is sample-identical; the meter reads every
+ * second sample (a UI peak, not audio). mix_targets() first. */
+__attribute__((noinline)) static void mix_mono(int p, const float *src, uint32_t n)
 {
-    add_glide(rev, m, &mix_glide[b][GL_REV], n);
-    add_glide(dly, m, &mix_glide[b][GL_DLY], n);
-    meter(b, m, mix_level[b], n);
+    glide_t *gl = mix_glide[p];
+    float cl = gl[GL_L].cur, tl = gl[GL_L].tgt;
+    float cr = gl[GL_R].cur, tr_ = gl[GL_R].tgt;
+    float cv = gl[GL_REV].cur, tv = gl[GL_REV].tgt;
+    float cd = gl[GL_DLY].cur, td = gl[GL_DLY].tgt;
+    float pk = part_peak[p], g = mix_level[p];
+    uint32_t i;
+    if (cl == tl && cr == tr_ && cv == tv && cd == td) {
+        for (i = 0; i < n; i++) {
+            float x = src[i];
+            if (cl != 0.0f) dry_l[i] += x * cl;
+            if (cr != 0.0f) dry_r[i] += x * cr;
+            if (cv != 0.0f) rev[i] += x * cv;
+            if (cd != 0.0f) dly[i] += x * cd;
+            if (!(i & 1u)) {
+                float a = fm_fabsf(x) * g;
+                if (a > pk) pk = a;
+            }
+        }
+    } else {
+        for (i = 0; i < n; i++) {
+            float x = src[i];
+            if (cl != tl) cl += (tl - cl) * GLIDE_A;
+            if (cr != tr_) cr += (tr_ - cr) * GLIDE_A;
+            if (cv != tv) cv += (tv - cv) * GLIDE_A;
+            if (cd != td) cd += (td - cd) * GLIDE_A;
+            dry_l[i] += x * cl;
+            dry_r[i] += x * cr;
+            rev[i] += x * cv;
+            dly[i] += x * cd;
+            if (!(i & 1u)) {
+                float a = fm_fabsf(x) * g;
+                if (a > pk) pk = a;
+            }
+        }
+        if (fm_fabsf(tl - cl) < 1e-5f) cl = tl;
+        if (fm_fabsf(tr_ - cr) < 1e-5f) cr = tr_;
+        if (fm_fabsf(tv - cv) < 1e-5f) cv = tv;
+        if (fm_fabsf(td - cd) < 1e-5f) cd = td;
+        gl[GL_L].cur = cl; gl[GL_R].cur = cr;
+        gl[GL_REV].cur = cv; gl[GL_DLY].cur = cd;
+    }
+    part_peak[p] = pk;
+}
+/* the 808's fused mix: dry L/R, the voices' own sends, the mono kit
+ * sends and the meter in one pass (was seven passes over the buffers) */
+__attribute__((noinline)) static void mix_808(uint32_t n)
+{
+    const int p = PART_808;
+    glide_t *gl = mix_glide[p];
+    float c[GL_N], t[GL_N], pk = part_peak[p], g = mix_level[p];
+    int k, settled = 1;
+    uint32_t i;
+    for (k = 0; k < GL_N; k++) {
+        c[k] = gl[k].cur;
+        t[k] = gl[k].tgt;
+        if (c[k] != t[k])
+            settled = 0;
+    }
+    for (i = 0; i < n; i++) {
+        float l = t0[i], r = tr[i], mono = (l + r) * 0.5f;
+        if (!settled)
+            for (k = 0; k < GL_N; k++)
+                if (c[k] != t[k])
+                    c[k] += (t[k] - c[k]) * GLIDE_A;
+        dry_l[i] += l * c[GL_L];
+        dry_r[i] += r * c[GL_R];
+        rev[i] += t1[i] * c[GL_VREV];
+        dly[i] += t2[i] * c[GL_VDLY];
+        rev[i] += mono * c[GL_REV];
+        dly[i] += mono * c[GL_DLY];
+        if (!(i & 1u)) {
+            float a = fm_fabsf(mono) * g;
+            if (a > pk) pk = a;
+        }
+    }
+    if (!settled)
+        for (k = 0; k < GL_N; k++) {
+            if (fm_fabsf(t[k] - c[k]) < 1e-5f)
+                c[k] = t[k];
+            gl[k].cur = c[k];
+        }
+    part_peak[p] = pk;
 }
 
-/* one stretch: the 303 / Synth parts render here while the second core renders the 808 and BREAK. */
+/* one stretch: the 303 / Synth parts render here while the second core renders the 808 and Synth 3. */
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
     float *bb[NBASS] = {out_l, out_r};
@@ -1360,8 +2483,11 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     for (b = 0; b < NBASS; b++) {
         PROF_T(pb);
         if (b == 1) {
-            idle[b] = 0;
-            synthfm_render(&camel_fm, bb[b], (int)n);
+            /* silent Synth 1: no render, no mix (0.2.26; was rendered
+             * and mixed as zeros every block) */
+            idle[b] = !synthfm_active(&camel_fm);
+            if (!idle[b])
+                synthfm_render(&camel_fm, bb[b], (int)n);
         } else {
             idle[b] = b303[b].idle;                       /* idle: the render writes zeros */
             bass303_render(&b303[b], bb[b], (int)n);
@@ -1370,9 +2496,19 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     }
     {
         PROF_T(ps2);
-        if (camel2_engine == 2) pluck_render(&camel2_pluck, synth2_buf, (int)n);
-        else if (camel2_engine) synthfm_render(&camel2_fm, synth2_buf, (int)n);
-        else synthva_render(&camel2_va, synth2_buf, (int)n);
+        int lead_active = camel2_engine == 2 ? pluck_active(&camel2_pluck)
+                        : camel2_engine ? synthfm_active(&camel2_fm)
+                        : synthva_active(&camel2_va);
+        s2_idle = !lead_active && !kompania_active(&komp);
+        if (!s2_idle) {
+            if (lead_active) {
+                if (camel2_engine == 2) pluck_render(&camel2_pluck, synth2_buf, (int)n);
+                else if (camel2_engine) synthfm_render(&camel2_fm, synth2_buf, (int)n);
+                else synthva_render(&camel2_va, synth2_buf, (int)n);
+            } else
+                for (i = 0; i < n; i++)
+                    synth2_buf[i] = 0.0f;   /* kompania alone into the part */
+        }
         if (kompania_active(&komp)) {
             if (!seq.playing && komp_preview <= 0)
                 kompania_all_off(&komp);    /* stopped: the palm comes down */
@@ -1397,46 +2533,54 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     if (!on2 || plat_cpu2_wait())
 #endif
         core2_job(arg);                                   /* one core (or the second failed): here */
-    else
-        PROF_ADD(PR_808, pt);                             /* what the first core waited for the second */
+    (void)pt;   /* the wait is not a stage: 808/SYNTH 3 time themselves in ticks */
+    {
+        PROF_T(pmix);
     if (d808_was_active) {
+        dj_filter(PART_808, 0, t0, n);
+        dj_filter(PART_808, 1, tr, n);
+        dj_filter(PART_808, 2, t1, n);
+        dj_filter(PART_808, 3, t2, n);
         mix_targets(PART_808, mix_level[PART_808]);
-        add_glide(dry_l, t0, &mix_glide[PART_808][GL_L], n);
-        add_glide(dry_r, tr, &mix_glide[PART_808][GL_R], n);
-        add_glide(rev, t1, &mix_glide[PART_808][GL_VREV], n);
-        add_glide(dly, t2, &mix_glide[PART_808][GL_VDLY], n);
-        for (i = 0; i < n; i++)
-            t0[i] = (t0[i] + tr[i]) * 0.5f;
-        kit_sends(PART_808, t0, n);
+        mix_808(n);
     }
     for (b = 0; b < NBASS; b++) {
         int p = PART_303A + b;
         if (idle[b])
             continue;
+        dj_filter(p, 0, bb[b], n);
         mix_targets(p, mix_level[p]);
-        add_glide(dry_l, bb[b], &mix_glide[p][GL_L], n);
-        add_glide(dry_r, bb[b], &mix_glide[p][GL_R], n);
-        add_glide(rev, bb[b], &mix_glide[p][GL_REV], n);
-        add_glide(dly, bb[b], &mix_glide[p][GL_DLY], n);
-        meter(p, bb[b], mix_level[p], n);
+        mix_mono(p, bb[b], n);
     }
-    {
+    if (!s2_idle) {
         const int p = PART_SYNTH2;
+        dj_filter(p, 0, synth2_buf, n);
         mix_targets(p, mix_level[p]);
-        add_glide(dry_l, synth2_buf, &mix_glide[p][GL_L], n);
-        add_glide(dry_r, synth2_buf, &mix_glide[p][GL_R], n);
-        add_glide(rev, synth2_buf, &mix_glide[p][GL_REV], n);
-        add_glide(dly, synth2_buf, &mix_glide[p][GL_DLY], n);
-        meter(p, synth2_buf, mix_level[p], n);
+        mix_mono(p, synth2_buf, n);
     }
-    if (!brk_hold && !brk_silent_now) {
-        float g = mix_level[PART_BRK];
-        mix_targets(PART_BRK, g);
-        add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
-        add_glide(dry_r, kbuf, &mix_glide[PART_BRK][GL_R], n);
-        add_glide(rev, kbuf, &mix_glide[PART_BRK][GL_REV], n);
-        add_glide(dly, kbuf, &mix_glide[PART_BRK][GL_DLY], n);
-        meter(PART_BRK, kbuf, g, n);
+    if (!s3_silent_now) {
+        dj_filter(PART_SYNTH3, 0, kbuf, n);
+        mix_targets(PART_SYNTH3, mix_level[PART_SYNTH3]);
+        mix_mono(PART_SYNTH3, kbuf, n);
+    }
+        PROF_ADD(PR_MIX, pmix);
+    }
+    if (oneshot_active(&oneshot)) {
+        /* a held loop / REC LOOP follows a root/scale change (new AUTO
+         * track, song bar) at its next hit, not at the next key press */
+        oneshot_set_key(&oneshot, os_root, os_scale);
+        /* the one-shots sit on top of the mix, into the same sends; the
+         * level knob's 100 is a performance level, not unity over the band */
+        float g = os_level * 0.0120f;   /* 0.2.43 +3 dB: LEVEL 100 = 1.20 over the band; LEVEL 0 is silent */
+        uint32_t i2;
+        for (i2 = 0; i2 < n; i2++)
+            t0[i2] = tr[i2] = 0.0f;          /* the 808's scratch, free by now */
+        oneshot_render_add(&oneshot, t0, tr, rev, dly,
+                           g * (float)os_rev / 127.0f, g * (float)os_dly / 127.0f, (int)n);
+        for (i2 = 0; i2 < n; i2++) {
+            dry_l[i2] += t0[i2] * g;
+            dry_r[i2] += tr[i2] * g;
+        }
     }
     {
         PROF_T(pf);
@@ -1461,6 +2605,14 @@ void engine_render(int32_t *out_lr, uint32_t n)
     }
     mot_was_on = mot_on;
     guard_apply();
+    if (seq.playing && !osl_was_playing)
+        osl_realign = 1;              /* PLAY: the loop starts from its top */
+    if (!seq.playing && osl_was_playing) {
+        if (osl_mode == 2)
+            osl_finish_recording();   /* STOP ends the take, keeps it */
+        osl_release_held();           /* and the loop's holds let go */
+    }
+    osl_was_playing = seq.playing;
     {
         PROF_T(pt);
         drain();
@@ -1486,7 +2638,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     {
         PROF_T(pt);
         master_process_st(&mst, out_l, out_r, (int)n, vol);
-        perf2_process(out_l, out_r, n);   /* PERFX2: capture always, alter only while held */
+        perf16_process(out_l, out_r, n, vol);  /* the 16 effects: capture always, alter only while held */
         PROF_ADD(PR_MST, pt);
     }
     for (i = 0; i < n; i++) {
@@ -1506,167 +2658,8 @@ void engine_render(int32_t *out_lr, uint32_t n)
     }
 }
 
-/* -------------------------------------------------------------- loops --- */
-/* a user loop's length in bars: 1, 2, 4 or 8, whichever puts its tempo nearest 120 BPM
- * inside 80..180 (breaks are recorded at their own tempo; the player stretches to ours) */
-static uint8_t loop_bars(uint32_t ns, uint32_t rate)
-{
-    float sec = (float)ns / (float)(rate ? rate : 22050u), best = 1e9f;
-    uint8_t bars = 1, b;
-    for (b = 1; b <= 8; b = (uint8_t)(b * 2)) {
-        float bpm = (float)b * 240.0f / sec, d = bpm > 120.0f ? bpm - 120.0f : 120.0f - bpm;
-        if (bpm >= 80.0f && bpm <= 180.0f && d < best) {
-            best = d;
-            bars = b;
-        }
-    }
-    return bars;
-}
-
-#include "x0x_break_bank.h"              /* tools/gen_break_bank.py: the built-in loops */
-
-static const brk_loop_t *brk_builtin(int k)
-{
-    static brk_loop_t L[2];
-    static int which;
-    brk_loop_t *l = &L[which ^= 1];      /* two: A and B are set one after the other */
-    if (k < 0 || k >= X0X_NBREAKS)
-        return 0;
-    l->adpcm = X0X_BREAKS[k].adpcm;
-    l->nsamples = X0X_BREAKS[k].n;
-    l->rate = X0X_BREAK_RATE;
-    l->bars = X0X_BREAKS[k].bars;
-    return l;
-}
-
-/* the LOOP choices: the built-in bank, then every loop (zone) of the user slots, in order.
- * The list follows uploads: engine_brk_loops() rescans it. */
-#define NLOOPS_MAX (X0X_NBREAKS + PLAT_NSLOTS * PLAT_SLOT_ZONES)
-static const char *loop_names[NLOOPS_MAX];
-static char user_names[PLAT_NSLOTS * PLAT_SLOT_ZONES][8];
-static uint8_t loop_slot[NLOOPS_MAX], loop_zone[NLOOPS_MAX];
-static int nloops;
-
-static void scan_loops(void)
-{
-    int i, k, z, u = 0;
-    nloops = 0;
-    for (i = 0; i < X0X_NBREAKS; i++)
-        loop_names[nloops++] = X0X_BREAKS[i].name;
-    for (k = 0; k < PLAT_NSLOTS; k++) {                 /* yours: BR1, BR2 ... in order, whatever slot */
-        int nz = plat_slot_zones(k);                    /* holds them (the break page packs the list) */
-        for (z = 0; z < nz && z < PLAT_SLOT_ZONES; z++) {
-            char *n = user_names[k * PLAT_SLOT_ZONES + z];
-            int j = 2;
-            u++;
-            n[0] = 'B';
-            n[1] = 'R';
-            if (u >= 10)
-                n[j++] = (char)('0' + u / 10);
-            n[j++] = (char)('0' + u % 10);
-            n[j] = 0;
-            loop_slot[nloops] = (uint8_t)k;
-            loop_zone[nloops] = (uint8_t)z;
-            loop_names[nloops++] = n;
-        }
-    }
-}
-
-int engine_brk_nslots(void)
-{
-    if (!nloops)
-        scan_loops();
-    return nloops;
-}
-const char *const *engine_brk_slot_names(void)
-{
-    if (!nloops)
-        scan_loops();
-    return loop_names;
-}
-
-int engine_brk_slice(void) { return brk.running ? brk.st_slice : -1; }
-
-void engine_brk_state(int *slice, int *bank, int *div, int *running)
-{
-    *slice = brk.st_slice;
-    *bank = brk.st_bank;
-    *div = brk.st_div;
-    *running = brk.running;
-}
-
-/* the loop's outline for the screen: n columns of peak level 0..255 (main loop: decodes the
- * whole loop once, ~20k IMA steps; called when the loop changes, never per frame) */
-static const int16_t ISTEP[89] = {
-    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
-    107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
-    876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
-    4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
-    22385, 24623, 27086, 29794, 32767};
-static const int8_t IIDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-int engine_brk_outline(int which, uint8_t *peaks, int n)
-{
-    const brk_bank_t *bk = &brk.bank[which & 1];
-    uint32_t i, ns = bk->n;
-    int32_t pred = 0, idx = 0, col = 0, pk = 0;
-    uint32_t per;
-    if (!bk->adpcm || !ns || n <= 0)
-        return 0;
-    brk_hold = 1;                              /* as in engine_brk_loops: the ISR skips the break while we decode */
-    per = (ns + (uint32_t)n - 1u) / (uint32_t)n;       /* samples per column (32-bit: no __udivdi3) */
-    for (i = 0; i < ns; i++) {
-        uint32_t code = (bk->adpcm[i >> 1] >> ((i & 1u) * 4u)) & 15u;
-        int32_t st = ISTEP[idx], vd = st >> 3, c;
-        if (code & 4u) vd += st;
-        if (code & 2u) vd += st >> 1;
-        if (code & 1u) vd += st >> 2;
-        pred += (code & 8u) ? -vd : vd;
-        pred = pred < -32768 ? -32768 : pred > 32767 ? 32767 : pred;
-        idx += IIDX[code & 7u];
-        idx = idx < 0 ? 0 : idx > 88 ? 88 : idx;
-        c = (int32_t)(i / per);
-        if (c != col) {
-            peaks[col] = (uint8_t)(pk >> 7);
-            col = c;
-            pk = 0;
-        }
-        if ((pred < 0 ? -pred : pred) > pk)
-            pk = pred < 0 ? -pred : pred;
-    }
-    peaks[col] = (uint8_t)(pk >> 7);
-    for (col++; col < n; col++)
-        peaks[col] = 0;
-    brk_hold = 0;
-    return 1;
-}
 float engine_gr_db(void) { return mst.gr_view; }
 void engine_master_format(int i, char *buf) { master_format(&mst, i, buf); }
-
-void engine_brk_loops(void)
-{
-    const brkpart_t *bp = &seq.pat[seq.ppat[TRK_BRK]].brk;
-    brk_loop_t L[2];
-    int w;
-    scan_loops();                                       /* an upload may have changed the user loops */
-    brk_hold = 1;                                       /* the ISR skips the break while we rewrite it */
-    for (w = 0; w < 2; w++) {
-        int slot = w ? bp->slot_b : bp->slot_a;
-        uint32_t ns = 0, rate = 0;
-        char name[9];
-        const uint8_t *d = (slot >= X0X_NBREAKS && slot < nloops)
-                               ? plat_slot(loop_slot[slot], loop_zone[slot], &ns, &rate, name) : 0;
-        if (d) {
-            L[w].adpcm = d;
-            L[w].nsamples = ns;
-            L[w].rate = rate;
-            L[w].bars = loop_bars(ns, rate);
-            breaks_set_loop(&brk, w, &L[w]);
-        } else {
-            breaks_set_loop(&brk, w, brk_builtin(slot < X0X_NBREAKS ? slot : 0));   /* built-in (or an empty user slot: the first) */
-        }
-    }
-    brk_hold = 0;
-}
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base)
 {
@@ -1688,11 +2681,19 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     synthfm_load_preset(&camel2_fm, 1);
     pluck_init(&camel2_pluck);
     kompania_init(&komp);
+    oneshot_init(&oneshot);
+    os_level = 100; os_root = 50; os_rev = 24; os_dly = 18;
+    osl_mode = 0; osl_n = 0; osl_len = 0; osl_bars_cfg = 2; osl_play = 1;
+    osl_full = 0; osl_rec_held = osl_play_held = osl_live_held = 0;
+    osl_abs = osl_origin = osl_rec_end = 0; osl_realign = 0; osl_was_playing = 0;
+    osl_st_pos = 0;
+    osl_publish();
+    pf_cfg[0] = 127; pf_cfg[1] = 64; pf_cfg[2] = 100; pf_cfg[3] = 100;
     camel2_engine = 0;
     camel2_preset = 1;
     camel_synth_preset = 0;
-    breaks_init(&brk);
-    fxbus_init(&fx, dly_buf, DLY_LEN - PERF2_CAP);   /* the tail is PERFX2's capture ring */
+    synth3_init(&camel3);
+    fxbus_init(&fx, dly_buf, DLY_LEN - PERF16_CAP);  /* the tail is the effects' capture ring */
     master_init(&mst);
     seq_init(&seq, patterns);
     seq.song = song;
