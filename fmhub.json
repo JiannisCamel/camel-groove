@@ -1,12 +1,12 @@
 {
-  "what": "Techno meets rebetiko: a five-part groovebox (808, 303A acid, Synth 1 bass, Synth 2 VA/FM/PLUCK, SYNTH 3 techno presets) with TECHNO and techno-rebetiko track generation (zeibekiko 9/8 in Hijaz, synthesized bouzouki, baglamas, tzouras and guitar with kompania accompaniment), 16 performance effects and 16 one-shot loops that follow the playing song. Browser emulator, screen mirror and screen reader support. Built on X0X/Felucca.",
   "author": "JiannisCamel",
+  "cheat": "https://camel-x0x.netlify.app/manual/en/",
+  "color": "#FF7A00",
+  "image": "docs/card.png",
   "kinds": [
     "groove"
   ],
   "play": "https://camel-x0x.netlify.app/emu/",
-  "cheat": "https://camel-x0x.netlify.app/manual/en/",
-  "image": "docs/card.png",
-  "color": "#FF7A00",
-  "sounds": "synthesized: every sound in the firmware package is synthesized, no samples; 909 hi-hat/ride/crash samples in the source tree are host-test reference only (ER-99 via 9W9, GPL-3.0) and are not in the firmware"
+  "sounds": "licensed: 909 hi-hat/ride/crash host-test reference samples in the source tree (ER-99 via 9W9, GPL-3.0), not included in the firmware package; every sound in the firmware is synthesized",
+  "what": "Techno meets rebetiko: five-part FM-1 groovebox (808, 303 acid, bass, VA/FM/plucked strings, SYNTH 3) generating TECHNO and techno-rebetiko tracks — zeibekiko 9/8 in Hijaz, synthesized bouzouki/baglamas/tzouras/guitar with kompania, 16 performance FX, 16 song-following one-shots, browser emulator."
 }
