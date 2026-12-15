@@ -1,0 +1,64 @@
+# REC LOOP on the JAM page (0.2.53): boot on JAM, knob 1 REC arms,
+# knob 2 BARS, knob 3 PLAY, knob 4 CLEAR -- no SELECT walk. While armed/
+# recording the white keys are the one-shots; the old 1-SHOT REC page
+# (SELECT right five times) stays.
+wait 300
+listen
+expect view 0
+expect page 0
+said HOME. JAM:
+expect osloop 0
+expect osloopbars 2
+# BARS knob down to 1 bar
+spin K2 -1
+wait 200
+expect osloopbars 1
+said LOOP 1 BAR
+# PLAY, then arm REC from JAM: recording starts at the next barline
+tap PLAY
+wait 500
+expect playing 1
+spin K1 1
+wait 200
+expect osloop 1
+said REC LOOP ARMED
+wait 1800
+expect osloop 2
+said REC LOOP RECORDING
+shot jam-rec.png
+# play one-shots into the loop from the JAM white keys, plus a throw
+tapkey w0
+wait 300
+tapkey w8
+wait 300
+tapkey b5
+wait 2500
+expect osloop 3
+expect osloopcount >2
+said LOOP PLAYING
+# hands off: the loop itself fires the hits again
+wait 4000
+expect oneshots >8
+# PLAY knob mutes the loop, again unmutes; CLEAR wipes it
+spin K3 -1
+wait 200
+expect osloop 4
+said LOOP MUTE
+spin K3 1
+wait 200
+expect osloop 3
+said LOOP PLAY
+spin K4 1
+wait 200
+expect osloop 0
+expect osloopcount 0
+said LOOP CLEARED
+tap PLAY
+wait 300
+expect playing 0
+# the old 1-SHOT REC page is still there, SELECT right five times
+turn SELECT 5
+wait 200
+expect page 5
+where
+said 1-SHOT REC

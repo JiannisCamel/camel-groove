@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.52-beta (production release)
+**Version:** 0.2.53-beta (production release)
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -126,10 +126,14 @@ white 1–16 one-shots (ALGO picks the fader track). The `1-SHOT` knobs are LEVE
 the song's root and scale; a root you pick yourself still keeps the
 following scale, transposed with it), REV and DLY; they are not saved
 with the project.
-Since 0.2.21 the next HOME page, `1-SHOT REC`, is the **REC LOOP**:
-turn SELECT right once more from `1-SHOT`, check the title, set
-`BARS` (1–4), turn `REC` to `ARM` while playing, and what you
-tap/hold/throw during those bars repeats by itself with the sequencer,
+Since 0.2.53 the **REC LOOP** knobs are on the JAM page itself (HOME
+once, title **JAM**): knob 1 `REC`, knob 2 `BARS` (1–4), knob 3
+`PLAY`, knob 4 `CLEAR` — no SELECT walk. Turn `REC` to `ARM` while
+playing; the screen shows `REC ARMED`/`RECORDING`, the white keys are
+the sixteen one-shots (black 6–8 throw, black 1–5 the channels), and
+what you tap/hold/throw during those bars repeats by itself with the
+sequencer; when the loop plays the section keys return. The old
+`1-SHOT REC` page (SELECT right five times from JAM) stays, same knobs,
 quantized to the 16th grid. `PLAY` mutes/brings back the loop in
 time, `CLEAR` wipes it, `REC` again overdubs, `REC` back left cancels
 an arm or ends a take early (keeping it). The page's bottom line shows
@@ -159,8 +163,10 @@ crunch), DUB (delay throw); 13-16 TREMOLO, PAN (auto-pan), PITCH
 
 JAM is HOME's first page and the boot page. To reach it: press HOME
 once and check the title: **JAM**. Press HOME again for the whole
-**MIXER**, again for **SONG** (the P1 bars table), again back to JAM.
-On JAM the black keys 1–5 open and close the five channels. A generated rebetiko song stores its THEME
+**MIXER**, again for **808 MIX**, again for **SONG** (the P1 bars
+table), again back to JAM.
+On JAM the black keys 1–5 open and close the five channels, and the
+four knobs are the REC LOOP's (`REC`/`BARS`/`PLAY`/`CLEAR`). A generated rebetiko song stores its THEME
 (melody steps 19–36) and ANSWER (37–54); on the JAM page, press the
 1st white key for INTRO, the 2nd for THEME, the 3rd for ANSWER and
 the 4th for ENDING — the section lands at the next bar line while
@@ -247,7 +253,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.52-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.53-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

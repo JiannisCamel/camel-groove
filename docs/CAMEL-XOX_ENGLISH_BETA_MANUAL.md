@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.52-beta (production release)
+**Version:** 0.2.53-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -675,7 +675,7 @@ RhinoTiger's one-shots; the sounds are our own.)
 | FX `PERFX` | the 16 effects (section 10) | one-shot drums, as before |
 | HOME `MIXER` | patterns, as before | 1–5 pick/mute the channel (section 7) |
 | HOME `808 MIX` | sounds 1–16 | 1–11 first eleven PERFX (ALGO picks the fader track) |
-| HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO (section 5.2) | 1–5 open/close the channels |
+| HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO (section 5.2); knobs REC/BARS/PLAY/CLEAR (REC LOOP) | 1–5 open/close the channels |
 | HOME `PERFORM`, SONG, part/SEQ/REBETIKO/KOMPANIA pages | patterns / steps / seed notes, as before | mutes / tracks / seed notes, as before |
 
 **The loops** (each a half-bar or one-bar loop with its own waveform,
@@ -744,20 +744,25 @@ screen reader announces the sound or throw by name.
 **REC LOOP — record your throws into a loop (new in 0.2.21).** What you
 play can repeat by itself, in time with the sequencer, for 1–4 bars:
 
+Since 0.2.53 the REC LOOP knobs are on the **JAM** page itself — no
+SELECT walk. (The old `1-SHOT REC` page stays: turn `SELECT` right five
+times from JAM; the same four knobs work there.)
+
 1. Press `PLAY` once. Check: the sequencer is playing.
 2. Press `HOME` once. Check the title: **JAM**.
-3. Turn `SELECT` right four times. Check the title: **1-SHOT**.
-4. Turn `SELECT` right once more. Check the title: **1-SHOT REC**.
-5. Turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
+3. Turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
    (2 is the start value).
-6. Turn knob 1 (`REC`) right once, to `ARM`. Check: the screen says
+4. Turn knob 1 (`REC`) right once, to `ARM`. Check: the screen says
    `REC ARMED`, and a screen reader says it too. Recording starts by
    itself at the next bar line — you do not have to hit the downbeat.
-7. When the screen says `RECORDING`, play the white and black keys:
-   taps, holds and throws all record, quantized to the 16th grid.
-8. After the bars you chose, the loop plays back by itself with the
-   sequencer (`LOOP PLAYING`). Hands off: it repeats.
-9. Knob 3 (`PLAY`): turn it left to `OFF` to mute the loop, right to
+5. When the screen says `RECORDING`, play the white keys 1–16 (the
+   one-shots; black keys 6–8 throw the last sound, black 1–5 still
+   open/close the channels): taps, holds and throws all record,
+   quantized to the 16th grid.
+6. After the bars you chose, the loop plays back by itself with the
+   sequencer (`LOOP PLAYING`) and the section keys return. Hands off:
+   it repeats.
+7. Knob 3 (`PLAY`): turn it left to `OFF` to mute the loop, right to
    `ON` to bring it back, in time. Knob 4 (`CLEAR`, turn right once)
    wipes it. Turning `REC` to `ARM` again records another layer over
    the loop (overdub); `CLEAR` first if you want a fresh loop.
@@ -927,7 +932,7 @@ The upstream X0X project maintains its original manual online:
 - [Upstream X0X manual](https://charlesvestal.github.io/fm1-x0x/manual/)
 - [Upstream X0X source repository](https://github.com/charlesvestal/fm1-x0x)
 
-The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.52-beta draft build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
+The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.53-beta production build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
 
 ---
 

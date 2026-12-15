@@ -1023,9 +1023,12 @@ static void build_pages(void)
     case V_HOME:                                       /* HOME gathers the live pages (0.2.52) */
         /* JAM first (HOME once, and the boot page): sections + AUTO, TECHNO
          * white 7, REBETIKO white 8; black 1-5 open/close the channels.
-         * The knobs are the melody's, as on REBETIKO. */
-        add_page("JAM", PR(R_GEN, 2, 0, G_DENS), PR(R_GEN, 2, 0, G_ROOT),
-                 PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));
+         * The knobs are the REC LOOP's (0.2.53, Jiannis: no SELECT walk to
+         * record): REC arms, BARS the length, PLAY the loop, CLEAR wipes
+         * it -- the same four as the 1-SHOT REC page, which stays. The
+         * melody knobs (DENS/ROOT/SCALE/MUTATE) stay on REBETIKO. */
+        add_page("JAM", PR(R_ONESHOT, 4, 0, 0), PR(R_ONESHOT, 5, 0, 0),
+                 PR(R_ONESHOT, 6, 0, 0), PR(R_ONESHOT, 7, 0, 0));
         /* HOME MIXER second (HOME again): black keys 1-5 pick the channel
          * (again = mute), knobs LEVEL / FILTER (DJ low-high) / REV / DLY */
         add_page("MIXER", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_FILTER),
@@ -1472,9 +1475,11 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
         if (jam_page()) {
-            L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION"); L("WHITE 5: AUTO  6: FILL");
-            L("WHITE 7: TECHNO  8: REBETIKO"); L("BLACK 1-5: CHANNELS ON/OFF");
-            L("AGAIN: MIXER, 808 MIX, SONG");
+            L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION  5: AUTO  6: FILL");
+            L("WHITE 7: TECHNO  8: REBETIKO");
+            L("KNOB1 REC: ARM, THEN WHITE: ONE-SHOT");
+            L("KNOB2 BARS  KNOB3 PLAY  KNOB4 CLEAR");
+            L("BLACK 1-5: CHANNELS  AGAIN: MIXER...");
         } else if (mixer_page()) {
             L("HOME MIXER"); L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE");
             L("KNOBS: LEVEL FILTER REV DLY"); L("FILTER: LP LEFT, HP RIGHT");
@@ -2631,11 +2636,16 @@ static int komp_page(void)
 
 static void reb_key(int k, int down);
 
+static void os_key_event(int down, int w, int bl);
 /* the JAM page, HOME's first page since 0.2.52 (was beside KOMPANIA):
  * white 1-4 call the sections live (they land at the next bar line), 5 is
  * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
  * track; black 1-5 open/close the five channels. Jam by hand, or AUTO
- * evolves it -- a hand call always wins. */
+ * evolves it -- a hand call always wins. REC LOOP (0.2.53): knob 1 arms
+ * it and, while armed/recording, the white keys are the one-shots (all
+ * sixteen, recorded as played; black 6-8 throw the last sound, black
+ * 1-5 still the channels); when the loop plays the sections return.
+ * White 9-16 are one-shots 9-16 at any time. */
 static int jam_page(void)
 {
     const char *t = pg.title[cur_page()];
@@ -2670,13 +2680,22 @@ static void jam_section_call(int section)
 }
 static void jam_key(int k, int down, int w, int bl)
 {
+    int st = engine_oneshot_loop_state();
     (void)k;
     if (w < 0) {                           /* black 1-5: open/close the channels */
         if (down && bl >= 0 && bl < NPARTS)
             mute_part(bl);
+        else if (bl >= NPARTS && bl < OS_NTHROW &&
+                 (st == OSL_ARMED || st == OSL_RECORDING))
+            os_key_event(down, -1, bl);    /* black 6-8: throw, while recording */
         return;
     }
-    if (!down || w > 7)
+    if (st == OSL_ARMED || st == OSL_RECORDING || w > 7) {
+        os_key_event(down, w, -1);         /* REC armed: white 1-16 one-shots;
+                                              always: white 9-16 one-shots 9-16 */
+        return;
+    }
+    if (!down)
         return;
     if (w < 4) {
         jam_section_call(w);
@@ -2756,7 +2775,7 @@ static int pg_was_ctx = -1;
 static void page_transition_cleanup(void)
 {
     int perf = perf_fx_page() || home_808mix_page();
-    int os = oneshot_page() || home_808mix_page() ||
+    int os = oneshot_page() || home_808mix_page() || jam_page() ||
              ((ui.view == V_MIX || ui.view == V_FX) && !perf_fx_page());
     /* the context a preview note's key-up is routed by: view, page, part,
      * overlay, keyboard on/off, step/pattern bank. Any change while a
@@ -4383,6 +4402,20 @@ static void draw_jam(int band)
         text_c(x + 27, y + 8, &FONT_XS, row2[i], on ? C_BLACK : C_WHITE);
         text_c(x + 27, y + 24, &FONT_XS, num, on ? C_BLACK : C_GRAY);
     }
+    if (band == 0) {                       /* REC LOOP state, over the section seam */
+        static const char *const ST_N[5] = {"", "REC ARMED", "RECORDING",
+                                            "LOOP PLAYING", "LOOP MUTED"};
+        int st = engine_oneshot_loop_state();
+        if (st > OSL_EMPTY && st <= OSL_MUTED &&
+            (st != OSL_ARMED || blink)) {
+            char t[28], *q = put_s(t, ST_N[st]);
+            q = put_s(q, "  ");
+            put_s(q, OS_BARS_N[os_cfg[6] & 3]);
+            box(55, 0, 130, 13, C_BLACK);
+            frame(55, 0, 130, 13, st == OSL_RECORDING ? RGB(255, 50, 50) : C_AMB);
+            text_c(120, 2, &FONT_XS, t, st == OSL_RECORDING ? RGB(255, 80, 80) : C_AMB);
+        }
+    }
     if (band == 1) {                       /* black 1-5: the five channels, open lit */
         int p;
         for (p = 0; p < NPARTS; p++) {
@@ -5234,9 +5267,16 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         *b = "KNOB1: ITS VOLUME";
         *c = "WHITE: PATTERN";
     } else if (jam_page()) {
+        int st = engine_oneshot_loop_state();
+        if (st == OSL_ARMED || st == OSL_RECORDING) {
+            *a = st == OSL_RECORDING ? "REC: WHITE ONE-SHOT" : "ARMED: WHITE ONE-SHOT";
+            *b = "BLACK 6-8 THROW";
+            *c = "LOOP REPEATS";
+            return C_AMB;
+        }
         *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
         *b = "5 AUTO 6 FILL 7 TEC 8 REB";
-        *c = "BLACK 1-5: CHANNELS";
+        *c = "KNOB1: REC LOOP";
         return C_AMB;
     } else if (ui.view == V_HOME) {
         *a = "WHITE: PATTERN";
@@ -5580,6 +5620,14 @@ static void leds(void)
                     d |= 1u << WHITE_KEY[i];
         } else if (jam_page()) {          /* sections 1-4, AUTO/FILL/TECHNO/REB 5-8, channels black */
             int cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
+            int st = engine_oneshot_loop_state();
+            if (st == OSL_ARMED || st == OSL_RECORDING) {
+                for (i = 0; i < 16; i++)  /* white 1-16: the one-shots */
+                    d |= 1u << WHITE_KEY[i];
+                k |= 1u << WHITE_KEY[os_cfg[4] & 15];
+                for (i = NPARTS; i < OS_NTHROW; i++)
+                    d |= 1u << BLACK_KEY[i];
+            } else
             for (i = 0; i < 8; i++) {
                 int on = (i < 4 && (int)i == cur && (cur_pat()->komp & KOMP_ARRANGE)) ||
                          (i == 4 && seq_jam_auto_on(&seq));

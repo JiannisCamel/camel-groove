@@ -2,11 +2,24 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.52-beta is the production release** (16 December
-2026); **0.2.51-beta was the previous production release** (15 December 2026), and
-0.2.50-beta before it. Install with the
+The newest version first. **0.2.53-beta is the production release** (16 December 2026);
+0.2.52-beta was the previous production release (16 December 2026), and
+0.2.51-beta was an earlier production release (15 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.53-beta · 16 December 2026 (production release)
+
+- **REC LOOP on the JAM page.** No SELECT walk to record any more: on JAM
+  (HOME once, the boot page) knob 1 is `REC` (turn right to `ARM`), knob 2
+  `BARS` (1–4), knob 3 `PLAY` (loop on/muted), knob 4 `CLEAR`. While armed
+  or recording the screen shows `REC ARMED` / `RECORDING` with the bars,
+  the white keys are the sixteen one-shots and black keys 6–8 throw the
+  last sound (black 1–5 still open/close the channels); when the loop
+  plays, the section keys return. White keys 9–16 are one-shots 9–16 at
+  any time. The old `1-SHOT REC` page stays, with the same four knobs.
+  The melody knobs (DENS/ROOT/SCALE/MUTATE) stay on the REBETIKO page.
+  Sound, patterns and projects are unchanged, identity `FM-1_302`.
 
 ## 0.2.52-beta · 16 December 2026
 
