@@ -144,12 +144,12 @@ fi
 
 # the M-UPGRADE handshake (firmware/src/ota.c): a release's identity cut to NAME_ and three digits for the plain
 # query (M-UPGRADE 3.11), the whole one for the query with body 01; a dev build's; the update loader's, whole
-for m in long short loader; do
-    case $m in long) f="" ;; short) f="-DTEST_ID='\"FM-1_900\"'" ;; loader) f="-DFELUCCA_LOADER=1" ;; esac
+for m in long short camel loader; do
+    case $m in long) f="" ;; short) f="-DTEST_ID='\"FM-1_900\"'" ;; camel) f="-DTEST_ID='\"FM-1_302\"'" ;; loader) f="-DFELUCCA_LOADER=1" ;; esac
     run "ota-hs-$m" sh -c "$CC -std=c11 -O1 -Wall -Wextra -Werror -Wno-unused-function $f -o $OUT/ota_hs_$m tests/ota_hs_test.c && $OUT/ota_hs_$m"
 done
 # the update path, against the firmware package (Felucca's tests; needs ./build.sh).
-# The HIGHEST-IDENTITY release package, not the newest by mtime and not
+# The HIGHEST-VERSION release package, not the newest by mtime and not
 # build/x0x.fwsc: touching or rebuilding an old package must not make the
 # update tests pass against it, and the unversioned copy can lag releases
 # behind. A package whose identity does not match its filename fails here.
@@ -166,8 +166,9 @@ for path in glob.glob("build/x0x-*-beta.fwsc"):
     if product != expected_identity(version):
         print(f"update-path: {path} identity {product!r} does not match {version}", file=sys.stderr)
         sys.exit(2)
-    if best is None or product > best[0]:
-        best = (product, path)
+    version_tuple = tuple(int(x) for x in version[:-5].split("."))
+    if best is None or version_tuple > best[0]:
+        best = (version_tuple, path)
 print(best[1] if best else "")
 PYEOF
 ) || { echo "  FAIL update-package-identity (see above)"; FAIL=1; FWSC=""; }

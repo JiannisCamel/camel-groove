@@ -2,8 +2,9 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.44-beta
+**Version:** 0.2.45-beta
 **Device:** M-VAVE FM-1
+**Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
 ---
 
@@ -918,7 +919,7 @@ The upstream X0X project maintains its original manual online:
 - [Upstream X0X manual](https://charlesvestal.github.io/fm1-x0x/manual/)
 - [Upstream X0X source repository](https://github.com/charlesvestal/fm1-x0x)
 
-The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.44-beta build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
+The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.45-beta build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
 
 ---
 

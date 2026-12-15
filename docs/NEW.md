@@ -2,12 +2,27 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.44-beta is the production
-release** (14 December 2026); the 0.2.14–0.2.43 entries below were
-draft previews on the way to it, and 0.2.13-beta was the previous
-production release. Install with the
+The newest version first. **0.2.45-beta is the production
+release** (15 December 2026); 0.2.44-beta was the previous production
+release, and the 0.2.14–0.2.43 entries were draft previews on the
+way to it. Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.45-beta · 15 December 2026
+
+- **Camel Groove gets its own FM-1 identity: `FM-1_302`.** Older
+  releases reported a version-coded identity (`FM-1_9000244` for
+  0.2.44), which sits inside X0X's identity range; the Firmware Hub
+  check flagged it as another card's. From 0.2.45 the identity is
+  fixed at `FM-1_302` for this and every later release (30 for
+  Greece, 2 for techno + rebetiko), so the plain M-UPGRADE handshake
+  and the full identity are the same. The update loader is unchanged
+  (`ota-FM-1_900`, Felucca's). Sound, TECHNO style, techno rebetiko,
+  levels, patterns and projects are unchanged. The backup page and
+  `tools/x0x_backup.py` recognise both `FM-1_302` and older Camel
+  Groove devices (`FM-1_90001xx`/`FM-1_90002xx`), so a backup made
+  on 0.2.44 restores on 0.2.45 and the other way round.
 
 ## 0.2.44-beta · 14 December 2026
 

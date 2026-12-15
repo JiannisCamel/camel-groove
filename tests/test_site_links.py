@@ -73,6 +73,10 @@ class SiteLinks(unittest.TestCase):
             self.assertFalse(make_pages.is_junk(name), name)
 
     def test_identity_and_wasm_version_fail_closed(self):
+        self.assertEqual(make_pages.expected_identity("0.2.45-beta"), "FM-1_302")
+        self.assertEqual(make_pages.expected_identity("0.2.46-beta"), "FM-1_302")
+        self.assertEqual(make_pages.expected_identity("1.0-beta"), "FM-1_302")
+        self.assertEqual(make_pages.expected_identity("0.2.44-beta"), "FM-1_9000244")
         self.assertEqual(make_pages.expected_identity("0.2.31-beta"), "FM-1_9000231")
         self.assertEqual(make_pages.expected_identity("0.2.13-beta"), "FM-1_9000213")
         with self.assertRaises(SystemExit):

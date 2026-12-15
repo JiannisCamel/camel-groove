@@ -17,7 +17,7 @@
   tools/make_pages.py build/x0x-0.1-beta.fwsc 0.1-beta OUT_DIR
 
 The package must be a release build (./build.sh --release X.Y-beta) and the VERSION argument must
-match it exactly: the package identity FM-1_9XXYYZZ, the version string baked into
+match it exactly: the package identity (FM-1_302 from 0.2.45; legacy FM-1_9XXYYZZ before), the version string baked into
 build/emu/x0x.wasm, the visible emulator version, the manuals and docs/NEW.md are all checked
 against VERSION and any mismatch aborts (fail-closed) instead of labelling one version's
 firmware/emulator/manuals as another's."""
@@ -37,17 +37,22 @@ SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
-PRODUCTION_VERSION = "0.2.44-beta"  # the production release; anything else built here is a draft preview
+PRODUCTION_VERSION = "0.2.45-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              "project-transfer.js", "fm1-blue.jpg", "x0x.wasm")  # allowlist: build/emu junk stays out
 
 
 def expected_identity(version):
-    """The package identity a release build of `version` carries (tools/build.py --release)."""
+    """The package identity a release build of `version` carries (tools/build.py --release).
+
+    Camel Groove has its own fixed identity, FM-1_302, from 0.2.45 on. Older releases keep
+    the historical version-coded FM-1_9XXYYZZ identity.
+    """
     m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(-[A-Za-z0-9]+)?", version)
     if not m:
         raise SystemExit(f"version {version!r}: use X.Y[.Z][-suffix], up to two digits each")
-    return "FM-1_9%02d%02d%02d" % (int(m[1]), int(m[2]), int(m[3] or 0))
+    version_tuple = (int(m[1]), int(m[2]), int(m[3] or 0))
+    return "FM-1_302" if version_tuple >= (0, 2, 45) else "FM-1_9%02d%02d%02d" % version_tuple
 
 
 def check_wasm_version(wasm, version):
@@ -285,7 +290,7 @@ a { color:var(--cyan); }
   <div class="card"><strong><span class="lang-en">Your FM-1 screen on your computer</span><span class="lang-el">Η οθόνη στον υπολογιστή σου</span></strong><span class="lang-en"><a href="mirror/">See the screen big</a> — the FM-1 screen itself, exactly as it is, live on your computer while you play the physical buttons (Chrome, Edge or Opera, FM-1 on USB). Honest caveat: the mirror can lag or freeze for a moment while the FM-1 is busy playing; it catches up by itself, and reconnecting the viewer now restarts the stream cleanly. Or <a href="https://charlesvestal.github.io/fm1-reader/">hear it spoken</a> with the screen reader companion (optional external FM-1 screen-reader project; it is not part of this CAMEL GROOVE release bundle).</span><span class="lang-el"><a href="mirror/">Δες την οθόνη μεγάλη</a> — την ίδια την οθόνη του FM-1, ακριβώς όπως είναι, ζωντανά στον υπολογιστή σου ενώ παίζεις με τα πραγματικά κουμπιά (Chrome, Edge ή Opera, FM-1 σε USB). Ειλικρινής σημείωση: η ζωντανή οθόνη μπορεί να καθυστερήσει ή να παγώσει για λίγο όσο το FM-1 παίζει· συνέρχ��ται μόνη της, και η επανασύνδεση του viewer ξαναξεκινά τη ροή καθαρά. Ή <a href="https://charlesvestal.github.io/fm1-reader/">άκουσέ την να διαβάζεται</a> με τον screen reader (προαιρετικό εξωτερικό project· δεν είναι μέρος αυτής της έκδοσης CAMEL GROOVE).</span></div>
   <a href="firmware/__PKG__"><strong><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   __SOURCE_CARD__
-  <div class="card"><strong><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
+  <div class="card"><strong><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __PRODUCTION_VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __PRODUCTION_VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
 </nav>
 <section class="screens" aria-label="Screens / Οθόνες">
 <figure><img src="img/screen-jam.png" alt="JAM page: INTRO, THEME, ANSWER, ENDING, AUTO, FILL, TECHNO, REBETIKO"><figcaption><b>JAM</b> — <span class="lang-en">call the sections live while the song plays.</span><span class="lang-el">κάλεσε τα μέρη ζωντανά ενώ παίζει το κομμάτι.</span></figcaption></figure>
@@ -299,11 +304,11 @@ a { color:var(--cyan); }
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
-<li><b class="ver">0.2.44</b> <span class="lang-en">(draft) — the one-shot loops follow the playing song, root and scale, in both modes: Hijaz over techno rebetiko (no minor third against the bouzouki), minor/dorian/phrygian over TECHNO, your own key over a manual pattern. Held loops stay on the tonic instead of wandering, throws move inside the scale, REC LOOP adapts to a new track. Same TECHNO style, same techno rebetiko, same levels.</span><span class="lang-el">(draft) — τα one-shot loops ακολουθούν το κομμάτι που παίζει, ρίζα και κλίμακα, και στα δύο modes: Hijaz πάνω σε techno rebetiko (καμία μινόρε τρίτη κόντρα στο μπουζούκι), minor/dorian/phrygian πάνω σε TECHNO, το δικό σου κλειδί πάνω σε χειροκίνητο pattern. Τα κρατημένα loops μένουν στην τονική αντί να φεύγουν, οι ρίψεις κινούνται μέσα στην κλίμακα, το REC LOOP προσαρμόζεται σε νέο κομμάτι. Ίδιο TECHNO στυλ, ίδιο techno rebetiko, ίδιες εντάσεις.</span></li>
+<li><b class="ver">0.2.45</b> <span class="lang-en">— Camel Groove gets its own fixed FM-1 identity, FM-1_302, instead of the old version-coded number inside X0X's range. Sound, TECHNO style, techno rebetiko, levels and projects are unchanged; the backup page and tool recognise both FM-1_302 and older Camel Groove devices.</span><span class="lang-el">— το Camel Groove αποκτά δική του σταθερή ταυτότητα FM-1, FM-1_302, αντί για τον παλιό αριθμό έκδοσης μέσα στο εύρος του X0X. Ήχος, TECHNO στυλ, techno rebetiko, εντάσεις και projects ίδια· η σελίδα και το εργαλείο backup αναγνωρίζουν και FM-1_302 και παλιότερες συσκευές Camel Groove.</span></li>
+<li><b class="ver">0.2.44</b> <span class="lang-en">— the one-shot loops follow the playing song, root and scale, in both modes: Hijaz over techno rebetiko (no minor third against the bouzouki), minor/dorian/phrygian over TECHNO, your own key over a manual pattern. Held loops stay on the tonic instead of wandering, throws move inside the scale, REC LOOP adapts to a new track. Same TECHNO style, same techno rebetiko, same levels.</span><span class="lang-el">— τα one-shot loops ακολουθούν το κομμάτι που παίζει, ρίζα και κλίμακα, και στα δύο modes: Hijaz πάνω σε techno rebetiko (καμία μινόρε τρίτη κόντρα στο μπουζούκι), minor/dorian/phrygian πάνω σε TECHNO, το δικό σου κλειδί πάνω σε χειροκίνητο pattern. Τα κρατημένα loops μένουν στην τονική αντί να φεύγουν, οι ρίψεις κινούνται μέσα στην κλίμακα, το REC LOOP προσαρμόζεται σε νέο κομμάτι. Ίδιο TECHNO στυλ, ίδιο techno rebetiko, ίδιες εντάσεις.</span></li>
 <li><b class="ver">0.2.43</b> <span class="lang-en">(draft) — deep-audit fixes, same TECHNO style and techno rebetiko sound: scale masks corrected, ethnic SYNTH 3 non-chord (no minor chord against Hijaz), true 20/35/45 loop draw, genre-safe OCT−, factory seating before every generated track, fair section-edit memory (36 edits), rebalanced TECHNO levels with a gentler master and real stereo width, PERFX/one-shot/kompania levels seated, restore/USB/mirror/installer/undo fixes.</span><span class="lang-el">(draft) — διορθώσεις βαθύ ελέγχου, ίδιο TECHNO στυλ και ίδιος ήχος techno rebetiko: σωστές μάσκες κλιμάκων, ethnic SYNTH 3 χωρίς συγχορδία (καμία μινόρε κόντρα στο Hijaz), αληθινή κλήρωση λούπας 20/35/45, ασφαλές OCT− ανά είδος, εργοστασιακό κάθισμα πριν κάθε φτιαγμένο κομμάτι, δίκαιη μνήμη αλλαγών μερών (36 αλλαγές), ξανακαθισμένες εντάσεις TECHNO με ηπιότερο master και αληθινό στέρεο πλάτος, καθισμένες στάθμες PERFX/one-shot/kompania, διορθώσεις restore/USB/mirror/installer/undo.</span></li>
 <li><b class="ver">0.2.42</b> <span class="lang-en">(draft) — the Synth 2 stab is drawn per track now: 16 rhythmic figures (silent/sparse included, dub dark, energy denser), lower pitch schemes, 7 VA stab sounds, low per-track reverb/delay sends, and Synth 1 + Synth 2 + SYNTH 3 drawn as one of 32 matched cast combos per style. No more identical beep-beep. Rebetiko untouched.</span><span class="lang-el">(draft) — το stab του Synth 2 κληρώνεται ανά κομμάτι τώρα: 16 ρυθμικές φιγούρες (και σιωπηλές/αραιές, dub σκοτεινό, energy πυκνότερο), χαμηλότερα pitch, 7 VA ήχοι stab, χαμηλά reverb/delay sends ανά κομμάτι, και Synth 1 + Synth 2 + SYNTH 3 ως ένας από 32 ταιριασμένους συνδυασμούς ανά στυλ. Τέλος το ίδιο μπιπ-μπιπ. Rebetiko ίδιο.</span></li>
 <li><b class="ver">0.2.41</b> <span class="lang-en">(draft) — the mode is TECHNO now, clean: drums + 303 acid (minor, no Hijaz) + bass + sparse stab/pad only, swing 0-4, levels re-seated. No organ lines, no strings. Rebetiko untouched.</span><span class="lang-el">(draft) — το mode λέγεται TECHNO τώρα, καθαρά: drums + 303 acid (μινόρε, χωρίς Hijaz) + μπάσο + αραιό stab/pad μόνο, swing 0-4, επίπεδα σωστά. Χωρίς γραμμές αρμονίου, χωρίς έγχορδα. Rebetiko ίδιο.</span></li>
-<li><b class="ver">0.2.40</b> <span class="lang-en">(draft) — deep sound pass: no more child-organ/laterna colour. SYNTH 3 saw/pulse oscillators, FM Lead/Sub Square/basses revoiced, levels no longer pump, ethnic filter opens. Drums, 303, kompania unchanged.</span><span class="lang-el">(draft) — βαθύς ήχος: τέλος το παιδικό αρμόνιο/λατέρνα. SYNTH 3 saw/pulse, FM Lead/Sub Square/μπάσα ξαναφωνημένα, στάθμες σταθερές, ethnic φίλτρο ανοιχτό. Drums, 303, kompania ίδια.</span></li>
 </ul>
 <p class="changed-more"><a href="new/"><span class="lang-en">Older versions…</span><span class="lang-el">Παλιότερες εκδόσεις…</span></a></p>
 </section>
@@ -556,11 +561,17 @@ small { color:var(--muted); }
                         str(licenses / "index.html")], check=True, capture_output=True)
         # the landing page
         repo = source_repo_url()
+        is_prod = version == PRODUCTION_VERSION
+        if repo and is_prod:
+            source_text_en = "The GitHub repository carries the full production source for this release — firmware, emulator, manuals and build tools, GPL-3.0-only."
+            source_text_el = "Το αποθετήριο στο GitHub έχει τον πλήρη πηγαίο κώδικα αυτής της production έκδοσης — firmware, emulator, οδηγοί και εργαλεία, GPL-3.0-only."
+        else:
+            source_text_en = f"The GitHub repository carries the full production source for {PRODUCTION_VERSION} — firmware, emulator, manuals and build tools, GPL-3.0-only. This draft's source is published with its production release."
+            source_text_el = f"Το αποθετήριο στο GitHub έχει τον πλήρη πηγαίο κώδικα της production έκδοσης {PRODUCTION_VERSION} — firmware, emulator, οδηγοί και εργαλεία, GPL-3.0-only. Ο πηγαίος κώδικας αυτού του draft δημοσιεύεται με την production έκδοσή του."
         source_card = (f'<a href="{html.escape(repo, quote=True)}"><strong><span class="lang-en">Source code on GitHub</span>'
                        '<span class="lang-el">Πηγαίος κώδικας στο GitHub</span></strong>'
-                       '<span class="lang-en">The GitHub repository carries the full production source for this release — firmware, emulator, manuals and build tools, GPL-3.0-only.</span>'
-                       '<span class="lang-el">Το αποθετήριο στο GitHub έχει τον πλήρη πηγαίο κώδικα αυτής της production έκδοσης — firmware, emulator, οδηγοί και εργαλεία, GPL-3.0-only.</span></a>' if repo else "")
-        is_prod = version == PRODUCTION_VERSION
+                       f'<span class="lang-en">{html.escape(source_text_en)}</span>'
+                       f'<span class="lang-el">{html.escape(source_text_el)}</span></a>' if repo else "")
         if is_prod:
             status = ('<span class="lang-en">CAMEL GROOVE __VERSION__ — <strong>production release</strong>. '
                       'Matching firmware package, Web MIDI installer, browser emulator and user guides. '
@@ -582,7 +593,8 @@ small { color:var(--muted); }
         (stage / "index.html").write_text(LANDING.replace("__STATUS__", status)
                                         .replace("__DRAFT_TAG__", "" if is_prod else " (draft)")
                                         .replace("__VERSION__", html.escape(version))
-                                        .replace("__PKG__", name).replace("__SOURCE_CARD__", source_card),
+                                        .replace("__PKG__", name).replace("__SOURCE_CARD__", source_card)
+                                        .replace("__PRODUCTION_VERSION__", html.escape(PRODUCTION_VERSION)),
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
         shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")

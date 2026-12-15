@@ -199,6 +199,7 @@ def wire():
     ok(i and i.text == "FM-1_9010200" and i.version == 9010200, "parse_identity: the text up to its first zero (#29's bytes after it)")
     raw = package("FM-1_9001000")                  # X0X from 0.10: major, minor, patch, two digits each
     ok(I.product_of(raw) == "FM-1_9001000", "product_of: a 12-character identity")
+    ok(I.product_of(package("FM-1_302")) == "FM-1_302", "product_of: Camel Groove fixed identity FM-1_302")
 
 
 def installs():
@@ -216,6 +217,13 @@ def installs():
     rc, out, err = cli([pkgfile("x10.fwsc", raw10), "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_9001000" in out,
        "install: 0.9 (FM-1_909) -> 0.10 (FM-1_9001000), the longer identity verified after")
+
+    raw302 = package("FM-1_302")
+    dev = FakeFM1(I.logical_image(raw302), identity="FM-1_9000244", after_write="FM-1_302",
+                  new_ota={"FM-1_9000244", "FM-1_302"})
+    rc, out, err = cli([pkgfile("camel302.fwsc", raw302), "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "device:  FM-1_9000244" in out and "done: the FM-1 runs FM-1_302" in out,
+       "install: legacy Camel Groove FM-1_9000244 -> fixed identity FM-1_302")
 
     dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
     rc, out, err = cli([p, "--yes"], dev)

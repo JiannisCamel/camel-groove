@@ -81,7 +81,7 @@ function devFrame(cmd, body) {                                  // backup.c's bu
 }
 class FakeX0X {
   constructor(image, o = {}) {
-    Object.assign(this, { image, identity: "FM-1_9001008", playing: false, answer: true, stallAfter: null, dropFrame: null }, o);
+    Object.assign(this, { image, identity: "FM-1_9000244", playing: false, answer: true, stallAfter: null, dropFrame: null }, o);
     this.req = null; this.asked = 0; this.reads = 0; this.q = []; this.lost = false;
   }
   // the Link the page gets
@@ -218,11 +218,28 @@ check(PB.VERSION === 1 && (img[4] | img[5] << 8) === 1, "the device's backups: v
   check(e && e.code === "model" && /not CAMEL GROOVE/.test(e.message), "not CAMEL GROOVE (Polly's identity): refused");
 }
 {
-  const dev = new FakeX0X(img, { identity: "FM-1_9010200", newOta: true });
+  const dev = new FakeX0X(img, { identity: "FM-1_9000244", newOta: true });
   const c = await connect(dev);
-  check(c && c.id === "FM-1_9010200" && dev.hsFull === 1,
-        "an X0X that answers FM-1_901 to the plain query (M-UPGRADE 3.11): its whole identity asked with 01");
+  check(c && c.id === "FM-1_9000244" && dev.hsFull === 1,
+        "legacy Camel Groove answers FM-1_900 plain, whole FM-1_9000244 with 01: recognised");
   c.link.close();
+}
+{
+  const dev = new FakeX0X(img, { identity: "FM-1_302", newOta: true });
+  const c = await connect(dev);
+  check(c && c.id === "FM-1_302" && PB.isCamelGroove(c.id),
+        "Camel Groove fixed identity FM-1_302: recognised");
+  c.link.close();
+}
+check(PB.isCamelGroove("FM-1_302") && PB.isCamelGroove("FM-1_9000100") &&
+      PB.isCamelGroove("FM-1_9000244") && !PB.isCamelGroove("FM-1_9010200") &&
+      !PB.isCamelGroove("FM-1_900") && !PB.isCamelGroove("FM-1_3020"),
+      "identity predicate: FM-1_302 + legacy Camel Groove only");
+{
+  const dev = new FakeX0X(other, { identity: "FM-1_9010200", newOta: true });
+  const e = await err(connect(dev));
+  check(e && e.code === "model" && /not CAMEL GROOVE/.test(e.message),
+        "upstream X0X identity FM-1_9010200: refused by Camel Groove backup");
 }
 {
   const dev = new FakeX0X(other, { stallAfter: 5 });

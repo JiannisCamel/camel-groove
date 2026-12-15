@@ -62,7 +62,7 @@ def dev_frame(cmd, body):
 
 
 class FakeX0X:
-    def __init__(self, image, identity="FM-1_9001008", playing=False, answer=True, stall_after=None, flags=0):
+    def __init__(self, image, identity="FM-1_9000244", playing=False, answer=True, stall_after=None, flags=0):
         self.image, self.identity, self.playing, self.answer = image, identity, playing, answer
         self.stall_after, self.flags = stall_after, flags
         self.req, self.asked, self.pull, self.wanted, self.reads = None, 0, None, None, 0
@@ -213,9 +213,21 @@ for what, magic, ver, want in (("another version (2)", b"X0XB", 2, "another vers
     ok(rc == 2 and dev.req is None and dev.image == other and want in said,
        f"{what}: refused here (exit 2), nothing sent: {said[:30]}")
 ok(B.VERSION == 1 and struct.unpack_from("<H", img, 4)[0] == 1, "the device's backups: version 1")
+ok(B.is_camel_groove("FM-1_302") and B.is_camel_groove("FM-1_9000100")
+   and B.is_camel_groove("FM-1_9000244") and not B.is_camel_groove("FM-1_9010200")
+   and not B.is_camel_groove("FM-1_900") and not B.is_camel_groove("FM-1_3020"),
+   "identity predicate: FM-1_302 + legacy Camel Groove only")
+dev = FakeX0X(img, identity="FM-1_302")
+out = io.StringIO()
+rc = B.main(["backup", path + ".302"], backend=dev, out=out)
+ok(rc == 0 and open(path + ".302", "rb").read() == img and "FM-1_302" in out.getvalue(),
+   "backup from Camel Groove FM-1_302: recognised, file byte for byte")
+dev = FakeX0X(other, identity="FM-1_9010200")
+ok(B.main(["restore", path, "--yes"], backend=dev, out=io.StringIO()) == I.EXIT["model"] and dev.image == other,
+   "upstream X0X identity FM-1_9010200: refused")
 dev = FakeX0X(other, identity="FM-1_3000401")
 ok(B.main(["restore", path, "--yes"], backend=dev, out=io.StringIO()) == I.EXIT["model"] and dev.image == other,
-   "not X0X (Polly's identity): refused")
+   "not Camel Groove (Polly's identity): refused")
 dev = FakeX0X(other, stall_after=5)
 ok(B.main(["restore", path, "--yes"], backend=dev, out=io.StringIO()) == I.EXIT["stopped"] and dev.image == other,
    "the FM-1 stops asking: exit 4, nothing changed")

@@ -40,6 +40,7 @@ const before = (t) => (q) => same(q, HS_QUERY) ? t : null;                      
 const cases = [
   ["a release with the fix: FM-1_901, then its whole identity", fixed("FM-1_9010200"), "FM-1_9010200", true, true],
   ["a release before it: its whole identity to the plain query", before("FM-1_9010200"), "FM-1_9010200", false, false],
+  ["Camel Groove fixed identity: FM-1_302 to plain and full queries", fixed("FM-1_302"), "FM-1_302", true, false],
   ["a dev build with the fix: FM-1_900", fixed("FM-1_900"), "FM-1_900", true, false],
   ["a dev build before it: FM-1_900, no answer to 01", before("FM-1_900"), "FM-1_900", true, false],
   ["M-VAVE's firmware: FM-1_015, no answer to 01", before("FM-1_015"), "FM-1_015", true, false],
