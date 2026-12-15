@@ -152,7 +152,7 @@ a { color: var(--accent); }
 .reader button { font: inherit; font-size: .92rem; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: .3em .8em; cursor: pointer; }
 .reader button:disabled { opacity: .5; cursor: default; }
 .reader .now { margin: .6rem 0 0; padding: .45rem .8rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); min-height: 1.55em; }
-.reader .now:empty::before { content: "Nothing said yet."; color: var(--muted); }
+.reader .now:empty::before { content: "Nothing said yet. · Τίποτα δεν ειπώθηκε ακόμη."; color: var(--muted); }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
 .breaks { margin: 1.6rem 0 0; }
 .breaks h2, .help h2 { font: 600 1.1rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .3rem; }
@@ -254,29 +254,29 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 <main>
 <header>
   <h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>
-  <p>in the browser: the same code the FM-1 runs · <strong id="emu-version">CAMEL GROOVE 0.2.51-beta</strong></p>
-  <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide</a><a href="../backup/">USB backup</a><a href="../install/">Install</a></nav>
+  <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE 0.2.51-beta</strong></p>
+  <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav>
 </header>
 
-<p class="turn">Turn your phone sideways for bigger controls.</p>
+<p class="turn">Turn your phone sideways for bigger controls. · Γύρισε το τηλέφωνό σου στο πλάι για μεγαλύτερα χειριστήρια.</p>
 <div class="devicebox">
 <div class="device" id="device" role="group" aria-label="The FM-1" tabindex="-1">
   <svg id="panel" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg>
   <canvas id="audio-visual" aria-hidden="true"></canvas>
   <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1's screen. Its words are read out: see Screen reader, below."></canvas>
   <div class="controls" id="controls" inert></div>
-  <div class="start" id="start"><button id="go" type="button">Switch on</button></div>
+  <div class="start" id="start"><button id="go" type="button">Switch on · Άνοιξέ το</button></div>
   <div hidden id="descs"></div>
 </div>
 </div>
 
 <div class="bar">
-  <span id="status" role="status">Off. Sound starts when you switch it on.</span>
+  <span id="status" role="status">Off. Sound starts when you switch it on. · Κλειστό. Ο ήχος ξεκινά όταν το ανοίξεις.</span>
   <span id="alert" role="alert"></span>
-  <button id="mute" type="button" aria-pressed="false">Mute</button>
-  <button id="fullscreen" type="button" aria-pressed="false" title="Show the device fullscreen, sideways (landscape) on a phone">Fullscreen</button>
+  <button id="mute" type="button" aria-pressed="false">Mute · Σίγαση</button>
+  <button id="fullscreen" type="button" aria-pressed="false" title="Show the device fullscreen, sideways (landscape) on a phone · Δείξε τη συσκευή σε πλήρη οθόνη, στο πλάι στο κινητό">Fullscreen · Πλήρης οθόνη</button>
   <span class="cpu" id="cpu"></span>
-  <button id="reset" type="button" title="Forget the saved patterns and sound, and start again from the factory settings">Factory reset</button>
+  <button id="reset" type="button" title="Forget the saved patterns and sound, and start again from the factory settings · Ξέχνα τα αποθηκευμένα patterns και τον ήχο, και ξεκίνα ξανά από τις εργοστασιακές ρυθμίσεις">Factory reset · Εργοστασιακή επαναφορά</button>
 </div>
 
 <section class="groove-tools" aria-label="MIDI sync output">
@@ -296,26 +296,28 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 </section>
 
 <section class="groove-tools" aria-label="808 groove generator mouse controls">
-  <strong>808 Groove Generator</strong>
-  <button id="groove-generate" type="button">Generate</button>
-  <button id="groove-mutate" type="button">Mutate</button>
-  <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first.</small>
+  <strong>808 Groove Generator · Γεννήτρια groove 808</strong>
+  <button id="groove-generate" type="button">Generate · Δημιουργία</button>
+  <button id="groove-mutate" type="button">Mutate · Παραλλαγή</button>
+  <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first. · Χειριστήρια ποντικιού: ανοίγουν αυτόματα τη γεννήτρια και εκτελούν την επιλεγμένη ενέργεια. Διάλεξε πρώτα το μέρος 808.</small>
 </section>
 
 <section class="reader" aria-labelledby="reader-h">
-  <h2 id="reader-h">Screen reader</h2>
+  <h2 id="reader-h">Screen reader · Αναγνώστης οθόνης</h2>
   <p>CAMEL GROOVE says what its screen shows, as it does on the FM-1 with the
     <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>: pages, knobs as you turn them,
-    messages, help cards and lists.</p>
+    messages, help cards and lists. · Το CAMEL GROOVE λέει τι δείχνει η οθόνη του, όπως στο FM-1 με τον
+    <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>: σελίδες, κουμπιά καθώς τα γυρίζεις,
+    μηνύματα, κάρτες βοήθειας και λίστες.</p>
   <fieldset>
-    <legend>Who reads it</legend>
-    <label><input type="radio" name="rmode" value="sr" checked> Your own screen reader</label>
-    <label><input type="radio" name="rmode" value="voice" disabled title="The built-in voice files are not included in this bundle"> This page's voice (not included)</label>
-    <label><input type="radio" name="rmode" value="off"> Nobody</label>
+    <legend>Who reads it · Ποιος το διαβάζει</legend>
+    <label><input type="radio" name="rmode" value="sr" checked> Your own screen reader · Ο δικός σου αναγνώστης οθόνης</label>
+    <label><input type="radio" name="rmode" value="voice" disabled title="The built-in voice files are not included in this bundle"> This page's voice (not included) · Η φωνή αυτής της σελίδας (δεν περιλαμβάνεται)</label>
+    <label><input type="radio" name="rmode" value="off"> Nobody · Κανείς</label>
   </fieldset>
   <div class="row">
-    <button id="where" type="button" disabled>Read the whole screen</button>
-    <button id="again" type="button" disabled>Say it again</button>
+    <button id="where" type="button" disabled>Read the whole screen · Διάβασε όλη την οθόνη</button>
+    <button id="again" type="button" disabled>Say it again · Πες το ξανά</button>
   </div>
   <p class="now" id="now" aria-hidden="true"></p>
   <div id="live-a" class="sr" aria-live="assertive" aria-atomic="true"></div>
@@ -324,39 +326,48 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 
 <section class="help">
   <div>
-    <h2>Mouse and touch</h2>
+    <h2>Mouse and touch · Ποντίκι και αφή</h2>
     <ul>
-      <li>Drag a knob up or down, or use the scroll wheel over it.</li>
-      <li>Click or touch buttons and keys. Several fingers at once work on a touch screen.</li>
-      <li>Combinations with a mouse: <kbd>Shift</kbd>-click (or right-click) a button to hold it down, click again to let go.</li>
+      <li>Drag a knob up or down, or use the scroll wheel over it. · Σύρε ένα κουμπί πάνω ή κάτω, ή χρησιμοποίησε τη ροδέλα κύλισης από πάνω του.</li>
+      <li>Click or touch buttons and keys. Several fingers at once work on a touch screen. · Κάνε κλικ ή άγγιξε κουμπιά και πλήκτρα. Πολλά δάχτυλα μαζί δουλεύουν σε οθόνη αφής.</li>
+      <li>Combinations with a mouse: <kbd>Shift</kbd>-click (or right-click) a button to hold it down, click again to let go. · Συνδυασμοί με ποντίκι: <kbd>Shift</kbd>-κλικ (ή δεξί κλικ) σε ένα κουμπί για να μείνει πατημένο, ξανά κλικ για να αφήσει.</li>
     </ul>
   </div>
   <div>
-    <h2>Keyboard</h2>
+    <h2>Keyboard · Πληκτρολόγιο</h2>
     <ul>
       <li><kbd>Tab</kbd> moves between the knobs, buttons and keys. On a knob, the arrow keys turn it
         (<kbd>Page Up</kbd> / <kbd>Page Down</kbd> faster). On a button or key, <kbd>Space</kbd> or <kbd>Enter</kbd>
         presses it for as long as you hold it; <kbd>Shift</kbd>+<kbd>Space</kbd> keeps a button held down until you
-        press it again.</li>
+        press it again. · Το <kbd>Tab</kbd> κινείται ανάμεσα στα κουμπιά και τα πλήκτρα. Σε ένα περιστρεφόμενο κουμπί, τα βέλη το γυρίζουν
+        (<kbd>Page Up</kbd> / <kbd>Page Down</kbd> γρηγορότερα). Σε κουμπί ή πλήκτρο, το <kbd>Space</kbd> ή <kbd>Enter</kbd>
+        το πατά όσο το κρατάς· το <kbd>Shift</kbd>+<kbd>Space</kbd> κρατά ένα κουμπί πατημένο μέχρι να το ξαναπατήσεις.</li>
       <li>While the FM-1 has focus, shortcuts play it: white keys 1–8 <kbd>Q</kbd>–<kbd>I</kbd>, 9–16 <kbd>A</kbd>–<kbd>K</kbd>;
         black keys 1–11 <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>; <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC,
         <kbd>Shift</kbd> SEL (held), <kbd>Esc</kbd> HOME, <kbd>Z</kbd> / <kbd>X</kbd> OCT− / OCT+,
-        <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT.</li>
+        <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT. · Όσο το FM-1 έχει την εστίαση, οι συντομεύσεις το παίζουν: λευκά πλήκτρα 1–8 <kbd>Q</kbd>–<kbd>I</kbd>, 9–16 <kbd>A</kbd>–<kbd>K</kbd>·
+        μαύρα πλήκτρα 1–11 <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>· <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC,
+        <kbd>Shift</kbd> SEL (κρατημένο), <kbd>Esc</kbd> HOME, <kbd>Z</kbd> / <kbd>X</kbd> OCT− / OCT+,
+        <kbd>↑</kbd> <kbd>↓</kbd> γυρίζουν το SELECT.</li>
     </ul>
-    <label><input type="checkbox" id="shortcuts" checked> Keyboard shortcuts</label>
+    <label><input type="checkbox" id="shortcuts" checked> Keyboard shortcuts · Συντομεύσεις πληκτρολογίου</label>
   </div>
   <div>
-    <h2>Saving</h2>
+    <h2>Saving · Αποθήκευση</h2>
     <p>SAVE keeps your patterns in this browser, as the FM-1 keeps them in its memory. Factory reset forgets them.
       Export a saved project as <code>.x0b</code> to move it to the FM-1 with <a href="../backup/">USB backup</a>,
       or import a backup made from the FM-1. Save first: export includes the last saved project, not unsaved edits.
-      Since 0.2.19 there is no BREAK part: an old project opens with an empty SYNTH 3 lane where BREAK was, and BREAK patterns and uploaded loops do not come back — back up first.</p>
+      Since 0.2.19 there is no BREAK part: an old project opens with an empty SYNTH 3 lane where BREAK was, and BREAK patterns and uploaded loops do not come back — back up first. ·
+      Το SAVE κρατά τα patterns σου σε αυτόν τον browser, όπως το FM-1 τα κρατά στη μνήμη του. Η εργοστασιακή επαναφορά τα ξεχνά.
+      Εξήγαγε ένα αποθηκευμένο project ως <code>.x0b</code> για να το μεταφέρεις στο FM-1 με το <a href="../backup/">USB backup</a>,
+      ή εισήγαγε ένα αντίγραφο από το FM-1. Αποθήκευσε πρώτα: η εξαγωγή περιλαμβάνει το τελευταίο αποθηκευμένο project, όχι μη αποθηκευμένες αλλαγές.
+      Από την 0.2.19 δεν υπάρχει μέρος BREAK: ένα παλιό project ανοίγει με άδεια γραμμή SYNTH 3 εκεί που ήταν το BREAK, και τα patterns BREAK και τα ανεβασμένα loops δεν επιστρέφουν — πάρε αντίγραφο πρώτα.</p>
     <div class="row">
-      <button id="project-export" type="button">Export project (.x0b)</button>
-      <button id="project-import-trigger" type="button">Import project (.x0b)</button>
+      <button id="project-export" type="button">Export project (.x0b) · Εξαγωγή project (.x0b)</button>
+      <button id="project-import-trigger" type="button">Import project (.x0b) · Εισαγωγή project (.x0b)</button>
       <input id="project-import" type="file" accept=".x0b,application/octet-stream" hidden>
     </div>
-    <p id="project-transfer-status" class="now" role="status" aria-live="polite">Projects can move between this browser and the FM-1 through the USB backup page.</p>
+    <p id="project-transfer-status" class="now" role="status" aria-live="polite">Projects can move between this browser and the FM-1 through the USB backup page. · Τα projects μεταφέρονται ανάμεσα σε αυτόν τον browser και το FM-1 από τη σελίδα USB backup.</p>
   </div>
 </section>
 </main>
@@ -1014,7 +1025,7 @@ async function useVoice() {
     ttsLoad = null;
     document.querySelector('input[name="rmode"][value="sr"]').checked = true;
     prefs.rmode = "sr"; savePrefs();
-    $("alert").textContent = "The page's voice could not load. Your own screen reader reads the screen.";
+    $("alert").textContent = "The page's voice could not load. Your own screen reader reads the screen. · Η φωνή της σελίδας δεν φορτώθηκε. Ο δικός σου αναγνώστης οθόνης διαβάζει την οθόνη.";
   }
 }
 document.querySelectorAll('input[name="rmode"]').forEach((r) => r.addEventListener("change", () => {
@@ -1057,7 +1068,7 @@ $("project-export").addEventListener("click", () => {
   try {
     const saved = loadStore();
     if (!PROJECT_OBJECT_IDS.some((id) => saved[id] && saved[id].byteLength))
-      throw new Error("There is no saved project yet. Switch on the emulator, create or load a pattern, then press SAVE first.");
+      throw new Error("There is no saved project yet. Switch on the emulator, create or load a pattern, then press SAVE first. · Δεν υπάρχει ακόμη αποθηκευμένο project. Άνοιξε τον emulator, φτιάξε ή φόρτωσε ένα pattern, και πάτα πρώτα SAVE.");
     const image = encodeProjectBackup(saved);
     const url = URL.createObjectURL(new Blob([image], { type: "application/octet-stream" }));
     const a = document.createElement("a"), d = new Date();
@@ -1066,7 +1077,7 @@ $("project-export").addEventListener("click", () => {
     a.download = `camel-groove-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.x0b`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    transferStatus("Project exported. Open USB backup, choose this .x0b file under Restore, then confirm on the FM-1.");
+    transferStatus("Project exported. Open USB backup, choose this .x0b file under Restore, then confirm on the FM-1. · Το project εξήχθη. Άνοιξε το USB backup, διάλεξε αυτό το αρχείο .x0b στο Restore, και επιβεβαίωσε στο FM-1.");
   } catch (err) { transferStatus(err.message || String(err), true); }
 });
 $("project-import-trigger").addEventListener("click", () => $("project-import").click());
@@ -1075,14 +1086,14 @@ $("project-import").addEventListener("change", async (event) => {
   if (!file) return;
   try {
     const { flags, store } = decodeProjectBackup(await file.arrayBuffer());
-    if (!confirm("Import this .x0b project into the browser? It replaces the saved project in this browser and reloads the emulator. Export a backup of the current project first if you want to keep it.")) return;
+    if (!confirm("Import this .x0b project into the browser? It replaces the saved project in this browser and reloads the emulator. Export a backup of the current project first if you want to keep it. · Εισαγωγή αυτού του project .x0b στον browser; Αντικαθιστά το αποθηκευμένο project σε αυτόν τον browser και ξαναφορτώνει τον emulator. Εξήγαγε πρώτα αντίγραφο του τωρινού project αν θέλεις να το κρατήσεις.")) return;
     let raw = {};
     try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { raw = {}; }
     for (const id of PROJECT_OBJECT_IDS) delete raw[id];
     for (const [id, bytes] of Object.entries(store)) raw[id] = encodeBase64(bytes);
     localStorage.setItem(STORE_KEY, JSON.stringify(raw));
-    const note = flags & 1 ? " The source backup was made with unsaved changes left out." : "";
-    transferStatus("Project imported. Reloading the emulator now." + note);
+    const note = flags & 1 ? " The source backup was made with unsaved changes left out. · Το αντίγραφο πηγής έγινε χωρίς τις μη αποθηκευμένες αλλαγές." : "";
+    transferStatus("Project imported. Reloading the emulator now. · Το project εισήχθη. Ο emulator ξαναφορτώνει τώρα." + note);
     location.reload();
   } catch (err) {
     transferStatus(err.message || String(err), true);
@@ -1099,18 +1110,49 @@ $("mute").addEventListener("click", () => {
   $("mute").setAttribute("aria-pressed", String(muted));
   if (gain) gain.gain.value = muted ? 0 : 1;
 });
-function firstVisitNeedsDemo() {
-  // Only a genuinely new browser profile gets the demo. Any existing key, even an
-  // empty/corrupt one, belongs to the visitor and must never be silently replaced.
-  try { return localStorage.getItem(STORE_KEY) === null; }
-  catch (_) { return false; }
+// Demo seeding (Jiannis, 2026-12-15): a fresh browser gets the fixed demo
+// track. An existing browser project is NEVER silently replaced -- with one
+// exception: a store that is byte-for-byte a known untouched factory save or
+// an earlier demo track (SHA-256 of the project objects) is upgraded to the
+// current demo, because nobody's own work can match those hashes. Anything
+// else (edited demo, own project, empty/corrupt store) is kept. A visitor
+// who explicitly opens ?demo=current is asked first, then the demo replaces
+// their saved browser project by their own choice.
+const DEMO_VERSION = 4;
+const DEMO_CURRENT_HASH = "badc1366e469a455f980a1cbb081c93d7a93b080efc0b536c80c4896bc0faf57";
+const DEMO_REPLACEABLE_HASHES = new Set([
+  "0a61e5775ace0c6e9a96742dc253b9ed13ba9c9042bbd0f30df26907acd54dbe", // untouched factory save
+  "d7974c4debed12ee2553e83c8f7d8cb49a3217c35a73e75795b6c337672c5e94", // demo pick 1
+  "ee1c9d6adcf78e2df9e1ca15211470e9e8bdcee62227c9cdfa45fc2b26bfde03", // demo pick 2/3
+]);
+async function storeHash(raw) {
+  const canon = PROJECT_OBJECT_IDS.map((id) => id + ":" + (raw[id] || "")).join("|");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function demoSeedDecision() {
+  let rawText;
+  try { rawText = localStorage.getItem(STORE_KEY); } catch (_) { return "keep"; }
+  if (rawText === null) return "seed";
+  let raw;
+  try { raw = JSON.parse(rawText); } catch (_) { return "keep"; }
+  if (!raw || typeof raw !== "object") return "keep";
+  let hash;
+  try { hash = await storeHash(raw); } catch (_) { return "keep"; }
+  if (hash === DEMO_CURRENT_HASH) {
+    try { localStorage.setItem("camel-demo-version", String(DEMO_VERSION)); } catch (_) {}
+    return "keep";
+  }
+  if (DEMO_REPLACEABLE_HASHES.has(hash)) return "seed";
+  if (new URLSearchParams(location.search).get("demo") === "current") return "confirm";
+  return "keep";
 }
 // One specific, fixed techno track for a first visit (Jiannis, 2026-12-15):
 // generated once by the firmware's own TECHNO generator (JAM white 7) and
 // saved; every part plays -- 808, 303, Synth 1 bass, Synth 2, Synth 3 --
 // opening on the intro, sections on white 1-4. It is the saved project
 // below, byte for byte, so PLAY always plays this same track. Existing
-// browser projects are never replaced (firstVisitNeedsDemo above).
+// browser projects are never replaced (demoSeedDecision above).
 const DEMO_STORE_B64 = {"0":"AwAAADBYMFADAAAAAgEBAAoFWAAAAAILCwIDBAUAAAAAAAAA","1":"AwAAAEAnZDwYAAAAAEAAAAAAAABAUk5McwAAAABAAAAAAAAAQEBEAAAAAABAAAAAAAAAAEBAOAAAAAAAQAAAAAAAAABAQDUAAAAAAEAAAAAAAAAAQEAoAQAAAABAAAAAAAAAAEBAQCABAAAAAEAAAAAAAABARD4AAAAAQAAAAAAAAAAAQEZAAAAAAEAAAAAAAAAAAEBgQAAAAABAAAAAAAAAAABATiMAAAAAQAAAAAAAAAAAf2UAAAAAAAAAAAAAAAAAADY8HkYwAEBoGwEZBAAAAAAEHgIANHASaAAAAAAAAAAAeBwAKgAMAABgQAAHAAErRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFPRkAacgAAAAAAAAAAAABAQEBAT0ZAGlgyRBZAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAKQBJOT5VBzQzVT4BQABHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAEBAAAAAAAAAAAAAAAB6DipAQAAAAAAAAAAAAAAAUgAAQEAAAAAAAAAAAAAAAEwDAi1AAAAAAAAAAAAAAAB6IC5VQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgEVTpIfw4AAH8UAVhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","2":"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","3":"AgAAAA==","5":"AgAAAA==","6":"AgAAAA=="};
 // Previous demo track, kept for comparison in draft previews only
 // (?demo=prev on a draft hostname; never seeded on production).
@@ -1139,11 +1181,14 @@ async function firstVisitDemo() {
 async function switchOn() {
   const go = $("go");
   let ac;
-  const needsDemo = firstVisitNeedsDemo()
+  const demoDecision = await demoSeedDecision();
+  const needsDemo = demoDecision === "seed"
+    || (demoDecision === "confirm"
+        && confirm("Load the Camel Groove demo track? It replaces the project saved in this browser.\n\nΝα φορτωθεί το demo κομμάτι; Θα αντικαταστήσει το project που είναι αποθηκευμένο σε αυτόν τον browser."))
     || (["prev", "prev2"].includes(new URLSearchParams(location.search).get("demo"))
         && location.hostname.includes("--"));
   go.disabled = true;
-  go.textContent = "Starting...";
+  go.textContent = "Starting... · Ξεκινά...";
   $("alert").textContent = "";
   try {
     ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
@@ -1180,7 +1225,7 @@ async function switchOn() {
           drawLights(m.buttons, m.keys, m.dim);
           if (!sawBeatMsg) midiSync.frameButtons(m.buttons);   // fallback if no beat edges arrive
           window.x0xLast = m;
-          if (m.load !== undefined) cpu.textContent = `CAMEL GROOVE uses ${m.load}% of this computer's time`;
+          if (m.load !== undefined) cpu.textContent = `CAMEL GROOVE uses ${m.load}% of this computer's time · Το CAMEL GROOVE χρησιμοποιεί το ${m.load}% του χρόνου αυτού του υπολογιστή`;
           if (m.store) saveStore(m.store);
         }
       };
@@ -1191,19 +1236,22 @@ async function switchOn() {
     // created AudioContext may still be suspended; otherwise the demo's press/release
     // sequence can collapse before web_render() gets a chance to process it.
     await ac.resume();
-    if (needsDemo) await firstVisitDemo();
+    if (needsDemo) {
+      await firstVisitDemo();
+      try { localStorage.setItem("camel-demo-version", String(DEMO_VERSION)); } catch (_) {}
+    }
     $("start").hidden = true;
     controls.inert = false;
     device.focus({ preventScroll: true });          // the Switch on button is gone: the FM-1 has the focus
-    status.textContent = ac.sampleRate === 44100 ? "On." : `On (the browser runs audio at ${ac.sampleRate} Hz).`;
+    status.textContent = ac.sampleRate === 44100 ? "On. · Ανοιχτό." : `On (the browser runs audio at ${ac.sampleRate} Hz). · Ανοιχτό (ο browser τρέχει ήχο στα ${ac.sampleRate} Hz).`;
     syncButtons(); syncKeys();
     if (rmode() === "voice") useVoice();
     readerOn();
   } catch (err) {
     if (ac && ac.state !== "closed") { try { await ac.close(); } catch (_) {} }
     go.disabled = false;
-    go.textContent = "Switch on";
-    $("alert").textContent = "Could not start: " + (err && err.message || err) + ". Chrome, Edge, Firefox and Safari should all work.";
+    go.textContent = "Switch on · Άνοιξέ το";
+    $("alert").textContent = "Could not start: " + (err && err.message || err) + ". Chrome, Edge, Firefox and Safari should all work. · Δεν μπόρεσε να ξεκινήσει. Chrome, Edge, Firefox και Safari πρέπει όλα να δουλεύουν.";
   }
 }
 $("go").addEventListener("click", switchOn);
@@ -1214,7 +1262,7 @@ $("reset").addEventListener("click", () => {
     location.reload();
   } else {
     $("reset").dataset.armed = "1";
-    $("reset").textContent = "Click again to forget everything";
+    $("reset").textContent = "Click again to forget everything · Πάτα ξανά για να ξεχαστούν όλα";
   }
 });
 // ---------------------------------------------------------------- fullscreen
@@ -1227,7 +1275,7 @@ $("reset").addEventListener("click", () => {
 const fsBtn = $("fullscreen");
 function fsLabel() {
   const on = !!document.fullscreenElement;
-  fsBtn.textContent = on ? "Exit fullscreen" : "Fullscreen";
+  fsBtn.textContent = on ? "Exit fullscreen · Έξοδος πλήρους οθόνης" : "Fullscreen · Πλήρης οθόνη";
   fsBtn.setAttribute("aria-pressed", String(on));
   document.body.classList.toggle("fs", on);
   snapToDevice();
@@ -1252,7 +1300,7 @@ fsBtn.addEventListener("click", async () => {
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if (!req) {
-        $("alert").textContent = "Αυτός ο browser δεν υποστηρίζει fullscreen — γύρισε το τηλέφωνο στο πλάι.";
+        $("alert").textContent = "This browser does not support fullscreen — turn the phone sideways. · Αυτός ο browser δεν υποστηρίζει fullscreen — γύρισε το τηλέφωνο στο πλάι.";
         return;
       }
       await req.call(el);
@@ -1260,10 +1308,10 @@ fsBtn.addEventListener("click", async () => {
       if (screen.orientation && screen.orientation.lock) {
         try { await screen.orientation.lock("landscape"); locked = true; } catch { /* no lock: turn the phone */ }
       }
-      if (!locked) $("alert").textContent = "Fullscreen — γύρισε το τηλέφωνο στο πλάι για landscape.";
+      if (!locked) $("alert").textContent = "Fullscreen — turn the phone sideways for landscape. · Fullscreen — γύρισε το τηλέφωνο στο πλάι για landscape.";
     }
   } catch {
-    $("alert").textContent = "Το fullscreen δεν άνοιξε εδώ — γύρισε το τηλέφωνο στο πλάι.";
+    $("alert").textContent = "Fullscreen did not open here — turn the phone sideways. · Το fullscreen δεν άνοιξε εδώ — γύρισε το τηλέφωνο στο πλάι.";
   }
 });
 document.addEventListener("fullscreenchange", fsLabel);
