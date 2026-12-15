@@ -10,10 +10,13 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.53-beta is the production release (16 December 2026) (REC LOOP knobs on the JAM
-> page: knob 1 REC/ARM, knob 2 BARS, knob 3 PLAY, knob 4 CLEAR; white keys
-> are the one-shots while armed/recording, and the old 1-SHOT REC page
-> stays). 0.2.52-beta was the previous production release (16 December 2026): HOME
+> **Status:** 0.2.54-beta is the production release (16 December 2026): on the
+> JAM page the red REC switch arms/cancels the REC LOOP, exactly knob 1's
+> ARM/OFF (knob 1 keeps working; elsewhere REC still toggles pattern
+> recording, and HOME + REC undo / SAVE + REC clear are unchanged).
+> 0.2.53-beta was the previous production release (16 December 2026): REC
+> LOOP knobs on the JAM page. 0.2.52-beta was an earlier production
+> release (16 December 2026): HOME
 > gathers the live pages (JAM with channel open/close on black keys 1–5,
 > MIXER, 808 MIX faders with PERFX on black keys 1–11 and one-shots on
 > white keys 1–16, SONG), and FX opens straight on PERFX.

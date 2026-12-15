@@ -1477,7 +1477,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         if (jam_page()) {
             L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION  5: AUTO  6: FILL");
             L("WHITE 7: TECHNO  8: REBETIKO");
-            L("KNOB1 REC: ARM, THEN WHITE: ONE-SHOT");
+            L("REC OR KNOB1: ARM THE LOOP");
             L("KNOB2 BARS  KNOB3 PLAY  KNOB4 CLEAR");
             L("BLACK 1-5: CHANNELS  AGAIN: MIXER...");
         } else if (mixer_page()) {
@@ -1529,7 +1529,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_PLAY: L("START / STOP"); L("HOME + PLAY: REDO"); break;
     case B_REC:
-        L("RECORD ON / OFF:"); L(is_303() ? "THE KEYS PLAY AND WRITE NOTES" : "BLACK KEYS, KNOB MOVES");
+        if (jam_page()) {
+            L("JAM: REC ARMS THE REC LOOP"); L("AGAIN: CANCEL / END THE TAKE");
+            L("KNOB 1 DOES THE SAME");
+        } else {
+            L("RECORD ON / OFF:"); L(is_303() ? "THE KEYS PLAY AND WRITE NOTES" : "BLACK KEYS, KNOB MOVES");
+        }
         L("HOME + REC: UNDO"); L("SAVE + REC: CLEAR PART");
         break;
     case B_OCTDN:
@@ -2641,7 +2646,7 @@ static void os_key_event(int down, int w, int bl);
  * white 1-4 call the sections live (they land at the next bar line), 5 is
  * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
  * track; black 1-5 open/close the five channels. Jam by hand, or AUTO
- * evolves it -- a hand call always wins. REC LOOP (0.2.53): knob 1 arms
+ * evolves it -- a hand call always wins. REC LOOP (0.2.53): knob 1 -- and since 0.2.54 the red REC switch -- arms
  * it and, while armed/recording, the white keys are the one-shots (all
  * sixteen, recorded as played; black 6-8 throw the last sound, black
  * 1-5 still the channels); when the loop plays the sections return.
@@ -3446,6 +3451,19 @@ static void button_tap(int b)
             ui.btn_used |= 1u << B_SAVE;
             put_s(put_s(t, "CLEAR "), PART_N[ui.part]);
             ask(ACT_CLEAR_PART, ui.part, t, "IN THIS PATTERN?");
+            break;
+        }
+        if (jam_page() && ui.overlay == O_NONE) {
+            /* JAM (0.2.54, Jiannis): the red REC switch arms/cancels the
+             * REC LOOP, exactly knob 1's ARM/OFF -- armed: cancel;
+             * recording: end the take early, keeping it; else arm
+             * (overdub over a playing loop). Knob 1 keeps working and
+             * shows the same state. HOME + REC undo and SAVE + REC
+             * clear above are untouched, and on every other page REC
+             * still toggles pattern recording below. */
+            int st = engine_oneshot_loop_state();
+            pref_set(PR(R_ONESHOT, 4, 0, 0),
+                     !(st == OSL_ARMED || st == OSL_RECORDING));
             break;
         }
         ui.rec = !ui.rec;
@@ -5276,7 +5294,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         }
         *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
         *b = "5 AUTO 6 FILL 7 TEC 8 REB";
-        *c = "KNOB1: REC LOOP";
+        *c = "REC: REC LOOP";
         return C_AMB;
     } else if (ui.view == V_HOME) {
         *a = "WHITE: PATTERN";
@@ -5578,8 +5596,9 @@ static void leds(void)
     int blink = (ui.frame & 8u) != 0;
     if (seq.playing && eng_step[TRK_DRUM] % 4 == 0)
         b |= 1u << B_PLAY;
-    if (ui.rec)
-        b |= 1u << B_REC;
+    if (ui.rec || (jam_page() && (engine_oneshot_loop_state() == OSL_ARMED ||
+                                  (engine_oneshot_loop_state() == OSL_RECORDING && blink))))
+        b |= 1u << B_REC;   /* JAM: the red REC lights for the loop too */
     if (ui.view == V_HOME || ui.view == V_SONG || (seq.song_on && blink))
         b |= 1u << B_HOME;
     if (ui.view == V_SEQ)

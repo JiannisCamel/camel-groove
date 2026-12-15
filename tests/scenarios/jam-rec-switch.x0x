@@ -1,0 +1,70 @@
+# Red REC switch on JAM (0.2.54): arms/cancels the REC LOOP exactly
+# like knob 1 (which keeps working); on other pages REC still toggles
+# pattern recording. HOME + REC undo and SAVE + REC clear are covered
+# by pingwidth and clear-copy-komp.
+wait 300
+listen
+expect view 0
+expect page 0
+said HOME. JAM:
+expect osloop 0
+# PLAY, then the red REC switch arms the loop from JAM
+tap PLAY
+wait 500
+expect playing 1
+tap REC
+wait 200
+expect osloop 1
+said REC LOOP ARMED
+# again before the barline: the arm is cancelled
+tap REC
+wait 200
+expect osloop 0
+said REC LOOP OFF
+# arm with the switch, cancel with knob 1: the knob still works and
+# shows the same state
+tap REC
+wait 200
+expect osloop 1
+said REC LOOP ARMED
+spin K1 -1
+wait 200
+expect osloop 0
+said REC LOOP OFF
+# arm with the switch, record one-shots, end the take early with the
+# switch: what was played is kept and loops
+tap REC
+wait 200
+expect osloop 1
+wait 1800
+expect osloop 2
+said REC LOOP RECORDING
+tapkey w0
+wait 300
+tapkey w8
+wait 300
+tap REC
+wait 200
+expect osloop 3
+expect osloopcount >1
+said REC LOOP OFF
+# knob 4 CLEAR still wipes it
+spin K4 1
+wait 200
+expect osloop 0
+expect osloopcount 0
+said LOOP CLEARED
+tap PLAY
+wait 300
+expect playing 0
+# away from JAM the red REC is pattern recording again: HOME once
+# more is MIXER, REC toggles RECORD ON / OFF there
+tap HOME
+wait 300
+said MIXER
+tap REC
+wait 200
+said RECORD ON: KEYS + KNOBS
+tap REC
+wait 200
+said RECORD OFF

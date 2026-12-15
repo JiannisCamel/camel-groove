@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.53-beta (production release)
+**Version:** 0.2.54-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -212,7 +212,7 @@ The panel labels are:
 - **GLO:** opens or closes GLOBAL.
 - **SEQ:** opens SEQ settings or advances to the next page.
 - **PLAY:** starts or stops playback.
-- **REC:** toggles recording.
+- **REC:** on the **JAM** page, arms/cancels the REC LOOP (section 10A; knob 1 does the same). On every other page it toggles pattern recording.
 - **SAVE:** also acts as a modifier for pattern-copy and editing commands. `GLOBAL → PROJECT` includes `SAVE PROJECT`.
 - **OCT+ / OCT-:** their function depends on the current screen. They can change octave, move through step pages, or trigger Generate/Mutate in TB-3PO.
 
@@ -746,13 +746,19 @@ play can repeat by itself, in time with the sequencer, for 1–4 bars:
 
 Since 0.2.53 the REC LOOP knobs are on the **JAM** page itself — no
 SELECT walk. (The old `1-SHOT REC` page stays: turn `SELECT` right five
-times from JAM; the same four knobs work there.)
+times from JAM; the same four knobs work there.) Since 0.2.54 the red
+`REC` switch does the same job on JAM: press it once to arm, press it
+again to cancel the arm — or, while recording, to end the take early
+and keep what you played. Knob 1 keeps working and shows the same
+state. On every other page `REC` still toggles pattern recording, and
+`HOME + REC` (Undo) and `SAVE + REC` (clear part) are unchanged
+everywhere.
 
 1. Press `PLAY` once. Check: the sequencer is playing.
 2. Press `HOME` once. Check the title: **JAM**.
 3. Turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
    (2 is the start value).
-4. Turn knob 1 (`REC`) right once, to `ARM`. Check: the screen says
+4. Press the red `REC` switch once — or turn knob 1 (`REC`) right once, to `ARM`. Check: the screen says
    `REC ARMED`, and a screen reader says it too. Recording starts by
    itself at the next bar line — you do not have to hit the downbeat.
 5. When the screen says `RECORDING`, play the white keys 1–16 (the
@@ -932,7 +938,7 @@ The upstream X0X project maintains its original manual online:
 - [Upstream X0X manual](https://charlesvestal.github.io/fm1-x0x/manual/)
 - [Upstream X0X source repository](https://github.com/charlesvestal/fm1-x0x)
 
-The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.53-beta production build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
+The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.54-beta draft build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
 
 ---
 

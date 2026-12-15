@@ -2,13 +2,25 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.53-beta is the production release** (16 December 2026);
-0.2.52-beta was the previous production release (16 December 2026), and
-0.2.51-beta was an earlier production release (15 December 2026). Install with the
+The newest version first. **0.2.54-beta is the production release**
+(16 December 2026); 0.2.53-beta was the previous production release
+(16 December 2026), and 0.2.52-beta was an earlier production release
+(16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.53-beta · 16 December 2026 (production release)
+## 0.2.54-beta · 16 December 2026 (production release)
+
+- **The red REC switch works the REC LOOP on JAM.** On the JAM page,
+  press the red `REC` switch once to arm the REC LOOP, again to cancel
+  the arm — or, while recording, to end the take early and keep what
+  you played. It does exactly knob 1's `ARM`/`OFF`, and knob 1 keeps
+  working and shows the same state. On every other page `REC` still
+  toggles pattern recording, and `HOME + REC` (Undo) and `SAVE + REC`
+  (clear part) are unchanged everywhere. Sound, patterns and projects
+  are unchanged, identity `FM-1_302`.
+
+## 0.2.53-beta · 16 December 2026
 
 - **REC LOOP on the JAM page.** No SELECT walk to record any more: on JAM
   (HOME once, the boot page) knob 1 is `REC` (turn right to `ARM`), knob 2
