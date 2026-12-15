@@ -65,6 +65,27 @@ class SiteLinks(unittest.TestCase):
             os.utime(self.site / "manual" / lang / name, (now, now))
         self.assertEqual(check_site_links.pdf_problems(self.site, "0.2.31-beta"), [])
 
+    def test_analytics_pages_events_and_production_gate(self):
+        snippet = make_pages.ANALYTICS_SNIPPET
+        for rel in check_site_links.ANALYTICS_PAGES:
+            extra = ""
+            if rel == "index.html":
+                extra = '<a data-camel-download="0.2.45-beta">download</a>'
+            if rel == "install/index.html":
+                extra = ("!isStock && window.camelGrooveCount "
+                         "camelGrooveCount(`install-start-${meta.version}`) "
+                         "!isStock && window.camelGrooveCount "
+                         "camelGrooveCount(`install-success-${meta.version}`) "
+                         "!isStock && window.camelGrooveCount")
+            self.write(rel, f"<html><body>{extra}{snippet}</body></html>")
+        for rel in check_site_links.NO_ANALYTICS_PAGES:
+            self.write(rel, "<html><body>plain</body></html>")
+        self.assertEqual(check_site_links.analytics_problems(self.site, "0.2.45-beta"), [])
+        # a draft/localhost leak or a second snippet must fail closed
+        self.write("emu/index.html", f"<html><body>{snippet}{snippet}</body></html>")
+        problems = check_site_links.analytics_problems(self.site, "0.2.45-beta")
+        self.assertTrue(any("emu/index.html" in p for p in problems))
+
     def test_junk_names(self):
         for name in (".DS_Store", "x.c.bak", "make_pages.py.pre_x", "a.py:Zone.Identifier",
                      "._index.html", "x.tmp", "x.pyc"):

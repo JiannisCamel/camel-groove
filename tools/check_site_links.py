@@ -27,7 +27,8 @@ SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "web"))
 sys.path.insert(0, str(SRC / "tools"))
 from make_site import product_of  # noqa: E402
-from make_pages import EMU_FILES, PRODUCTION_VERSION, expected_identity, is_junk  # noqa: E402
+from make_pages import (EMU_FILES, GOATCOUNTER_ENDPOINT, PRODUCTION_HOSTNAME,  # noqa: E402
+                        PRODUCTION_VERSION, expected_identity, is_junk)
 
 PDFS = (("en", "CAMEL-GROOVE_English_Beta_User_Guide.pdf"),
         ("el", "CAMEL-GROOVE_Greek_Beta_User_Guide.pdf"))
@@ -79,10 +80,49 @@ def pdf_problems(site, version):
     return problems
 
 
+ANALYTICS_PAGES = ("index.html", "install/index.html", "emu/index.html",
+                   "manual/index.html", "manual/en/index.html", "manual/el/index.html",
+                   "manual/current/index.html")
+NO_ANALYTICS_PAGES = ("backup/index.html", "mirror/index.html", "new/index.html",
+                      "licenses/index.html", "reader/index.html")
+
+
+def analytics_problems(site, version):
+    """The private GoatCounter snippet must be present once, production-only, on
+    exactly the measured pages, with versioned download/install events."""
+    site = Path(site)
+    problems = []
+
+    def text(rel):
+        p = site / rel
+        return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
+
+    for rel in ANALYTICS_PAGES:
+        page = text(rel)
+        if page.count(GOATCOUNTER_ENDPOINT) != 1:
+            problems.append(f"{rel}: GoatCounter endpoint must appear exactly once")
+        if page.count(f'location.hostname !== "{PRODUCTION_HOSTNAME}"') != 2:
+            problems.append(f"{rel}: analytics must be gated to {PRODUCTION_HOSTNAME}")
+    for rel in NO_ANALYTICS_PAGES:
+        if GOATCOUNTER_ENDPOINT in text(rel):
+            problems.append(f"{rel}: analytics snippet must not be on this page")
+    home = text("index.html")
+    if f'data-camel-download="{version}"' not in home or '"download-"' not in home:
+        problems.append(f"index.html: missing download-{version} event")
+    install = text("install/index.html")
+    for event in ("install-start-", "install-success-"):
+        if f"camelGrooveCount(`{event}${{meta.version}}`)" not in install:
+            problems.append(f"install/index.html: missing {event}<version> event")
+    if install.count("!isStock && window.camelGrooveCount") != 3:
+        problems.append("install/index.html: stock installs must not count as Camel Groove")
+    return problems
+
+
 def check_site(site, version):
     site = Path(site)
     problems = [f"{page}: broken local link {link!r}" for page, link in find_broken_links(site)]
     problems += pdf_problems(site, version)
+    problems += analytics_problems(site, version)
 
     def text(rel):
         p = site / rel
@@ -133,4 +173,4 @@ if __name__ == "__main__":
     if problems:
         print(f"site-check: {len(problems)} problem(s) in {sys.argv[1]} for {sys.argv[2]}")
         sys.exit(1)
-    print(f"site-check: {sys.argv[1]} local links, PDFs, versions and junk all ok for {sys.argv[2]}")
+    print(f"site-check: {sys.argv[1]} local links, PDFs, versions, analytics and junk all ok for {sys.argv[2]}")

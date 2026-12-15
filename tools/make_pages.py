@@ -40,6 +40,54 @@ SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\
 PRODUCTION_VERSION = "0.2.45-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              "project-transfer.js", "fm1-blue.jpg", "x0x.wasm")  # allowlist: build/emu junk stays out
+PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
+GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
+# Private, anonymous statistics for Jiannis only (no public counter): pageviews on the
+# homepage/installer/emulator/manuals, plus download/install events. GoatCounter uses
+# no cookies; we send no names, device serials or project data. The script is loaded
+# only on the production hostname, so Netlify drafts and localhost never pollute the
+# numbers. Events fired before count.js arrives are queued and flushed on load.
+ANALYTICS_SNIPPET = """<script>
+(function () {
+  var queue = [];
+  function send(name) {
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
+      return true;
+    }
+    return false;
+  }
+  window.camelGrooveCount = function (name) {
+    if (location.hostname !== "__PRODUCTION_HOSTNAME__") return;
+    if (!send(name)) queue.push(name);
+  };
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-camel-download]");
+    if (a) window.camelGrooveCount("download-" + a.getAttribute("data-camel-download"));
+  });
+  if (location.hostname !== "__PRODUCTION_HOSTNAME__") return;
+  var script = document.createElement("script");
+  script.async = true;
+  script.src = "https://gc.zgo.at/count.js";
+  script.dataset.goatcounter = "__GOATCOUNTER_ENDPOINT__";
+  script.onload = function () { queue.splice(0).forEach(send); };
+  document.head.appendChild(script);
+})();
+</script>
+""".replace("__PRODUCTION_HOSTNAME__", PRODUCTION_HOSTNAME).replace("__GOATCOUNTER_ENDPOINT__", GOATCOUNTER_ENDPOINT)
+
+
+def add_analytics_html(page, label):
+    """Insert the analytics snippet once, immediately before </body>."""
+    if GOATCOUNTER_ENDPOINT in page:
+        raise SystemExit(f"{label}: analytics snippet already present")
+    if page.count("</body>") != 1:
+        raise SystemExit(f"{label}: expected exactly one </body> for analytics")
+    return page.replace("</body>", ANALYTICS_SNIPPET + "</body>", 1)
+
+
+def add_analytics_file(path):
+    path.write_text(add_analytics_html(path.read_text(encoding="utf-8"), str(path)), encoding="utf-8")
 
 
 def expected_identity(version):
@@ -288,7 +336,7 @@ a { color:var(--cyan); }
   <a href="backup/"><strong><span class="lang-en">Back up your project</span><span class="lang-el">Κράτα αντίγραφο του project σου</span></strong><span class="lang-en">Save your project to a file and load it back later. You can keep as many as you like.</span><span class="lang-el">Αποθήκευσε το project σου σε αρχείο και φόρτωσέ το ξανά αργότερα. Κράτα όσα θέλεις.</span></a>
   <a href="licenses/"><strong><span class="lang-en">Licenses &amp; credits</span><span class="lang-el">Άδειες &amp; αναφορές</span></strong><span class="lang-en">Open-source licenses, font notices and third-party attributions.</span><span class="lang-el">Άδειες ανοιχτού κώδικα, σημειώσεις γραμματοσειρών και αναφορές τρίτων.</span></a>
   <div class="card"><strong><span class="lang-en">Your FM-1 screen on your computer</span><span class="lang-el">Η οθόνη στον υπολογιστή σου</span></strong><span class="lang-en"><a href="mirror/">See the screen big</a> — the FM-1 screen itself, exactly as it is, live on your computer while you play the physical buttons (Chrome, Edge or Opera, FM-1 on USB). Honest caveat: the mirror can lag or freeze for a moment while the FM-1 is busy playing; it catches up by itself, and reconnecting the viewer now restarts the stream cleanly. Or <a href="https://charlesvestal.github.io/fm1-reader/">hear it spoken</a> with the screen reader companion (optional external FM-1 screen-reader project; it is not part of this CAMEL GROOVE release bundle).</span><span class="lang-el"><a href="mirror/">Δες την οθόνη μεγάλη</a> — την ίδια την οθόνη του FM-1, ακριβώς όπως είναι, ζωντανά στον υπολογιστή σου ενώ παίζεις με τα πραγματικά κουμπιά (Chrome, Edge ή Opera, FM-1 σε USB). Ειλικρινής σημείωση: η ζωντανή οθόνη μπορεί να καθυστερήσει ή να παγώσει για λίγο όσο το FM-1 παίζει· συνέρχ��ται μόνη της, και η επανασύνδεση του viewer ξαναξεκινά τη ροή καθαρά. Ή <a href="https://charlesvestal.github.io/fm1-reader/">άκουσέ την να διαβάζεται</a> με τον screen reader (προαιρετικό εξωτερικό project· δεν είναι μέρος αυτής της έκδοσης CAMEL GROOVE).</span></div>
-  <a href="firmware/__PKG__"><strong><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
+  <a href="firmware/__PKG__" download data-camel-download="__VERSION__"><strong><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   __SOURCE_CARD__
   <div class="card"><strong><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __PRODUCTION_VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __PRODUCTION_VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
 </nav>
@@ -328,6 +376,7 @@ a { color:var(--cyan); }
 <p><span class="lang-en">Camel Groove is free software under GPL-3.0-only. If it makes you smile, a small tip via <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> or <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> is very welcome — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only. Αν σε κάνει να χαμογελάς, ένα μικρό φιλοδώρημα μέσω <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> ή <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> είναι πολύ ευπρόσδεκτο — ευχαριστώ.</span></p></details>
 </section>
 <p class="small"><span class="lang-en">To restore official firmware, use M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. For older versions, use "Back to the stock firmware" in the installer. M-VAVE and FM-1 are trademarks of their owners.</span><span class="lang-el">Για να γυρίσεις στο επίσημο firmware, χρησιμοποίησε το M-UPGRADE της M-VAVE από το <a href="https://www.m-vave.com/download">m-vave.com/download</a>. Για παλιότερες εκδόσεις, το «Back to the stock firmware» στον installer. Τα M-VAVE και FM-1 είναι σήματα των ιδιοκτητών τους.</span></p>
+<p class="small"><span class="lang-en">Anonymous statistics: visits, firmware downloads and completed installs are counted without cookies or personal identifiers.</span><span class="lang-el">Ανώνυμα στατιστικά: οι επισκέψεις, τα downloads του firmware και οι ολοκληρωμένες εγκαταστάσεις μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά.</span></p>
 <p class="small">© 2026 JiannisCamel — <a href="licenses/">CAMEL GROOVE</a> <span class="lang-en">is free software under GPL-3.0-only.</span><span class="lang-el">είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only.</span></p>
 </main>
 <script>
@@ -347,6 +396,7 @@ a { color:var(--cyan); }
   set(q === "el" || q === "en" ? q : (saved === "el" ? "el" : "en"));
 })();
 </script>
+__ANALYTICS__
 </body>
 </html>
 """
@@ -419,7 +469,9 @@ def main(pkg, version, out):
         for mark in ("/*LIB*/", "/*META*/"):
             if page.count(mark) != 1:
                 raise SystemExit(f"x0x_installer.html must contain {mark} once")
-        (stage / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta), encoding="utf-8")
+        installer_page = page.replace("/*LIB*/", lib).replace("/*META*/", meta)
+        (stage / "install" / "index.html").write_text(
+            add_analytics_html(installer_page, "install/index.html"), encoding="utf-8")
         # the screen mirror page (BREAK and its loop uploader are gone since 0.2.19)
         shutil.copy(SRC / "web" / "mirror" / "index.html", stage / "mirror" / "index.html")
         # the backup page (self-contained)
@@ -449,6 +501,11 @@ def main(pkg, version, out):
                 if page.count('<html lang="en">') != 1:
                     raise SystemExit("Greek manual: unexpected HTML language declaration")
                 target.write_text(page.replace('<html lang="en">', '<html lang="el">', 1), encoding="utf-8")
+
+        for manual_page in (manual_root / "current" / "index.html",
+                            manual_root / "en" / "index.html",
+                            manual_root / "el" / "index.html"):
+            add_analytics_file(manual_page)
 
         selector = """<!doctype html>
 <html lang="en">
@@ -516,12 +573,14 @@ small { color:var(--muted); }
 <a href="el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf"><strong>Ελληνικά PDF</strong><small>Ελληνικό Beta Manual, λήψη PDF</small></a>
 <a href="current/"><strong>Current User Guide</strong><small>General instrument and operation guide</small></a>
 </nav>
+<p><small>Anonymous statistics: manual visits are counted without cookies or personal identifiers. · Ανώνυμα στατιστικά: οι επισκέψεις στον οδηγό μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά.</small></p>
 <p><a href="../">← Back to CAMEL GROOVE</a></p>
 </main>
 </body>
 </html>
 """
-        (manual_root / "index.html").write_text(selector, encoding="utf-8")
+        (manual_root / "index.html").write_text(
+            add_analytics_html(selector, "manual/index.html"), encoding="utf-8")
         # what's new (the same converter; its pictures beside it)
         subprocess.run([sys.executable, str(SRC / "tools" / "manual_html.py"), str(SRC / "docs" / "NEW.md"),
                         str(stage / "new" / "index.html")], check=True, capture_output=True)
@@ -594,7 +653,8 @@ small { color:var(--muted); }
                                         .replace("__DRAFT_TAG__", "" if is_prod else " (draft)")
                                         .replace("__VERSION__", html.escape(version))
                                         .replace("__PKG__", name).replace("__SOURCE_CARD__", source_card)
-                                        .replace("__PRODUCTION_VERSION__", html.escape(PRODUCTION_VERSION)),
+                                        .replace("__PRODUCTION_VERSION__", html.escape(PRODUCTION_VERSION))
+                                        .replace("__ANALYTICS__", ANALYTICS_SNIPPET),
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
         shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")
@@ -613,6 +673,7 @@ small { color:var(--muted); }
                 raise SystemExit(f"build/emu/{fname} missing: rebuild with X0X_VERSION={version} "
                                  f"sh web/emu/build.sh")
             shutil.copy2(emu / fname, stage / "emu" / fname)
+        add_analytics_file(stage / "emu" / "index.html")
         if (emu / "reader").is_dir():
             shutil.copytree(emu / "reader", stage / "emu" / "reader", ignore=_ignore_junk)
         # the screen reader's words files (fm1-reader): every one ever made, for the devices that point at them

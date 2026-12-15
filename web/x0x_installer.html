@@ -88,6 +88,7 @@ td { border-color:#34516c !important; }
   <p class="small"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener" style="color:inherit">www.m-vave.com/download<span class="sr" data-t="newtab"></span></a></p>
   <p class="small" data-t="compat"></p>
   <p><button id="go" disabled data-t="install"></button></p>
+  <p class="small" data-t="analytics"></p>
   <progress id="bar" max="100" value="0" data-t-label="progress"></progress>
   <p id="status" role="status"></p>
   <p id="alert" role="alert"></p>
@@ -150,6 +151,7 @@ const TEXT = {
     mismatch: "書き込みは終わりましたが、FM-1 が別のバージョンを報告しています: ",
     badpkg: "インストールするファイルが壊れています。ページを再読み込みしてください。",
     leave: "書き込み中です。ページを閉じないでください。",
+    analytics: "匿名統計: 訪問、ダウンロード、完了したインストールを Cookie や個人を特定する情報なしで数えます。",
     license: "GPL-3.0、無保証。ソース:",
     newtab: "（新しいタブで開きます）", progress: "書き込みの進み具合", percent: "%",
   },
@@ -192,6 +194,7 @@ const TEXT = {
     mismatch: "Written, but the FM-1 reports another version: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
+    analytics: "Anonymous statistics: visits, downloads and completed installs are counted without cookies or personal identifiers.",
     license: "GPL-3.0, no warranty. Source:",
     newtab: " (opens in a new tab)", progress: "Install progress", percent: " percent",
   },
@@ -273,6 +276,7 @@ $("stockfile").addEventListener("change", async (e) => {
 });
 
 async function run(img, product, isStock) {
+  if (!isStock && window.camelGrooveCount) window.camelGrooveCount(`install-start-${meta.version}`);
   let midi;
   try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
   catch (e) { sayK("denied"); return; }
@@ -293,9 +297,12 @@ async function run(img, product, isStock) {
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {
       ota.link.close();
-      sayK((await up.resume(img, step, product)) ? (isStock ? "stockdone" : "done") : "stopped");
+      const resumed = await up.resume(img, step, product);
+      if (resumed && !isStock && window.camelGrooveCount) window.camelGrooveCount(`install-success-${meta.version}`);
+      sayK(resumed ? (isStock ? "stockdone" : "done") : "stopped");
     } else {
       await up.install(img, product, step);
+      if (!isStock && window.camelGrooveCount) window.camelGrooveCount(`install-success-${meta.version}`);
     }
   } catch (e) {
     if (isStock && e && e.code === "mismatch") { $("bar").value = 100; sayK("stockdone"); }   /* stock names itself its own way */
