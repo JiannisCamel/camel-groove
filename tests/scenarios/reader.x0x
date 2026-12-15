@@ -6,7 +6,7 @@ said_none
 listen
 # 0.2.51 boots on the JAM page: that is the first screen the reader hears;
 # EDIT goes to the 808 BD page the rest of this scenario walks
-said 808 TB-3PO. P1 JAM: DENS 70 %, ROOT A, SCALE MIN, MUTATE OFF
+said HOME. JAM: DENS 70 %, ROOT A, SCALE MIN, MUTATE OFF
 tap EDIT
 wait 400
 said 808. BD: TONE 42, DECAY 87, TUNE 64, ATTACK 24

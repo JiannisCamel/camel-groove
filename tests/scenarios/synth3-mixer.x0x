@@ -5,12 +5,7 @@
 wait 300
 listen
 tap HOME
-turn SELECT 1
 expect page 1
-turn SELECT 1
-expect page 2
-turn SELECT 1
-expect page 3
 shot home_mixer.png
 tapkey b4
 expect mixsel 4

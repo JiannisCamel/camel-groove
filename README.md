@@ -10,12 +10,11 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.51-beta is the production release (15 December 2026): it boots
-> straight onto the JAM page (AUTO, TECHNO on white key 7 and REBETIKO on white
-> key 8 one press away), and the browser emulator gained a light-organ glow, a
-> full techno demo track on PLAY and a full-screen landscape stretch on phones.
-> 0.2.50-beta was the previous production release (page changes during PLAY land
-> whole in the screen mirror). Sound, TECHNO style,
+> **Status:** 0.2.52-beta is the production release (16 December 2026): HOME
+> gathers the live pages (JAM with channel open/close on black keys 1–5,
+> MIXER, 808 MIX faders with PERFX on black keys 1–11 and one-shots on
+> white keys 1–16, SONG), and FX opens straight on PERFX.
+> 0.2.51-beta was the previous production release (boots straight onto JAM). Sound, TECHNO style,
 > techno rebetiko, levels and projects are unchanged, and the identity stays
 > `FM-1_302`, Camel Groove's own fixed FM-1 identity from 0.2.45.
 >

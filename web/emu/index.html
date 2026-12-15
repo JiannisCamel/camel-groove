@@ -254,7 +254,7 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 <main>
 <header>
   <h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>
-  <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE 0.2.51-beta</strong></p>
+  <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
   <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav>
 </header>
 
@@ -391,8 +391,8 @@ const BODY = "#3a3d42", TRAY = "#26282c", KEY_W = "#191a1c", KEY_B = "#232426", 
 const STORE_KEY = "x0x-emu-store", PREFS_KEY = "x0x-emu-prefs";
 // what each control does (the manual's panel drawing), for its description
 const DOES = { MASTER: "Volume.", SELECT: "Page.", PRESETS: "Pattern.", ALGORITHM: "Part.", KNOB: "One of the page's four values.",
-  "OCT-": "16 steps back.", "OCT+": "16 steps forward.", FX: "Effects: REVERB, DELAY, PERFX.", SEL: "List all.", ENV: "Hold: accent.", LFO: "Mixer.",
-  EDIT: "Sound.", GLO: "Settings.", HOME: "Pattern, song.", SAVE: "Save; hold: copy.", ARP: "Generators: on the 808, 808 GROOVE, REBETIKO, KOMPANIA, JAM; on a melodic part, TB-3PO.", SEQ: "Steps.",
+  "OCT-": "16 steps back.", "OCT+": "16 steps forward.", FX: "Effects: PERFX first, then REVERB, DELAY.", SEL: "List all.", ENV: "Hold: accent.", LFO: "Mixer.",
+  EDIT: "Sound.", GLO: "Settings.", HOME: "JAM, MIXER, 808 MIX, SONG pages.", SAVE: "Save; hold: copy.", ARP: "Generators: on the 808, 808 GROOVE, REBETIKO, KOMPANIA; on a melodic part, TB-3PO. JAM is on HOME.", SEQ: "Steps.",
   PLAY: "Play and stop.", REC: "Record." };
 const TRACKS = ["bass drum", "snare drum", "low tom", "mid tom", "high tom", "rimshot / claves", "clap / maracas", "cowbell", "cymbal", "open hi-hat", "closed hi-hat"];
 const TRACK_ABBR = ["BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH"];
@@ -1316,60 +1316,6 @@ fsBtn.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", fsLabel);
 fsLabel();
-</script>
-<script>
-(function () {
-  var NO_COUNT_KEY = "camel-groove-no-count";
-  var sessionNoCount = false;
-  function browserAsksNoCount() {
-    var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
-    return navigator.globalPrivacyControl === true || dnt === "1" || dnt === "yes";
-  }
-  function noCount() {
-    if (sessionNoCount || browserAsksNoCount()) return true;
-    try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
-  }
-  try {
-    var params = new URLSearchParams(location.search);
-    if (params.has("camel-no-count")) {
-      sessionNoCount = true;
-      var stored = true;
-      try { localStorage.setItem(NO_COUNT_KEY, "1"); } catch (e) { stored = false; }
-      var note = document.createElement("div");
-      note.textContent = stored
-        ? "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted."
-        : "Αυτή η επίσκεψη δεν μετριέται· ο browser δεν επέτρεψε μόνιμη αποθήκευση της επιλογής. · This visit is not counted; the browser did not allow the choice to be stored.";
-      note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
-      document.body.appendChild(note);
-      setTimeout(function () { note.remove(); }, 6000);
-    } else if (params.has("camel-count")) {
-      try { localStorage.removeItem(NO_COUNT_KEY); } catch (e) { /* nothing stored */ }
-    }
-  } catch (e) { /* malformed query: DNT/GPC and any stored flag still apply */ }
-  var queue = [];
-  function send(name) {
-    if (window.goatcounter && window.goatcounter.count) {
-      window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
-      return true;
-    }
-    return false;
-  }
-  window.camelGrooveCount = function (name) {
-    if (location.hostname !== "camel-x0x.netlify.app" || noCount()) return;
-    if (!send(name)) queue.push(name);
-  };
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("[data-camel-download]");
-    if (a) window.camelGrooveCount("download-" + a.getAttribute("data-camel-download"));
-  });
-  if (location.hostname !== "camel-x0x.netlify.app" || noCount()) return;
-  var script = document.createElement("script");
-  script.async = true;
-  script.src = "https://gc.zgo.at/count.js";
-  script.dataset.goatcounter = "https://camelgroove.goatcounter.com/count";
-  script.onload = function () { queue.splice(0).forEach(send); };
-  document.head.appendChild(script);
-})();
 </script>
 </body>
 </html>

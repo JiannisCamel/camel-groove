@@ -11,6 +11,7 @@ tapkey w1
 release SAVE
 # pattern 2 is empty (the factory patterns are): the copy needs no question
 tap HOME
+tap HOME
 tapkey w1
 expect pattern 2
 tap EDIT
@@ -24,6 +25,7 @@ release HOME
 expect tempo 120
 tap PLAY
 wait 1000
+tap HOME
 tap HOME
 tapkey w0
 expect cue 1

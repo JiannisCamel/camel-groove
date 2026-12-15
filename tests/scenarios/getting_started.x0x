@@ -2,7 +2,7 @@
 wait 300
 # 1. Camel Groove opens on the JAM page (0.2.51); EDIT goes to the 808, every part empty.
 # A kick: black key 1 (heard), white keys 1, 5, 9, 13
-expect view 2
+expect view 0
 expect part 0
 tap EDIT
 expect view 1

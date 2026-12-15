@@ -4,10 +4,9 @@
 # before, the list filled first, the ups were lost and the holds stuck.
 wait 300
 listen
-tap HOME
-turn SELECT 2
+turn SELECT 5
 wait 200
-expect page 2
+expect page 5
 turn K2 2
 wait 200
 expect osloopbars 4

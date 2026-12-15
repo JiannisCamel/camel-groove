@@ -7,11 +7,7 @@
 # pattern_generator_test.c; this scenario proves the wiring.
 wait 300
 listen
-# JAM page: ARP four times from the 808 part (GENERATOR, REBETIKO, KOMPANIA, JAM)
-tap ARP
-tap ARP
-tap ARP
-tap ARP
+# JAM page: HOME's first page, the boot page
 wav oneshot-follow.wav
 # 7th white key: a whole TECHNO track, intro held, playing
 key w6 down
@@ -20,11 +16,10 @@ key w6 up
 wait 500
 expect playing 1
 said TECHNO
-# HOME, SELECT right: the 1-SHOT page over the techno track
-tap HOME
-turn SELECT 1
+# SELECT right three times: the 1-SHOT page over the techno track
+turn SELECT 4
 wait 200
-expect page 1
+expect page 4
 said ONE-SHOT
 osmark
 tapkey w6
@@ -40,10 +35,11 @@ expect oneshotssince >20
 # 1-SHOT REC: record a loop over the techno track
 turn SELECT 1
 wait 200
-expect page 2
+expect page 5
 spin K2 -1
 wait 200
 expect osloopbars 1
+waitclockpos 0
 spin K1 1
 wait 2200
 expect osloop 2
@@ -58,12 +54,8 @@ wait 6000
 expect oneshotssince >5
 # generate techno rebetiko (JAM 8th white key): the REC LOOP keeps
 # replaying, now following the Hijaz key; one-shots still fire
-# ARP back to the JAM page (V_GEN remembers JAM, so cycle round)
-tap ARP
-tap ARP
-tap ARP
-tap ARP
-tap ARP
+# HOME back to the JAM page
+tap HOME
 key w7 down
 wait 200
 key w7 up
@@ -75,10 +67,9 @@ said TECHNO REBETIKO
 osmark
 wait 8000
 expect oneshotssince >3
-tap HOME
-turn SELECT -1
+turn SELECT 4
 wait 200
-expect page 1
+expect page 4
 tapkey w7
 wait 2500
 tapkey w13

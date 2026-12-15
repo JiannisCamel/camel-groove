@@ -2,11 +2,29 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.51-beta is the production release** (15
-December 2026); 0.2.50-beta was the previous production release, and
-the 0.2.46–0.2.49 entries were draft previews on the way to them. Install with the
+The newest version first. **0.2.52-beta is the production release** (16 December
+2026); **0.2.51-beta was the previous production release** (15 December 2026), and
+0.2.50-beta before it. Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.52-beta · 16 December 2026
+
+- **HOME gathers the live pages.** Press HOME once: JAM (intro / build /
+  drop / break, AUTO, TECHNO white 7, REBETIKO white 8, and the five
+  channels open/close on black keys 1–5). Press HOME again: the whole
+  MIXER. Press HOME again: 808 MIX, the 808 faders on screen
+  and knobs (ALGO picks the drum track, knob 1 its volume; black keys
+  1–11 are the first eleven PERFX, white keys 1–16 the one-shots). Press HOME again: SONG, the P1
+  bars table. Press HOME again:
+  back to JAM, which is also the boot page. JAM is no longer an ARP
+  generator page — the 808 stays a clean instrument (808 GROOVE,
+  REBETIKO, KOMPANIA). Seed notes are played on REBETIKO/KOMPANIA.
+- **FX opens straight on PERFX.** Press FX once and the 16 performance
+  effects are already on screen — no three presses through REVERB and
+  DELAY first. Press FX again for REVERB, again for DELAY. Sound,
+  patterns and projects are unchanged, and the identity stays
+  `FM-1_302`.
 
 ## 0.2.51-beta · 15 December 2026
 

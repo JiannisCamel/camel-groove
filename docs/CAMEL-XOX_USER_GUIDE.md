@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.51-beta
+**Version:** 0.2.52-beta (production release)
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -50,15 +50,14 @@ The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, I
 
 The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The four melodic lanes are 303 A, Synth 1, Synth 2 and SYNTH 3; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
 
-Patterns can be arranged into a song. Each part has its own mixer channel — HOME → MIXER picks a channel with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 120–128 BPM (techno draws by style: dub 118–124, acid 126–132, energy 132–140, ethnic 124–130 BPM), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
+Patterns can be arranged into a song. Each part has its own mixer channel — HOME twice → MIXER picks a channel; HOME three times → 808 MIX, the 808 faders (ALGO picks the drum track, knob 1 its volume; black keys 1–11 first eleven PERFX, white keys 1–16 one-shots) with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 120–128 BPM (techno draws by style: dub 118–124, acid 126–132, energy 132–140, ethnic 124–130 BPM), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
 
 ## REBETIKO generation
 
 REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP once and check the title (**808 GROOVE**), then press ARP again to reach the REBETIKO page, and ARP once more for the KOMPANIA page.
 
 Since 0.2.21 the techno beat leads: generating sets a drawn
-**120–128 BPM**, and the rebetiko follows it. TECHNO (go to the JAM
-page, then press the 7th white key) is clean electronic techno:
+**120–128 BPM**, and the rebetiko follows it. TECHNO (press HOME once, check the title JAM — also the boot page — then press the 7th white key) is clean electronic techno:
 each press draws a style — **acid** (126–132 BPM), **dub**
 (118–124), **energy** (132–140) or **ethnic** (124–130; ethnic is
 only a Hijaz colour on the 303 line) — and a matched cast: drums,
@@ -104,9 +103,9 @@ minor/dorian/phrygian over TECHNO (Hijaz in the ethnic style), the
 key read from your own notes over a manual pattern — every pitched
 layer, held loops and the REC LOOP included, adapting at the next
 hit when a new track is generated. They play
-on the white keys where the keys choose nothing: HOME's second page
-`1-SHOT` (turn SELECT one click right from `PERFORM` — `PERFORM`
-itself keeps its white patterns and black mutes exactly as before),
+on the white keys where the keys choose nothing: HOME's `1-SHOT` page
+(turn SELECT four clicks right from `JAM` — `PERFORM`, two clicks
+right, keeps its white patterns and black mutes exactly as before),
 every MIX page, and FX `REVERB`/`DELAY`. On the PERFX page are the 16
 effects (below); the step/note pages are unchanged. Tap to play the
 loop once (quantized to the nearest 16th while playing, swing
@@ -121,8 +120,9 @@ the previous one. Black keys 1–8 throw the last sound: TRIPLET, CLIMB,
 FALL, RISER, DOWN, LONG, PUSH (steps 0, 3, 6, 10, 14, 15) and
 STUTTER, the transpose adapted to the sound's class and kept inside
 the song's scale (bass on root/fifth/octave, the rest by scale degrees). On MIX `PARTS`
-black 1–5 still pick the part (6–8 throw) and on `808 MIX` the black
-keys still pick tracks. The `1-SHOT` knobs are LEVEL, ROOT (`FOLLOW` =
+black 1–5 still pick the part (6–8 throw) on LFO/MIX `808 MIX` the black
+keys still pick tracks, while HOME `808 MIX` has black 1–11 PERFX and
+white 1–16 one-shots (ALGO picks the fader track). The `1-SHOT` knobs are LEVEL, ROOT (`FOLLOW` =
 the song's root and scale; a root you pick yourself still keeps the
 following scale, transposed with it), REV and DLY; they are not saved
 with the project.
@@ -141,7 +141,7 @@ saved, forgotten at power-off.
 
 ## PERFX performance effects — 16 on one page (0.2.17-beta layout)
 
-Press FX three times — REVERB, DELAY, PERFX. The sixteen white keys are
+Press FX once — it opens straight on PERFX (then REVERB, then DELAY). The sixteen white keys are
 effects in four rows (names on screen), the black keys play one-shot
 drums, and the effects work on everything playing (rebetiko, techno,
 303, SYNTH 3). Hold a white key = the effect glides in; release = it
@@ -157,10 +157,10 @@ crunch), DUB (delay throw); 13-16 TREMOLO, PAN (auto-pan), PITCH
 
 ## JAM sections and AUTO (0.2.18-beta)
 
-One more generator page after KOMPANIA: JAM. To reach it: press ARP
-once and check the title (**808 GROOVE**), press ARP again (title:
-**REBETIKO**), press ARP again (title: **KOMPANIA**), press ARP once
-more (title: **JAM**). A generated rebetiko song stores its THEME
+JAM is HOME's first page and the boot page. To reach it: press HOME
+once and check the title: **JAM**. Press HOME again for the whole
+**MIXER**, again for **SONG** (the P1 bars table), again back to JAM.
+On JAM the black keys 1–5 open and close the five channels. A generated rebetiko song stores its THEME
 (melody steps 19–36) and ANSWER (37–54); on the JAM page, press the
 1st white key for INTRO, the 2nd for THEME, the 3rd for ANSWER and
 the 4th for ENDING — the section lands at the next bar line while
@@ -247,7 +247,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.51-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.52-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

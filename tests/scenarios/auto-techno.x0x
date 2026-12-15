@@ -10,8 +10,7 @@ listen
 tap ARP
 tap ARP
 tap OCT+
-tap ARP
-tap ARP
+tap HOME
 wav auto-techno.wav
 key w6 down
 wait 200

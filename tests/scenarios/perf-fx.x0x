@@ -1,5 +1,5 @@
-# The 16 performance effects (0.2.17 layout): one PERFX page (FX three times:
-# REVERB, DELAY, PERFX). White keys 1-16 in four rows (ECHO SPRING PHASER
+# The 16 performance effects (0.2.17 layout): one PERFX page (FX once,
+# first page since 0.2.52: PERFX, REVERB, DELAY). White keys 1-16 in four rows (ECHO SPRING PHASER
 # CHORUS / LOW HIGH FLANGE BAND / SHIMMER DRIVE CRUSH DUB / TREMOLO PAN
 # PITCH SUB DROP), hold = on, release = off smoothly,
 # double-tap = latch, black keys one-shot drums, knobs WET/TONE/DEPTH/SPACE.
@@ -10,8 +10,6 @@ tap ARP
 tap ARP
 tap OCT+
 tap PLAY
-tap FX
-tap FX
 tap FX
 listen
 where

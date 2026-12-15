@@ -22,9 +22,8 @@ param 1 2 12 0
 expect kompstatus 3
 param 1 2 12 80
 expect kompstatus 0
-# back to REBETIKO (past JAM and 808 GROOVE), move only the 808 to P2,
+# back to REBETIKO (past 808 GROOVE), move only the 808 to P2,
 # generate there: every part of the song follows to P2
-tap ARP
 tap ARP
 tap ARP
 turn PRESET 1
@@ -98,6 +97,7 @@ expect sound1.2.13 0
 expect sound1.2.14 48
 expect sound1.2.15 64
 # the song lives on P2; a reboot starts every part on P1, so pick P2 for all
+tap HOME
 tap HOME
 turn PRESET 1
 wait 300

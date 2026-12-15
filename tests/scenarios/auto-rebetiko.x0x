@@ -9,8 +9,7 @@ listen
 tap ARP
 tap ARP
 tap OCT+
-tap ARP
-tap ARP
+tap HOME
 wav auto-rebetiko.wav
 key w7 down
 wait 200

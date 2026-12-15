@@ -1,6 +1,7 @@
 # Part patterns, the song, knob motion: each part its own pattern, bars arranged, moves recorded.
 wait 300
-# the 909 (on screen at boot): a kick on the quarters
+# boot is HOME JAM; EDIT to the 808: a kick on the quarters
+tap EDIT
 tapkey b1
 tapkey w0
 tapkey w4
@@ -20,11 +21,13 @@ expect ppat3 1
 wait 1000
 shot s01_303a_on_p2.png
 tap HOME
+tap HOME
 shot s02_home_parts.png
-# a HOME white key: all five parts
+# a MIXER white key: all five parts
 tapkey w0
 expect ppat2 1
-# SONG (HOME again): white keys write bars 1, 2, 1
+# SONG (HOME: 808 MIX faders, HOME again SONG): white keys write bars
+tap HOME
 tap HOME
 expect view 6
 tapkey w0

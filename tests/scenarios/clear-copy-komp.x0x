@@ -6,8 +6,7 @@ listen
 tap ARP
 tap ARP
 tap OCT+
-tap ARP
-tap ARP
+tap HOME
 key w7 down
 wait 200
 key w7 up

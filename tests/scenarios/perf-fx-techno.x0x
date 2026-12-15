@@ -20,8 +20,6 @@ tap ARP
 tap OCT+
 tap PLAY
 tap FX
-tap FX
-tap FX
 wav perf-fx-techno.wav
 wait 2000
 # ECHO (white 1)

@@ -4,6 +4,7 @@ wait 300
 tapkey w0
 tap HOME
 tap HOME
+tap HOME
 expect view 6
 tapkey w0
 tapkey w1

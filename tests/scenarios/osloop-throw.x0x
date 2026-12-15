@@ -5,10 +5,9 @@
 # repeat on the next bar is another 3.
 wait 300
 listen
-tap HOME
-turn SELECT 2
+turn SELECT 5
 wait 200
-expect page 2
+expect page 5
 spin K2 -1
 wait 200
 expect osloopbars 1

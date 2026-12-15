@@ -4,10 +4,9 @@
 # a step still waits for the coming step. Tempo 125: a step is 120 ms.
 wait 300
 listen
-tap HOME
-turn SELECT 1
+turn SELECT 4
 wait 200
-expect page 1
+expect page 4
 tap PLAY
 wait 500
 expect playing 1

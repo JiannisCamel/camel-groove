@@ -92,7 +92,8 @@ static int reb_page(void);              /* the REBETIKO page of V_GEN (defined b
 static int komp_page(void);             /* the KOMPANIA page beside it */
 static int jam_page(void);              /* the JAM page: sections + AUTO (0.2.17) */
 static int reb_or_komp(void) { return reb_page() || komp_page(); }
-static int perf_fx_page(void);          /* the PERFX page of V_FX (defined before key_event) */
+static int perf_fx_page(void);
+static int home_808mix_page(void);          /* the PERFX page of V_FX (defined before key_event) */
 static int oneshot_page(void);          /* HOME's ONESHOT page (defined before key_event) */
 static int mixer_page(void);            /* HOME's MIXER page */
 static int synth3_page(void);           /* Synth 3's SYNTH page (preset keys) */
@@ -1019,23 +1020,31 @@ static void build_pages(void)
     pg.n = pg.nmore = 0;
     pg_grp = GR_NONE;
     switch (ui.view) {
-    case V_HOME:                                       /* the pattern: how the parts run through it */
-        add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
-                 PR(R_ENG, T_MST, 0, MST_PUMP));
-        /* the one-shots: SELECT one click right from PERFORM. PERFORM keeps
-         * its white patterns and black mutes exactly as before; here the
-         * white keys are the sounds and the black keys throw them. */
-        add_page("1-SHOT", PR(R_ONESHOT, 0, 0, 0), PR(R_ONESHOT, 1, 0, 0),
-                 PR(R_ONESHOT, 2, 0, 0), PR(R_ONESHOT, 3, 0, 0));
-        /* the REC LOOP: SELECT one more click right. The keys are still
-         * the sounds/throws (oneshot_page matches the title), so you
-         * record from this very page; the knobs arm/size/play/clear. */
-        add_page("1-SHOT REC", PR(R_ONESHOT, 4, 0, 0), PR(R_ONESHOT, 5, 0, 0),
-                 PR(R_ONESHOT, 6, 0, 0), PR(R_ONESHOT, 7, 0, 0));
-        /* HOME MIXER: black keys 1-5 pick the channel (again = mute), the
-         * knobs are its LEVEL / FILTER (DJ low-high) / REV / DLY */
+    case V_HOME:                                       /* HOME gathers the live pages (0.2.52) */
+        /* JAM first (HOME once, and the boot page): sections + AUTO, TECHNO
+         * white 7, REBETIKO white 8; black 1-5 open/close the channels.
+         * The knobs are the melody's, as on REBETIKO. */
+        add_page("JAM", PR(R_GEN, 2, 0, G_DENS), PR(R_GEN, 2, 0, G_ROOT),
+                 PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));
+        /* HOME MIXER second (HOME again): black keys 1-5 pick the channel
+         * (again = mute), knobs LEVEL / FILTER (DJ low-high) / REV / DLY */
         add_page("MIXER", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_FILTER),
                  PR(R_ENG, T_MIX, ui.mixsel, MX_REV), PR(R_ENG, T_MIX, ui.mixsel, MX_DLY));
+        /* HOME third press: the 808 faders (the LFO/MIX 808 MIX page),
+         * screen and knobs LEVEL/PAN/REV/DLY as they are; ALGO picks the
+         * drum track, black keys 1-11 are the first eleven PERFX and
+         * white keys 1-16 the one-shots (jam from HOME, Jiannis). */
+        add_page("808 MIX", find_ref(T_808, ui.sel[PART_808], "Level"),
+                 find_ref(T_808, ui.sel[PART_808], "Pan"),
+                 find_ref(T_808, ui.sel[PART_808], "Rev"),
+                 find_ref(T_808, ui.sel[PART_808], "Dly"));
+        /* then, by SELECT: PERFORM (patterns), the one-shots and REC LOOP */
+        add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
+                 PR(R_ENG, T_MST, 0, MST_PUMP));
+        add_page("1-SHOT", PR(R_ONESHOT, 0, 0, 0), PR(R_ONESHOT, 1, 0, 0),
+                 PR(R_ONESHOT, 2, 0, 0), PR(R_ONESHOT, 3, 0, 0));
+        add_page("1-SHOT REC", PR(R_ONESHOT, 4, 0, 0), PR(R_ONESHOT, 5, 0, 0),
+                 PR(R_ONESHOT, 6, 0, 0), PR(R_ONESHOT, 7, 0, 0));
         break;
     case V_GLO:
         add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
@@ -1119,10 +1128,8 @@ static void build_pages(void)
                      PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));   /* the melody lane's knobs */
             add_page("KOMPANIA", PR(R_ENG, T_303, 2, 12), PR(R_ENG, T_303, 2, 13),
                      PR(R_ENG, T_303, 2, 14), PR(R_ENG, T_303, 2, 15));  /* the accompaniment */
-            /* JAM: live sections + AUTO (0.2.17); the knobs are the melody's,
-             * as on REBETIKO, so the next song's density/root/scale are here too */
-            add_page("JAM", PR(R_GEN, 2, 0, G_DENS), PR(R_GEN, 2, 0, G_ROOT),
-                     PR(R_GEN, 2, 0, G_SCALE), PR(R_GEN, 2, 0, G_MUT));
+            /* JAM moved to HOME (0.2.52): the 808 stays a clean instrument
+             * here -- 808 GROOVE, REBETIKO, KOMPANIA only. */
         } else if (is_303()) {
             add_page("GENERATE", PR(R_GEN, b, 0, G_DENS), PR(R_GEN, b, 0, G_ACC), PR(R_GEN, b, 0, G_SLIDE),
                      PR(R_GEN, b, 0, G_OCTS));
@@ -1133,13 +1140,14 @@ static void build_pages(void)
     case V_FX:                                         /* (each part's sends: MIX's PARTS) */
         /* the returns (RvLvl/DlLvl) on the main knobs: how much reverb/delay
          * comes back is a playing control, not a list item (0.2.13) */
+        /* the 16 performance effects first (0.2.52: FX opens straight on
+         * PERFX, Jiannis's request): white keys, knobs WET/TONE/DEPTH/SPACE */
+        add_page("PERFX", PR(R_PERFX, 0, 0, 0), PR(R_PERFX, 1, 0, 0),
+                 PR(R_PERFX, 2, 0, 0), PR(R_PERFX, 3, 0, 0));
         add_page("REVERB", PR(R_ENG, T_FX, 0, FX_RV_DECAY), PR(R_ENG, T_FX, 0, FX_RV_TONE),
                  PR(R_ENG, T_FX, 0, FX_RV_LEVEL), PR(R_ENG, T_FX, 0, FX_DL_LEVEL));
         add_page("DELAY", PR(R_ENG, T_FX, 0, FX_DL_TIME), PR(R_ENG, T_FX, 0, FX_DL_FDBK),
                  PR(R_ENG, T_FX, 0, FX_DL_LEVEL), PR(R_TAPE, 0, 0, 0));
-        /* the 16 performance effects: white keys, knobs WET/TONE/DEPTH/SPACE */
-        add_page("PERFX", PR(R_PERFX, 0, 0, 0), PR(R_PERFX, 1, 0, 0),
-                 PR(R_PERFX, 2, 0, 0), PR(R_PERFX, 3, 0, 0));
         more(PR(R_ENG, T_FX, 0, FX_RV_HPF));
         more(PR(R_ENG, T_FX, 0, FX_RV_LEVEL));
         more(PR(R_ENG, T_FX, 0, FX_DL_HPF));
@@ -1194,7 +1202,7 @@ static int cur_page(void) { return *page_of(ui.view); }
 static int drum_mix_page(void)
 {
     const char *t = pg.title[cur_page()];
-    return ui.view == V_MIX && t[4] == 'M' && t[5] == 'I' && t[6] == 'X' ? 0 : -1;
+    return (ui.view == V_MIX || ui.view == V_HOME) && t[4] == 'M' && t[5] == 'I' && t[6] == 'X' ? 0 : -1;
 }
 
 /* a drum machine's page of the selected track's own sound (not the whole kit's: SENDS, PART, KIT) */
@@ -1437,7 +1445,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("DOUBLE-TAP: LATCH IT ON"); L("BLACK: ONE-SHOT DRUMS");
             L("KNOBS: WET TONE DEPTH SPACE");
         } else {
-            L("THE EFFECTS: REVERB, DELAY,"); L("TAPE AND THE 16 PERFX"); L("AGAIN: THE NEXT PAGE");
+            L("THE EFFECTS: THE 16 PERFX,"); L("REVERB, DELAY AND TAPE"); L("AGAIN: THE NEXT PAGE");
             L("WHITE: ONE-SHOT SOUNDS"); L("BLACK 1-8: THROW THE LAST");
         }
         break;
@@ -1463,15 +1471,19 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        if (mixer_page()) {
+        if (jam_page()) {
+            L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION"); L("WHITE 5: AUTO  6: FILL");
+            L("WHITE 7: TECHNO  8: REBETIKO"); L("BLACK 1-5: CHANNELS ON/OFF");
+            L("AGAIN: MIXER, 808 MIX, SONG");
+        } else if (mixer_page()) {
             L("HOME MIXER"); L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE");
             L("KNOBS: LEVEL FILTER REV DLY"); L("FILTER: LP LEFT, HP RIGHT");
         } else if (oneshot_page()) {
             L("ONE-SHOT SOUNDS"); L("WHITE: A SOUND, HOLD: REPEAT");
             L("BLACK 1-8: THROW THE LAST"); L("SELECT LEFT: THE PATTERNS");
         }
-        if (!mixer_page() && !oneshot_page()) {
-            L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+        if (!mixer_page() && !oneshot_page() && !jam_page()) {
+            L("THE PATTERN: ALL FIVE PARTS"); L("HOME: JAM, MIXER, SONG"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
             if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
             L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         }
@@ -1488,13 +1500,10 @@ static int help_lines(int b, const char *l[HELP_LINES])
         if (is_drum()) {
             if (komp_page()) {
                 L("KOMPANIA: THE ACCOMPANIMENT"); L("LEVEL 0: OFF"); L("INSTR: KITHARA / BAGLAMAS");
-                L("CHOP DENS: HOW BUSY"); L("DAMP: HOW SHORT"); L("OCT+: SONG  AGAIN: JAM");
+                L("CHOP DENS: HOW BUSY"); L("DAMP: HOW SHORT"); L("OCT+: SONG  AGAIN: 808 GROOVE");
             } else if (reb_page()) {
                 L("TECHNO REBETIKO 9/8"); L("OCT+: A NEW SONG"); L("CLEARS PATTERN: ASKED");
                 L("OCT-: CONTINUE IT"); L("KEYS: SEED NOTES, 1-2"); L("AGAIN: KOMPANIA");
-            } else if (jam_page()) {
-                L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION"); L("WHITE 5: AUTO ON/OFF");
-                L("WHITE 6: FILL"); L("WHITE 7: TECHNO TRACK"); L("WHITE 8: REBETIKO TRACK");
             } else {
                 L("808 GROOVE GENERATOR"); L("OCT+: GENERATE GROOVE"); L("OCT-: MUTATE GROOVE");
                 L("AGAIN: REBETIKO");
@@ -1520,9 +1529,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (gen && is_drum() && jam_page() && (cur_pat()->komp & KOMP_TECHNO))
+        if (jam_page() && (cur_pat()->komp & KOMP_TECHNO))
             L(b == B_OCTUP ? "A NEW TECHNO TRACK" : "TECHNO VARIATION");
-        else if (gen && is_drum() && (reb_or_komp() || jam_page())) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
+        else if ((gen && is_drum() && reb_or_komp()) || jam_page()) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
         else if (gen && is_drum()) L(b == B_OCTUP ? "GENERATE 808 GROOVE" : "MUTATE 808 GROOVE");
         else if (gen) L(b == B_OCTUP ? "A NEW 303 LINE" : "MUTATE THE LINE");
         else if (kbd) { L("THE KEYBOARD'S OCTAVE"); L("LFO + OCT: A TIE  ENV + OCT: A REST"); }
@@ -2121,7 +2130,7 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void set_view(int v)
 {
-    int was_perf = perf_fx_page();      /* leaving the PERFX page with a key held: the */
+    int was_perf = perf_fx_page() || home_808mix_page();      /* leaving the PERFX page with a key held: the */
     int old_view = ui.view;             /* effects must not stick (perf_key only clears on release) */
     if (v != ui.view)
         ui.prev_view = ui.view;
@@ -2622,14 +2631,15 @@ static int komp_page(void)
 
 static void reb_key(int k, int down);
 
-/* the JAM page beside KOMPANIA (0.2.17, Phase C): white 1-4 call the sections
- * live (they land at the next bar line), 5 is AUTO on/off, 6 the fill bar,
- * 7 a whole techno track, 8 a whole rebetiko track; the black keys still play
- * the seed notes. Jam by hand, or AUTO evolves it -- a hand call always wins. */
+/* the JAM page, HOME's first page since 0.2.52 (was beside KOMPANIA):
+ * white 1-4 call the sections live (they land at the next bar line), 5 is
+ * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
+ * track; black 1-5 open/close the five channels. Jam by hand, or AUTO
+ * evolves it -- a hand call always wins. */
 static int jam_page(void)
 {
     const char *t = pg.title[cur_page()];
-    return ui.view == V_GEN && is_drum() && t[0] == 'J' && t[1] == 'A' && t[2] == 'M';
+    return ui.view == V_HOME && t[0] == 'J' && t[1] == 'A' && t[2] == 'M';
 }
 static const char *const SEC_N_REB[NSEC] = {"INTRO", "THEME", "ANSWER", "ENDING"};
 static const char *const SEC_N_TEC[NSEC] = {"INTRO", "BUILD", "DROP", "BREAK"};
@@ -2660,9 +2670,10 @@ static void jam_section_call(int section)
 }
 static void jam_key(int k, int down, int w, int bl)
 {
-    (void)bl;
-    if (w < 0) {                           /* black keys: the seed notes, as REBETIKO */
-        reb_key(k, down);
+    (void)k;
+    if (w < 0) {                           /* black 1-5: open/close the channels */
+        if (down && bl >= 0 && bl < NPARTS)
+            mute_part(bl);
         return;
     }
     if (!down || w > 7)
@@ -2701,13 +2712,22 @@ static void jam_key(int k, int down, int w, int bl)
     }
 }
 
-/* the PERFX page of V_FX (FX x3): the 16 performance effects on the white
+/* the PERFX page of V_FX (FX once, first page since 0.2.52): the 16 performance effects on the white
  * keys, over the whole system. 1 = on the page, 0 = not. */
 static int perf_fx_page(void)
 {
     const char *t = pg.title[cur_page()];
     return ui.view == V_FX && t[0] == 'P' && t[1] == 'E' && t[2] == 'R' && t[3] == 'F' &&
            t[4] == 'X' && t[5] == 0;
+}
+
+/* HOME's 808 MIX (third HOME press): faders on screen/knobs, black
+ * 1-11 PERFX, white 1-16 one-shots. Only HOME's copy -- LFO/MIX's
+ * 808 MIX keeps black = pick track. ALGO picks the track here. */
+static int home_808mix_page(void)
+{
+    const char *t = pg.title[cur_page()];
+    return ui.view == V_HOME && t[0] == '8' && t[4] == 'M' && t[5] == 'I' && t[6] == 'X';
 }
 
 /* ECHO and DUB work the send delay in the engine (perf_delay_control),
@@ -2735,8 +2755,9 @@ static int pg_was_perf = -1, pg_was_os = -1;
 static int pg_was_ctx = -1;
 static void page_transition_cleanup(void)
 {
-    int perf = perf_fx_page();
-    int os = oneshot_page() || ((ui.view == V_MIX || ui.view == V_FX) && !perf);
+    int perf = perf_fx_page() || home_808mix_page();
+    int os = oneshot_page() || home_808mix_page() ||
+             ((ui.view == V_MIX || ui.view == V_FX) && !perf_fx_page());
     /* the context a preview note's key-up is routed by: view, page, part,
      * overlay, keyboard on/off, step/pattern bank. Any change while a
      * preview sounds means its release may never land: let it go here. */
@@ -2764,16 +2785,10 @@ static void page_transition_cleanup(void)
     pg_was_ctx = ctx;
 }
 
-static void perf_key(int k, int down, int w, int bl)
+static void perf_toggle(int w, int down)
 {
     uint16_t bit;
     uint32_t now;
-    (void)k;
-    if (bl >= 0) {                          /* black keys: one-shot drums, as before */
-        if (down && bl < NDRUM)
-            engine_drum(0, bl, 0.9f);
-        return;
-    }
     if (w < 0 || w >= 16)
         return;
     bit = (uint16_t)(1u << w);
@@ -2804,6 +2819,17 @@ static void perf_key(int k, int down, int w, int bl)
     perf_apply_fx();
 }
 
+static void perf_key(int k, int down, int w, int bl)
+{
+    (void)k;
+    if (bl >= 0) {                          /* black keys: one-shot drums, as before */
+        if (down && bl < NDRUM)
+            engine_drum(0, bl, 0.9f);
+        return;
+    }
+    perf_toggle(w, down);
+}
+
 static void reb_key(int k, int down)
 {
     int note = kbd_note(k) + 12;              /* the bouzouki's register */
@@ -2823,14 +2849,14 @@ static void reb_key(int k, int down)
     }
 }
 
-/* HOME's second page: the one-shot sounds (SELECT right from PERFORM) */
+/* HOME's one-shot page (SELECT from JAM: MIXER, PERFORM, then this) */
 static int oneshot_page(void)
 {
     const char *t = pg.title[cur_page()];
     return ui.view == V_HOME && t[0] == '1' && t[1] == '-' && t[2] == 'S';
 }
 
-/* HOME's REC LOOP page (SELECT right twice from PERFORM): the title is
+/* HOME's REC LOOP page (SELECT after 1-SHOT): the title is
  * "1-SHOT REC", so the R is at index 7 (index 8 is 'E'); the plain
  * "1-SHOT" page has its NUL there, which is how the two differ */
 static int oneshot_rec_page(void)
@@ -2840,7 +2866,7 @@ static int oneshot_rec_page(void)
            t[6] == ' ' && t[7] == 'R';
 }
 
-/* HOME's third page: the mixer (SELECT right twice from PERFORM) */
+/* HOME's second page: the mixer (HOME twice, or SELECT right from JAM) */
 static int mixer_page(void)
 {
     const char *t = pg.title[cur_page()];
@@ -2891,6 +2917,13 @@ static void key_event(int k, int down)
             run_action(ACT_COPY, wp);
         return;
     }
+    if (home_808mix_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
+        if (bl >= 0)
+            perf_toggle(bl, down);          /* black 1-11: first eleven PERFX */
+        else if (w >= 0)
+            os_key_event(down, w, -1);      /* white 1-16: one-shots */
+        return;
+    }
     if (mixer_page() && ui.overlay == O_NONE && bl >= 0 && !(ui.btn & (1u << B_HOME))) {
         if (down && bl < NPARTS) {          /* black 1-5: pick the channel; again: mute it */
             if (ui.mixsel == bl)
@@ -2922,6 +2955,10 @@ static void key_event(int k, int down)
     }
     if (oneshot_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
         os_key_event(down, w, bl);       /* HOME held + white still chooses the pattern */
+        return;
+    }
+    if (jam_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
+        jam_key(k, down, w, bl);           /* HOME JAM: white sections, black channels */
         return;
     }
     if (ui.view == V_SONG && !(ui.btn & (1u << B_HOME))) {   /* SONG: white = the bar's pattern, black = its mutes */
@@ -3011,10 +3048,6 @@ static void key_event(int k, int down)
         ui.btn_used |= 1u << B_HOME;
         if (down)
             mute_track(ui.part, bl);
-        return;
-    }
-    if (jam_page()) {                       /* JAM: white = sections/AUTO, black = seed notes */
-        jam_key(k, down, w, bl);
         return;
     }
     if (reb_or_komp()) {                    /* the REBETIKO/KOMPANIA pages: keys play notes, not drums */
@@ -3401,11 +3434,18 @@ static void button_tap(int b)
             ui.wpos[bidx()] = 0;
         say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
         break;
-    case B_HOME:                                      /* the pattern; again: the song (a list: back) */
+    case B_HOME:                                      /* JAM; MIXER; 808 MIX faders; SONG (P1); JAM */
         if (ui.overlay != O_NONE || ui.view == V_GLO)
             close_overlay();
-        else
-            set_view(ui.view == V_HOME ? V_SONG : V_HOME);
+        else if (ui.view == V_HOME && cur_page() < 2) {
+            *page_of(V_HOME) = (uint8_t)(cur_page() + 1);
+            build_pages();
+        } else if (ui.view == V_HOME && cur_page() == 2)
+            set_view(V_SONG);                         /* fourth press: the song bars (P1...) */
+        else {
+            *page_of(V_HOME) = 0;
+            set_view(V_HOME);                         /* first press, and from SONG: JAM */
+        }
         break;
     case B_SEL:
         if (ui.overlay == O_LIST)
@@ -3471,8 +3511,8 @@ static void button_tap(int b)
             ui.help = 0;
         } else if (steps_view() && is_303() && !ui.rec && ui.held_step >= 0) {   /* a held step: its octave */
             held_note_by(up ? 12 : -12);
-        } else if (ui.view == V_GEN) {
-            if (is_drum()) {
+        } else if (ui.view == V_GEN || jam_page()) {
+            if (is_drum() || jam_page()) {
                 uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
                 if (reb_or_komp() || jam_page()) {
                     pattern_t *p = cur_pat();
@@ -4343,8 +4383,14 @@ static void draw_jam(int band)
         text_c(x + 27, y + 8, &FONT_XS, row2[i], on ? C_BLACK : C_WHITE);
         text_c(x + 27, y + 24, &FONT_XS, num, on ? C_BLACK : C_GRAY);
     }
-    if (!(cur_pat()->komp & KOMP_ARRANGE) && band == 1)
-        text_c(120, 122 - band * BAND_H, &FONT_XS, "7 TECHNO - 8 REBETIKO - OCT+ SONG", C_AMB);
+    if (band == 1) {                       /* black 1-5: the five channels, open lit */
+        int p;
+        for (p = 0; p < NPARTS; p++) {
+            int x = 4 + p * 47, y = 122 - band * BAND_H;
+            box(x, y, 43, 12, part_muted(p) ? C_LINE : dim(part_color(p), 3));
+            text_c(x + 21, y + 2, &FONT_XS, PART_S[p], part_muted(p) ? C_DIM : C_WHITE);
+        }
+    }
 }
 
 static void draw_drum(int band)
@@ -4523,9 +4569,14 @@ static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
     }
 }
 
+static void draw_drum_mix(int band, int k);
 static void draw_home(int band)
 {
     int p, c;
+    if (drum_mix_page() >= 0) {        /* 808 faders, as on LFO/MIX */
+        draw_drum_mix(band, 0);
+        return;
+    }
     if (mixer_page()) {                /* five channel strips; black 1-5 pick, again mutes */
         if (band == 0) {
             for (p = 0; p < NPARTS; p++) {
@@ -5178,6 +5229,15 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (synth3_page()) {
         *a = "WHITE 1-8: PRESET";
         *b = "HOLD: HEAR IT";
+    } else if (drum_mix_page() >= 0) {
+        *a = "BLACK: 808 TRACK";
+        *b = "KNOB1: ITS VOLUME";
+        *c = "WHITE: PATTERN";
+    } else if (jam_page()) {
+        *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
+        *b = "5 AUTO 6 FILL 7 TEC 8 REB";
+        *c = "BLACK 1-5: CHANNELS";
+        return C_AMB;
     } else if (ui.view == V_HOME) {
         *a = "WHITE: PATTERN";
         *b = "TWO: CHAIN";
@@ -5209,11 +5269,6 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         if (is_drum() && reb_page()) {
             *a = "OCT+: NEW SONG";
             *b = "OCT-: CONTINUE";
-            return C_AMB;
-        }
-        if (is_drum() && jam_page()) {
-            *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
-            *b = "5 AUTO 6 FILL 7 TEC 8 REB";
             return C_AMB;
         }
         if (is_drum()) {
@@ -5271,6 +5326,8 @@ static void draw_main(void)
             draw_ask(band);
         else if (ui.overlay == O_LIST)
             draw_list(band);
+        else if (jam_page())
+            draw_jam(band);
         else if (ui.view == V_HOME)
             draw_home(band);
         else if (ui.view == V_FX)
@@ -5281,8 +5338,6 @@ static void draw_main(void)
             draw_song(band);
         else if (ui.view == V_PERF)
             draw_perf(band);
-        else if (jam_page())
-            draw_jam(band);
         else if (is_drum())
             draw_drum(band);
         else if (synth3_page())
@@ -5512,6 +5567,32 @@ static void leds(void)
             k |= 1u << WHITE_KEY[os_cfg[4] & 15];
             for (i = 0; i < OS_NTHROW; i++)
                 d |= 1u << BLACK_KEY[i];
+        } else if (drum_mix_page() >= 0 && ui.view == V_HOME) {
+            for (i = 0; i < NDRUM && i < 11u; i++) {
+                int mu = track_muted(0, (int)i);
+                if ((int)i == ui.sel[0] ? !mu || blink : 0)
+                    k |= 1u << BLACK_KEY[i];
+                else if ((int)i != ui.sel[0] && !mu)
+                    d |= 1u << BLACK_KEY[i];
+            }
+            for (i = 0; i < 16; i++)
+                if (pattern_used(&proj.pat[ui.pbank * 16 + i]))
+                    d |= 1u << WHITE_KEY[i];
+        } else if (jam_page()) {          /* sections 1-4, AUTO/FILL/TECHNO/REB 5-8, channels black */
+            int cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
+            for (i = 0; i < 8; i++) {
+                int on = (i < 4 && (int)i == cur && (cur_pat()->komp & KOMP_ARRANGE)) ||
+                         (i == 4 && seq_jam_auto_on(&seq));
+                if (on || (i < 4 && (int)i == pend && blink))
+                    k |= 1u << WHITE_KEY[i];
+                else
+                    d |= 1u << WHITE_KEY[i];
+            }
+            for (i = 0; i < NPARTS; i++)  /* channel open bright, muted dim */
+                if (part_muted((int)i))
+                    d |= 1u << BLACK_KEY[i];
+                else
+                    k |= 1u << BLACK_KEY[i];
         } else if (ui.view == V_HOME || ui.view == V_SONG) {
             const song_t *sg = song();
             int bar = ui.view == V_SONG && ui.song_sel < sg->len;
@@ -5569,16 +5650,6 @@ static void leds(void)
                 if (ui.view == V_FX || cur_page() == pg.n - 1)
                     for (i = 0; i < OS_NTHROW; i++)
                         d |= 1u << BLACK_KEY[i];
-            }
-        } else if (jam_page()) {          /* sections 1-4, AUTO/TECHNO/REB/FILL 5-8 */
-            int cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
-            for (i = 0; i < 8; i++) {
-                int on = (i < 4 && (int)i == cur && (cur_pat()->komp & KOMP_ARRANGE)) ||
-                         (i == 4 && seq_jam_auto_on(&seq));
-                if (on || (i < 4 && (int)i == pend && blink))
-                    k |= 1u << WHITE_KEY[i];
-                else
-                    d |= 1u << WHITE_KEY[i];
             }
         } else if (is_drum()) {
             const dpart_t *d0 = &cur_pat()->drum[ui.part];
@@ -6056,14 +6127,13 @@ void ui_init(void)
             BLACK_KEY[KEY_BLACK[i]] = (uint8_t)i;
     }
     corners_init();
-    /* Boot straight onto the JAM page (sections + AUTO, TECHNO/REBETIKO):
-     * Jiannis asked for it 2026-12-15 — no three presses from the 808 page.
-     * JAM is the fourth generator page of the 808 part (808 GROOVE,
-     * REBETIKO, KOMPANIA, JAM), so page index 3. */
-    ui.view = V_GEN;
-    ui.prev_view = V_GEN;
+    /* Boot straight onto HOME's JAM page (sections + AUTO, TECHNO/REBETIKO,
+     * channels on black 1-5): Jiannis 2026-12-15/16. HOME again = MIXER,
+     * again = SONG. */
+    ui.view = V_HOME;
+    ui.prev_view = V_HOME;
     ui.part = PART_808;
-    ui.page[V_GEN][PART_808] = 3;
+    ui.page[V_HOME][0] = 0;
     ui.held_step = -1;
     ui.hold_step = -1;
     ui.chain_first = -1;

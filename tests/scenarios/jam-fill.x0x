@@ -11,8 +11,7 @@ tap OCT+
 wait 300
 expect jamsection 0
 expect jamauto 0
-tap ARP
-tap ARP
+tap HOME
 tap PLAY
 wait 500
 expect playing 1

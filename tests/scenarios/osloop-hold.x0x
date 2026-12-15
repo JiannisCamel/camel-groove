@@ -9,11 +9,10 @@
 # ARP hits every 16th, so >1 hit in the window proves repeats continue.
 wait 300
 listen
-tap HOME
 expect view 0
-turn SELECT 2
+turn SELECT 5
 wait 200
-expect page 2
+expect page 5
 where
 said 1-SHOT REC
 shot osloop-rec-page.png

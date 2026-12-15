@@ -10,8 +10,7 @@ listen
 tap ARP
 tap ARP
 tap OCT+
-tap ARP
-tap ARP
+tap HOME
 # rebetiko pattern: white 7 (ethnic) asks, HOME cancels
 key w6 down
 wait 200

@@ -9,15 +9,12 @@ tap ARP
 tap ARP
 tap OCT+
 wait 300
-tap ARP
-tap ARP
+tap HOME
 key w4 down
 wait 100
 key w4 up
 expect jamauto 1
 # PERFX: double-tap ECHO to latch it
-tap FX
-tap FX
 tap FX
 tapkey w0
 tapkey w0
@@ -25,7 +22,7 @@ wait 200
 expect perf16 1
 # REC LOOP: record one hit into a 1-bar loop, then stop
 tap HOME
-turn SELECT 2
+turn SELECT 5
 wait 200
 spin K2 -1
 spin K1 1

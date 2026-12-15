@@ -18,10 +18,9 @@ expect voicegate3 0
 key w1 up
 wait 100
 # --- REBETIKO seed note, then change view with the key held
-# (ARP three times: 0.2.51 boot left the generator on JAM, then 808 GROOVE, then REBETIKO)
+# (ARP twice: 808 GROOVE, then REBETIKO; JAM is on HOME now)
 turn ALGO 1
 expect part 0
-tap ARP
 tap ARP
 tap ARP
 key w5 down
@@ -61,24 +60,25 @@ wait 200
 expect voicegate0 0
 key w0 up
 wait 100
-# --- seed note held on JAM, then a question opens over it (white 7:
-# NEW ETHNIC TRACK? over the rebetiko song): the ASK itself releases
+# --- seed note held on REBETIKO, then HOME to JAM releases it; white 7
+# over the rebetiko song asks (NEW ETHNIC TRACK?), HOME cancels
 turn ALGO -1
 expect part 0
 tap ARP
 tap ARP
 tap OCT+
 wait 300
-tap ARP
-key b1 down
+key w5 down
 wait 200
 expect voicegate2 1
-key w6 down
+tap HOME
 wait 200
 expect voicegate2 0
+key w5 up
+wait 100
+key w6 down
+wait 200
 key w6 up
 tap HOME
 wait 200
-key b1 up
-wait 100
 expect voicegate2 0

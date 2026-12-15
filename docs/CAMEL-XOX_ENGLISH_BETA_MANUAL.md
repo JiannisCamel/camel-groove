@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.51-beta (production release; 0.2.50-beta was the previous production release)
+**Version:** 0.2.52-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -16,7 +16,7 @@
 4. TB-3PO melodic generation
 5. TECHNO REBETIKO generation and KOMPANIA accompaniment
 6. PLUCK string instruments
-7. HOME MIXER
+7. HOME: JAM, MIXER, SONG
 8. MIDI
 9. MIX, FX and GLOBAL
 10. PERFX performance effects
@@ -204,11 +204,11 @@ The panel labels are:
 
 `FX`, `SEL`, `ENV`, `LFO`, `EDIT`, `GLO`, `HOME`, `SAVE`, `ARP`, `SEQ`, `PLAY`, `REC`, `OCT-`, `OCT+`.
 
-- **HOME:** returns to the HOME screen. From HOME it opens SONG. In a list or question, it acts as Back/Cancel.
+- **HOME:** press once and check the title: **JAM** (also the boot page). Press HOME again: **MIXER**. Press HOME again: **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; black keys 1–11 first eleven PERFX, white keys 1–16 one-shots). Press HOME again: **SONG** (the P1 bars table). Press HOME again: back to **JAM**. In a list or question, it acts as Back/Cancel.
 - **SEL:** opens the current screen as a list. In a list, it executes the selected action; in a question, it selects Yes.
 - **EDIT:** on PART, advances to the next sound page. From other screens, it selects the PART view; from MIX, it first selects the current mix part.
-- **ARP:** opens the generator pages and advances through them. On a melodic part: `GENERATE`, then `SCALE` (TB-3PO, section 4). On the 808, press ARP once and check the title (**808 GROOVE**), press ARP again (**REBETIKO**), again (**KOMPANIA**), and once more (**JAM**) — sections 5 and 5.2.
-- **FX:** opens the FX pages, including `REVERB`, `DELAY` and `PERFX` (press FX three times for PERFX, section 10).
+- **ARP:** opens the generator pages and advances through them. On a melodic part: `GENERATE`, then `SCALE` (TB-3PO, section 4). On the 808, press ARP once and check the title (**808 GROOVE**), press ARP again (**REBETIKO**), again (**KOMPANIA**) — section 5. JAM is the first HOME page (section 5.2).
+- **FX:** opens the FX pages straight on `PERFX` (section 10); press FX again for `REVERB`, again for `DELAY`.
 - **GLO:** opens or closes GLOBAL.
 - **SEQ:** opens SEQ settings or advances to the next page.
 - **PLAY:** starts or stops playback.
@@ -381,8 +381,10 @@ The **Synth 1 bass follows the harmony** too: it plays the root of each group's 
 
 ### 5.2 JAM sections and AUTO — live sections, or a whole track by itself (0.2.18)
 
-After KOMPANIA there is one more generator page, **JAM** (press `ARP` once
-more). A generated song is now an arrangement: the motif (**THEME**) is
+**JAM** is the first HOME page and the boot page: press `HOME` once and
+check the title: **JAM**. The black keys **1–5** open and close the five
+channels (808, 303A, SYNTH 1, SYNTH 2, SYNTH 3); seed notes are played on
+the REBETIKO and KOMPANIA pages. A generated song is now an arrangement: the motif (**THEME**) is
 stored in the melody lane's steps 19–36 and its **ANSWER** in steps 37–54
 (you can edit them there), and the playing window (steps 1–18) is the
 section you call. Nothing plays a fixed song by itself unless you switch
@@ -469,7 +471,7 @@ in total** across the four sections; beyond that the store keeps a
 fair share from every section (the section you are editing keeps
 the largest share), so no section can silently eat the others.
 
-The black keys on JAM still play the seed notes. Sections rewrite the
+The black keys 1–5 on JAM open and close the five channels; seed notes are played on the REBETIKO/KOMPANIA pages. Sections rewrite the
 playing window's drums/bass/melody from the stored theme, so edits to the
 window are replaced at the next section call — edit the stored theme
 (steps 19–36) to keep them. AUTO is a performance state, not saved; the
@@ -495,19 +497,24 @@ Five settings: `Body` and `Pick` on the `PLUCK` page, `Damp`, `Sustain` and `Vol
 
 ---
 
-## 7. HOME MIXER (new in 0.2.19)
+## 7. HOME: JAM, MIXER, SONG
 
-HOME has four pages for jamming: **PERFORM** (patterns; knobs `TEMPO`, `SWING`, master `FILTER` and `PUMP`), **1-SHOT**
-(the one-shot sounds), **1-SHOT REC** (the REC LOOP, section 10A) and
-**MIXER**.
+HOME gathers the live pages. Press `HOME` once: **JAM** (sections, AUTO,
+TECHNO, REBETIKO; black keys 1–5 open/close the channels). Press `HOME`
+again: **MIXER**, the whole mixer. Press `HOME` again: **808 MIX**,
+the 808 faders (ALGO picks the drum track; knob 1 is its volume,
+knobs 2–4 pan/reverb/delay; black keys 1–11 are the first eleven PERFX
+— ECHO to CRUSH, hold or double-tap to latch — and white keys 1–16
+are the one-shots, so you can jam from HOME's third press). Press `HOME` again: **SONG**, the P1 bars
+table. Press `HOME` again: back to **JAM**. Turning `SELECT` on HOME
+also walks its pages: JAM, MIXER, 808 MIX, PERFORM (patterns; knobs `TEMPO`,
+`SWING`, master `FILTER` and `PUMP`), 1-SHOT and 1-SHOT REC.
 
-1. Press `HOME` once. Check the title: **PERFORM**.
-2. Turn `SELECT` right once. Check the title: **1-SHOT**.
-3. Turn `SELECT` right once more. Check the title: **1-SHOT REC**.
-4. Turn `SELECT` right once more. Check the title: **MIXER**.
-5. Press a black key **1–5** once to pick that channel (808, 303A,
+1. Press `HOME` once. Check the title: **JAM**.
+2. Press `HOME` again. Check the title: **MIXER**.
+3. Press a black key **1–5** once to pick that channel (808, 303A,
    SYNTH 1, SYNTH 2, SYNTH 3). The screen shows whose knobs they are.
-6. Press the **same black key again** to mute that channel; press it
+4. Press the **same black key again** to mute that channel; press it
    once more to bring it back.
 
 The four knobs set the picked channel: `LEVEL`, `FILTER`, `REV`, `DLY`.
@@ -581,7 +588,7 @@ In MIX, `HOME + black key` also mutes the corresponding channel.
 
 ### 9.2 FX
 
-Press `FX` once and check the title: **REVERB** — knobs `DECAY`, `TONE`, `REV RETURN` (how much reverb comes back) and `DLY RETURN` (how much delay comes back). Press `FX` again: **DELAY** — knobs `TIME`, `FEEDBACK`, `DLY RETURN` and `TAPE` (left: clean digital delay; right: tape, wearing more as you turn). Press `FX` a third time: **PERFX**, the 16 performance effects (section 10). More settings are in the `SEL` list, under their screen names: `REV LOW CUT`, `DLY LOW CUT`, the delay `TONE`, and `PING WIDTH` (the ping-pong width).
+Press `FX` once and check the title: **PERFX**, the 16 performance effects (section 10). Press `FX` again: **REVERB** — knobs `DECAY`, `TONE`, `REV RETURN` (how much reverb comes back) and `DLY RETURN` (how much delay comes back). Press `FX` a third time: **DELAY** — knobs `TIME`, `FEEDBACK`, `DLY RETURN` and `TAPE` (left: clean digital delay; right: tape, wearing more as you turn). More settings are in the `SEL` list, under their screen names: `REV LOW CUT`, `DLY LOW CUT`, the delay `TONE`, and `PING WIDTH` (the ping-pong width).
 
 ### 9.3 GLOBAL
 
@@ -608,7 +615,7 @@ Use destructive clear or reset actions only when you are certain you intend to c
 
 ## 10. PERFX performance effects
 
-Press `FX` three times: `REVERB` → `DELAY` → `PERFX`. The sixteen white
+Press `FX` once: it opens straight on `PERFX` (then `REVERB`, then `DELAY`). The sixteen white
 keys are effects, in four rows of four (their names are shown on screen in
 a grid); black keys **1–11** still play the 808 drum tracks. The effects work on
 everything playing at the time — rebetiko, techno, 303, SYNTH 3, all
@@ -661,13 +668,14 @@ RhinoTiger's one-shots; the sounds are our own.)
 
 | Page | White keys | Black keys |
 |---|---|---|
-| HOME, second page `1-SHOT` (turn SELECT one click right from `PERFORM`) | sounds 1–16 | 1–8 throw the last sound |
-| HOME, third page `1-SHOT REC` (one more click right) | sounds 1–16 | 1–8 throw the last sound |
+| HOME `1-SHOT` (turn SELECT four clicks right from `JAM`) | sounds 1–16 | 1–8 throw the last sound |
+| HOME `1-SHOT REC` (one more click right) | sounds 1–16 | 1–8 throw the last sound |
 | MIX (all pages) | sounds 1–16 | PARTS: 1–5 still pick the part, 6–8 throw; 808 MIX: tracks as before; MASTER: 1–8 throw |
 | FX `REVERB` and `DELAY` | sounds 1–16 | 1–8 throw |
 | FX `PERFX` | the 16 effects (section 10) | one-shot drums, as before |
 | HOME `MIXER` | patterns, as before | 1–5 pick/mute the channel (section 7) |
-| `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO (section 5.2) | seed notes |
+| HOME `808 MIX` | sounds 1–16 | 1–11 first eleven PERFX (ALGO picks the fader track) |
+| HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO (section 5.2) | 1–5 open/close the channels |
 | HOME `PERFORM`, SONG, part/SEQ/REBETIKO/KOMPANIA pages | patterns / steps / seed notes, as before | mutes / tracks / seed notes, as before |
 
 **The loops** (each a half-bar or one-bar loop with its own waveform,
@@ -737,8 +745,8 @@ screen reader announces the sound or throw by name.
 play can repeat by itself, in time with the sequencer, for 1–4 bars:
 
 1. Press `PLAY` once. Check: the sequencer is playing.
-2. Press `HOME` once. Check the title: **PERFORM**.
-3. Turn `SELECT` right once. Check the title: **1-SHOT**.
+2. Press `HOME` once. Check the title: **JAM**.
+3. Turn `SELECT` right four times. Check the title: **1-SHOT**.
 4. Turn `SELECT` right once more. Check the title: **1-SHOT REC**.
 5. Turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
    (2 is the start value).
@@ -776,7 +784,7 @@ hold records as a hold, so it replays evolving, not frozen.
 
 ### 11.1 SONG
 
-SONG organizes five independent pattern slots:
+Press `HOME` four times from elsewhere (JAM, MIXER, 808 MIX, then SONG) and check the title: **SONG** — the table of bars, each row showing the pattern (P1, P2, …) each part plays. SONG organizes five independent pattern slots:
 
 - 808
 - 303A
@@ -919,7 +927,7 @@ The upstream X0X project maintains its original manual online:
 - [Upstream X0X manual](https://charlesvestal.github.io/fm1-x0x/manual/)
 - [Upstream X0X source repository](https://github.com/charlesvestal/fm1-x0x)
 
-The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.51-beta production build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
+The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.52-beta draft build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
 
 ---
 

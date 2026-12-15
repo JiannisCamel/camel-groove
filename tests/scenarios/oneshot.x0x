@@ -5,10 +5,10 @@
 # REBETIKO keys still seed notes. Quantized to the next 16th while playing,
 # hold repeats evolving, tap while stopped is immediate.
 wait 300
-# --- HOME PERFORM is untouched: white chooses the pattern, black mutes
-tap HOME
+# --- HOME PERFORM (SELECT right twice from JAM): white pattern, black mutes
+turn SELECT 3
 expect view 0
-expect page 0
+expect page 3
 tapkey w2
 wait 200
 expect pattern 3
@@ -24,7 +24,7 @@ expect pattern 1
 # --- SELECT right: the 1-SHOT page. Stopped: a tap sounds at once
 turn SELECT 1
 wait 200
-expect page 1
+expect page 4
 listen
 where
 said ONE-SHOT
@@ -48,7 +48,7 @@ leds
 # --- back to PERFORM: patterns again, no one-shots
 turn SELECT -1
 wait 200
-expect page 0
+expect page 3
 tapkey w1
 wait 200
 expect pattern 2
@@ -66,20 +66,24 @@ tapkey w8
 wait 600
 tapkey b5
 wait 1500
-# --- FX REVERB: white sounds, black throws; PERFX effects unchanged
+# --- FX opens on PERFX (page 0, 0.2.52); FX again: REVERB, white sounds, black throws
 tap FX
 wait 200
 expect view 3
 expect page 0
+tap FX
+wait 200
+expect page 1
 tapkey w9
 wait 800
 tapkey b1
 wait 2500
 tap FX
 wait 200
+expect page 2
 tap FX
 wait 200
-expect page 2
+expect page 0
 key w0 down
 wait 300
 expect perf16 1
@@ -92,10 +96,10 @@ expect perf16 32768
 key w15 up
 wait 300
 expect perf16 0
-# --- playing: quantized to the next 16th, hold repeats on the grid
+# --- playing: quantized to the next 16th, hold repeats on the grid (REVERB page one-shots)
 tap FX
 wait 200
-expect page 0
+expect page 1
 tap PLAY
 wait 1000
 expect playing 1

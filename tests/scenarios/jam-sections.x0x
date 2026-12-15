@@ -18,8 +18,7 @@ tap OCT+
 expect jamsection 0
 expect jamauto 0
 # 0.2.37: OCT+ opens on the INTRO and stays; sections are called by hand
-tap ARP
-tap ARP
+tap HOME
 shot jam-page.png
 wav jam-sections.wav
 tap PLAY

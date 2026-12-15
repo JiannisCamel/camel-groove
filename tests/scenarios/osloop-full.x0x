@@ -4,11 +4,10 @@
 # firing hands-off, and an overdub past the cap sets FULL without
 # growing past 96.
 wait 300
-tap HOME
 expect view 0
-turn SELECT 2
+turn SELECT 5
 wait 200
-expect page 2
+expect page 5
 turn K2 2
 wait 200
 expect osloopbars 4

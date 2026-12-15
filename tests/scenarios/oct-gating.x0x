@@ -8,8 +8,7 @@ tap ARP
 tap ARP
 tap OCT-
 said NO SONG YET
-tap ARP
-tap ARP
+tap HOME
 key w6 down
 wait 200
 key w6 up
@@ -19,8 +18,6 @@ expect playing 1
 expect tempo_ge 118
 expect tempo_le 140
 # JAM -> 808 GROOVE -> REBETIKO page; OCT- over the techno track
-tap ARP
-wait 300
 tap ARP
 wait 300
 tap ARP

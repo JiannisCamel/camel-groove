@@ -1,0 +1,50 @@
+# HOME rearrangement (0.2.52): boot on HOME JAM, black 1-5 channels,
+# HOME again MIXER, again SONG (P1 bars), again JAM. JAM is no longer
+# an ARP generator page: ARP cycles 808 GROOVE, REBETIKO, KOMPANIA.
+wait 300
+listen
+expect view 0
+expect page 0
+said HOME. JAM:
+# black 1 closes the 808 channel, again opens it
+tapkey b0
+expect mute 2047
+tapkey b0
+expect mute 0
+# HOME again: the whole mixer
+tap HOME
+expect view 0
+expect page 1
+# HOME again: 808 MIX faders (the LFO page); ALGO picks the track,
+# black 1-11 PERFX, white 1-16 one-shots
+tap HOME
+expect view 0
+expect page 2
+turn ALGO 1
+expect sel 1
+key b0 down
+wait 400
+expect perf16 1
+said ECHO
+key b0 up
+wait 600
+expect perf16 0
+tapkey w0
+expect oneshots >0
+# HOME again: SONG, the P1 bars table
+tap HOME
+expect view 6
+# HOME again: back to JAM
+tap HOME
+expect view 0
+expect page 0
+# ARP: 808 GROOVE, REBETIKO, KOMPANIA, then wraps to 808 GROOVE (no JAM)
+tap ARP
+expect view 2
+expect page 0
+tap ARP
+expect page 1
+tap ARP
+expect page 2
+tap ARP
+expect page 0
