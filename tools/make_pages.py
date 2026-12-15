@@ -39,7 +39,7 @@ SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
 PRODUCTION_VERSION = "0.2.45-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
-             "project-transfer.js", "fm1-blue.jpg", "x0x.wasm")  # allowlist: build/emu junk stays out
+             "project-transfer.js", "midi-sync.js", "fm1-blue.jpg", "x0x.wasm")  # allowlist: build/emu junk stays out
 PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
 GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # Private, anonymous statistics for Jiannis only (no public counter): pageviews on the

@@ -15,6 +15,7 @@ class X0X extends AudioWorkletProcessor {
     this.sentBlits = -1;
     this.sentWrites = -1;
     this.lastFrame = 0;
+    this.playLit = false;
     this.busy = 0;
     this.frames = 0;
     this.port.onmessage = (e) => this.onMessage(e.data);
@@ -113,6 +114,13 @@ class X0X extends AudioWorkletProcessor {
       this.ex.web_said_clear();
       this.port.postMessage({ type: "said", bytes }, [bytes.buffer]);
     }
+    // PLAY light rising edge = a beat. Report it now, with its audio time,
+    // instead of waiting for the ~30/s screen frame: MIDI sync phase-locks
+    // to this, and 33 ms of frame quantization is audible as a loose beat.
+    const playLit = !!(this.ex.web_lit_buttons() & (1 << 10));
+    if (playLit && !this.playLit)
+      this.port.postMessage({ type: "beat", at: currentTime + n / sampleRate / 2 });
+    this.playLit = playLit;
     out[0].set(new Float32Array(this.mem.buffer, this.ex.web_out_l(), n));
     if (out[1]) out[1].set(new Float32Array(this.mem.buffer, this.ex.web_out_r(), n));
     if (currentTime - this.lastFrame >= 1 / 30) {

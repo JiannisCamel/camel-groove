@@ -116,6 +116,8 @@ a { color: var(--accent); }
 .groove-tools button:hover { border-color:var(--accent); }
 .groove-tools button:disabled { opacity:.5; cursor:wait; }
 .groove-tools small { color:var(--muted); flex-basis:100%; }
+.midi-outputs { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; align-items:center; }
+.midi-outputs label { display:inline-flex; gap:.4rem; align-items:center; cursor:pointer; }
 #alert:empty { display: none; }
 #alert { color: var(--ink); font-weight: 600; }
 .reader { margin: 1.6rem 0 0; }
@@ -190,6 +192,22 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first.</small>
 </section>
 
+<section class="groove-tools" aria-label="MIDI sync output">
+  <strong>MIDI sync · Συγχρονισμός MIDI</strong>
+  <button id="midi-enable" type="button">Enable MIDI · Ενεργοποίηση MIDI</button>
+  <span>Outputs · Έξοδοι — tick every synth · τίκαρε κάθε synth</span>
+  <span class="midi-outputs" id="midi-outputs"></span>
+  <label><input type="checkbox" id="midi-sync-on" disabled> Send clock + start/stop · Στείλε clock + start/stop</label>
+  <label>Clock offset · Μετατόπιση clock
+    <input type="range" id="midi-offset" min="-100" max="100" step="1" value="0">
+    <strong id="midi-offset-val">+0 ms</strong>
+  </label>
+  <small>If your synth sounds behind the beat (late), move the slider toward −. If it sounds ahead (early), move it toward +. Move it slowly while it plays until the beat sits right, and note the value. ·
+    Αν το synth ακούγεται πίσω από το beat (αργά), γύρνα το slider προς το −. Αν ακούγεται μπροστά (νωρίς), γύρνα το προς το +. Κούνα το αργά όσο παίζει μέχρι να κάτσει το beat, και σημείωσε την τιμή.</small>
+  <small id="midi-status" role="status">Sync your synths to the emulator: tick every synth you want, switch it on, then press PLAY. Nothing is sent until you do. Chrome or Edge.
+    Συγχρόνισε τα synths σου με τον emulator: τίκαρε όσα synths θέλεις, άνοιξέ το και πάτα PLAY. Τίποτα δεν στέλνεται πριν το κάνεις. Chrome ή Edge.</small>
+</section>
+
 <section class="reader" aria-labelledby="reader-h">
   <h2 id="reader-h">Screen reader</h2>
   <p>CAMEL GROOVE says what its screen shows, as it does on the FM-1 with the
@@ -256,6 +274,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 import { spoken, wordsOf } from "./words.js";
 import { startAudioVisual } from "./audio-visual.js";
 import { encodeProjectBackup, decodeProjectBackup, PROJECT_OBJECT_IDS } from "./project-transfer.js";
+import { MidiSync, MidiFanout } from "./midi-sync.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const BTN = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
@@ -467,11 +486,115 @@ function grooveAction(octBit) {
 }
 document.getElementById("groove-generate").addEventListener("click", () => grooveAction(BTN["OCT+"]));
 document.getElementById("groove-mutate").addEventListener("click", () => grooveAction(BTN["OCT-"]));
+
+// ---------------------------------------------------------------- MIDI sync out (opt-in)
+// Clock + start/stop to external synths, read from the PLAY light's beats
+// (midi-sync.js). The user ticks as many MIDI outputs as they like; all of
+// them get the same clock at the same phase. Nothing is requested or sent
+// until the user enables it here and ticks at least one output.
+const midiStatus = document.getElementById("midi-status");
+const midiOutList = document.getElementById("midi-outputs");
+const midiOn = document.getElementById("midi-sync-on");
+let midiAccess = null, sawBeatMsg = false;
+const midiFanout = new MidiFanout();
+// ticked outputs are remembered by name, so the same synths come back
+// ticked next visit (ids can change between sessions; names do not)
+let midiTicked = new Set();
+try { midiTicked = new Set(JSON.parse(localStorage.getItem("camel-midi-outputs") || "[]")); } catch { /* private mode */ }
+function midiRemember() {
+  try { localStorage.setItem("camel-midi-outputs", JSON.stringify([...midiTicked])); } catch { /* private mode */ }
+}
+function midiStatusShow(enabled, started, bpm) {
+  if (!midiAccess) return;
+  const tempo = bpm ? ` · ${Math.round(bpm)} BPM` : "";
+  const names = midiFanout.names().join(", ");
+  midiStatus.textContent = midiAccess.outputs.size === 0
+    ? "No MIDI output found. Connect your synths by USB and they will appear here. · Δεν βρέθηκε έξοδος MIDI. Σύνδεσε τα synths σου με USB και θα εμφανιστούν εδώ."
+    : midiFanout.size === 0
+    ? "No synth ticked, so nothing is sent. Tick at least one output above. · Κανένα synth τικαρισμένο, οπότε τίποτα δεν στέλνεται. Τίκαρε τουλάχιστον μία έξοδο παραπάνω."
+    : !enabled
+      ? `MIDI is ready. Switch on \u201cSend clock + start/stop\u201d and press PLAY. · Το MIDI είναι έτοιμο. Άνοιξε το «Στείλε clock + start/stop» και πάτα PLAY.`
+      : started
+        ? `Sending MIDI clock${tempo} to ${names}. Press PLAY to stop. · Στέλνω MIDI clock${tempo} σε: ${names}. Πάτα PLAY για σταμάτημα.`
+        : `MIDI sync is on${tempo} for ${names}. Press PLAY and your synths follow. · Ο συγχρονισμός MIDI είναι ανοιχτός${tempo} για: ${names}. Πάτα PLAY και τα synths σου ακολουθούν.`;
+}
+const midiSync = new MidiSync({
+  send: midiFanout.send,
+  onState: ({ enabled, started, bpm }) => midiStatusShow(enabled, started, bpm),
+});
+function midiApply() {
+  // attach/detach to match the ticked set; a synth ticked while playing
+  // joins on the next beat, an unticked one gets its own Stop
+  if (midiAccess) {
+    for (const out of midiAccess.outputs.values()) {
+      const want = midiTicked.has(out.name || out.id);
+      if (want && !midiFanout.has(out.id)) midiFanout.attach(out);
+      if (!want && midiFanout.has(out.id)) midiFanout.detach(out.id);
+    }
+    for (const id of [...midiFanout.outputs.keys()])
+      if (!midiAccess.outputs.has(id)) midiFanout.detach(id);   // unplugged
+  }
+  midiOn.disabled = midiFanout.size === 0;
+  midiSync.setEnabled(midiOn.checked && midiFanout.size > 0);
+  midiStatusShow(midiSync.enabled, midiSync.started, midiSync.bpm);
+}
+function midiList() {
+  midiOutList.innerHTML = "";
+  for (const out of midiAccess.outputs.values()) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = midiTicked.has(out.name || out.id);
+    box.addEventListener("change", () => {
+      if (box.checked) midiTicked.add(out.name || out.id);
+      else midiTicked.delete(out.name || out.id);
+      midiRemember();
+      midiApply();
+    });
+    label.append(box, document.createTextNode(out.name || out.id));
+    midiOutList.append(label);
+  }
+  if (midiAccess.outputs.size === 0)
+    midiStatus.textContent = "No MIDI output found. Connect your synths by USB and they will appear here. · Δεν βρέθηκε έξοδος MIDI. Σύνδεσε τα synths σου με USB και θα εμφανιστούν εδώ.";
+  midiApply();
+}
+document.getElementById("midi-enable").addEventListener("click", async () => {
+  if (!navigator.requestMIDIAccess) {
+    midiStatus.textContent = "This browser has no Web MIDI. Use Chrome or Edge for MIDI sync. · Αυτός ο browser δεν έχει Web MIDI. Χρησιμοποίησε Chrome ή Edge για συγχρονισμό MIDI.";
+    return;
+  }
+  try {
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    midiAccess.onstatechange = midiList;
+    document.getElementById("midi-enable").disabled = true;
+    midiList();
+  } catch {
+    midiStatus.textContent = "MIDI was not allowed. Press \u201cEnable MIDI\u201d again and allow access. · Το MIDI δεν επιτράπηκε. Πάτα ξανά «Ενεργοποίηση MIDI» και δώσε άδεια.";
+  }
+});
+midiOn.addEventListener("change", midiApply);
+const midiOffset = document.getElementById("midi-offset");
+const midiOffsetVal = document.getElementById("midi-offset-val");
+function midiOffsetShow() {
+  const v = Number(midiOffset.value) || 0;
+  midiOffsetVal.textContent = (v >= 0 ? "+" : "") + v + " ms";
+  midiSync.setOffset(v);
+  try { localStorage.setItem("camel-midi-offset", String(v)); } catch { /* private mode */ }
+}
+try {
+  const saved = Number(localStorage.getItem("camel-midi-offset"));
+  if (Number.isFinite(saved) && saved !== 0) midiOffset.value = String(Math.min(100, Math.max(-100, saved)));
+} catch { /* private mode */ }
+midiOffset.addEventListener("input", midiOffsetShow);
+midiOffsetShow();
 let litButtons = 0;
 function syncButtons() {
   let m = latched;
   for (const b of btnHeldBy.values()) m |= 1 << b;
-  if (m !== btnMask) { btnMask = m; send({ type: "buttons", mask: m }); }
+  if (m !== btnMask) {
+    if ((m & (1 << BTN.PLAY)) && !(btnMask & (1 << BTN.PLAY))) midiSync.playPressed();
+    btnMask = m; send({ type: "buttons", mask: m });
+  }
   for (const b of Object.values(buttons)) {
     b.g.classList.toggle("held", !!(m & (1 << b.bit)));
     b.g.classList.toggle("latched", !!(latched & (1 << b.bit)));
@@ -926,9 +1049,22 @@ async function switchOn() {
         if (m.type === "ready") { clearTimeout(timer); res(); }
         else if (m.type === "error") { clearTimeout(timer); rej(new Error(m.message || "AudioWorklet initialization failed.")); }
         else if (m.type === "said") heard(m.bytes);
+        else if (m.type === "beat") {
+          // PLAY-light edge from the worklet, in audio time. Convert to the
+          // performance.now() timeline Web MIDI timestamps use, aligned to
+          // when the beat is actually heard (output timestamp), so the synth
+          // locks to the audible beat, not to when it was rendered.
+          sawBeatMsg = true;
+          const ts = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null;
+          const at = ts && ts.outputTimestamp > 0
+            ? ts.outputTimestamp + (m.at - ts.contextTime) * 1000
+            : performance.now() - (ac.currentTime - m.at) * 1000;
+          midiSync.beatAt(at);
+        }
         else if (m.type === "frame") {
           if (m.fb) drawScreen(m.fb);
           drawLights(m.buttons, m.keys, m.dim);
+          if (!sawBeatMsg) midiSync.frameButtons(m.buttons);   // fallback if no beat edges arrive
           window.x0xLast = m;
           if (m.load !== undefined) cpu.textContent = `CAMEL GROOVE uses ${m.load}% of this computer's time`;
           if (m.store) saveStore(m.store);
