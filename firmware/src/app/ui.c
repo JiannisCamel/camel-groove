@@ -2749,8 +2749,16 @@ static void page_transition_cleanup(void)
         for (i = 0; i < 16; i++)
             engine_oneshot_key(i, 0);
     }
-    if (pg_was_ctx >= 0 && ctx != pg_was_ctx)
+    if (pg_was_ctx >= 0 && ctx != pg_was_ctx) {
         preview_release_all();
+        mir_page_change();                    /* 0.2.48: tell the mirror a page change
+                                               * is about to draw, before it draws:
+                                               * the burst must not be guessed from
+                                               * blit sizes (240x6 main strips never
+                                               * reached the old threshold in PLAY),
+                                               * and the viewer holds presentation
+                                               * until the page has landed */
+    }
     pg_was_perf = perf;
     pg_was_os = os;
     pg_was_ctx = ctx;
@@ -3801,14 +3809,17 @@ static uint32_t knobs_last_sig;             /* draw_knobs' signature (ui_mirror_
  * sheared), and the screen mirror (mirror.c) streams whatever is blitted, so a whole
  * 240x82 knob strip for one detent, or the bounding box of the playhead's old and new
  * columns, is kilobytes the mirror then needs a tenth of a second to send. Rows and
- * 8-pixel column blocks are hashed against the last frame sent (16-bit folds: a changed
+ * 4-pixel column blocks (8 before 0.2.48: a playhead step's rect was 32 px wide for a
+ * few changed columns, ~1971 B the mirror ring cannot hold whole; 4 px blocks make it
+ * ~17% smaller for +180 B of column hashes) are hashed against the last frame sent
+ * (16-bit folds: a changed
  * row is missed only if its fold collides, 1 in 65536, and then only until it changes
  * again); the changed column runs over the changed row span, or the changed row runs over
  * the changed column span, whichever covers fewer pixels, are packed into the canvas
  * space past the region (the canvas holds 240x144, a region at most 240x138) and sent.
  * blit_hash[region] == 0 (a reset: boot, a redraw, the mirror's repair frame) sends the
  * region whole, full width, as the mirror's repair expects. */
-#define CV_COLB (240 / 8)
+#define CV_COLB (240 / 4)            /* 4-pixel column blocks (0.2.48, was 8) */
 static uint16_t hdr_rowh[HDR_H], hdr_colh[CV_COLB];
 static uint16_t main_rowh[2 * BAND_H], main_colh[CV_COLB];
 static uint16_t knob_rowh[KNOB_H], knob_colh[CV_COLB];
@@ -3854,12 +3865,12 @@ static void cv_commit_runs(int region, uint32_t x, uint32_t y, uint16_t *row_sto
             uint32_t hr = 2166136261u;
             for (c = 0; c < CV_COLB; c++) {
                 uint32_t hc = col32[c];
-                for (k = 0; k < 8u; k++) {
+                for (k = 0; k < 4u; k++) {
                     hr = (hr ^ q[k]) * 16777619u;
                     hc = (hc ^ q[k]) * 16777619u;
                 }
                 col32[c] = hc;
-                q += 8;
+                q += 4;
             }
             rowh[r] = (uint16_t)(hr ^ (hr >> 16));
         }
@@ -3895,13 +3906,13 @@ static void cv_commit_runs(int region, uint32_t x, uint32_t y, uint16_t *row_sto
     }
     if (r0 == rows || c0 == CV_COLB)
         return;                                       /* nothing changed */
-    bound = (c1 - c0 + 1u) * 8u * (r1 - r0 + 1u);
+    bound = (c1 - c0 + 1u) * 4u * (r1 - r0 + 1u);
     for (c = c0; c <= c1;) {                          /* column runs, a 1-block gap merged */
         uint32_t a = c, b = c;
         while (b + 1u <= c1 && (cchg[b + 1u] || (b + 2u <= c1 && cchg[b + 2u])))
             b++;
         cruns++;
-        carea += (b - a + 1u) * 8u * (r1 - r0 + 1u);
+        carea += (b - a + 1u) * 4u * (r1 - r0 + 1u);
         c = b + 1u;
         while (c <= c1 && !cchg[c])
             c++;
@@ -3912,19 +3923,19 @@ static void cv_commit_runs(int region, uint32_t x, uint32_t y, uint16_t *row_sto
                                 (b + 3u <= r1 && rchg[b + 3u])))
             b++;
         rruns++;
-        rarea += (c1 - c0 + 1u) * 8u * (b - a + 1u);
+        rarea += (c1 - c0 + 1u) * 4u * (b - a + 1u);
         r = b + 1u;
         while (r <= r1 && !rchg[r])
             r++;
     }
     if ((cruns > 8u && rruns > 8u) || (carea * 4u > bound * 3u && rarea * 4u > bound * 3u)) {
-        cv_send_rect(x, y, c0 * 8u, r0, (c1 - c0 + 1u) * 8u, r1 - r0 + 1u);
+        cv_send_rect(x, y, c0 * 4u, r0, (c1 - c0 + 1u) * 4u, r1 - r0 + 1u);
     } else if (carea <= rarea && cruns <= 8u) {
         for (c = c0; c <= c1;) {
             uint32_t a = c, b = c;
             while (b + 1u <= c1 && (cchg[b + 1u] || (b + 2u <= c1 && cchg[b + 2u])))
                 b++;
-            cv_send_rect(x, y, a * 8u, r0, (b - a + 1u) * 8u, r1 - r0 + 1u);
+            cv_send_rect(x, y, a * 4u, r0, (b - a + 1u) * 4u, r1 - r0 + 1u);
             c = b + 1u;
             while (c <= c1 && !cchg[c])
                 c++;
@@ -3935,7 +3946,7 @@ static void cv_commit_runs(int region, uint32_t x, uint32_t y, uint16_t *row_sto
             while (b + 1u <= r1 && (rchg[b + 1u] || (b + 2u <= r1 && rchg[b + 2u]) ||
                                     (b + 3u <= r1 && rchg[b + 3u])))
                 b++;
-            cv_send_rect(x, y, c0 * 8u, a, (c1 - c0 + 1u) * 8u, b - a + 1u);
+            cv_send_rect(x, y, c0 * 4u, a, (c1 - c0 + 1u) * 4u, b - a + 1u);
             r = b + 1u;
             while (r <= r1 && !rchg[r])
                 r++;
@@ -6045,9 +6056,14 @@ void ui_init(void)
             BLACK_KEY[KEY_BLACK[i]] = (uint8_t)i;
     }
     corners_init();
-    ui.view = V_PART;
-    ui.prev_view = V_PART;
+    /* Boot straight onto the JAM page (sections + AUTO, TECHNO/REBETIKO):
+     * Jiannis asked for it 2026-12-15 — no three presses from the 808 page.
+     * JAM is the fourth generator page of the 808 part (808 GROOVE,
+     * REBETIKO, KOMPANIA, JAM), so page index 3. */
+    ui.view = V_GEN;
+    ui.prev_view = V_GEN;
     ui.part = PART_808;
+    ui.page[V_GEN][PART_808] = 3;
     ui.held_step = -1;
     ui.hold_step = -1;
     ui.chain_first = -1;

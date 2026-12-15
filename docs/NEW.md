@@ -2,12 +2,103 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.45-beta is the production
-release** (15 December 2026); 0.2.44-beta was the previous production
-release, and the 0.2.14–0.2.43 entries were draft previews on the
-way to it. Install with the
+The newest version first. **0.2.51-beta is the production release** (15
+December 2026); 0.2.50-beta was the previous production release, and
+the 0.2.14–0.2.49 entries were draft previews on the way to them. Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.51-beta · 15 December 2026
+
+- **Boots straight onto the JAM page.** Power on and the intro / build /
+  drop / break sections are already on screen, with AUTO, TECHNO (white
+  key 7) and REBETIKO (white key 8) one press away — no three presses
+  from the 808 page first. Everything else is unchanged: sound, TECHNO
+  style, techno rebetiko, levels, patterns and projects, and the
+  identity stays `FM-1_302`.
+- **Emulator light organ and demo track.** The browser emulator now
+  glows behind the synthesizer with the rhythm, changing colours as it
+  plays, and PLAY starts a full techno track with every part together.
+  On a phone held sideways the synthesizer stretches to fill the whole
+  screen.
+
+## 0.2.50-beta · 15 December 2026
+
+- **Page changes during PLAY land whole.** On the device a steady
+  screen and PLAY alone were smooth in 0.2.49, but changing page
+  while playing stuck the two pages together until STOP. The viewer
+  now holds the old page whole until the new one has fully arrived
+  and then shows it at once, and while a page is landing it has
+  absolute priority: meters, scope and playhead updates wait (the
+  newest state is repaired in after) instead of stealing speed
+  mid-landing. Sound, TECHNO style, techno rebetiko, levels,
+  patterns and projects are unchanged, and the identity stays
+  `FM-1_302`. Production remains 0.2.45-beta until this draft is
+  tested on the device.
+
+## 0.2.49-beta · 15 December 2026 (draft preview)
+
+- **The mirrored screen lags less.** 0.2.48 was much better on the
+  device but still laggy at the measured 6.3–9.5 KB/s host drain.
+  The picture now packs about a fifth smaller again: repeated shapes
+  inside a changed area are sent once and pointed to, and
+  near-identical shades (anti-aliased fringes, gradient steps) share
+  one colour, so they collapse into runs. Less picture waits in line
+  ahead of a knob turn (smaller queue targets), a new page shows
+  after a shorter hold and keeps arriving at full speed until it has
+  landed instead of slowing down halfway, background repairs arrive
+  in smaller, more frequent rounds, and a backlog travels in bigger
+  parcels, which may double the speed on computers whose limit is
+  per message rather than per transfer. Sound, TECHNO style, techno
+  rebetiko, levels, patterns and projects are unchanged, and the
+  identity stays `FM-1_302`. Production remains 0.2.45-beta until
+  this draft is tested on the device.
+
+## 0.2.48-beta · 15 December 2026 (draft preview)
+
+- **The mirrored screen travels lighter.** Measured on the real setup,
+  the computer takes the mirror stream at only about 6.3–9.5 KB/s,
+  while PLAY asked for roughly 13–15.8 KB/s and a page change was
+  12.8–19.3 KB — so the picture fell behind however the pacing was
+  tuned. Now the stream itself is about a third smaller: a new rect
+  packing sends repeated rows and recent colours in shorthand (an
+  older mirror page still gets the old packing), changed areas are
+  cut in narrower 4-pixel column blocks, and background repair rounds
+  while playing are paced so they cannot steal speed from the
+  playback updates. A page change is also announced to the mirror
+  explicitly (the old guess from drawing sizes almost never fired
+  during playback), and the mirror page holds the picture for a
+  moment and then shows the new page whole instead of in strips. Sound, TECHNO style, techno rebetiko, levels,
+  patterns and projects are unchanged, and the identity stays
+  `FM-1_302`. Production remains 0.2.45-beta until this draft is
+  tested on the device.
+
+## 0.2.47-beta · 15 December 2026 (draft preview)
+
+- **Steadier screen mirroring, page changes first.** 0.2.46 was much
+  better on the device, but changing page still crawled and the old
+  page lingered in strips. A large change now lands as one burst:
+  repair rounds start at once and encode more, more chunks leave per
+  tick while the backlog drains, and small playback updates wait
+  until the new page is on screen. The viewer page also no longer
+  redraws the whole picture for every new colour. Sound, TECHNO
+  style, techno rebetiko, levels, patterns and projects are
+  unchanged, and the identity stays `FM-1_302`. Production remains
+  0.2.45-beta until this draft is tested on the device.
+
+## 0.2.46-beta · 15 December 2026 (draft preview)
+
+- **Smoother screen mirroring during playback.** The mirrored picture
+  still stuttered in bursts on the real device with PLAY. The caps
+  behind the bursts are loosened: fast-moving parts (playhead, meters)
+  update about 30 times a second instead of 20, deferred parts are
+  repaired sooner while playing, and a backlog drains faster instead
+  of arriving in bursts. The numbers under the picture now show the
+  worst gap of the last 5 seconds ("max gap (5s)"), so they describe
+  how it is playing now, not an old hiccup. Sound, TECHNO style,
+  techno rebetiko, levels, patterns and projects are unchanged, and
+  the identity stays `FM-1_302`. Production remains 0.2.45-beta until
+  this draft is tested on the device.
 
 ## 0.2.45-beta · 15 December 2026
 

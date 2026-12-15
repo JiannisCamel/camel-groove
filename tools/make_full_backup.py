@@ -63,7 +63,8 @@ JUNK_NAME = __import__("re").compile(
     r"(^\._|\.bak|\.pre_|~$|\.swp$|\.tmp$|\.orig$|:Zone\.Identifier$"
     r"|^make_pages_visual|^patch_camelxox_landing|^\.run_.*temp)")
 SITE_EMU_FILES = {"index.html", "worklet.js", "words.js", "audio-visual.js",
-                  "project-transfer.js", "fm1-blue.jpg", "x0x.wasm"}
+                  "project-transfer.js", "midi-sync.js", "fm1-blue.webp",
+                  "x0x.wasm"}  # midi-sync.js: emulator MIDI clock sync (0.2.45)
 
 
 def is_junk_name(name):

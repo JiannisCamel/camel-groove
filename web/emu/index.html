@@ -60,10 +60,32 @@ a { color: var(--accent); }
 /* at phone width the drawn panel keeps its controls 24 px or more (WCAG 2.5.8): it keeps a minimum width and
    scrolls sideways in its own box, not the page */
 .devicebox {
+  position: relative;
   overflow: visible;
   overscroll-behavior: auto;
 }
-.device { position: relative; isolation: isolate; width: 85%; min-width: 0; margin-inline: auto; aspect-ratio: 1000 / 640; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+/* A vivid light-organ glow behind the synthesizer panel, driven by the
+   same analyser as the waveform (audio-visual.js sets --glow-level and
+   --glow-hue on <body>). Saturated colour that clearly travels cyan ->
+   green -> violet -> pink -> orange with the music; smooth transitions,
+   no strobe. It fades out in silence and stays still for
+   prefers-reduced-motion.
+   The light is the panel's own rounded-rectangle shape, blurred: it
+   hugs every side and corner evenly and dissolves gradually, reaching
+   roughly 40-70 px beyond the panel edges on desktop and no further,
+   so the rest of the page stays dark. Because the shape itself is
+   blurred there is no hard element edge or mask cut anywhere that
+   could show as a dark frame around the synthesizer. */
+.device::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  pointer-events: none; border-radius: 5.9% / 9.2%;
+  background: linear-gradient(100deg,
+    hsla(var(--glow-hue, 190), 100%, 55%, 1) 0%,
+    hsla(calc(var(--glow-hue, 190) + 55), 100%, 55%, 1) 52%,
+    hsla(calc(var(--glow-hue, 190) + 110), 100%, 57%, 1) 100%);
+  filter: blur(clamp(18px, 3.6vw, 32px));
+  opacity: calc(var(--glow-level, 0) * .82);
+}
+.device { position: relative; z-index: 1; isolation: isolate; width: 85%; min-width: 0; margin-inline: auto; aspect-ratio: 1000 / 640; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .device svg { pointer-events: none; }
 #panel { z-index: 0; }
 /* The audio-reactive waveform: a plain layer inside .device, above the panel
@@ -154,20 +176,92 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .help label { display: inline-flex; gap: .4rem; align-items: center; margin: .5rem 0 0; color: var(--ink); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .btnface, .keyface { transition: none; } }
 kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .3em; color: var(--ink); }
+/* Phones only (touch pointer, phone/tablet width): the panel snaps to the
+   screen by itself on rotation -- full width upright, and sideways the
+   whole screen becomes the synthesizer: no header, no reserved strip for
+   buttons, the panel scaled to the largest size that fits the viewport.
+   No pinch/scroll with a finger is needed. Desktop layout (fine pointer)
+   is untouched by every rule in this block. dvh tracks the mobile browser
+   chrome as it shows/hides and as the phone turns. */
+@media (pointer: coarse) and (max-width: 1024px) {
+  body { padding-inline: 0; padding-block: 12px 32px; overflow-x: clip; }
+  header { margin-bottom: .5rem; padding-inline: 10px; }
+  h1 { font-size: 1.5rem; }
+  .turn, .bar { padding-inline: 10px; }
+  .groove-tools, .reader, .breaks, .help { margin-inline: 8px; }
+  .device { width: 100vw; }
+}
+@media (pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
+  /* sideways: the synthesizer IS the screen. Header and hint are gone, the
+     panel takes the full viewport height (or full width, whichever limits
+     first, keeping its shape), and the button bar shrinks to a small
+     translucent overlay in the bottom corner -- Mute and Fullscreen only --
+     so nothing is reserved above or below the panel. The tools below stay
+     reachable by scrolling past the instrument. */
+  body { padding: 0; }
+  header, .turn { display: none; }
+  main { max-width: none; }
+  .devicebox { height: 100dvh; width: 100vw; }
+  /* stretched to the phone's own dimensions, edge to edge (Jiannis asked
+     for the whole outline to fill the screen; slight distortion accepted).
+     Hit areas are percentage-positioned, so they follow the stretch. */
+  .device { width: 100vw; height: 100dvh; aspect-ratio: auto; }
+  .bar { position: relative; z-index: 5; margin: -46px 0 0; padding: 0 8px;
+    justify-content: flex-end; gap: .45rem; pointer-events: none; }
+  .bar button { pointer-events: auto; padding: .28em .65em; font-size: .88rem;
+    background: rgba(10, 11, 13, .55); color: #fff; }
+  .bar #status, .bar .cpu, .bar #reset { display: none; }
+}
+/* Fullscreen (any pointer, but in practice the phone): the instrument alone
+   fills the screen, snapped to whichever dimension is limiting; the button
+   bar stays as a slim overlay at the bottom so Exit fullscreen is reachable.
+   body.fs is toggled by the fullscreen handler below. */
+body.fs { padding: 0; overflow: hidden; }
+body.fs main { max-width: none; height: 100dvh; display: grid; place-items: center; }
+body.fs header, body.fs .turn, body.fs .groove-tools, body.fs .reader,
+body.fs .breaks, body.fs .help { display: none; }
+body.fs .devicebox { width: 100%; display: grid; place-items: center; }
+body.fs .device { width: min(100vw, calc(100dvh * 1.5625)); }
+body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0;
+  padding: .35rem .6rem; justify-content: center; background: rgba(10, 11, 13, .55); }
+@media (pointer: coarse) and (max-width: 1024px) {
+  /* phone fullscreen: same small corner overlay as sideways, nothing else */
+  body.fs .devicebox { width: 100vw; height: 100dvh; }
+  body.fs .device { width: 100vw; height: 100dvh; aspect-ratio: auto; }
+  body.fs .bar { left: auto; padding: .35rem .5rem; justify-content: flex-end;
+    gap: .45rem; background: none; pointer-events: none; }
+  body.fs .bar button { pointer-events: auto; padding: .28em .65em; font-size: .88rem;
+    background: rgba(10, 11, 13, .55); color: #fff; }
+  body.fs .bar #status, body.fs .bar .cpu, body.fs .bar #reset { display: none; }
+}
 </style>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CAMEL GROOVE">
+<meta property="og:title" content="Emulator · CAMEL GROOVE">
+<meta property="og:description" content="CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko.">
+<meta property="og:url" content="https://camel-x0x.netlify.app/emu/">
+<meta property="og:image" content="https://camel-x0x.netlify.app/img/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="CAMEL GROOVE — Techno meets rebetiko. One compact groovebox for the M-VAVE FM-1.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Emulator · CAMEL GROOVE">
+<meta name="twitter:description" content="CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko.">
+<meta name="twitter:image" content="https://camel-x0x.netlify.app/img/card.png">
 </head>
 <body>
 <main>
 <header>
   <h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>
-  <p>in the browser: the same code the FM-1 runs · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
+  <p>in the browser: the same code the FM-1 runs · <strong id="emu-version">CAMEL GROOVE 0.2.51-beta</strong></p>
   <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide</a><a href="../backup/">USB backup</a><a href="../install/">Install</a></nav>
 </header>
 
 <p class="turn">Turn your phone sideways for bigger controls.</p>
 <div class="devicebox">
 <div class="device" id="device" role="group" aria-label="The FM-1" tabindex="-1">
-  <svg id="panel" viewBox="0 0 1000 640" aria-hidden="true" focusable="false"></svg>
+  <svg id="panel" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg>
   <canvas id="audio-visual" aria-hidden="true"></canvas>
   <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1's screen. Its words are read out: see Screen reader, below."></canvas>
   <div class="controls" id="controls" inert></div>
@@ -185,13 +279,6 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <button id="reset" type="button" title="Forget the saved patterns and sound, and start again from the factory settings">Factory reset</button>
 </div>
 
-<section class="groove-tools" aria-label="808 groove generator mouse controls">
-  <strong>808 Groove Generator</strong>
-  <button id="groove-generate" type="button">Generate</button>
-  <button id="groove-mutate" type="button">Mutate</button>
-  <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first.</small>
-</section>
-
 <section class="groove-tools" aria-label="MIDI sync output">
   <strong>MIDI sync · Συγχρονισμός MIDI</strong>
   <button id="midi-enable" type="button">Enable MIDI · Ενεργοποίηση MIDI</button>
@@ -206,6 +293,13 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     Αν το synth ακούγεται πίσω από το beat (αργά), γύρνα το slider προς το −. Αν ακούγεται μπροστά (νωρίς), γύρνα το προς το +. Κούνα το αργά όσο παίζει μέχρι να κάτσει το beat, και σημείωσε την τιμή.</small>
   <small id="midi-status" role="status">Sync your synths to the emulator: tick every synth you want, switch it on, then press PLAY. Nothing is sent until you do. Chrome or Edge.
     Συγχρόνισε τα synths σου με τον emulator: τίκαρε όσα synths θέλεις, άνοιξέ το και πάτα PLAY. Τίποτα δεν στέλνεται πριν το κάνεις. Chrome ή Edge.</small>
+</section>
+
+<section class="groove-tools" aria-label="808 groove generator mouse controls">
+  <strong>808 Groove Generator</strong>
+  <button id="groove-generate" type="button">Generate</button>
+  <button id="groove-mutate" type="button">Mutate</button>
+  <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first.</small>
 </section>
 
 <section class="reader" aria-labelledby="reader-h">
@@ -312,7 +406,7 @@ function text(parent, x, y, s, size, fill = LABEL, weight = 600) {
 }
 
 // ---------------------------------------------------------------- the panel (a picture: the controls are over it)
-// The panel is a photo of the FM-1 in its blue transparent case (fm1-blue.jpg,
+// The panel is a photo of the FM-1 in its blue transparent case (fm1-blue.webp,
 // cropped to the device): the case, the green PCB, the printed labels. The drawn
 // controls below sit on top of the photo's knobs, buttons and keys, so their
 // positions are measured from the photo. The LCD is covered by the opaque #screen
@@ -320,7 +414,7 @@ function text(parent, x, y, s, size, fill = LABEL, weight = 600) {
 const defs = el("defs", {});
 const clip = el("clipPath", { id: "panel-clip" }, defs);
 el("rect", { x: 4, y: 4, width: 992, height: 632, rx: 59 }, clip);
-el("image", { x: 4, y: 4, width: 992, height: 632, href: "fm1-blue.jpg", preserveAspectRatio: "none", "clip-path": "url(#panel-clip)", "pointer-events": "none" });
+el("image", { x: 4, y: 4, width: 992, height: 632, href: "fm1-blue.webp", preserveAspectRatio: "none", "clip-path": "url(#panel-clip)", "pointer-events": "none" });
 el("rect", {
   x: 4, y: 4, width: 992, height: 632, rx: 59,
   fill: "none", stroke: "#71838c", "stroke-width": 2
@@ -340,7 +434,7 @@ function knob(x, y, r, label, role) {
   knobs[label] = { g, ind, x, y, angle: 0, role, label };
   return knobs[label];
 }
-// Positions measured from the photo (fm1-blue.jpg), in panel coordinates.
+// Positions measured from the photo (fm1-blue.webp), in panel coordinates.
 knob(96, 102, 24, "MASTER", "master");
 knob(199, 102, 24, "SELECT", ENC.SELECT);
 knob(96, 212, 24, "PRESETS", ENC.PRESETS);
@@ -372,7 +466,7 @@ for (let i = 0; i < 6; i++) {
 const keys = [];
 (function keybed(x0, y0, w, h) {
   el("rect", { x: x0, y: y0, width: w, height: h, rx: 18, fill: TRAY });
-  // Measured from the photo (fm1-blue.jpg), in panel coordinates: pitch 55,
+  // Measured from the photo (fm1-blue.webp), in panel coordinates: pitch 55,
   // white keys 44 wide, black keys 41 wide; white row y 478..576, black row
   // y 375..471 (tray y 364..579). The keys are rounded rectangles, not pills.
   const pitch = (w - 24) / 16, kwW = pitch * 0.80, kwB = pitch * 0.745;
@@ -1011,11 +1105,29 @@ function firstVisitNeedsDemo() {
   try { return localStorage.getItem(STORE_KEY) === null; }
   catch (_) { return false; }
 }
+// One specific, fixed techno track for a first visit (Jiannis, 2026-12-15):
+// generated once by the firmware's own TECHNO generator (JAM white 7) and
+// saved; every part plays -- 808, 303, Synth 1 bass, Synth 2, Synth 3 --
+// opening on the intro, sections on white 1-4. It is the saved project
+// below, byte for byte, so PLAY always plays this same track. Existing
+// browser projects are never replaced (firstVisitNeedsDemo above).
+const DEMO_STORE_B64 = {"0":"AwAAADBYMFADAAAAAgEBAAoFWAAAAAILCwIDBAUAAAAAAAAA","1":"AwAAAEAnZDwYAAAAAEAAAAAAAABAUk5McwAAAABAAAAAAAAAQEBEAAAAAABAAAAAAAAAAEBAOAAAAAAAQAAAAAAAAABAQDUAAAAAAEAAAAAAAAAAQEAoAQAAAABAAAAAAAAAAEBAQCABAAAAAEAAAAAAAABARD4AAAAAQAAAAAAAAAAAQEZAAAAAAEAAAAAAAAAAAEBgQAAAAABAAAAAAAAAAABATiMAAAAAQAAAAAAAAAAAf2UAAAAAAAAAAAAAAAAAADY8HkYwAEBoGwEZBAAAAAAEHgIANHASaAAAAAAAAAAAeBwAKgAMAABgQAAHAAErRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFPRkAacgAAAAAAAAAAAABAQEBAT0ZAGlgyRBZAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAKQBJOT5VBzQzVT4BQABHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAEBAAAAAAAAAAAAAAAB6DipAQAAAAAAAAAAAAAAAUgAAQEAAAAAAAAAAAAAAAEwDAi1AAAAAAAAAAAAAAAB6IC5VQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgEVTpIfw4AAH8UAVhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","2":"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","3":"AgAAAA==","5":"AgAAAA==","6":"AgAAAA=="};
+// Previous demo track, kept for comparison in draft previews only
+// (?demo=prev on a draft hostname; never seeded on production).
+const DEMO_PREV_B64 = {"0":"AwAAADBYMFADAAAAAgEBAFoFWAAAAAILCwIDBAUAAAAAAAAA","1":"AwAAAEA7YjgeAAAAAEAAAAAAAABASmQ6WQAAAABAAAAAAAAAQEBEAAAAAABAAAAAAAAAAEBAOAAAAAAAQAAAAAAAAABAQDUAAAAAAEAAAAAAAAAAQEAoAAAAAABAAAAAAAAAAEBAQCABAAAAAEAAAAAAAABAND4AAAAAQAAAAAAAAAAAQEZAAAAAAEAAAAAAAAAAAEBRQAAAAABAAAAAAAAAAABAOykAAAAAQAAAAAAAAAAAf2cAAAAAAAAAAAAAAAAAADUnIDIsAEBoAQEKCwAAAABOXCYAKFgQfwoAAAAAAAAAYEAAHkwMfwNMJgABAAAzPgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZLjUwcgAAAAAAAAAAAABAQEBAQEBAQFkuNTBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAKQBJOT5VBzQzVT4BQABHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAEBAAAAAAAAAAAAAAAB6DipAQAAAAAAAAAAAAAAAUgAAQEAAAAAAAAAAAAAAAEwAAC1AAAAAAAAAAAAAAAB6IC5VQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgEVTpIfw4AAH8UAVhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","2":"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","3":"AgAAAA==","5":"AgAAAA==","6":"AgAAAA=="};
+const DEMO_PREV2_B64 = {"0":"AwAAADBYMFADAAAAAgEBAFAFWAAAAAILCwIDBAUAAAAAAAAA","1":"AwAAAEA9aDwbAAAAAEAAAAAAAABAL1FIXAAAAABAAAAAAAAAQEBEAAAAAABAAAAAAAAAAEBAOAAAAAAAQAAAAAAAAABAQDUAAAAAAEAAAAAAAAAAQEAoAAAAAABAAAAAAAAAAEBAQCABAAAAAEAAAAAAAABAPT4AAAAAQAAAAAAAAAAAQEZAAAAAAEAAAAAAAAAAAEBBQAAAAABAAAAAAAAAAABAQyoAAAAAQAAAAAAAAAAAf2IAAAAAAAAAAAAAAAAAADApLEc6AUBoFAEMEAAAAAAEIgAALEwMaAEAAAAAAAAAYkgAIh4ISABoLAACAAAkVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJYMkQWcgAAAAAAAAAAAABAQEBAQEBAQFgyRBZAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAKQBJOT5VBzQzVT4BQABHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAEBAAAAAAAAAAAAAAAB6DipAQAAAAAAAAAAAAAAAUgAAQEAAAAAAAAAAAAAAAEwAAC1AAAAAAAAAAAAAAAB6IC5VQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgEVTpIfw4AAH8UAVhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","2":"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","3":"AgAAAA==","5":"AgAAAA==","6":"AgAAAA=="};
+function demoStore() {
+  const which = new URLSearchParams(location.search).get("demo");
+  const prev = (which === "prev" || which === "prev2")
+    && location.hostname.includes("--");
+  const out = {};
+  for (const [o, b64] of Object.entries(prev ? (which === "prev2" ? DEMO_PREV2_B64 : DEMO_PREV_B64) : DEMO_STORE_B64))
+    out[o] = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return out;
+}
 async function firstVisitDemo() {
-  // Boot defaults select the 808. Use the same firmware controls as the on-page
-  // 808 Groove Generator, then SAVE so the demo becomes an ordinary browser project.
-  const made = await grooveAction(BTN["OCT+"]);
-  if (!made) throw new Error("The first-visit demo groove could not be generated.");
+  // The demo project was handed to the worklet as its store; SAVE once so it
+  // is published back and becomes an ordinary browser project in localStorage.
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   btnHeldBy.set("first-demo-save", BTN.SAVE);
   syncButtons();
@@ -1027,7 +1139,9 @@ async function firstVisitDemo() {
 async function switchOn() {
   const go = $("go");
   let ac;
-  const needsDemo = firstVisitNeedsDemo();
+  const needsDemo = firstVisitNeedsDemo()
+    || (["prev", "prev2"].includes(new URLSearchParams(location.search).get("demo"))
+        && location.hostname.includes("--"));
   go.disabled = true;
   go.textContent = "Starting...";
   $("alert").textContent = "";
@@ -1071,7 +1185,7 @@ async function switchOn() {
         }
       };
     });
-    node.port.postMessage({ type: "load", wasm, store: loadStore(), master }, [wasm]);
+    node.port.postMessage({ type: "load", wasm, store: needsDemo ? demoStore() : loadStore(), master }, [wasm]);
     await ready;
     // Start the AudioWorklet before sending timed firmware button presses. A newly
     // created AudioContext may still be suspended; otherwise the demo's press/release
@@ -1115,7 +1229,19 @@ function fsLabel() {
   const on = !!document.fullscreenElement;
   fsBtn.textContent = on ? "Exit fullscreen" : "Fullscreen";
   fsBtn.setAttribute("aria-pressed", String(on));
+  document.body.classList.toggle("fs", on);
+  snapToDevice();
 }
+// On a phone, turning the screen re-fits the panel by CSS (dvh); this only
+// brings it back into view so no finger-scroll is needed after rotation or
+// entering/leaving fullscreen. Fine-pointer (desktop) layout never moves.
+function snapToDevice() {
+  if (!window.matchMedia("(pointer: coarse)").matches) return;
+  requestAnimationFrame(() => {
+    document.querySelector(".devicebox").scrollIntoView({ block: "start" });
+  });
+}
+window.addEventListener("orientationchange", () => setTimeout(snapToDevice, 60));
 fsBtn.addEventListener("click", async () => {
   try {
     if (document.fullscreenElement) {
@@ -1142,6 +1268,50 @@ fsBtn.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", fsLabel);
 fsLabel();
+</script>
+<script>
+(function () {
+  var NO_COUNT_KEY = "camel-groove-no-count";
+  function noCount() {
+    try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
+  }
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.has("camel-no-count")) {
+      localStorage.setItem(NO_COUNT_KEY, "1");
+      var note = document.createElement("div");
+      note.textContent = "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted.";
+      note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
+      document.body.appendChild(note);
+      setTimeout(function () { note.remove(); }, 6000);
+    } else if (params.has("camel-count")) {
+      localStorage.removeItem(NO_COUNT_KEY);
+    }
+  } catch (e) { /* private mode: counting simply stays as it was */ }
+  var queue = [];
+  function send(name) {
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
+      return true;
+    }
+    return false;
+  }
+  window.camelGrooveCount = function (name) {
+    if (location.hostname !== "camel-x0x.netlify.app" || noCount()) return;
+    if (!send(name)) queue.push(name);
+  };
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-camel-download]");
+    if (a) window.camelGrooveCount("download-" + a.getAttribute("data-camel-download"));
+  });
+  if (location.hostname !== "camel-x0x.netlify.app" || noCount()) return;
+  var script = document.createElement("script");
+  script.async = true;
+  script.src = "https://gc.zgo.at/count.js";
+  script.dataset.goatcounter = "https://camelgroove.goatcounter.com/count";
+  script.onload = function () { queue.splice(0).forEach(send); };
+  document.head.appendChild(script);
+})();
 </script>
 </body>
 </html>

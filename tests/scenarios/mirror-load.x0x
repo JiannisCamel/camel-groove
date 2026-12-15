@@ -13,11 +13,36 @@
 # 0.2.27 (no pace collapse, 1 ms full-size chunks, repair rounds capped while
 # playing): total ~132 KB, ~148 repair rounds here; the slow-host latency
 # models live in tests/host/mirror_test.c.
+# 0.2.46 (smoother PLAY: small main cap 33 ms, repair while playing every
+# 100 ms after a 50 ms lull / 250 ms dirty age, second chunk per tick over
+# 224 B backlog): total ~170 KB, ~197 repair rounds here -- more, smaller,
+# fresher updates, still ~13 KB/s of playback demand against a 77-154 KB/s
+# drain, and encoder lookups ~107k total, far under the CPU bound below.
+# Bounds raised to the new measured load with headroom; mirroridx and
+# mirrordropped stay as the CPU/backlog regression guards.
+# 0.2.47 (page-change burst, hard-capped at 1.5 s so PLAY load alone
+# cannot keep it alive): total ~170 KB, ~151 repair rounds here -- the
+# burst must not raise steady PLAY load; these bounds guard that.
+# 0.2.48 (0xA8 row-copy + lit4-MTF rects, 4 px column blocks, explicit
+# mir_page_change burst trigger -- the old offered-pixels heuristic
+# never fired on the real UI's 240x6 main blits in PLAY -- repair
+# pacing 224/448 B a round while playing, row-major repair slabs):
+# initial frame 12171 B, total 105345 B, 90 repair rounds,
+# mirroridx 100763, dropped 43 here. Bounds tightened to the measured
+# load with headroom; they guard the compression, not just the CPU.
+# The drain-limited before/after (6.4/9.6 KB/s, stale px, page
+# convergence) lives in tests/host/mirror_test.c.
+# 0.2.49 (0xA9 lz back-references + near-colour snapping, smaller
+# queue targets, repair 112/224 B every 100 ms, burst supply to 3 s,
+# 161 B backlog chunks): initial frame 8904 B, total 80396 B, 140
+# repair rounds (smaller, more frequent), mirroridx 101099, dropped
+# 0 here (strip geometry: 120-wide halves, narrow strips to 32 rows). mirrordiff counts pixels wrong beyond a snapped shade.
+# Bounds tightened to the measured load with headroom.
 wait 300
 mirror on
 wait 3000
 expect mirrordiff 0
-expect mirrorbytes <26000
+expect mirrorbytes <12000
 expect mirrorerr 0
 expect mirrorgaps 0
 # a page change reaches the viewer whole, fast
@@ -41,10 +66,10 @@ expect view 1
 # playback: the playhead keeps up without saturating the stream or the encoder
 tap PLAY
 wait 10000
-expect mirrorbytes <170000
-expect mirrorrepairs <170
-expect mirroridx <600000
-expect mirrordropped <1000
+expect mirrorbytes <100000
+expect mirrorrepairs <180
+expect mirroridx <200000
+expect mirrordropped <200
 expect mirrorerr 0
 expect mirrorgaps 0
 tap PLAY

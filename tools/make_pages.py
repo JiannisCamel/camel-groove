@@ -37,9 +37,9 @@ SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
-PRODUCTION_VERSION = "0.2.45-beta"  # the production release; anything else built here is a draft preview
+PRODUCTION_VERSION = "0.2.51-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
-             "project-transfer.js", "midi-sync.js", "fm1-blue.jpg", "x0x.wasm")  # allowlist: build/emu junk stays out
+             "project-transfer.js", "midi-sync.js", "fm1-blue.webp", "x0x.wasm")  # allowlist: build/emu junk stays out
 PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
 GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # Private, anonymous statistics for Jiannis only (no public counter): pageviews on the
@@ -47,8 +47,30 @@ GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # no cookies; we send no names, device serials or project data. The script is loaded
 # only on the production hostname, so Netlify drafts and localhost never pollute the
 # numbers. Events fired before count.js arrives are queued and flushed on load.
+# Jiannis asked (2026-12-15) that his own visits not be counted: opening any page
+# once with ?camel-no-count=1 stores a localStorage flag in that browser and
+# analytics then never load there (?camel-count=1 removes the flag). The flag is
+# per origin, so it must be set on the production hostname, once per browser.
+# It is not a cookie and identifies nobody; it only switches counting off.
 ANALYTICS_SNIPPET = """<script>
 (function () {
+  var NO_COUNT_KEY = "camel-groove-no-count";
+  function noCount() {
+    try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
+  }
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.has("camel-no-count")) {
+      localStorage.setItem(NO_COUNT_KEY, "1");
+      var note = document.createElement("div");
+      note.textContent = "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted.";
+      note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
+      document.body.appendChild(note);
+      setTimeout(function () { note.remove(); }, 6000);
+    } else if (params.has("camel-count")) {
+      localStorage.removeItem(NO_COUNT_KEY);
+    }
+  } catch (e) { /* private mode: counting simply stays as it was */ }
   var queue = [];
   function send(name) {
     if (window.goatcounter && window.goatcounter.count) {
@@ -58,14 +80,14 @@ ANALYTICS_SNIPPET = """<script>
     return false;
   }
   window.camelGrooveCount = function (name) {
-    if (location.hostname !== "__PRODUCTION_HOSTNAME__") return;
+    if (location.hostname !== "__PRODUCTION_HOSTNAME__" || noCount()) return;
     if (!send(name)) queue.push(name);
   };
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-camel-download]");
     if (a) window.camelGrooveCount("download-" + a.getAttribute("data-camel-download"));
   });
-  if (location.hostname !== "__PRODUCTION_HOSTNAME__") return;
+  if (location.hostname !== "__PRODUCTION_HOSTNAME__" || noCount()) return;
   var script = document.createElement("script");
   script.async = true;
   script.src = "https://gc.zgo.at/count.js";
@@ -75,6 +97,44 @@ ANALYTICS_SNIPPET = """<script>
 })();
 </script>
 """.replace("__PRODUCTION_HOSTNAME__", PRODUCTION_HOSTNAME).replace("__GOATCOUNTER_ENDPOINT__", GOATCOUNTER_ENDPOINT)
+
+
+# Social-share (Facebook/Twitter) preview: without og:image, Facebook picks the
+# first page image -- the transparent JC logo on white. Point every page at the
+# opaque 1200x630 synthesizer card instead. Absolute production URL on purpose:
+# drafts share the same preview image once live.
+OG_IMAGE_URL = "https://camel-x0x.netlify.app/img/card.png"
+OG_DESCRIPTION = ("CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox "
+                  "firmware for the M-VAVE FM-1. Techno meets rebetiko.")
+
+
+def og_meta(title, url):
+    return (
+        f'<meta property="og:type" content="website">\n'
+        f'<meta property="og:site_name" content="CAMEL GROOVE">\n'
+        f'<meta property="og:title" content="{html.escape(title, quote=True)}">\n'
+        f'<meta property="og:description" content="{html.escape(OG_DESCRIPTION, quote=True)}">\n'
+        f'<meta property="og:url" content="{url}">\n'
+        f'<meta property="og:image" content="{OG_IMAGE_URL}">\n'
+        f'<meta property="og:image:width" content="1200">\n'
+        f'<meta property="og:image:height" content="630">\n'
+        f'<meta property="og:image:type" content="image/png">\n'
+        f'<meta property="og:image:alt" content="CAMEL GROOVE — Techno meets rebetiko. '
+        f'One compact groovebox for the M-VAVE FM-1.">\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n'
+        f'<meta name="twitter:title" content="{html.escape(title, quote=True)}">\n'
+        f'<meta name="twitter:description" content="{html.escape(OG_DESCRIPTION, quote=True)}">\n'
+        f'<meta name="twitter:image" content="{OG_IMAGE_URL}">\n'
+    )
+
+
+def add_og_file(path, title, url):
+    page = path.read_text(encoding="utf-8")
+    if "og:image" in page:
+        return
+    if page.count("</head>") != 1:
+        raise SystemExit(f"{path}: expected exactly one </head> for og meta")
+    path.write_text(page.replace("</head>", og_meta(title, url) + "</head>", 1), encoding="utf-8")
 
 
 def add_analytics_html(page, label):
@@ -144,6 +204,7 @@ LANDING = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CAMEL GROOVE by JiannisCamel · FM-1 Groovebox</title>
 <meta name="description" content="CAMEL GROOVE by JiannisCamel: an 808 drum machine, 303 A acid bassline, dedicated Synth 1 bass, Synth 2 VA/FM/PLUCK synth and SYNTH 3 preset synth for the M-VAVE FM-1. Techno meets rebetiko.">
+__OG_META__
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -163,7 +224,7 @@ body:before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:no
 main { width:100%; max-width:112rem; margin:0 auto; }
 .hero {
  position:relative; isolation:isolate; overflow:hidden; display:grid; grid-template-columns:minmax(0, .78fr) minmax(420px,1.22fr); align-items:center; gap:clamp(18px,3vw,52px);
- min-height:390px; padding:clamp(24px,3.2vw,48px); margin:0 0 24px; border:1px solid #43d9e899; border-radius:24px;
+ min-height:345px; padding:clamp(22px,2.9vw,42px); margin:0 0 24px; border:1px solid #43d9e899; border-radius:24px;
  background:linear-gradient(112deg,#081a2beF 0%,#101b35ed 53%,#21183bed 100%),url("img/camelxox-visual.svg") center/cover;
  box-shadow:0 24px 70px #0008,inset 0 0 55px #43d9e817;
 }
@@ -181,9 +242,13 @@ h1 { margin:0 0 18px; font:700 clamp(3.2rem,6vw,6.2rem)/.94 "Barlow Semi Condens
 .parts span:nth-child(4n+4) { color:#ffe94d; }
 .status strong { color:#ffe94d; text-shadow:0 0 12px #ffdf0088; }
 .brand-mark { position:absolute; top:20px; right:22px; width:clamp(66px,7vw,100px); height:auto; object-fit:contain; z-index:2; filter:drop-shadow(0 0 18px #43d9e899); }
-.hero-visual { display:flex; align-items:center; justify-content:center; min-width:0; min-height:330px; position:relative; overflow:visible; }
+.hero-visual { display:flex; align-items:center; justify-content:center; min-width:0; min-height:295px; position:relative; overflow:visible; }
 .hero-visual:before { content:""; position:absolute; width:92%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,#43d9e82c 0,#438bff18 44%,transparent 70%); filter:blur(8px); }
-.hero-image { position:relative; display:block; width:min(125%,900px); max-width:none; height:clamp(320px,38vw,500px); object-fit:contain; margin:0; transform:scale(1.22); filter:drop-shadow(0 28px 42px #000e) drop-shadow(0 0 24px #43d9e855); }
+.hero-image { z-index:1; }
+a.version-badge { text-decoration:none; cursor:pointer; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+a.version-badge:hover, a.version-badge:focus-visible { transform:translateX(-50%) translateY(-2px); border-color:#d8fbff; background:linear-gradient(120deg,#1a6284f2,#46307af2); box-shadow:inset 0 1px #ffffff77,0 0 48px #43d9e8ee,0 0 18px #39ff8e88,0 6px 18px #0008; text-shadow:0 0 14px #b8f7ff; outline:none; }
+.version-badge { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:10; white-space:nowrap; border:1px solid #7df3ff; border-radius:999px; padding:7px 18px; background:linear-gradient(120deg,#12445bf2,#30214df2); color:#f3fcff; font-size:.95rem; font-weight:700; letter-spacing:.06em; box-shadow:inset 0 1px #ffffff33,0 0 22px #43d9e899; text-shadow:0 0 10px #43d9e8aa; }
+.hero-image { position:relative; display:block; width:min(125%,900px); max-width:none; height:clamp(285px,34vw,445px); object-fit:contain; margin:0; transform:scale(1.22); filter:drop-shadow(0 28px 42px #000e) drop-shadow(0 0 24px #43d9e855); }
 
 /* CAMEL GROOVE music visualizer: oscilloscope traces, spectrum and 16-step sequencer */
 .music-visuals { position:relative; display:grid; grid-template-columns:1.45fr 1fr; gap:16px; margin:0 0 22px; padding:18px; overflow:hidden; border:1px solid #4bddec88; border-radius:18px; background:linear-gradient(115deg,#071b2beF,#101c35f2 52%,#211638f2); box-shadow:0 18px 44px #0007,inset 0 0 38px #40ddeb12; }
@@ -214,11 +279,56 @@ body.el .lang-en { display:none !important; }
 .lang-switch { display:flex; justify-content:flex-end; gap:6px; margin:0 0 14px; }
 .lang-switch button { font:700 .9rem "Barlow",sans-serif; color:var(--muted); background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
 .lang-switch button[aria-pressed="true"] { color:#06202b; background:var(--cyan); border-color:var(--cyan); }
-.listen { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; border:1px solid #43d9e866; border-radius:14px; padding:16px 20px; margin:0 0 20px; background:linear-gradient(100deg,#123344e8,#1b2039e8 62%,#2b1d40e8); box-shadow:0 12px 32px #0004; }
-.listen strong { font:700 1.3rem "Barlow Semi Condensed","Barlow",sans-serif; color:#fff; }
+/* top 2x2 grid under the hero: Emulator | MIDI sync / Listen | screen */
+.top-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:stretch; margin:0 0 16px; }
+.top-col { display:grid; grid-template-rows:1fr 1fr; gap:12px; min-width:0; }
+.listen { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:5px; border:1px solid #43d9e866; border-radius:14px; padding:12px 16px; margin:0; background:linear-gradient(100deg,#123344e8,#1b2039e8 62%,#2b1d40e8); box-shadow:0 12px 32px #0004; }
+.listen strong { font:700 1.2rem "Barlow Semi Condensed","Barlow",sans-serif; color:#fff; }
 .listen .track { color:var(--cyan); font-weight:700; letter-spacing:.04em; }
-.listen audio { flex:1 1 280px; min-width:240px; }
-.listen span.note { color:#b9c8da; font-size:.95rem; }
+.listen audio { width:min(100%,420px); }
+.listen span.note { color:#b9c8da; font-size:.9rem; line-height:1.35; }
+.top-row .card { display:block; min-width:0; color:var(--ink); background:linear-gradient(125deg,#172b42f5,#141d31f5 60%,#251d3bf5); border:1px solid #49627f; border-radius:14px; padding:12px 16px; box-shadow:0 12px 28px #0004,inset 0 1px #ffffff0c; position:relative; overflow:hidden; }
+.top-row .card:before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:linear-gradient(var(--cyan),var(--blue),var(--purple)); }
+/* Card system: every feature card carries one large icon in a glowing
+   rounded well at its right edge, vertically centred, with reserved room
+   so title and text keep a clean measure and never run underneath. */
+.card-icon { box-sizing:border-box; width:88px; height:88px; padding:15px; position:absolute; right:18px; top:50%; transform:translateY(-50%); margin:0; pointer-events:none; border:1px solid color-mix(in srgb,currentColor 45%,transparent); border-radius:24px; background:radial-gradient(circle at 50% 38%,color-mix(in srgb,currentColor 20%,transparent),#0a142866 72%); box-shadow:inset 0 1px #ffffff18,0 10px 24px #0006; filter:drop-shadow(0 0 12px currentColor); }
+.card-icon-right { right:18px; }
+.top-row { gap:16px; margin-bottom:16px; }
+.top-col { gap:16px; }
+.top-row .card { padding:20px 22px; border-radius:18px; transition:transform .18s,border-color .18s,box-shadow .18s; }
+.top-row .card:hover { transform:translateY(-3px); border-color:var(--cyan); box-shadow:0 16px 34px #0006,0 0 20px #43d9e81c; }
+.top-row .card:has(.card-icon), .ways > .card:has(.card-icon), .ways > a:has(.card-icon) { padding-right:130px; }
+.top-row .card strong { font-size:1.38rem; line-height:1.12; margin-bottom:7px; letter-spacing:.01em; }
+.top-row .card span { font-size:.98rem; line-height:1.48; }
+.listen { position:relative; overflow:hidden; align-items:flex-start; text-align:left; justify-content:center; gap:7px; padding:20px 130px 20px 22px; border-radius:18px; }
+.listen strong { font-size:1.38rem; line-height:1.12; }
+.listen audio { width:min(100%,380px); }
+.listen span.note { font-size:.92rem; line-height:1.45; }
+.ways { gap:16px; }
+.ways > a,.ways .card { padding:20px 22px; border-radius:18px; min-height:132px; }
+.ways > .card:has(.card-icon), .ways > a:has(.card-icon) { padding-right:130px; }
+.ways strong { font-size:1.42rem; line-height:1.12; margin-bottom:7px; }
+.ways span { line-height:1.48; }
+.emu-top { min-height:148px; padding-right:216px !important; }
+.emu-icon { right:18px; width:176px; height:112px; border-radius:18px; }
+@media(max-width:760px) {
+  .card-icon { width:68px; height:68px; padding:11px; right:12px; border-radius:19px; }
+  .top-row .card:has(.card-icon), .ways > .card:has(.card-icon), .ways > a:has(.card-icon) { padding-right:98px; }
+  .listen { padding:18px 98px 18px 18px; }
+  .top-row .card,.ways > a,.ways .card { padding-top:18px; padding-bottom:18px; padding-left:18px; }
+  .emu-top { min-height:118px; padding-right:158px !important; }
+  .emu-icon { width:132px; height:88px; right:12px; }
+}
+.top-row .card strong { display:block; margin-bottom:3px; font:700 1.2rem "Barlow Semi Condensed","Barlow",sans-serif; }
+.top-row .midi-card strong { color:#4dd2ff; text-shadow:0 0 10px #00bfffcc,0 0 24px #438bff99; }
+.top-row .screen-card strong { color:#ff4dff; text-shadow:0 0 10px #ff00e6cc,0 0 24px #d946ef99; }
+.top-row .emu-top { text-decoration:none; }
+.top-row .emu-top strong { color:#39ff8e; text-shadow:0 0 10px #00ff77cc,0 0 24px #22ff8899; }
+.top-row .card span { color:#d0deef; font-size:.95rem; line-height:1.35; }
+.top-row .card a { color:var(--cyan); text-decoration:none; font-weight:700; }
+.top-row .card a:hover { text-decoration:underline; }
+@media(max-width:760px) { .top-row { grid-template-columns:1fr; } }
 .screens { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:0 0 2rem; }
 .screens figure { margin:0; border:1px solid #49627f; border-radius:14px; padding:14px; background:linear-gradient(125deg,#172b42f5,#141d31f5 60%,#251d3bf5); text-align:center; }
 .screens img { width:min(100%,240px); height:auto; border-radius:8px; image-rendering:pixelated; }
@@ -232,6 +342,8 @@ body.el .lang-en { display:none !important; }
 .changed b.ver { color:var(--cyan); }
 @media(max-width:760px) { .screens { grid-template-columns:1fr; } }
 .status { border:1px solid #43d9e866; border-left:4px solid var(--cyan); background:linear-gradient(100deg,#123344e8,#1b2039e8 62%,#2b1d40e8); border-radius:12px; padding:13px 18px; margin:0 0 20px; box-shadow:0 12px 32px #0004; color:#dce9f8; }
+/* version badge on the hero image; the long status paragraph lives at the page foot */
+.status-footer { margin:1.7rem 0 0; font-size:.92rem; opacity:.92; }
 .ways { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:0 0 2rem; }
 .ways > a,.ways .card { display:block; min-width:0; text-decoration:none; color:var(--ink); background:linear-gradient(125deg,#172b42f5,#141d31f5 60%,#251d3bf5); border:1px solid #49627f; border-radius:14px; padding:18px 21px; box-shadow:0 12px 28px #0004,inset 0 1px #ffffff0c; transition:transform .18s,border-color .18s,box-shadow .18s; position:relative; overflow:hidden; }
 .ways > a:before,.ways .card:before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:linear-gradient(var(--cyan),var(--blue),var(--purple)); }
@@ -239,8 +351,10 @@ body.el .lang-en { display:none !important; }
 .ways a:focus-visible,a:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
 .ways strong { display:block; margin-bottom:5px; font:700 1.35rem "Barlow Semi Condensed","Barlow",sans-serif; color:#ffffff; text-shadow:0 0 14px #43d9e833; }
 .ways span { color:#d0deef; font-size:1rem; }
-.emu-head { display:flex; align-items:center; gap:16px; margin-bottom:8px; }
-.emu-icon { width:118px; height:74px; object-fit:contain; flex:0 0 auto; border:1px solid #43d9e877; border-radius:12px; background:radial-gradient(circle at 50% 60%,#12445b99,#0a1428 75%); padding:4px; filter:drop-shadow(0 6px 14px #000a) drop-shadow(0 0 12px #43d9e855); }
+.emu-top { min-height:118px; padding-right:196px !important; }
+.emu-head { display:block; margin-bottom:4px; }
+.emu-icon { position:absolute; right:14px; top:50%; transform:translateY(-50%); width:168px; height:100px; object-fit:contain; filter:drop-shadow(0 8px 18px #000a) drop-shadow(0 0 16px #43d9e877); }
+@media(max-width:760px) { .emu-top { min-height:104px; padding-right:158px !important; } .emu-icon { width:132px; height:80px; right:10px; } }
 .emu-title { display:block; min-width:0; }
 .emu-kicker { display:block; color:var(--cyan) !important; font-size:.82rem !important; font-weight:700; letter-spacing:.22em; text-transform:uppercase; margin-bottom:2px; }
 .emu-title strong { margin-bottom:0; }
@@ -286,7 +400,107 @@ p.small { color:#aebbd0; font-size:.88rem; margin-top:1.7rem; padding:16px 18px;
 .video { position:relative; aspect-ratio:16/9; max-width:100%; margin:1.5rem 0; border-radius:12px; overflow:hidden; background:#000; }
 .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
 a { color:var(--cyan); }
-@media(max-width:760px) { body { padding:16px 12px 44px; } .hero { grid-template-columns:1fr; gap:8px; padding:74px 19px 22px; min-height:0; } .hero-copy { text-align:center; } .tagline { margin-left:auto; margin-right:auto; } .parts { justify-content:center; margin:auto; } .hero-visual { min-height:250px; } .hero-image { width:min(112%,680px); height:clamp(260px,68vw,390px); transform:scale(1.04); } .brand-mark { top:12px; right:14px; width:62px; } .ways { grid-template-columns:1fr; gap:12px; } }
+@media(max-width:760px) { body { padding:16px 12px 44px; } .hero { grid-template-columns:1fr; gap:8px; padding:74px 19px 22px; min-height:0; } .hero-copy { text-align:center; } .tagline { margin-left:auto; margin-right:auto; } .parts { justify-content:center; margin:auto; } .hero-visual { min-height:225px; } .hero-image { width:min(112%,680px); height:clamp(235px,60vw,350px); transform:scale(1.04); } .brand-mark { top:12px; right:14px; width:62px; } .ways { grid-template-columns:1fr; gap:12px; } }
+
+/* One card system for the whole homepage: every section below the hero
+   sits in a box with the same rhythm as the top 2x2 — title and text
+   left, one large glowing icon at the right edge, nothing naked. */
+.ways { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0 0 16px; align-items:stretch; }
+.ways > a, .ways .card { display:block; position:relative; overflow:hidden; min-width:0; text-decoration:none; color:var(--ink); background:linear-gradient(125deg,#172b42f5,#141d31f5 60%,#251d3bf5); border:1px solid #49627f; box-shadow:0 12px 28px #0004,inset 0 1px #ffffff0c; padding:20px 22px; border-radius:18px; min-height:148px; }
+.ways > a:before, .ways .card:before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:linear-gradient(var(--cyan),var(--blue),var(--purple)); }
+.ways strong { display:block; }
+.ways > a:has(.card-icon), .ways > .card:has(.card-icon) { padding-right:130px; }
+.ways strong { font-size:1.38rem; line-height:1.12; margin-bottom:7px; }
+.ways span { font-size:.98rem; line-height:1.48; }
+.ways .donate { align-self:stretch; }
+.ways .community { grid-column:1 / -1; min-height:132px; }
+.screens-panel, .changed, .faq, .footer-notes {
+  border:1px solid #49627f; border-radius:18px; padding:20px 22px; margin:0 0 16px;
+  background:linear-gradient(125deg,#172b42f5,#141d31f5 60%,#251d3bf5);
+  box-shadow:0 12px 28px #0004,inset 0 1px #ffffff0c; position:relative; overflow:hidden;
+}
+.screens-panel:before, .changed:before, .faq:before, .footer-notes:before {
+  content:""; position:absolute; inset:0 auto 0 0; width:3px;
+  background:linear-gradient(var(--cyan),var(--blue),var(--purple));
+}
+.screens-panel h2, .changed h2, .faq h2 { margin:0 0 14px; font:700 1.5rem "Barlow Semi Condensed","Barlow",sans-serif; }
+.screens-panel h2 { color:#4dd2ff; text-shadow:0 0 16px #00bfff99; }
+.screens { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:0; }
+.screens figure { margin:0; border:1px solid #49627f; border-radius:14px; padding:14px; background:#0a142866; text-align:center; box-shadow:inset 0 1px #ffffff0c; }
+.screens img { width:min(100%,240px); height:auto; border-radius:8px; image-rendering:pixelated; }
+.changed ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.changed li { margin:0; border:1px solid #49627f66; border-radius:14px; padding:14px 16px; background:#0a142866; color:#d0deef; line-height:1.5; }
+.changed .ver { display:inline-block; margin-right:6px; padding:2px 10px; border:1px solid #ffe94d88; border-radius:999px; background:#2b240866; }
+.changed-more { margin:14px 0 0; }
+.faq { display:block; }
+.faq details { border:1px solid #49627f66; border-radius:14px; padding:12px 16px; margin:0 0 10px; background:#0a142866; }
+.faq details:last-of-type { margin-bottom:0; }
+.footer-notes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.footer-notes p.small { margin:0; padding:14px 16px; border:1px solid #49627f66; border-radius:14px; background:#0a142866; color:#b9c8da; font-size:.9rem; line-height:1.5; }
+.status-footer { border-radius:18px; padding:20px 22px; margin:0; }
+@media(max-width:1050px) { .screens { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:760px) {
+  .ways > a:has(.card-icon), .ways > .card:has(.card-icon) { padding-right:98px; }
+  .ways > a, .ways .card { min-height:118px; padding-top:18px; padding-bottom:18px; padding-left:18px; }
+  .screens { grid-template-columns:1fr; }
+  .footer-notes { grid-template-columns:1fr; }
+  .screens-panel, .changed, .faq, .footer-notes { padding:18px; }
+}
+/* One hover light for the whole homepage: every card, banner, panel and
+   screen icon lights up behind the cursor in its own colour, top to
+   bottom — the lower boxes glow exactly like the first four. */
+.hero, .top-row .card, .listen, .ways > a, .ways .card,
+.screens-panel, .screens figure, .changed, .changed li,
+.faq, .faq details, .footer-notes, .footer-notes p.small,
+.status-footer {
+  --glow:#43d9e8;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.top-row .emu-top, .listen { --glow:#39ff8e; }
+.top-row .midi-card { --glow:#4dd2ff; }
+.top-row .screen-card { --glow:#ff4dff; }
+.ways > *:nth-child(4n+1) { --glow:#ff4dff; }
+.ways > *:nth-child(4n+2) { --glow:#4dd2ff; }
+.ways > *:nth-child(4n+3) { --glow:#39ff8e; }
+.ways > *:nth-child(4n+4) { --glow:#ffe94d; }
+.ways .donate { --glow:#ff9d2e; }
+.ways .community { --glow:#ff4dff; }
+.screens figure:nth-child(4n+1) { --glow:#e879ff; }
+.screens figure:nth-child(4n+2) { --glow:#93ccff; }
+.screens figure:nth-child(4n+3) { --glow:#4dff9d; }
+.screens figure:nth-child(4n+4) { --glow:#ffe94d; }
+.changed, .changed li { --glow:#ffe94d; }
+.faq { --glow:#4dff9d; }
+.faq details:nth-of-type(3n+1) { --glow:#e879ff; }
+.faq details:nth-of-type(3n+2) { --glow:#4dff9d; }
+.faq details:nth-of-type(3n) { --glow:#ffe94d; }
+.top-row .card:hover, .listen:hover, .ways > a:hover, .ways .card:hover,
+.screens figure:hover, .changed li:hover, .faq details:hover,
+.footer-notes p.small:hover {
+  transform:translateY(-3px);
+  border-color:var(--glow);
+  box-shadow:0 16px 34px #0006,0 0 30px color-mix(in srgb,var(--glow) 55%,transparent),inset 0 0 24px color-mix(in srgb,var(--glow) 14%,transparent);
+}
+.hero:hover, .screens-panel:hover, .changed:hover, .faq:hover,
+.footer-notes:hover, .status-footer:hover {
+  border-color:var(--glow);
+  box-shadow:0 16px 34px #0006,0 0 30px color-mix(in srgb,var(--glow) 45%,transparent),inset 0 0 24px color-mix(in srgb,var(--glow) 10%,transparent);
+}
+/* The big hero banner lights up too — glow only, it leads nowhere;
+   only the small version badge inside it is a link (to Install). */
+.hero:hover { border-color:#7df3ff; box-shadow:0 24px 70px #0008,0 0 44px #43d9e866,inset 0 0 70px #43d9e82b; }
+.hero .hero-image { transition:filter .18s ease; }
+.hero:hover .hero-image { filter:drop-shadow(0 28px 42px #000e) drop-shadow(0 0 38px #43d9e8aa); }
+.card:hover .card-icon, .ways > a:hover .card-icon, .listen:hover .card-icon {
+  box-shadow:inset 0 1px #ffffff33,0 10px 24px #0006,0 0 26px color-mix(in srgb,var(--glow) 70%,transparent);
+}
+.screens figure img { transition:filter .18s ease; }
+.screens figure:hover img { filter:drop-shadow(0 0 14px color-mix(in srgb,var(--glow) 75%,transparent)); }
+@media (prefers-reduced-motion: reduce) {
+  .top-row .card:hover, .listen:hover, .ways > a:hover, .ways .card:hover,
+  .screens figure:hover, .changed li:hover, .faq details:hover,
+  .footer-notes p.small:hover { transform:none; }
+}
 </style>
 
 <style>
@@ -311,7 +525,7 @@ a { color:var(--cyan); }
 <button type="button" id="lang-en" aria-pressed="true">EN</button>
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
 </div>
-<header class="hero">
+<section class="hero">
 <img class="brand-mark" src="img/jc-logo.png" alt="JC logo">
 <div class="hero-copy">
 <p class="kicker">JIANNISCAMEL PRESENTS</p>
@@ -319,28 +533,36 @@ a { color:var(--cyan); }
 <p class="tagline"><span class="lang-en">Techno meets rebetiko. One compact groovebox.</span><span class="lang-el">Το techno συναντά το ρεμπέτικο. Ένα μικρό groovebox.</span></p>
 <div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM/PLUCK</span><span>SYNTH 3</span><span class="rebetiko">TECHNO REBETIKO</span></div>
 </div>
-<div class="hero-visual"><img class="hero-image" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer in transparent blue case running CAMEL GROOVE"></div>
-</header>
+<div class="hero-visual"><img class="hero-image" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer in transparent blue case running CAMEL GROOVE"><a class="version-badge" href="install/" aria-label="CAMEL GROOVE __VERSION__ — Install / Εγκατάσταση">CAMEL GROOVE __VERSION____DRAFT_TAG__</a></div>
+</section>
+<div class="top-row">
+<div class="top-col">
+  <a href="emu/" class="card emu-top"><span class="emu-head"><img class="emu-icon" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer"><span class="emu-title"><span class="emu-kicker">Emulator</span><strong><span class="lang-en">Try it in the browser</span><span class="lang-el">Δοκίμασέ το στον browser</span></strong></span></span><span class="lang-en">Play it here with mouse, touch or keyboard — same code as the FM-1, no device needed.</span><span class="lang-el">Παίξε το εδώ με ποντίκι, αφή ή πληκτρολόγιο — ίδιος κώδικας με το FM-1, χωρίς συσκευή.</span></a>
 <section class="listen" aria-label="Listen / Άκου">
-<strong><span class="lang-en">Listen</span><span class="lang-el">Άκου</span></strong>
+<strong><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 33v-9a13 13 0 0 1 26 0v9"/><rect x="6" y="30" width="9" height="13" rx="3.5"/><rect x="33" y="30" width="9" height="13" rx="3.5"/><path d="M21 18.5v11l9-5.5z" fill="currentColor" stroke="none"/></svg><span class="lang-en">Listen</span><span class="lang-el">Άκου</span></strong>
 <span class="track">TECHNO ACID — generated by CAMEL GROOVE</span>
 <audio controls preload="none" src="audio/techno-acid.mp3"></audio>
-<span class="note"><span class="lang-en">Generated by CAMEL GROOVE itself: go to the JAM page, then press the 7th white key for a techno track (the 8th white key makes techno rebetiko). It plays only when you press play.</span><span class="lang-el">Φτιαγμένο από το ίδιο το CAMEL GROOVE: πήγαινε στη σελίδα JAM και πάτα το 7ο άσπρο πλήκτρο για techno κομμάτι (το 8ο άσπρο πλήκτρο φτιάχνει techno rebetiko). Παίζει μόνο όταν πατήσεις play.</span></span>
+<span class="note"><span class="lang-en">Made by CAMEL GROOVE itself. On the JAM page, the 7th white key makes techno, the 8th techno rebetiko.</span><span class="lang-el">Φτιαγμένο από το ίδιο το CAMEL GROOVE. Στη σελίδα JAM, το 7ο άσπρο πλήκτρο φτιάχνει techno, το 8ο techno rebetiko.</span></span>
 </section>
-<div class="status">__STATUS__</div>
+</div>
+<div class="top-col">
+  <div class="card midi-card"><strong><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="24" r="10"/><circle cx="9" cy="26" r="1.7" fill="currentColor" stroke="none"/><circle cx="11.5" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="16.5" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="26" r="1.7" fill="currentColor" stroke="none"/><circle cx="14" cy="29.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="34" cy="24" r="10"/><circle cx="29" cy="26" r="1.7" fill="currentColor" stroke="none"/><circle cx="31.5" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="36.5" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="39" cy="26" r="1.7" fill="currentColor" stroke="none"/><circle cx="34" cy="29.5" r="1.7" fill="currentColor" stroke="none"/></svg><span class="lang-en">MIDI sync — your synths, in time</span><span class="lang-el">MIDI sync — τα synths σου, στον ρυθμό</span></strong><span class="lang-en">The <a href="emu/">browser emulator</a> syncs your synths over MIDI: tick as many as you like, press PLAY, all get clock + start/stop together. Offset slider (ms) for your chain. Chrome/Edge, opt-in only.</span><span class="lang-el">Ο <a href="emu/">emulator στον browser</a> συγχρονίζει τα synths σου μέσω MIDI: τίκαρε όσα θες, πάτα PLAY, όλα παίρνουν clock + start/stop μαζί. Ρυθμιστής μετατόπισης (ms) για την αλυσίδα σου. Chrome/Edge, μόνο αν το ανοίξεις.</span></div>
+  <div class="card screen-card"><strong><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="9" width="36" height="25" rx="3"/><path d="M18 41h12M24 34v7"/></svg><span class="lang-en">Your FM-1 screen on your computer</span><span class="lang-el">Η οθόνη στον υπολογιστή σου</span></strong><span class="lang-en"><a href="mirror/">See the screen big</a> — live on your computer while you play the real buttons (Chrome/Edge/Opera, USB). Or <a href="https://charlesvestal.github.io/fm1-reader/">hear it spoken</a> with the screen reader. It can lag a moment while playing; it catches up itself.</span><span class="lang-el"><a href="mirror/">Δες την οθόνη μεγάλη</a> — ζωντανά στον υπολογιστή σου ενώ παίζεις με τα πραγματικά κουμπιά (Chrome/Edge/Opera, USB). Ή <a href="https://charlesvestal.github.io/fm1-reader/">άκουσέ την να διαβάζεται</a> με τον screen reader. Μπορεί να καθυστερήσει λίγο όσο παίζει· συνέρχεται μόνη της.</span></div>
+</div>
+</div>
 <nav class="ways" aria-label="CAMEL GROOVE project">
-  <a href="emu/" class="emu-card"><span class="emu-head"><img class="emu-icon" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer"><span class="emu-title"><span class="emu-kicker">Emulator</span><strong><span class="lang-en">Try it in the browser</span><span class="lang-el">Δοκίμασέ το στον browser</span></strong></span></span><span class="lang-en">Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span><span class="lang-el">Άκουσέ το εδώ και παίξε με ποντίκι, οθόνη αφής ή πληκτρολόγιο. Τρέχει τον ίδιο κώδικα με το FM-1, οπότε δεν χρειάζεσαι συσκευή.</span></a>
-  <div class="card"><strong><a href="install/"><span class="lang-en">Install v__VERSION____DRAFT_TAG__</span><span class="lang-el">Εγκατάσταση v__VERSION____DRAFT_TAG__</span></a> <a class="new" href="new/"><span class="lang-en">What's new?</span><span class="lang-el">Τι άλλαξε;</span></a></strong><span class="lang-en">Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span><span class="lang-el">Σύνδεσε το FM-1 με USB και εγκατάστησε από Chrome ή Edge. Δεν χρειάζεται να εγκαταστήσεις τίποτα στον υπολογιστή σου.</span></div>
-  <div class="card donate"><strong><span class="lang-en">Support Camel Groove</span><span class="lang-el">Στήριξε το Camel Groove</span></strong><span class="lang-en">Camel Groove is free and open source, made with love. If it makes you smile, you can leave a small tip — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο και ανοιχτού κώδικα, φτιαγμένο με αγάπη. Αν σε κάνει να χαμογελάς, μπορείς να αφήσεις ένα μικρό φιλοδώρημα — ευχαριστώ.</span><span class="donate-links"><a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a><a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a></span></div>
-  <a href="manual/"><strong><span class="lang-en">User manuals · English / Ελληνικά</span><span class="lang-el">Οδηγοί χρήσης · English / Ελληνικά</span></strong><span class="lang-en">Choose the English or Greek beta manual, or open the current general user guide.</span><span class="lang-el">Διάλεξε τον αγγλικό ή τον ελληνικό οδηγό beta, ή άνοιξε τον τρέχοντα γενικό οδηγό χρήσης.</span></a>
-  <a href="backup/"><strong><span class="lang-en">Back up your project</span><span class="lang-el">Κράτα αντίγραφο του project σου</span></strong><span class="lang-en">Save your project to a file and load it back later. You can keep as many as you like.</span><span class="lang-el">Αποθήκευσε το project σου σε αρχείο και φόρτωσέ το ξανά αργότερα. Κράτα όσα θέλεις.</span></a>
-  <a href="licenses/"><strong><span class="lang-en">Licenses &amp; credits</span><span class="lang-el">Άδειες &amp; αναφορές</span></strong><span class="lang-en">Open-source licenses, font notices and third-party attributions.</span><span class="lang-el">Άδειες ανοιχτού κώδικα, σημειώσεις γραμματοσειρών και αναφορές τρίτων.</span></a>
-  <div class="card"><strong><span class="lang-en">Your FM-1 screen on your computer</span><span class="lang-el">Η οθόνη στον υπολογιστή σου</span></strong><span class="lang-en"><a href="mirror/">See the screen big</a> — the FM-1 screen itself, exactly as it is, live on your computer while you play the physical buttons (Chrome, Edge or Opera, FM-1 on USB). Honest caveat: the mirror can lag or freeze for a moment while the FM-1 is busy playing; it catches up by itself, and reconnecting the viewer now restarts the stream cleanly. Or <a href="https://charlesvestal.github.io/fm1-reader/">hear it spoken</a> with the screen reader companion (optional external FM-1 screen-reader project; it is not part of this CAMEL GROOVE release bundle).</span><span class="lang-el"><a href="mirror/">Δες την οθόνη μεγάλη</a> — την ίδια την οθόνη του FM-1, ακριβώς όπως είναι, ζωντανά στον υπολογιστή σου ενώ παίζεις με τα πραγματικά κουμπιά (Chrome, Edge ή Opera, FM-1 σε USB). Ειλικρινής σημείωση: η ζωντανή οθόνη μπορεί να καθυστερήσει ή να παγώσει για λίγο όσο το FM-1 παίζει· συνέρχ��ται μόνη της, και η επανασύνδεση του viewer ξαναξεκινά τη ροή καθαρά. Ή <a href="https://charlesvestal.github.io/fm1-reader/">άκουσέ την να διαβάζεται</a> με τον screen reader (προαιρετικό εξωτερικό project· δεν είναι μέρος αυτής της έκδοσης CAMEL GROOVE).</span></div>
-  <a href="firmware/__PKG__" download data-camel-download="__VERSION__"><strong><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
+  <div class="card"><strong><a href="install/"><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 7v24m0 0-9-9m9 9 9-9M9 41h30"/></svg></span><span class="lang-en">Install v__VERSION____DRAFT_TAG__</span><span class="lang-el">Εγκατάσταση v__VERSION____DRAFT_TAG__</span></a> <a class="new" href="new/"><span class="lang-en">What's new?</span><span class="lang-el">Τι άλλαξε;</span></a></strong><span class="lang-en">Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span><span class="lang-el">Σύνδεσε το FM-1 με USB και εγκατάστησε από Chrome ή Edge. Δεν χρειάζεται να εγκαταστήσεις τίποτα στον υπολογιστή σου.</span></div>
+  <div class="card donate"><strong><span style="color:#ffd24d"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="20" width="32" height="8"/><path d="M12 28v13h24V28M24 20v21M24 20c-6 0-9-2.5-9-6 0-3 2.5-5 5-4 3 1 4 6 4 10zm0 0c6 0 9-2.5 9-6 0-3-2.5-5-5-4-3 1-4 6-4 10z"/></svg></span><span class="lang-en">Support Camel Groove</span><span class="lang-el">Στήριξε το Camel Groove</span></strong><span class="lang-en">Camel Groove is free and open source, made with love. If it makes you smile, you can leave a small tip — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο και ανοιχτού κώδικα, φτιαγμένο με αγάπη. Αν σε κάνει να χαμογελάς, μπορείς να αφήσεις ένα μικρό φιλοδώρημα — ευχαριστώ.</span><span class="donate-links"><a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a><a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a></span></div>
+  <a href="manual/"><strong><span style="color:#39ff8e"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 13c-4-3.5-9-5-16-5v29c7 0 12 1.5 16 5 4-3.5 9-5 16-5V8c-7 0-12 1.5-16 5zm0 0v29"/></svg></span><span class="lang-en">User manuals · English / Ελληνικά</span><span class="lang-el">Οδηγοί χρήσης · English / Ελληνικά</span></strong><span class="lang-en">Choose the English or Greek beta manual, or open the current general user guide.</span><span class="lang-el">Διάλεξε τον αγγλικό ή τον ελληνικό οδηγό beta, ή άνοιξε τον τρέχοντα γενικό οδηγό χρήσης.</span></a>
+  <a href="backup/"><strong><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h19l7 7v29H12z"/><path d="M17 6v11h16V6M17 42V28h16v14"/></svg></span><span class="lang-en">Back up your project</span><span class="lang-el">Κράτα αντίγραφο του project σου</span></strong><span class="lang-en">Save your project to a file and load it back later. You can keep as many as you like.</span><span class="lang-el">Αποθήκευσε το project σου σε αρχείο και φόρτωσέ το ξανά αργότερα. Κράτα όσα θέλεις.</span></a>
+  <a href="licenses/"><strong><span style="color:#c49aff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h20v38H14z"/><path d="M19 14h10M19 21h10M19 28h6"/><circle cx="31" cy="36" r="5"/><path d="M29 40l-1.5 5L31 43l3.5 2L33 40"/></svg></span><span class="lang-en">Licenses &amp; credits</span><span class="lang-el">Άδειες &amp; αναφορές</span></strong><span class="lang-en">Open-source licenses, font notices and third-party attributions.</span><span class="lang-el">Άδειες ανοιχτού κώδικα, σημειώσεις γραμματοσειρών και αναφορές τρίτων.</span></a>
+  <a href="firmware/__PKG__" download data-camel-download="__VERSION__"><strong><span style="color:#39ff8e"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6v22m0 0-8-8m8 8 8-8"/><path d="M8 34v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6"/></svg></span><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   __SOURCE_CARD__
-  <div class="card"><strong><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __PRODUCTION_VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __PRODUCTION_VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
+  <div class="card community"><strong><span style="color:#ff4dff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="17" r="6"/><path d="M6 41c0-6 5-10 11-10s11 4 11 10"/><circle cx="34" cy="19" r="5"/><path d="M33 31c5 0 9 3.5 9 9"/></svg></span><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __PRODUCTION_VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __PRODUCTION_VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
 </nav>
-<section class="screens" aria-label="Screens / Οθόνες">
+<section class="screens-panel" aria-label="Screens / Οθόνες">
+<h2><span class="lang-en">Inside Camel Groove</span><span class="lang-el">Μέσα στο Camel Groove</span></h2>
+<div class="screens">
 <figure><img src="img/screen-jam.png" alt="JAM page: INTRO, THEME, ANSWER, ENDING, AUTO, FILL, TECHNO, REBETIKO"><figcaption><b>JAM</b> — <span class="lang-en">call the sections live while the song plays.</span><span class="lang-el">κάλεσε τα μέρη ζωντανά ενώ παίζει το κομμάτι.</span></figcaption></figure>
 <figure><img src="img/screen-perfx.png" alt="PERFX page: 16 performance effects"><figcaption><b>PERFX</b> — <span class="lang-en">16 performance effects under your fingers.</span><span class="lang-el">16 εφέ performance στα δάχτυλά σου.</span></figcaption></figure>
 <figure><img src="img/screen-mixer.png" alt="HOME mixer: five channels with level, filter, reverb and delay"><figcaption><b>MIXER</b> — <span class="lang-en">open and close the five channels as you jam.</span><span class="lang-el">άνοιγε και κλείνε τα πέντε κανάλια καθώς τζαμάρεις.</span></figcaption></figure>
@@ -348,15 +570,14 @@ a { color:var(--cyan); }
 <figure><img src="img/screen-synth3.png" alt="SYNTH 3 page: eight presets, cutoff, resonance, envelope, mod"><figcaption><b>SYNTH 3</b> — <span class="lang-en">eight techno synthesizer presets: acid lead, pad, stab, acid line, pluck, basses, chord stab.</span><span class="lang-el">οκτώ techno synthesizer presets: acid lead, pad, stab, acid line, pluck, μπάσα, chord stab.</span></figcaption></figure>
 <figure><img src="img/screen-rebetiko.png" alt="REBETIKO page: Hijaz zeibekiko song generation"><figcaption><b>REBETIKO</b> — <span class="lang-en">a zeibekiko song in Hijaz, generated from your seed notes.</span><span class="lang-el">ζεϊμπέκικο τραγούδι σε Hijaz, από τις νότες που δίνεις.</span></figcaption></figure>
 <figure><img src="img/screen-home.png" alt="HOME page: five parts, patterns, tempo, swing, filter, pump"><figcaption><b>HOME</b> — <span class="lang-en">all five parts at a glance: patterns, mutes, tempo.</span><span class="lang-el">και τα πέντε μέρη με μια ματιά: patterns, mutes, tempo.</span></figcaption></figure>
+</div>
 </section>
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
-<li><b class="ver">0.2.45</b> <span class="lang-en">— Camel Groove gets its own fixed FM-1 identity, FM-1_302, instead of the old version-coded number inside X0X's range. Sound, TECHNO style, techno rebetiko, levels and projects are unchanged; the backup page and tool recognise both FM-1_302 and older Camel Groove devices.</span><span class="lang-el">— το Camel Groove αποκτά δική του σταθερή ταυτότητα FM-1, FM-1_302, αντί για τον παλιό αριθμό έκδοσης μέσα στο εύρος του X0X. Ήχος, TECHNO στυλ, techno rebetiko, εντάσεις και projects ίδια· η σελίδα και το εργαλείο backup αναγνωρίζουν και FM-1_302 και παλιότερες συσκευές Camel Groove.</span></li>
-<li><b class="ver">0.2.44</b> <span class="lang-en">— the one-shot loops follow the playing song, root and scale, in both modes: Hijaz over techno rebetiko (no minor third against the bouzouki), minor/dorian/phrygian over TECHNO, your own key over a manual pattern. Held loops stay on the tonic instead of wandering, throws move inside the scale, REC LOOP adapts to a new track. Same TECHNO style, same techno rebetiko, same levels.</span><span class="lang-el">— τα one-shot loops ακολουθούν το κομμάτι που παίζει, ρίζα και κλίμακα, και στα δύο modes: Hijaz πάνω σε techno rebetiko (καμία μινόρε τρίτη κόντρα στο μπουζούκι), minor/dorian/phrygian πάνω σε TECHNO, το δικό σου κλειδί πάνω σε χειροκίνητο pattern. Τα κρατημένα loops μένουν στην τονική αντί να φεύγουν, οι ρίψεις κινούνται μέσα στην κλίμακα, το REC LOOP προσαρμόζεται σε νέο κομμάτι. Ίδιο TECHNO στυλ, ίδιο techno rebetiko, ίδιες εντάσεις.</span></li>
-<li><b class="ver">0.2.43</b> <span class="lang-en">(draft) — deep-audit fixes, same TECHNO style and techno rebetiko sound: scale masks corrected, ethnic SYNTH 3 non-chord (no minor chord against Hijaz), true 20/35/45 loop draw, genre-safe OCT−, factory seating before every generated track, fair section-edit memory (36 edits), rebalanced TECHNO levels with a gentler master and real stereo width, PERFX/one-shot/kompania levels seated, restore/USB/mirror/installer/undo fixes.</span><span class="lang-el">(draft) — διορθώσεις βαθύ ελέγχου, ίδιο TECHNO στυλ και ίδιος ήχος techno rebetiko: σωστές μάσκες κλιμάκων, ethnic SYNTH 3 χωρίς συγχορδία (καμία μινόρε κόντρα στο Hijaz), αληθινή κλήρωση λούπας 20/35/45, ασφαλές OCT− ανά είδος, εργοστασιακό κάθισμα πριν κάθε φτιαγμένο κομμάτι, δίκαιη μνήμη αλλαγών μερών (36 αλλαγές), ξανακαθισμένες εντάσεις TECHNO με ηπιότερο master και αληθινό στέρεο πλάτος, καθισμένες στάθμες PERFX/one-shot/kompania, διορθώσεις restore/USB/mirror/installer/undo.</span></li>
-<li><b class="ver">0.2.42</b> <span class="lang-en">(draft) — the Synth 2 stab is drawn per track now: 16 rhythmic figures (silent/sparse included, dub dark, energy denser), lower pitch schemes, 7 VA stab sounds, low per-track reverb/delay sends, and Synth 1 + Synth 2 + SYNTH 3 drawn as one of 32 matched cast combos per style. No more identical beep-beep. Rebetiko untouched.</span><span class="lang-el">(draft) — το stab του Synth 2 κληρώνεται ανά κομμάτι τώρα: 16 ρυθμικές φιγούρες (και σιωπηλές/αραιές, dub σκοτεινό, energy πυκνότερο), χαμηλότερα pitch, 7 VA ήχοι stab, χαμηλά reverb/delay sends ανά κομμάτι, και Synth 1 + Synth 2 + SYNTH 3 ως ένας από 32 ταιριασμένους συνδυασμούς ανά στυλ. Τέλος το ίδιο μπιπ-μπιπ. Rebetiko ίδιο.</span></li>
-<li><b class="ver">0.2.41</b> <span class="lang-en">(draft) — the mode is TECHNO now, clean: drums + 303 acid (minor, no Hijaz) + bass + sparse stab/pad only, swing 0-4, levels re-seated. No organ lines, no strings. Rebetiko untouched.</span><span class="lang-el">(draft) — το mode λέγεται TECHNO τώρα, καθαρά: drums + 303 acid (μινόρε, χωρίς Hijaz) + μπάσο + αραιό stab/pad μόνο, swing 0-4, επίπεδα σωστά. Χωρίς γραμμές αρμονίου, χωρίς έγχορδα. Rebetiko ίδιο.</span></li>
+<li><b class="ver">0.2.51</b> <span class="lang-en">— the instrument now boots straight onto the JAM page, with intro / build / drop / break on screen and TECHNO and REBETIKO one press away. Sound and projects are unchanged.</span><span class="lang-el">— το όργανο ανοίγει κατευθείαν στη σελίδα JAM, με intro / build / drop / break στην οθόνη και TECHNO και REBETIKO ένα πάτημα μακριά. Ήχος και projects ίδια.</span></li>
+<li><b class="ver">0.2.50</b> <span class="lang-en">— changing page while playing no longer sticks the two pages together: the viewer holds the old page whole until the new one has fully arrived and shows it at once, and meters/scope/playhead updates wait while it lands instead of stealing speed. Sound, TECHNO style, techno rebetiko, levels and projects are unchanged.</span><span class="lang-el">— η αλλαγή σελίδας όσο παίζει δεν κολλάει πια τις δύο σελίδες μαζί: η προβολή κρατά την παλιά σελίδα ολόκληρη μέχρι να φτάσει όλη η νέα και τη δείχνει μονομιάς, και οι ενημερώσεις meters/scope/playhead περιμένουν όσο προσγειώνεται αντί να κλέβουν ταχύτητα. Ήχος, TECHNO στυλ, techno rebetiko, εντάσεις και projects ίδια.</span></li>
+<li><b class="ver">0.2.49</b> <span class="lang-en">— the mirrored screen lags less: the picture packs about a fifth smaller again (repeated shapes are sent once and pointed to, near-identical shades share a colour), less picture waits in line ahead of a knob turn, a new page shows sooner and keeps arriving at full speed until it has landed, and a backlog travels in bigger parcels. Sound, TECHNO style, techno rebetiko, levels and projects are unchanged.</span><span class="lang-el">— η οθόνη στον υπολογιστή καθυστερεί λιγότερο: η εικόνα πακετάρεται περίπου κατά ένα πέμπτο μικρότερη ακόμη (επαναλαμβανόμενα σχήματα στέλνονται μία φορά και δείχνονται, σχεδόν ίδια χρώματα μοιράζονται ένα), λιγότερη εικόνα περιμένει μπροστά από το γύρισμα ενός knob, η νέα σελίδα φαίνεται νωρίτερα και συνεχίζει να φτάνει με πλήρη ταχύτητα μέχρι να προσγειωθεί, και η ουρά ταξιδεύει σε μεγαλύτερα πακέτα. Ήχος, TECHNO στυλ, techno rebetiko, εντάσεις και projects ίδια.</span></li>
 </ul>
 <p class="changed-more"><a href="new/"><span class="lang-en">Older versions…</span><span class="lang-el">Παλιότερες εκδόσεις…</span></a></p>
 </section>
@@ -375,9 +596,12 @@ a { color:var(--cyan); }
 <details><summary><span class="lang-en">Is it free? Can I support it?</span><span class="lang-el">Είναι δωρεάν; Μπορώ να το στηρίξω;</span></summary>
 <p><span class="lang-en">Camel Groove is free software under GPL-3.0-only. If it makes you smile, a small tip via <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> or <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> is very welcome — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only. Αν σε κάνει να χαμογελάς, ένα μικρό φιλοδώρημα μέσω <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> ή <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> είναι πολύ ευπρόσδεκτο — ευχαριστώ.</span></p></details>
 </section>
+<div class="footer-notes">
 <p class="small"><span class="lang-en">To restore official firmware, use M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. For older versions, use "Back to the stock firmware" in the installer. M-VAVE and FM-1 are trademarks of their owners.</span><span class="lang-el">Για να γυρίσεις στο επίσημο firmware, χρησιμοποίησε το M-UPGRADE της M-VAVE από το <a href="https://www.m-vave.com/download">m-vave.com/download</a>. Για παλιότερες εκδόσεις, το «Back to the stock firmware» στον installer. Τα M-VAVE και FM-1 είναι σήματα των ιδιοκτητών τους.</span></p>
-<p class="small"><span class="lang-en">Anonymous statistics: visits, firmware downloads and completed installs are counted without cookies or personal identifiers.</span><span class="lang-el">Ανώνυμα στατιστικά: οι επισκέψεις, τα downloads του firmware και οι ολοκληρωμένες εγκαταστάσεις μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά.</span></p>
+<p class="small"><span class="lang-en">Anonymous statistics: visits, firmware downloads and completed installs are counted without cookies or personal identifiers; a browser that asks not to be counted is not counted.</span><span class="lang-el">Ανώνυμα στατιστικά: οι επισκέψεις, τα downloads του firmware και οι ολοκληρωμένες εγκαταστάσεις μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά· browser που ζητά να μη μετριέται, δεν μετριέται.</span></p>
 <p class="small">© 2026 JiannisCamel — <a href="licenses/">CAMEL GROOVE</a> <span class="lang-en">is free software under GPL-3.0-only.</span><span class="lang-el">είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only.</span></p>
+</div>
+<div class="status status-footer">__STATUS__</div>
 </main>
 <script>
 (function () {
@@ -654,11 +878,13 @@ small { color:var(--muted); }
                                         .replace("__VERSION__", html.escape(version))
                                         .replace("__PKG__", name).replace("__SOURCE_CARD__", source_card)
                                         .replace("__PRODUCTION_VERSION__", html.escape(PRODUCTION_VERSION))
-                                        .replace("__ANALYTICS__", ANALYTICS_SNIPPET),
+                                        .replace("__ANALYTICS__", ANALYTICS_SNIPPET)
+                                        .replace("__OG_META__", og_meta("CAMEL GROOVE by JiannisCamel · FM-1 Groovebox", "https://camel-x0x.netlify.app/").rstrip()),
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
         shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-blue-hero.webp", stage / "img" / "fm1-blue-hero.webp")
+        shutil.copy2(SRC / "docs" / "img" / "card.png", stage / "img" / "card.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-panel.svg", stage / "img" / "fm1-panel.svg")
         shutil.copy2(SRC / "docs" / "img" / "camelxox-visual.svg", stage / "img" / "camelxox-visual.svg")
         for shot in ("screen-jam.png", "screen-perfx.png", "screen-mixer.png", "screen-oneshot.png", "screen-synth3.png", "screen-rebetiko.png", "screen-home.png"):
@@ -686,6 +912,17 @@ small { color:var(--muted); }
             '<meta http-equiv="refresh" content="0; url=https://charlesvestal.github.io/fm1-reader/">\n</head>\n<body>\n<main>\n'
             '<h1>The screen reader has moved</h1>\n<p>It is now at <a href="https://charlesvestal.github.io/fm1-reader/">'
             'charlesvestal.github.io/fm1-reader</a>.</p>\n</main>\n</body>\n</html>\n', encoding="utf-8")
+        for og_path, og_title, og_url in (
+                (stage / "install" / "index.html", "Install · CAMEL GROOVE", "https://camel-x0x.netlify.app/install/"),
+                (stage / "emu" / "index.html", "Emulator · CAMEL GROOVE", "https://camel-x0x.netlify.app/emu/"),
+                (stage / "manual" / "index.html", "User manuals · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/"),
+                (stage / "manual" / "en" / "index.html", "User manual · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/en/"),
+                (stage / "manual" / "el" / "index.html", "Οδηγός χρήσης · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/el/"),
+                (stage / "mirror" / "index.html", "Your FM-1 screen on your computer · CAMEL GROOVE", "https://camel-x0x.netlify.app/mirror/"),
+                (stage / "backup" / "index.html", "Backup · CAMEL GROOVE", "https://camel-x0x.netlify.app/backup/"),
+                (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-x0x.netlify.app/new/")):
+            if og_path.is_file():
+                add_og_file(og_path, og_title, og_url)
         (stage / "_headers").write_text("/words/*\n  Access-Control-Allow-Origin: *\n", encoding="utf-8")
         (stage / ".nojekyll").write_text("")
         (stage / SITE_MARKER).write_text(SITE_MARKER_CONTENT, encoding="utf-8")

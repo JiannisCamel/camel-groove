@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A demo groove is generated only for a genuinely new browser store. Existing
+// A fixed demo techno track is seeded only for a genuinely new browser store. Existing
 // projects, including empty or unreadable saved values, must never be replaced.
 import fs from "node:fs";
 const html = fs.readFileSync(new URL("../../web/emu/index.html", import.meta.url), "utf8");
@@ -22,9 +22,9 @@ test(null, false, "blocked storage does not trigger destructive seeding", true);
 if (!/if\s*\(needsDemo\)\s*await firstVisitDemo\(\)/.test(html)) {
   console.log("FAIL demo is gated by the first-visit check"); failures++;
 } else console.log("ok   demo is gated by the first-visit check");
-if (!/await grooveAction\(BTN\["OCT\+"\]\)/.test(html) || !/BTN\.SAVE/.test(html)) {
-  console.log("FAIL demo uses the firmware groove generator and SAVE"); failures++;
-} else console.log("ok   demo uses the firmware groove generator and SAVE");
+if (!/DEMO_STORE_B64/.test(html) || !/needsDemo \? demoStore\(\) : loadStore\(\)/.test(html) || !/BTN\.SAVE/.test(html)) {
+  console.log("FAIL demo seeds the fixed techno track and SAVEs it"); failures++;
+} else console.log("ok   demo seeds the fixed techno track and SAVEs it");
 
 const resumeAt = html.indexOf("await ac.resume();", html.indexOf("await ready;"));
 const demoAt = html.indexOf("if (needsDemo) await firstVisitDemo();", html.indexOf("await ready;"));

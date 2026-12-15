@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.45-beta
+**Version:** 0.2.51-beta
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -218,7 +218,7 @@ CAMEL GROOVE can also show the FM-1 screen itself, exactly as it is, large on yo
 
 Connect the FM-1 to a computer with a USB data cable (not a charge-only cable), open the mirroring page in Chrome, Edge or Opera — [the mirroring page](../../mirror/) — and press **Connect**. Allow the browser's MIDI permission if asked, and choose `Camel Groove FM-1` if it asks which device. Keep the page open while you play; the picture follows the FM-1 screen. This does not work on a phone or in Safari, which do not support Web MIDI for this use.
 
-The FM-1 sends only the parts of the screen that changed, adapts to how fast your computer takes them, and skips stale picture parts instead of queueing them, so button presses and knob turns show quickly and the picture follows what is on the screen now. Fast-moving parts (meters, playhead) update at a calmer rate on purpose, and during playback the picture can still lag or stutter on some computers/cables — it is a playing aid, not video. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
+The FM-1 sends only the parts of the screen that changed, adapts to how fast your computer takes them, and skips stale picture parts instead of queueing them, so button presses and knob turns show quickly and the picture follows what is on the screen now. Fast-moving parts (meters, playhead) update at a calmer rate on purpose, and during playback the picture can still lag or stutter on some computers/cables — it is a playing aid, not video. In 0.2.46 playback mirroring should move more smoothly: fast parts update more often, deferred parts are repaired sooner, and a backlog drains faster instead of arriving in bursts. In 0.2.47 a page change lands as one burst instead of trickling in strips, so the old page does not linger. In 0.2.48 the picture itself travels about a third lighter (repeated rows and recent colours in shorthand, narrower changed areas) and background repairs no longer steal speed from playback, so PLAY and page changes should keep up better on computers that take the stream slowly, and a new page is shown whole after a brief hold instead of arriving in strips. In 0.2.49 the picture packs about a fifth smaller again (repeated shapes sent once and pointed to, near-identical shades sharing a colour), less picture waits in line ahead of a knob turn, a new page shows sooner and keeps arriving at full speed until it has landed, and a backlog travels in bigger parcels. In 0.2.50 a page change during PLAY lands whole: the viewer holds the old page until the new one has fully arrived, and meters/scope/playhead wait while it lands. The numbers under the picture show the worst gap of the last 5 seconds ("max gap (5s)"), so they describe how it is playing now, not an old hiccup. The boot logo is not mirrored, because USB is not up yet while it shows. Nothing is sent while the page is closed, so a DAW on the same port sees nothing extra. If you see nothing, check the cable and that the FM-1 is on, reload the page and press **Connect** again, confirm the MIDI permission and device selection, and close other MIDI apps that may be holding the port.
 
 ## Screen colour (THEME)
 
@@ -247,7 +247,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.45-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.50-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

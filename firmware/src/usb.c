@@ -737,7 +737,29 @@ static void ep1_tx(void)
         sie_wr(S_TXCSR1, csr & ~0x80u);
 #if FELUCCA_OTA
     {
-        while (so_r != so_w && n < 64u) {               /* SysEx first, never split by notes */
+        if (!sx_mid) {
+            /* MIDI first, up to 4 packets (0.2.48): a mirror chunk is
+             * exactly two full bulk packets, so SysEx-first filled
+             * every bulk and clock waited behind the whole queued
+             * stream (~6 bulk packets, ~12 ms at the measured host
+             * drain). Between SysEx messages a few MIDI packets may
+             * lead the bulk; mid-message they must not split it. */
+            uint32_t prio = 0;
+            while (mo_r != mo_w && prio < 4u && n < 64u) {
+                uint32_t pkt;
+                RING_PUBLISH();
+                pkt = midi_out_q[mo_r % MQ];
+                ep1tx[n] = (uint8_t)pkt;
+                ep1tx[n + 1] = (uint8_t)(pkt >> 8);
+                ep1tx[n + 2] = (uint8_t)(pkt >> 16);
+                ep1tx[n + 3] = (uint8_t)(pkt >> 24);
+                n += 4u;
+                RING_PUBLISH();
+                mo_r++;
+                prio++;
+            }
+        }
+        while (so_r != so_w && n < 64u) {               /* then SysEx, never split by notes */
             uint32_t pkt = sx_out_q[so_r % SXQ];
             ep1tx[n] = (uint8_t)pkt;
             ep1tx[n + 1] = (uint8_t)(pkt >> 8);

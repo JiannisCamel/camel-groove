@@ -138,14 +138,15 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room
 #include "mirror.c"               /* the screen streamed to a viewer page (web/mirror) */
 static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    /* No room, not sent (retried next tick, seq intact). Two chunks may queue
-     * (64 packets = 4 bulk packets): a host whose bulk transfers take a few ms
-     * to complete would otherwise cap the stream at one chunk per round trip
-     * and PLAY froze (0.2.27; mirror.c's header). The SysEx queue sits ahead
-     * of MIDI notes/clock, but ep1_tx lets MIDI out between chunks, so clock
-     * waits behind at most the queued bulk packets, and only while a viewer
-     * is connected. */
-    if (!usb.config || usb.suspended || so_w - so_r > 64u ||
+    /* No room, not sent (retried next tick, seq intact). At most about
+     * two chunks may queue (MIR_WIRE_MAX_PKTS = 32 packets; 64 let
+     * three chunks / six bulk packets sit ahead of MIDI clock, ~12 ms
+     * at the measured host drain, 0.2.48): a host whose bulk transfers
+     * take a few ms to complete would otherwise cap the stream at one
+     * chunk per round trip and PLAY froze (0.2.27; mirror.c's header).
+     * ep1_tx also puts up to 4 MIDI packets first in a bulk between
+     * SysEx messages, so clock no longer waits behind full chunks. */
+    if (!usb.config || usb.suspended || so_w - so_r > MIR_WIRE_MAX_PKTS ||
         SXQ - (so_w - so_r) < (n + 2u) / 3u)
         return -1;
     return ota_wire_send(p, n);

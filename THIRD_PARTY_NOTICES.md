@@ -21,5 +21,6 @@ CAMEL GROOVE contains or derives from the following components and assets. Their
 | FM-1 screen-reader, flash compatibility and update-handshake components (`firmware/src/announce.c`, `tools/gen_words.py`, `firmware/hal/fm1_flash_ok.h`, `tests/host/flash_ok_test.c`, `tests/ota_hs_test.c`, `tests/host/installer_hs_test.mjs`) | Firmware announcements, word generation, flash identification and installer/update handshake | MPL-2.0; copyright notices identify Charles Vestal and Laurens (@profikid); see [`MPL-2.0.txt`](LICENSES/MPL-2.0.txt) and [`LICENSING.md`](LICENSING.md) |
 | JieLi AC79 SDK components (`cpu/wl82/tools/uboot.boot`, `cfg_tool.bin`, `cfg/eq_cfg_hw.bin`) | Binary components included in the firmware package from the SDK checkout | Apache-2.0; see [`Apache-2.0.txt`](LICENSES/Apache-2.0.txt) and [`LICENSING.md`](LICENSING.md) |
 
+| eSpeak NG (via fm1-reader, Charles Vestal) | Speech synthesis voice of the screen-reader page, copied in at site-build time; not part of the firmware package | GPL-3.0; see [`LICENSE`](LICENSE) and [`LICENSING.md`](LICENSING.md) |
 
 M-VAVE, FM-1, TR-808, TR-909 and TB-303 are names or trademarks of their respective owners. CAMEL GROOVE is an independent project and is not affiliated with or endorsed by those owners.

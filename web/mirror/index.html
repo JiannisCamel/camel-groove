@@ -108,15 +108,48 @@ footer { margin-top:22px; color:#aebbd0; font-size:.88rem; text-align:center; }
 "use strict";
 /* ================= Mirror stream parser (pure, no DOM) =================
    Protocol: SysEx F0 7D 4D 52 cmd ... F7  ("MR")
-     viewer -> device: cmd 1 HELLO ver=1, cmd 2 BYE, cmd 3 RESYNC
+     viewer -> device: cmd 1 HELLO ver=3, cmd 2 BYE, cmd 3 RESYNC
+                       (ver=3 since 0.2.49: this page understands 0xA9;
+                        a 0.2.48 page sends ver=2 and gets 0xA8 rects,
+                        an older page ver=1 and gets 0xA5 rects)
      device -> viewer: cmd 1 HELLO ver + ASCII name,
-                       cmd 16 DATA seq(0..127) + pack7(binary stream)
+                       cmd 16 DATA seq(0..127) + pack7(binary stream),
+                       cmd 18 PAGE: a page change is coming (0.2.48) —
+                       hold presentation until the stream goes quiet
+                       (~30 ms) or ~180 ms pass (0.2.49; 60/350 before,
+                       which added exactly 350 ms to a saturated page
+                       change), then show the page
+                       whole instead of in strips. Small updates with
+                       no PAGE signal present immediately as before.
+                       (An older page ignores the unknown cmd.)
    Binary stream records (may be split anywhere between DATA chunks):
      0xA5 x y w-1 h-1 <RLE>   rect, row-major w*h palette indices.
                               RLE tag<128: literal, tag+1 indices follow.
                               RLE tag>=128: repeat next index tag-127 times.
+     0xA8 x y w-1 h-1 <tok>   the same rect, 0.2.48 tokens. Tag = 2 bits
+                              of type over 6 bits of length-1 (1..64 px):
+                              0 lit4: ceil(len/2) bytes of nibbles (high
+                                first), each a position in a 16-entry
+                                move-to-front table of palette indices;
+                                every pixel moves its index to the front.
+                              1 rep: one index byte repeated len times;
+                                the index moves to the MTF front.
+                              2 copy: no payload; len pixels copied from
+                                the row above the destination, pixel by
+                                pixel (may cross a row boundary). The MTF
+                                table is not updated by a copy.
+                              3 lit8: len index bytes, each moving to the
+                                MTF front in order (new indices enter so).
+     0xA9 x y w-1 h-1 <tok>   the same rect, 0.2.49 tokens. Tag = 3 bits
+                              of type over 5 bits of length-1 (1..32 px):
+                              types 0-3 are 0xA8's lit4/rep/copy/lit8, and
+                              4 lz: two payload bytes, a distance back
+                              into this same rect (dist-1, little-endian),
+                              copied pixel by pixel from pixels already
+                              decoded (overlap allowed). No MTF update.
      0xA6 idx lo hi           palette entry, RGB565 little-endian.
-     0xA7                     palette reset (all entries back to black).
+     0xA7                     palette reset (all entries back to black,
+                              MTF table back to 0,1,...,15).
    The framebuffer stores palette indices, so a palette change recolours
    pixels that are already on screen. On a seq gap or a stream error the
    parser drops its partial-record state, reports that a RESYNC is needed,
@@ -160,23 +193,46 @@ function MirrorParser(onResyncNeeded) {
   this.onResyncNeeded = onResyncNeeded || function () {};
   this.fb = new Uint8Array(MIRROR_W * MIRROR_H);   /* palette indices */
   this.palette = new Uint16Array(256);             /* RGB565 entries */
+  this.paletteSet = new Uint8Array(256);           /* entries ever set this session */
   this.paletteVersion = 0;   /* bumped on any palette change: renderer cache key */
   this.desynced = false;
   this.expectedSeq = null;                         /* null = accept any seq */
   this._scratch = { buf: new Uint8Array(192) };    /* unpack7 output, reused */
   this._partial = new Uint8Array(4);               /* record header being collected */
+  this.mtf = new Uint8Array(16);                   /* 0xA8 move-to-front table */
+  this._resetMtf();
   this.dirty = false;
   this.dirtyX0 = 0; this.dirtyY0 = 0;              /* dirty bounding box, inclusive; */
   this.dirtyX1 = -1; this.dirtyY1 = -1;            /* empty when dirtyX1 < dirtyX0 */
   this._clearState();
   this._markAllDirty();
 }
+MirrorParser.prototype._resetMtf = function () {
+  for (var i = 0; i < 16; i++) this.mtf[i] = i;
+};
+MirrorParser.prototype._mtfTouch = function (idx) {
+  var mtf = this.mtf, pos = -1;
+  for (var i = 0; i < 16; i++) if (mtf[i] === idx) { pos = i; break; }
+  if (pos === 0) return;
+  if (pos < 0) pos = 15;         /* new index: in at the front, last falls off */
+  for (var j = pos; j > 0; j--) mtf[j] = mtf[j - 1];
+  mtf[0] = idx;
+};
 MirrorParser.prototype._clearState = function () {
-  this.state = "record";        /* record|palette|rectHeader|rleTag|literal|repeatIndex */
+  this.state = "record";        /* record|palette|rectHeader|rleTag|literal|repeatIndex
+                                   |a8Tag|a8Lit4|a8Lit8|a8RepIndex */
   this.partialLen = 0;
-  this.rect = null;             /* {x,y,w,remaining,cx,cy,rowLeft} */
+  this.rect = null;             /* {x,y,w,remaining,pos,cx,cy,rowLeft,kind} */
   this.literalLeft = 0;
   this.repeatCount = 0;
+};
+/* one pixel of a 0xA8 rect at the cursor, advancing it (row-major) */
+MirrorParser.prototype._plotA8 = function (idx) {
+  var r = this.rect;
+  this.fb[r.cy * MIRROR_W + r.cx] = idx;
+  this._markDirty(r.cx, r.cy, 1);
+  r.pos++; r.remaining--; r.cx++; r.rowLeft--;
+  if (r.rowLeft === 0 && r.remaining > 0) { r.cx = r.x; r.cy++; r.rowLeft = r.w; }
 };
 /* The renderer draws only the dirty box (a knob turn touches ~2-4k pixels,
    not the whole 57,600), so every write widens the box; a palette change
@@ -205,9 +261,11 @@ MirrorParser.prototype.clearDirty = function () {
 MirrorParser.prototype.resetSession = function () {
   this.fb.fill(0);
   this.palette.fill(0);
+  this.paletteSet.fill(0);
   this.paletteVersion++;
   this.desynced = false;
   this.expectedSeq = null;
+  this._resetMtf();
   this._clearState();
   this._markAllDirty();
 };
@@ -229,10 +287,14 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
     switch (this.state) {
       case "record":
         i++;
-        if (b === 0xA5) { this.state = "rectHeader"; this.partialLen = 0; }
+        if (b === 0xA5) { this.state = "rectHeader"; this.partialLen = 0; this._rectKind = 5; }
+        else if (b === 0xA8) { this.state = "rectHeader"; this.partialLen = 0; this._rectKind = 8; }
+        else if (b === 0xA9) { this.state = "rectHeader"; this.partialLen = 0; this._rectKind = 9; }
         else if (b === 0xA6) { this.state = "palette"; this.partialLen = 0; }
         else if (b === 0xA7) {
           this.palette.fill(0);
+          this.paletteSet.fill(0);
+          this._resetMtf();
           this.paletteVersion++;
           this._markAllDirty();
         }
@@ -242,9 +304,19 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
         this._partial[this.partialLen++] = b;
         i++;
         if (this.partialLen === 3) {
-          this.palette[this._partial[0]] = this._partial[1] | (this._partial[2] << 8);
+          var pidx = this._partial[0];
+          var pval = this._partial[1] | (this._partial[2] << 8);
+          /* 0.2.47: a first-set entry recolours nothing already drawn
+           * (no pixel uses it yet; index 0 is the exception, the fb
+           * starts as index 0), so only a changed entry dirties the
+           * whole picture. A page change adds many colours at once;
+           * marking all dirty for each made every render a full
+           * 57,600-pixel redraw while the page was landing. */
+          if ((this.paletteSet[pidx] || pidx === 0) && this.palette[pidx] !== pval)
+            this._markAllDirty();
+          this.palette[pidx] = pval;
+          this.paletteSet[pidx] = 1;
           this.paletteVersion++;
-          this._markAllDirty();
           this.state = "record";
         }
         break;
@@ -256,8 +328,9 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
           var w = this._partial[2] + 1, h = this._partial[3] + 1;
           if (x + w > MIRROR_W || y + h > MIRROR_H)
             throw new Error("rect out of bounds " + x + "," + y + " " + w + "x" + h);
-          this.rect = { x: x, y: y, w: w, remaining: w * h, cx: x, cy: y, rowLeft: w };
-          this.state = "rleTag";
+          this.rect = { x: x, y: y, w: w, remaining: w * h, pos: 0, cx: x, cy: y,
+                        rowLeft: w, kind: this._rectKind };
+          this.state = this._rectKind === 9 ? "a9Tag" : this._rectKind === 8 ? "a8Tag" : "rleTag";
         }
         break;
       }
@@ -278,7 +351,7 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
         this._markDirty(r.cx, r.cy, n);
         i += n;
         this.literalLeft -= n;
-        r.remaining -= n;
+        r.remaining -= n; r.pos += n;
         r.cx += n; r.rowLeft -= n;
         if (r.rowLeft === 0 && r.remaining > 0) { r.cx = r.x; r.cy++; r.rowLeft = r.w; }
         if (this.literalLeft === 0)
@@ -294,11 +367,131 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
           this.fb.fill(b, start, start + m);
           this._markDirty(rr.cx, rr.cy, m);
           left -= m;
-          rr.remaining -= m;
+          rr.remaining -= m; rr.pos += m;
           rr.cx += m; rr.rowLeft -= m;
           if (rr.rowLeft === 0 && rr.remaining > 0) { rr.cx = rr.x; rr.cy++; rr.rowLeft = rr.w; }
         }
         this.state = rr.remaining === 0 ? "record" : "rleTag";
+        break;
+      }
+      case "a8Tag": {
+        i++;
+        var type = b >> 6, tlen = (b & 63) + 1;   /* not "len": that is the chunk length */
+        if (tlen > this.rect.remaining)
+          throw new Error("0xA8 token overruns rect");
+        if (type === 0) { this.literalLeft = tlen; this.state = "a8Lit4"; }
+        else if (type === 1) { this.repeatCount = tlen; this.state = "a8RepIndex"; }
+        else if (type === 3) { this.literalLeft = tlen; this.state = "a8Lit8"; }
+        else {                              /* copy: from the row above, no payload,
+                                               no MTF update (mirror.c) */
+          var cr = this.rect;
+          if (cr.pos < cr.w || cr.cy === 0)
+            throw new Error("0xA8 copy with no row above in rect");
+          for (var ck = 0; ck < tlen; ck++)
+            this._plotA8(this.fb[(cr.cy - 1) * MIRROR_W + cr.cx]);
+          this.state = cr.remaining === 0 ? "record" : "a8Tag";
+        }
+        break;
+      }
+      case "a8Lit4": {
+        i++;
+        var hiIdx = this.mtf[b >> 4];
+        this._plotA8(hiIdx);
+        this._mtfTouch(hiIdx);
+        this.literalLeft--;
+        if (this.literalLeft > 0) {
+          var loIdx = this.mtf[b & 15];
+          this._plotA8(loIdx);
+          this._mtfTouch(loIdx);
+          this.literalLeft--;
+        }
+        if (this.literalLeft === 0)
+          this.state = this.rect.remaining === 0 ? "record" : "a8Tag";
+        break;
+      }
+      case "a8Lit8": {
+        i++;
+        this._plotA8(b);
+        this._mtfTouch(b);
+        if (--this.literalLeft === 0)
+          this.state = this.rect.remaining === 0 ? "record" : "a8Tag";
+        break;
+      }
+      case "a8RepIndex": {
+        i++;
+        for (var rk = 0; rk < this.repeatCount; rk++) this._plotA8(b);
+        this._mtfTouch(b);
+        this.state = this.rect.remaining === 0 ? "record" : "a8Tag";
+        break;
+      }
+      case "a9Tag": {
+        i++;
+        var type9 = b >> 5, tlen9 = (b & 31) + 1;
+        if (tlen9 > this.rect.remaining)
+          throw new Error("0xA9 token overruns rect");
+        if (type9 === 0) { this.literalLeft = tlen9; this.state = "a9Lit4"; }
+        else if (type9 === 1) { this.repeatCount = tlen9; this.state = "a9RepIndex"; }
+        else if (type9 === 3) { this.literalLeft = tlen9; this.state = "a9Lit8"; }
+        else if (type9 === 4) { this.repeatCount = tlen9; this.partialLen = 0; this.state = "a9LzDist"; }
+        else if (type9 === 2) {             /* copy: row above, as 0xA8 */
+          var cr9 = this.rect;
+          if (cr9.pos < cr9.w || cr9.cy === 0)
+            throw new Error("0xA9 copy with no row above in rect");
+          for (var ck9 = 0; ck9 < tlen9; ck9++)
+            this._plotA8(this.fb[(cr9.cy - 1) * MIRROR_W + cr9.cx]);
+          this.state = cr9.remaining === 0 ? "record" : "a9Tag";
+        }
+        else throw new Error("0xA9 bad token type " + type9);
+        break;
+      }
+      case "a9Lit4": {
+        i++;
+        var hi9 = this.mtf[b >> 4];
+        this._plotA8(hi9);
+        this._mtfTouch(hi9);
+        this.literalLeft--;
+        if (this.literalLeft > 0) {
+          var lo9 = this.mtf[b & 15];
+          this._plotA8(lo9);
+          this._mtfTouch(lo9);
+          this.literalLeft--;
+        }
+        if (this.literalLeft === 0)
+          this.state = this.rect.remaining === 0 ? "record" : "a9Tag";
+        break;
+      }
+      case "a9Lit8": {
+        i++;
+        this._plotA8(b);
+        this._mtfTouch(b);
+        if (--this.literalLeft === 0)
+          this.state = this.rect.remaining === 0 ? "record" : "a9Tag";
+        break;
+      }
+      case "a9RepIndex": {
+        i++;
+        for (var rk9 = 0; rk9 < this.repeatCount; rk9++) this._plotA8(b);
+        this._mtfTouch(b);
+        this.state = this.rect.remaining === 0 ? "record" : "a9Tag";
+        break;
+      }
+      case "a9LzDist": {
+        this._partial[this.partialLen++] = b;
+        i++;
+        if (this.partialLen === 2) {
+          var lr = this.rect;
+          var dist = (this._partial[0] | (this._partial[1] << 8)) + 1;
+          if (dist > lr.pos)
+            throw new Error("0xA9 lz distance before rect start");
+          /* source pixels are earlier in this rect, already decoded;
+           * overlap copies pixel by pixel, as the encoder expects */
+          for (var lk = 0; lk < this.repeatCount; lk++) {
+            var sp = lr.pos - dist;
+            var sx = lr.x + (sp % lr.w), sy = lr.y + ((sp / lr.w) | 0);
+            this._plotA8(this.fb[sy * MIRROR_W + sx]);
+          }
+          this.state = lr.remaining === 0 ? "record" : "a9Tag";
+        }
         break;
       }
     }
@@ -308,7 +501,8 @@ MirrorParser.prototype._feedBytes = function (bytes, len) {
    chunk has more bytes) another record type. */
 function _isResyncStart(bytes, len) {
   return len >= 1 && bytes[0] === 0xA7 &&
-    (len === 1 || bytes[1] === 0xA5 || bytes[1] === 0xA6 || bytes[1] === 0xA7);
+    (len === 1 || bytes[1] === 0xA5 || bytes[1] === 0xA6 || bytes[1] === 0xA7 ||
+     bytes[1] === 0xA8 || bytes[1] === 0xA9);
 }
 /* One DATA chunk: seq byte + pack7 bytes (SysEx framing already stripped).
    Returns true if the chunk was accepted into the stream. */
@@ -340,6 +534,49 @@ MirrorParser.prototype.feedData = function (seq, packed) {
   }
   return true;
 };
+/* Presentation hold (0.2.48, pure, fake-clock testable): on a PAGE
+   signal the viewer stops presenting while the new page's chunks
+   arrive in strips, and presents the whole page when the stream has
+   been quiet for 30 ms or 180 ms have passed since the signal
+   (0.2.49; 60/350 before added exactly 350 ms to first paint on a
+   saturated host, where chunks every 8-12 ms never go quiet),
+   whichever comes first. Without a signal, presentation is immediate
+   (small updates: a knob turn, the playhead). A repeated signal while
+   holding keeps the original 180 ms cap, so rapid page flipping
+   cannot hold the picture forever. */
+function PresentationHold() {
+  this.holding = false;
+  this.holdStart = 0;
+  this.lastChunkAt = 0;
+}
+PresentationHold.QUIET_MS = 120;
+PresentationHold.MAX_MS = 2500;
+PresentationHold.prototype.onPageChange = function (now) {
+  if (!this.holding) { this.holding = true; this.holdStart = now; }
+  this.lastChunkAt = now;
+};
+PresentationHold.prototype.onLanded = function () {
+  this.holding = false;   /* 0.2.50: cmd 19 -- the whole new page has arrived */
+};
+PresentationHold.prototype.onChunk = function (now) {
+  if (this.holding) this.lastChunkAt = now;
+};
+PresentationHold.prototype.shouldPresent = function (now) {
+  if (!this.holding) return true;
+  if (now - this.lastChunkAt >= PresentationHold.QUIET_MS ||
+      now - this.holdStart >= PresentationHold.MAX_MS) {
+    this.holding = false;
+    return true;
+  }
+  return false;
+};
+/* when to re-check while holding (ms from now), or -1 if not holding */
+PresentationHold.prototype.recheckIn = function (now) {
+  if (!this.holding) return -1;
+  return Math.max(1, Math.min(this.lastChunkAt + PresentationHold.QUIET_MS,
+                              this.holdStart + PresentationHold.MAX_MS) - now);
+};
+MirrorParser.PresentationHold = PresentationHold;
 /* PARSER END */
 
 /* ================= Page / Web MIDI ================= */
@@ -362,7 +599,7 @@ var deviceName = "", deviceVer = null, lastDeviceMsgAt = 0, everConnected = fals
    itself stalled or kept restarting — the viewer JS cannot stall it. */
 var mirrorStats = window.__mirrorStats =
   { chunks: 0, bytes: 0, desyncs: 0, resyncsSent: 0, renders: 0,
-    lastChunkAt: 0, maxGapMs: 0, gapsOver250Ms: 0, lastGapMs: 0,
+    lastChunkAt: 0, maxGapMs: 0, maxGap5sMs: 0, gapsOver250Ms: 0, lastGapMs: 0,
     chunkBytesAvg: 0, startedAt: 0,
     gapsOver100Ms: 0, gapsOver500Ms: 0, seqGaps: 0, lastSeq: -1,
     bytesPerSec: 0, chunksPerSec: 0, maxRenderMs: 0, lastRenderMs: 0,
@@ -370,8 +607,43 @@ var mirrorStats = window.__mirrorStats =
 /* __mirrorStats in the DevTools console tells the story of a stutter:
    maxGapMs/gapsOver250Ms = the stream itself paused (device/host/cable),
    desyncs/resyncsSent = it kept restarting, chunkBytesAvg shrinking =
-   the firmware backed its pace off for this computer (0.2.13). */
+   the firmware backed its pace off for this computer (0.2.13).
+   The visible line shows maxGap5sMs, the worst chunk gap in the last
+   5 seconds only (0.2.46): the all-time maxGapMs never came back down,
+   so one early hiccup masked whether PLAY is smooth now. maxGapMs
+   stays in __mirrorStats for the whole-session story. */
+var gapWindow = [];                  /* [atMs, gapMs], last 5 s, oldest first */
+function pruneGapWindow(now) {
+  var droppedMax = false;
+  while (gapWindow.length && gapWindow[0][0] < now - 5000) {
+    if (gapWindow[0][1] >= mirrorStats.maxGap5sMs) droppedMax = true;
+    gapWindow.shift();
+  }
+  if (droppedMax) {
+    mirrorStats.maxGap5sMs = 0;
+    for (var i = 0; i < gapWindow.length; i++)
+      if (gapWindow[i][1] > mirrorStats.maxGap5sMs)
+        mirrorStats.maxGap5sMs = gapWindow[i][1];
+  }
+}
+function noteGap(now, gap) {
+  gapWindow.push([now, gap]);
+  if (gap > mirrorStats.maxGap5sMs) mirrorStats.maxGap5sMs = gap;
+  pruneGapWindow(now);
+}
 var parser = new MirrorParser(function () { mirrorStats.desyncs++; requestResync(); });
+var presentationHold = new PresentationHold();
+var holdTimer = null;
+function armHoldTimer() {
+  if (holdTimer !== null) return;
+  var wait = presentationHold.recheckIn(performance.now());
+  if (wait < 0) return;
+  holdTimer = setTimeout(function () {
+    holdTimer = null;
+    if (presentationHold.shouldPresent(performance.now())) queueRender();
+    else armHoldTimer();
+  }, wait);
+}
 
 function setStatus(kind, el, en, sub) {
   statusEl.className = "status" + (kind ? " " + kind : "");
@@ -406,6 +678,10 @@ function refreshPalette32() {
   }
 }
 function queueRender() {
+  if (!presentationHold.shouldPresent(performance.now())) {
+    armHoldTimer();                 /* page landing: present it whole, not in strips */
+    return;
+  }
   if (renderQueued || !parser.dirty) return;
   renderQueued = true;
   requestAnimationFrame(function () {
@@ -466,10 +742,10 @@ function sendCmd(cmd, extra) {
 var sessionNonce = (Math.random() * 0x0FFFFFFF) | 0;
 function newSessionNonce() { sessionNonce = (Math.random() * 0x0FFFFFFF) | 0; }
 function sendHello() {
-  sendCmd(1, [1, sessionNonce & 127, (sessionNonce >> 7) & 127,
+  sendCmd(1, [3, sessionNonce & 127, (sessionNonce >> 7) & 127,
               (sessionNonce >> 14) & 127, (sessionNonce >> 21) & 127]);
   sendCmd(4);
-}  /* HELLO (ver + nonce) + STATS (cmd 4) */
+}  /* HELLO (ver=3 since 0.2.49: 0xA9 understood, + nonce) + STATS (cmd 4) */
 /* RESYNC, throttled to at most one per 500 ms, retried with backoff
    while the parser is still waiting for the resync stream. */
 function requestResync() {
@@ -529,12 +805,20 @@ function onMidiMessage(event) {
     if (m) mirrorStats.deviceStats = { chunks: +m[1], refusals: +m[2], repairs: +m[3],
                                        deferred: +m[4], ring: +m[5], palette: +m[6] };
     lastDeviceMsgAt = Date.now();
+  } else if (cmd === 18) {                            /* PAGE: hold presentation */
+    presentationHold.onPageChange(performance.now());
+  } else if (cmd === 19) {                            /* LANDED: present whole page */
+    presentationHold.onLanded();
+    queueRender();
+    armHoldTimer();
+    lastDeviceMsgAt = Date.now();
   } else if (cmd === 16 && d.length >= 7) {           /* DATA */
     lastDeviceMsgAt = Date.now();
     everConnected = true;
     if (mirrorStats.lastChunkAt) {
       var gap = lastDeviceMsgAt - mirrorStats.lastChunkAt;
       mirrorStats.lastGapMs = gap;
+      noteGap(lastDeviceMsgAt, gap);
       if (gap > mirrorStats.maxGapMs) mirrorStats.maxGapMs = gap;
       if (gap > 100) mirrorStats.gapsOver100Ms++;
       if (gap > 250) mirrorStats.gapsOver250Ms++;
@@ -551,6 +835,7 @@ function onMidiMessage(event) {
       mirrorStats.chunksPerSec = Math.round(mirrorStats.chunks / secs);
     }
     mirrorStats.lastChunkAt = lastDeviceMsgAt;
+    presentationHold.onChunk(performance.now());
     parser.feedData(d[5] & 127, d.subarray(6, d.length - 1));
     if (!parser.desynced) noteSynced();
     queueRender();
@@ -598,6 +883,7 @@ function refreshPorts() {
   if (newOut !== midiOut) { midiOut = newOut; changed = true; }
   if (midiIn && midiOut) {
     if (changed) {
+      presentationHold.holding = false;
       parser.resetSession();
       deviceName = ""; deviceVer = null; lastDeviceMsgAt = 0; connectedShown = false;
       queueRender();
@@ -636,6 +922,7 @@ function setButton() {
 function disconnect(sendBye) {
   if (sendBye) sendCmd(2);               /* BYE */
   wantConnected = false;
+  presentationHold.holding = false;
   if (helloTimer !== null) { clearInterval(helloTimer); helloTimer = null; }
   if (noReplyTimer !== null) { clearTimeout(noReplyTimer); noReplyTimer = null; }
   noteSynced();
@@ -672,7 +959,7 @@ connectBtn.addEventListener("click", function () {
   });
 });
 /* Visible diagnostics, refreshed once a second (never per chunk): speed,
-   worst gap, restarts, and the device counters. If the picture stutters,
+   worst gap of the last 5 s, restarts, and the device counters. If the picture stutters,
    these numbers say where: gaps/desyncs = stream pauses/restarts,
    RF climbing fast = this computer drains USB slowly, RP/DF climbing =
    the picture is coalescing, RG near 1024 = backlog on the device. */
@@ -690,9 +977,10 @@ setInterval(function () {
   statsPrev = { chunks: mirrorStats.chunks, bytes: mirrorStats.bytes,
                 renders: mirrorStats.renders, at: now };
   mirrorStats.rendersPerSec = fps;
+  pruneGapWindow(now);               /* the 5 s worst gap decays even in a stall */
   statsLine.textContent =
-    fps + " fps · " + kbps + " KB/s · " + cps + " chunks/s · max gap " +
-    mirrorStats.maxGapMs + " ms · desyncs " + mirrorStats.desyncs +
+    fps + " fps · " + kbps + " KB/s · " + cps + " chunks/s · max gap (5s) " +
+    mirrorStats.maxGap5sMs + " ms · desyncs " + mirrorStats.desyncs +
     (mirrorStats.device ? " · device: " + mirrorStats.device : "");
 }, 1000);
 window.addEventListener("pagehide", function () {

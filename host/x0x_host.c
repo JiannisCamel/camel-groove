@@ -348,14 +348,36 @@ static uint32_t mir_chunks, mir_bytes, mir_gaps, mir_dec_err, mir_hellos;
 static int sim_mirror, mir_sync, mir_seq_init, mir_expect_a7, mir_a7_ok;
 static uint32_t mir_seq_expect, mir_dec_state, mir_dec_x, mir_dec_y, mir_dec_w, mir_dec_h,
     mir_dec_pos, mir_dec_left, mir_dec_idx, mir_dec_lo;
+static uint8_t mir_fb_idx[240 * 240], mir_dec_mtf[16];   /* 0xA8 (0.2.48): indices + MTF table */
+static uint32_t mir_dec_kind, mir_a8_recs, mir_a5_recs, mir_a9_recs;
 static void mir_dec_plot(uint32_t idx)
 {
     if (!mir_dec_set[idx])
         mir_dec_err++;                        /* an index used before its 0xA6 */
-    if (mir_dec_pos < mir_dec_w * mir_dec_h)
+    if (mir_dec_pos < mir_dec_w * mir_dec_h) {
         mir_fb[(mir_dec_y + mir_dec_pos / mir_dec_w) * 240u + mir_dec_x + mir_dec_pos % mir_dec_w] =
             mir_dec_pal[idx];
+        mir_fb_idx[(mir_dec_y + mir_dec_pos / mir_dec_w) * 240u + mir_dec_x +
+                   mir_dec_pos % mir_dec_w] = (uint8_t)idx;
+    }
     mir_dec_pos++;
+}
+static void mir_dec_mtf_reset(void)
+{
+    uint32_t i;
+    for (i = 0; i < 16u; i++)
+        mir_dec_mtf[i] = (uint8_t)i;
+}
+static void mir_dec_mtf_touch(uint32_t id)
+{
+    uint32_t i, p = 15;
+    for (i = 0; i < 16u; i++)
+        if (mir_dec_mtf[i] == id) { p = i; break; }
+    if (!p && mir_dec_mtf[0] == id)
+        return;
+    for (i = p; i > 0; i--)
+        mir_dec_mtf[i] = mir_dec_mtf[i - 1u];
+    mir_dec_mtf[0] = (uint8_t)id;
 }
 static void mir_dec_feed(uint8_t b)
 {
@@ -364,10 +386,22 @@ static void mir_dec_feed(uint8_t b)
         if (b == 0xA7u) {
             memset(mir_dec_pal, 0, sizeof mir_dec_pal);
             memset(mir_dec_set, 0, sizeof mir_dec_set);
+            mir_dec_mtf_reset();
         } else if (b == 0xA6u)
             mir_dec_state = 1;
-        else if (b == 0xA5u)
+        else if (b == 0xA5u) {
+            mir_dec_kind = 5;
+            mir_a5_recs++;
             mir_dec_state = 4;
+        } else if (b == 0xA8u) {
+            mir_dec_kind = 8;
+            mir_a8_recs++;
+            mir_dec_state = 4;
+        } else if (b == 0xA9u) {
+            mir_dec_kind = 9;
+            mir_a9_recs++;
+            mir_dec_state = 4;
+        }
         else
             mir_dec_err++;
         break;
@@ -386,7 +420,7 @@ static void mir_dec_feed(uint8_t b)
         mir_dec_pos = 0;
         if (mir_dec_x + mir_dec_w > 240u || mir_dec_y + mir_dec_h > 240u)
             mir_dec_err++;                    /* a rect outside the panel */
-        mir_dec_state = 8;
+        mir_dec_state = mir_dec_kind == 9u ? 15u : mir_dec_kind == 8u ? 11u : 8u;
         break;
     case 8:                                   /* an RLE token */
         if (b < 128u) {
@@ -406,18 +440,135 @@ static void mir_dec_feed(uint8_t b)
             mir_dec_state = 0;
         }
         break;
-    default:                                  /* 10: a repeat index */
+    case 10:                                  /* a 0xA5 repeat index */
         while (mir_dec_left--)
             mir_dec_plot(b);
         if (mir_dec_pos > mir_dec_w * mir_dec_h)
             mir_dec_err++;
         mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 8;
         break;
+    case 11: {                                /* a 0xA8 token tag (0.2.48) */
+        uint32_t type = b >> 6, len = (b & 63u) + 1u;
+        if (len > mir_dec_w * mir_dec_h - mir_dec_pos)
+            mir_dec_err++;
+        mir_dec_left = len;
+        if (type == 0u)
+            mir_dec_state = 12;
+        else if (type == 1u)
+            mir_dec_state = 14;
+        else if (type == 3u)
+            mir_dec_state = 13;
+        else {                                /* copy: row above, no MTF update */
+            if (mir_dec_pos < mir_dec_w)
+                mir_dec_err++;
+            while (mir_dec_left-- && mir_dec_pos < mir_dec_w * mir_dec_h)
+                mir_dec_plot(mir_fb_idx[(mir_dec_y + mir_dec_pos / mir_dec_w - 1u) * 240u +
+                                        mir_dec_x + mir_dec_pos % mir_dec_w]);
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 11;
+        }
+        break;
+    }
+    case 12: {                                /* lit4: two MTF positions */
+        uint32_t id = mir_dec_mtf[b >> 4];
+        mir_dec_plot(id);
+        mir_dec_mtf_touch(id);
+        if (--mir_dec_left > 0) {
+            id = mir_dec_mtf[b & 15u];
+            mir_dec_plot(id);
+            mir_dec_mtf_touch(id);
+            mir_dec_left--;
+        }
+        if (!mir_dec_left)
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 11;
+        break;
+    }
+    case 13:                                  /* lit8: one index */
+        mir_dec_plot(b);
+        mir_dec_mtf_touch(b);
+        if (--mir_dec_left == 0)
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 11;
+        break;
+    case 14:                                  /* 0xA8 rep index */
+        while (mir_dec_left--)
+            mir_dec_plot(b);
+        mir_dec_mtf_touch(b);
+        if (mir_dec_pos > mir_dec_w * mir_dec_h)
+            mir_dec_err++;
+        mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 11;
+        break;
+    case 15: {                                /* a 0xA9 token tag (0.2.49) */
+        uint32_t type = b >> 5, len = (b & 31u) + 1u;
+        if (len > mir_dec_w * mir_dec_h - mir_dec_pos || type > 4u)
+            mir_dec_err++;
+        mir_dec_left = len;
+        if (type == 0u)
+            mir_dec_state = 16;
+        else if (type == 1u)
+            mir_dec_state = 18;
+        else if (type == 3u)
+            mir_dec_state = 17;
+        else if (type == 4u)
+            mir_dec_state = 19;
+        else {
+            if (mir_dec_pos < mir_dec_w)
+                mir_dec_err++;
+            while (mir_dec_left-- && mir_dec_pos < mir_dec_w * mir_dec_h)
+                mir_dec_plot(mir_fb_idx[(mir_dec_y + mir_dec_pos / mir_dec_w - 1u) * 240u +
+                                        mir_dec_x + mir_dec_pos % mir_dec_w]);
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 15;
+        }
+        break;
+    }
+    case 16: {                                /* 0xA9 lit4 */
+        uint32_t id = mir_dec_mtf[b >> 4];
+        mir_dec_plot(id);
+        mir_dec_mtf_touch(id);
+        if (--mir_dec_left > 0) {
+            id = mir_dec_mtf[b & 15u];
+            mir_dec_plot(id);
+            mir_dec_mtf_touch(id);
+            mir_dec_left--;
+        }
+        if (!mir_dec_left)
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 15;
+        break;
+    }
+    case 17:                                  /* 0xA9 lit8 */
+        mir_dec_plot(b);
+        mir_dec_mtf_touch(b);
+        if (--mir_dec_left == 0)
+            mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 15;
+        break;
+    case 18:                                  /* 0xA9 rep index */
+        while (mir_dec_left--)
+            mir_dec_plot(b);
+        mir_dec_mtf_touch(b);
+        if (mir_dec_pos > mir_dec_w * mir_dec_h)
+            mir_dec_err++;
+        mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 15;
+        break;
+    case 19:                                  /* 0xA9 lz distance, low byte */
+        mir_dec_lo = b;
+        mir_dec_state = 20;
+        break;
+    default: {                                /* 20: lz distance high, then copy */
+        uint32_t dist = (mir_dec_lo | (uint32_t)b << 8) + 1u;
+        if (dist > mir_dec_pos)
+            mir_dec_err++;
+        while (mir_dec_left-- && mir_dec_pos < mir_dec_w * mir_dec_h &&
+               dist <= mir_dec_pos) {
+            uint32_t sp = mir_dec_pos - dist;
+            mir_dec_plot(mir_fb_idx[(mir_dec_y + sp / mir_dec_w) * 240u +
+                                    mir_dec_x + sp % mir_dec_w]);
+        }
+        mir_dec_state = mir_dec_pos >= mir_dec_w * mir_dec_h ? 0 : 15;
+        break;
+    }
     }
 }
 static int mir_wire_send(const uint8_t *p, uint32_t n)
 {
-    uint8_t raw[192];  /* 112 + a swallowed 0xA7 run (mirror.c) */
+    uint8_t raw[256];  /* 161 + a swallowed 0xA7 run (mirror.c) */
     uint32_t i, m = 0, acc = 0, nb = 0;
     if (n < 6u || p[0] != 0xF0 || p[1] != MIR_H0 || p[2] != MIR_H1 || p[3] != MIR_H2 || p[n - 1] != 0xF7) {
         mir_dec_err++;
@@ -427,8 +578,8 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
         mir_hellos++;
         return 0;
     }
-    if (p[4] == MIR_STATS_REPLY)
-        return 0;                             /* the cmd 17 counters: not stream data */
+    if (p[4] == MIR_STATS_REPLY || p[4] == MIR_PAGE_CMD || p[4] == MIR_LANDED_CMD)
+        return 0;                             /* counters / page signal: not stream data */
     if (p[4] != MIR_DATA_CMD || n < 8u) {
         mir_dec_err++;
         return 0;
@@ -444,8 +595,8 @@ static int mir_wire_send(const uint8_t *p, uint32_t n)
             nb -= 8u;
         }
     }
-    if (m > MIR_CHUNK + 48u)
-        mir_dec_err++;                        /* 112, plus a swallowed 0xA7 run (mirror.c) */
+    if (m > MIR_CHUNK_BIG + 48u)
+        mir_dec_err++;                        /* 161, plus a swallowed 0xA7 run (mirror.c) */
     mir_chunks++;
     mir_bytes += m;
     if (mir_expect_a7) {                      /* after HELLO/RESYNC the chunk starts with 0xA7 */
@@ -1065,8 +1216,13 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "mirrorok")) {   /* the decoded mirror stream is the screen, whole */
         uint32_t i;
         got = mir_sync && !mir_dec_err && mir_dec_state == 0;
-        for (i = 0; got && i < 240u * 240u; i++)
-            got = mir_fb[i] == (uint16_t)((fb[i] >> 8) | (fb[i] << 8));
+        for (i = 0; got && i < 240u * 240u; i++) {
+            uint16_t a = mir_fb[i], bcol = (uint16_t)((fb[i] >> 8) | (fb[i] << 8));
+            int dr = (int)(a >> 11) - (int)(bcol >> 11);
+            int dg = (int)((a >> 5) & 63u) - (int)((bcol >> 5) & 63u);
+            int db = (int)(a & 31u) - (int)(bcol & 31u);
+            got = dr * dr * 4 + dg * dg + db * db * 4 <= 8;
+        }
     } else if (!strcmp(what, "mirrorchunks"))
         got = (int)mir_chunks;
     else if (!strcmp(what, "mirrorbytes"))
@@ -1079,13 +1235,19 @@ static int expect(const char *what, const char *val)
         got = mir_a7_ok;
     else if (!strcmp(what, "mirrorhello"))
         got = (int)mir_hellos;
-    else if (!strcmp(what, "mirrordiff")) {   /* pixels the viewer still has wrong/stale */
+    else if (!strcmp(what, "mirrordiff")) {   /* pixels wrong/stale beyond a shade:
+                                               * ver>=3 near-colour snapping (0.2.49)
+                                               * is within weighted distance 8 */
         uint32_t i;
         got = 0;
-        for (i = 0; i < 240u * 240u; i++)
-            if (mir_fb[i] != (uint16_t)((fb[i] >> 8) | (fb[i] << 8))) {
+        for (i = 0; i < 240u * 240u; i++) {
+            uint16_t a = mir_fb[i], bcol = (uint16_t)((fb[i] >> 8) | (fb[i] << 8));
+            int dr = (int)(a >> 11) - (int)(bcol >> 11);
+            int dg = (int)((a >> 5) & 63u) - (int)((bcol >> 5) & 63u);
+            int db = (int)(a & 31u) - (int)(bcol & 31u);
+            if (dr * dr * 4 + dg * dg + db * db * 4 > 8)
                 got++;
-            }
+        }
     } else if (!strcmp(what, "mirrorring"))
         got = (int)mir.used;
     else if (!strcmp(what, "mirrordirty")) {  /* 2-row bands the viewer may have stale */

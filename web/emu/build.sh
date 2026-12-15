@@ -3,7 +3,7 @@
 # X0X in the browser: the host simulator compiled to WebAssembly (Emscripten), plus its page.
 #   [X0X_VERSION=0.2.30-beta] web/emu/build.sh
 #     ->  build/emu/{index.html, worklet.js, words.js, audio-visual.js,
-#   project-transfer.js, fm1-blue.jpg, x0x.wasm}
+#   project-transfer.js, fm1-blue.webp, x0x.wasm}
 #   X0X_VERSION defaults to DEV when unset; release/draft builds set it
 #   explicitly (the version string is baked into the WASM). A reader/
 #   directory is added too when ../fm1-reader/web is present (below).
@@ -22,7 +22,7 @@ emcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wno-unused-function -Wno-unused-par
     -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL -DX0X_WEB "-DX0X_VERSION=\"$(printf %s "${X0X_VERSION:-DEV}" | tr a-z A-Z)\"" -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o build/emu/x0x.wasm web/emu/x0x_web.c $U
-cp web/emu/worklet.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.jpg build/emu/
+cp web/emu/worklet.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.webp build/emu/
 # the visible version on the page is the same X0X_VERSION baked into the wasm above
 sed "s/__VERSION__/${X0X_VERSION:-DEV}/g" web/emu/index.html > build/emu/index.html
 # the screen reader's voice (the "This page's voice" choice): fm1-reader's tts.js and eSpeak NG, beside X0X

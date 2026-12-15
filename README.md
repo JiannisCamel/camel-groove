@@ -10,10 +10,12 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.45-beta is the production release (15 December 2026): Camel Groove gets its
-> own fixed FM-1 identity, `FM-1_302`, instead of the old
-> version-coded identity inside X0X's range. Sound, TECHNO style, techno rebetiko, levels and
-> projects are unchanged; backup tools recognise both `FM-1_302` and older Camel Groove devices.
+> **Status:** 0.2.50-beta is the production release (15 December 2026): page changes during
+> PLAY land whole (viewer holds the old page until the new one has fully
+> arrived, landing page has absolute priority over meters/scope/playhead) at the measured real host drain of 6.3-9.5 KB/s;
+> Sound, TECHNO style,
+> techno rebetiko, levels and projects are unchanged, and the identity stays
+> `FM-1_302`, Camel Groove's own fixed FM-1 identity from 0.2.45.
 >
 > **CAMEL GROOVE is a beta project.** Host tests are not a substitute for a target build or
 > physical FM-1 validation. Back up your project before installing any firmware, and do not

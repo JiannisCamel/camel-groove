@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Host test of the real USB-MIDI OUT queue and EP1 transmitter. */
+/* Host test of the real USB-MIDI OUT queue and EP1 transmitter,
+ * including the 0.2.48 MIDI bound: up to 4 MIDI packets lead a bulk
+ * packet between SysEx messages (a mirror chunk is exactly two full
+ * bulks, so SysEx-first starved clock behind the queued stream),
+ * and MIDI never splits a SysEx message in progress. */
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -124,18 +128,50 @@ int main(void)
           sent[0] == 16 && sent[3] == 0xD0,
           "remaining event is sent after endpoint completion");
 
+    /* 0.2.48: between SysEx messages, MIDI leads the bulk (up to 4
+     * packets), then SysEx follows in the same transfer */
     reset_test();
     sx_out_q[0] = 0xAABBCCDDu;
     so_w = 1;
     midi_out_event(0x11223344u);
     ep1_tx();
     ok = sent_count == 1 && sent_n == 8 &&
-         sent[0] == 0xDD && sent[1] == 0xCC &&
-         sent[2] == 0xBB && sent[3] == 0xAA &&
-         sent[4] == 0x44 && sent[5] == 0x33 &&
-         sent[6] == 0x22 && sent[7] == 0x11 &&
+         sent[0] == 0x44 && sent[1] == 0x33 &&
+         sent[2] == 0x22 && sent[3] == 0x11 &&
+         sent[4] == 0xDD && sent[5] == 0xCC &&
+         sent[6] == 0xBB && sent[7] == 0xAA &&
          so_r == 1 && mo_r == 1;
-    check(ok, "OTA SysEx packets precede MIDI events");
+    check(ok, "MIDI leads the bulk between SysEx messages (0.2.48)");
+
+    /* a full mirror chunk queued (32 SysEx packets: 31x CIN 4 + CIN 7
+     * end) with clock waiting: first bulk = 4 MIDI + 12 SysEx, second
+     * bulk is mid-SysEx so no MIDI splits it, and the next chunk's
+     * bulk leads with MIDI again -- clock waits behind at most the
+     * bulk in flight, not the whole queued stream */
+    reset_test();
+    for (i = 0; i < 64; i++)
+        sx_out_q[i] = 0x11223304u;            /* CIN 4: SysEx continues */
+    sx_out_q[31] = 0x11223307u;               /* CIN 7: chunk 1 ends */
+    sx_out_q[63] = 0x11223307u;               /* chunk 2 ends */
+    so_w = 64;
+    for (i = 0; i < 6; i++)
+        midi_out_event(0x0000F80Fu);          /* clock packets waiting */
+    ep1_tx();
+    ok = sent_count == 1 && sent_n == 64 && mo_r == 4 && so_r == 12 &&
+         sent[0] == 0x0F && sent[1] == 0xF8 &&          /* clock first */
+         sent[16] == 4;                                  /* then SysEx */
+    check(ok, "clock leads the bulk ahead of a queued mirror chunk");
+    fake_csr = 0;
+    ep1_tx();                                 /* mid-SysEx bulk: no MIDI inside */
+    ok = sent_count == 2 && sent_n == 64 && mo_r == 4 && so_r == 28 &&
+         sent[0] == 4;
+    check(ok, "MIDI does not split a SysEx message in progress");
+    fake_csr = 0;
+    ep1_tx();                                 /* chunk 1 ends in this bulk */
+    ok = sent_count == 3 && sent_n == 24 && mo_r == 6 && so_r == 32 &&
+         sent[0] == 4 && sent[12] == 7 &&                /* ...CIN 7 end, */
+         sent[16] == 0x0F;                               /* then the waiting clock */
+    check(ok, "waiting clock follows the chunk end in the same bulk");
 
     /* an aborted SysEx (producer timed out mid-message: a CIN 4 packet
      * and nothing after it) is terminated on the wire and MIDI flows
@@ -146,9 +182,9 @@ int main(void)
     midi_out_event(0x403C9009u);        /* a note waiting behind it */
     ep1_tx();
     ok = sent_count == 1 && sent_n == 12 &&
-         sent[0] == 4 && sent[1] == 0xF0 &&
-         sent[4] == 5 && sent[5] == 0xF7 &&          /* the synthesized terminator */
-         sent[8] == 9 && sent[9] == 0x90 &&           /* then the note */
+         sent[0] == 9 && sent[1] == 0x90 &&           /* MIDI leads (0.2.48), */
+         sent[4] == 4 && sent[5] == 0xF0 &&           /* then the aborted SysEx, */
+         sent[8] == 5 && sent[9] == 0xF7 &&           /* then its terminator */
          !sx_mid && mo_r == 1;
     check(ok, "aborted SysEx terminated, MIDI not blocked");
 
