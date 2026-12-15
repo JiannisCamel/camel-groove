@@ -49,12 +49,12 @@ On Linux x86-64 (including Ubuntu under WSL2) the firmware toolchain runs native
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 0.2.50-beta` makes a release build; the package is `build/x0x-0.2.50-beta.fwsc` (identity `FM-1_302`, Camel Groove's own fixed identity from 0.2.45 on; older versions keep their historical `FM-1_9XXYYZZ` identity).
+`./build.sh --release 0.2.51-beta` makes a release build; the package is `build/x0x-0.2.51-beta.fwsc` (identity `FM-1_302`, Camel Groove's own fixed identity from 0.2.45 on; older versions keep their historical `FM-1_9XXYYZZ` identity).
 
 For a release validation run on the already-configured Linux/WSL2 build machine, use:
 
 ```
-tools/camelxox_release_check.sh 0.2.50-beta
+tools/camelxox_release_check.sh 0.2.51-beta
 ```
 
 This preserves existing target artifacts under `build/pre-release-preserved/`, builds the
@@ -124,10 +124,10 @@ Or, to install your own build from the web installer, make a local copy of the s
 (Web MIDI needs a secure context):
 
 ```
-./build.sh --release 0.2.50-beta                  # the site wants a release build (identity FM-1_302)
-X0X_VERSION=0.2.50-beta sh web/emu/build.sh      # build/emu/ (needs Emscripten)
+./build.sh --release 0.2.51-beta                  # the site wants a release build (identity FM-1_302)
+X0X_VERSION=0.2.51-beta sh web/emu/build.sh      # build/emu/ (needs Emscripten)
 CAMEL_XOX_REPO_URL=https://github.com/JiannisCamel/camel-groove \
-  python3 tools/make_pages.py build/x0x-0.2.50-beta.fwsc 0.2.50-beta build/pages
+  python3 tools/make_pages.py build/x0x-0.2.51-beta.fwsc 0.2.51-beta build/pages
 cd build/pages && python3 -m http.server 8000
 # open http://localhost:8000/install/
 ```

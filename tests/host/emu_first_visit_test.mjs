@@ -1,34 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A fixed demo techno track is seeded only for a genuinely new browser store. Existing
-// projects, including empty or unreadable saved values, must never be replaced.
+// Demo seeding: fresh browsers and byte-identical known factory/old-demo
+// stores get the current demo; edited/own/empty/corrupt stores are kept;
+// ?demo=current only asks (confirm) instead of silently replacing.
 import fs from "node:fs";
+import crypto from "node:crypto";
 const html = fs.readFileSync(new URL("../../web/emu/index.html", import.meta.url), "utf8");
-const match = /function firstVisitNeedsDemo\(\)\s*\{[\s\S]*?\n\}/.exec(html);
-if (!match) throw new Error("firstVisitNeedsDemo() is missing");
-const check = new Function("localStorage", "STORE_KEY", `return (${match[0]});`);
 let failures = 0;
-function test(value, expected, label, throws = false) {
-  const storage = { getItem: () => { if (throws) throw new Error("storage blocked"); return value; } };
-  const actual = check(storage, "x0x-emu-store")();
-  const ok = actual === expected;
-  console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
-  if (!ok) failures++;
-}
-test(null, true, "fresh browser gets demo");
-test("{}", false, "existing empty store is preserved");
-test("{\"0\":\"AQID\"}", false, "existing saved project is preserved");
-test("not-json", false, "unreadable existing store is preserved");
-test(null, false, "blocked storage does not trigger destructive seeding", true);
-if (!/if\s*\(needsDemo\)\s*await firstVisitDemo\(\)/.test(html)) {
-  console.log("FAIL demo is gated by the first-visit check"); failures++;
-} else console.log("ok   demo is gated by the first-visit check");
-if (!/DEMO_STORE_B64/.test(html) || !/needsDemo \? demoStore\(\) : loadStore\(\)/.test(html) || !/BTN\.SAVE/.test(html)) {
-  console.log("FAIL demo seeds the fixed techno track and SAVEs it"); failures++;
-} else console.log("ok   demo seeds the fixed techno track and SAVEs it");
+const ok = (cond, label) => { console.log(`${cond ? "ok  " : "FAIL"} ${label}`); if (!cond) failures++; };
 
-const resumeAt = html.indexOf("await ac.resume();", html.indexOf("await ready;"));
-const demoAt = html.indexOf("if (needsDemo) await firstVisitDemo();", html.indexOf("await ready;"));
-if (resumeAt < 0 || demoAt < 0 || resumeAt > demoAt) {
-  console.log("FAIL AudioContext resumes before timed first-visit demo input"); failures++;
-} else console.log("ok   AudioContext resumes before timed first-visit demo input");
+// Extract the decision block and run it with mocked browser globals.
+const block = /const DEMO_VERSION[\s\S]*?\n}\n(?=const DEMO_STORE_B64|\/\/ One specific)/.exec(html)
+  || /const DEMO_VERSION[\s\S]*?async function demoSeedDecision\(\) \{[\s\S]*?\n\}/.exec(html);
+if (!block) { console.log("FAIL demoSeedDecision block missing"); process.exit(1); }
+const ids = [0, 1, 2, 3, 5, 6];
+const canonHash = (raw) => crypto.createHash("sha256")
+  .update(ids.map((id) => id + ":" + (raw[id] || "")).join("|")).digest("hex");
+const getConst = (n) => JSON.parse(new RegExp("const " + n + " = (\\{.*?\\});", "s").exec(html)[1]);
+
+async function decide(rawText, search = "") {
+  const store = new Map();
+  if (rawText !== null) store.set("x0x-emu-store", rawText);
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+  const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
+    `${block[0]}\nreturn demoSeedDecision;`);
+  return fn(localStorage, "x0x-emu-store", ids, { search, hostname: "camel-x0x.netlify.app" })();
+}
+
+ok(await decide(null) === "seed", "fresh browser gets demo");
+ok(await decide("{}") === "keep", "existing empty store is preserved");
+ok(await decide("not-json") === "keep", "unreadable existing store is preserved");
+ok(await decide(JSON.stringify(getConst("DEMO_STORE_B64"))) === "keep", "current demo already saved: kept");
+ok(await decide(JSON.stringify(getConst("DEMO_PREV_B64"))) === "seed", "untouched old demo pick 1 upgraded");
+ok(await decide(JSON.stringify(getConst("DEMO_PREV2_B64"))) === "seed", "untouched old demo pick 2/3 upgraded");
+const edited = getConst("DEMO_STORE_B64"); edited["1"] = edited["1"].slice(0, -4) + "AAAA";
+ok(await decide(JSON.stringify(edited)) === "keep", "edited demo (own work) is preserved");
+ok(await decide(JSON.stringify({ 0: "AQID", 1: "BAUG" })) === "keep", "own saved project is preserved");
+ok(await decide(JSON.stringify({ 0: "AQID" }), "?demo=current") === "confirm",
+   "?demo=current asks before replacing own project");
+ok(await decide(JSON.stringify(getConst("DEMO_STORE_B64")), "?demo=current") === "keep",
+   "?demo=current with current demo already saved: no prompt");
+ok(canonHash(getConst("DEMO_STORE_B64")) ===
+   /DEMO_CURRENT_HASH = "([0-9a-f]{64})"/.exec(html)[1], "current demo hash matches embedded track");
+ok(/demoDecision === "confirm"[\s\S]*?confirm\(/.test(html), "confirm gate present in switchOn");
+ok(/needsDemo \? demoStore\(\) : loadStore\(\)/.test(html), "demo seeds fixed track, else saved store");
 process.exit(failures ? 1 : 0);

@@ -1,5 +1,7 @@
 # MIDI CC in: 808 ch11, 303 A ch2, Synth 1 ch3, Synth 2 ch4, Synth 3 ch5, or MIX ch1.
 # MIDI CH (1) sets its pot as the knob would. CC OUT starts OFF: nothing goes out.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect ccoutset 0
 # CC 123 (all notes off) on 303 A's channel ends the note MIDI holds there; CC 120 (all sound off) on the

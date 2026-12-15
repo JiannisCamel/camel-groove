@@ -1,5 +1,7 @@
 # AUTOSAVE (default ON): unsaved changes are saved by themselves while stopped, once nothing has been
 # touched for 4 s, writing only the objects that changed; never while playing; never when OFF.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect store_writes 0
 # a kick on steps 1 and 9, stopped
@@ -12,6 +14,8 @@ wait 1500
 # the first save writes every object (nothing was on the flash yet)
 expect store_writes 6
 reboot
+# reboot boots on JAM again; EDIT back to the 808 steps
+tap EDIT
 expect hit0.0.0 1
 expect hit0.0.8 1
 # one more step: only the patterns' object changes, so one write
@@ -42,6 +46,8 @@ tapkey w2
 wait 25000
 expect store_writes 9
 reboot
+# reboot boots on JAM again; EDIT back to the 808 steps
+tap EDIT
 expect hit0.0.2 0
 tapkey w2
 wait 25000

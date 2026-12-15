@@ -49,28 +49,41 @@ GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # numbers. Events fired before count.js arrives are queued and flushed on load.
 # Jiannis asked (2026-12-15) that his own visits not be counted: opening any page
 # once with ?camel-no-count=1 stores a localStorage flag in that browser and
-# analytics then never load there (?camel-count=1 removes the flag). The flag is
+# analytics then never load there (?camel-count=1 removes that flag). The flag is
 # per origin, so it must be set on the production hostname, once per browser.
+# Browser Do Not Track / Global Privacy Control signals are honoured too and
+# cannot be overridden by ?camel-count=1. If localStorage is unavailable, the
+# explicit ?camel-no-count=1 choice still suppresses counting for that visit.
 # It is not a cookie and identifies nobody; it only switches counting off.
 ANALYTICS_SNIPPET = """<script>
 (function () {
   var NO_COUNT_KEY = "camel-groove-no-count";
+  var sessionNoCount = false;
+  function browserAsksNoCount() {
+    var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+    return navigator.globalPrivacyControl === true || dnt === "1" || dnt === "yes";
+  }
   function noCount() {
+    if (sessionNoCount || browserAsksNoCount()) return true;
     try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
   }
   try {
     var params = new URLSearchParams(location.search);
     if (params.has("camel-no-count")) {
-      localStorage.setItem(NO_COUNT_KEY, "1");
+      sessionNoCount = true;
+      var stored = true;
+      try { localStorage.setItem(NO_COUNT_KEY, "1"); } catch (e) { stored = false; }
       var note = document.createElement("div");
-      note.textContent = "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted.";
+      note.textContent = stored
+        ? "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted."
+        : "Αυτή η επίσκεψη δεν μετριέται· ο browser δεν επέτρεψε μόνιμη αποθήκευση της επιλογής. · This visit is not counted; the browser did not allow the choice to be stored.";
       note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
       document.body.appendChild(note);
       setTimeout(function () { note.remove(); }, 6000);
     } else if (params.has("camel-count")) {
-      localStorage.removeItem(NO_COUNT_KEY);
+      try { localStorage.removeItem(NO_COUNT_KEY); } catch (e) { /* nothing stored */ }
     }
-  } catch (e) { /* private mode: counting simply stays as it was */ }
+  } catch (e) { /* malformed query: DNT/GPC and any stored flag still apply */ }
   var queue = [];
   function send(name) {
     if (window.goatcounter && window.goatcounter.count) {
@@ -598,7 +611,7 @@ a { color:var(--cyan); }
 </section>
 <div class="footer-notes">
 <p class="small"><span class="lang-en">To restore official firmware, use M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. For older versions, use "Back to the stock firmware" in the installer. M-VAVE and FM-1 are trademarks of their owners.</span><span class="lang-el">Για να γυρίσεις στο επίσημο firmware, χρησιμοποίησε το M-UPGRADE της M-VAVE από το <a href="https://www.m-vave.com/download">m-vave.com/download</a>. Για παλιότερες εκδόσεις, το «Back to the stock firmware» στον installer. Τα M-VAVE και FM-1 είναι σήματα των ιδιοκτητών τους.</span></p>
-<p class="small"><span class="lang-en">Anonymous statistics: visits, firmware downloads and completed installs are counted without cookies or personal identifiers; a browser that asks not to be counted is not counted.</span><span class="lang-el">Ανώνυμα στατιστικά: οι επισκέψεις, τα downloads του firmware και οι ολοκληρωμένες εγκαταστάσεις μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά· browser που ζητά να μη μετριέται, δεν μετριέται.</span></p>
+<p class="small"><span class="lang-en">Anonymous statistics: visits, firmware downloads and completed installs are counted without cookies or personal identifiers. A browser sending Do Not Track or Global Privacy Control is not counted. You can also <a href="?camel-no-count=1">stop counting this browser</a> (stored locally in this browser; if local storage is unavailable, that choice applies to that visit only).</span><span class="lang-el">Ανώνυμα στατιστικά: οι επισκέψεις, τα downloads του firmware και οι ολοκληρωμένες εγκαταστάσεις μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά. Browser που στέλνει Do Not Track ή Global Privacy Control δεν μετριέται. Μπορείς επίσης να <a href="?camel-no-count=1">σταματήσεις τη μέτρηση αυτού του browser</a> (αποθηκεύεται τοπικά σε αυτόν τον browser· αν η τοπική αποθήκευση δεν είναι διαθέσιμη, η επιλογή ισχύει μόνο για εκείνη την επίσκεψη).</span></p>
 <p class="small">© 2026 JiannisCamel — <a href="licenses/">CAMEL GROOVE</a> <span class="lang-en">is free software under GPL-3.0-only.</span><span class="lang-el">είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only.</span></p>
 </div>
 <div class="status status-footer">__STATUS__</div>
@@ -797,7 +810,7 @@ small { color:var(--muted); }
 <a href="el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf"><strong>Ελληνικά PDF</strong><small>Ελληνικό Beta Manual, λήψη PDF</small></a>
 <a href="current/"><strong>Current User Guide</strong><small>General instrument and operation guide</small></a>
 </nav>
-<p><small>Anonymous statistics: manual visits are counted without cookies or personal identifiers. · Ανώνυμα στατιστικά: οι επισκέψεις στον οδηγό μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά.</small></p>
+<p><small>Anonymous statistics: manual visits are counted without cookies or personal identifiers; Do Not Track / Global Privacy Control browsers are not counted, and you can <a href="../?camel-no-count=1">stop counting this browser</a>. · Ανώνυμα στατιστικά: οι επισκέψεις στον οδηγό μετρώνται χωρίς cookies ή προσωπικά αναγνωριστικά· browser με Do Not Track / Global Privacy Control δεν μετριέται, και μπορείς να <a href="../?camel-no-count=1">σταματήσεις τη μέτρηση αυτού του browser</a>.</small></p>
 <p><a href="../">← Back to CAMEL GROOVE</a></p>
 </main>
 </body>

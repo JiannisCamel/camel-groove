@@ -2,6 +2,8 @@
 # defaults, the 32 patterns stay as saved. Only a failed load of the project
 # itself (sound, patterns, song) resets everything — a flash with nothing
 # stored still boots to full defaults.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 # a kick pattern and a non-default tempo (140), saved
 press HOME

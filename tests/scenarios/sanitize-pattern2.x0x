@@ -7,6 +7,8 @@ listen
 tap HOME
 tapkey w1
 expect pattern 2
+# to the REBETIKO page: ARP three times from HOME (JAM as booted, 808 GROOVE, REBETIKO)
+tap ARP
 tap ARP
 tap ARP
 tap OCT+

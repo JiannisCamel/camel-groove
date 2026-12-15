@@ -1,6 +1,8 @@
 # 64 steps and 32 patterns: OCT- / OCT+ page through the steps four pages of 16; HOME's OCT- / OCT+
 # choose patterns 1-16 or 17-32; everything saves packed and comes back; a project too big to
 # pack is not saved (MEMORY FULL) and the flash keeps what it had.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 tapkey b0
 tapkey w0

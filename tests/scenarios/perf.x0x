@@ -1,5 +1,7 @@
 # PERF: the performance screen, and PERF TEST (three patterns of its own on the factory sound), which
 # must put back everything it changed: the patterns, the sound, the tempo, the mutes, the song mode.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 tapkey b0
 tapkey w0

@@ -9,8 +9,8 @@
 // the saturated colour clearly travels cyan -> green ->
 // violet -> pink -> orange as the music plays. Transitions are smoothed,
 // so it breathes with the rhythm without ever strobing like a club light.
-// It fades out in silence and stays still when the visitor prefers
-// reduced motion.
+// It fades out in silence. With reduced motion, both the glow and the
+// waveform stay still: a static halo and one flat waveform line.
 export function startAudioVisual(analyser) {
   const canvas = document.getElementById("audio-visual");
   if (!canvas || !analyser) return;
@@ -122,12 +122,27 @@ export function startAudioVisual(analyser) {
     ctx.shadowBlur = 0;
     ctx.globalCompositeOperation = "source-over";
   }
+  function drawStillWaveform() {
+    ctx.clearRect(0, 0, width, height);
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.5);
+    ctx.lineTo(width, height * 0.5);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(82,220,225,0.75)";
+    ctx.lineWidth = Math.max(1.5, height * 0.015);
+    ctx.stroke();
+  }
+  function onResize() {
+    resize();
+    if (reducedMotion) drawStillWaveform();
+  }
   resize();
-  window.addEventListener("resize", resize, { passive: true });
-  raf = requestAnimationFrame(draw);
+  window.addEventListener("resize", onResize, { passive: true });
+  if (reducedMotion) drawStillWaveform();
+  else raf = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(raf);
-    window.removeEventListener("resize", resize);
+    window.removeEventListener("resize", onResize);
     ctx.clearRect(0, 0, width, height);
     root.setProperty("--glow-level", "0");
   };

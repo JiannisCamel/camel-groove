@@ -1,5 +1,7 @@
 # One 808 kit: HOME+black mutes a voice; HOME on HOME mutes the whole part;
 # MIX -> 808 MIX keeps the voice mute on its own track.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect vmute 0
 press HOME

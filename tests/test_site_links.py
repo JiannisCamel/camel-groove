@@ -70,7 +70,8 @@ class SiteLinks(unittest.TestCase):
         for rel in check_site_links.ANALYTICS_PAGES:
             extra = ""
             if rel == "index.html":
-                extra = '<a data-camel-download="0.2.45-beta">download</a>'
+                extra = ('<a data-camel-download="0.2.45-beta">download</a>'
+                         '<a href="?camel-no-count=1">opt out</a> Global Privacy Control')
             if rel == "install/index.html":
                 extra = ("!isStock && window.camelGrooveCount "
                          "camelGrooveCount(`install-start-${meta.version}`) "

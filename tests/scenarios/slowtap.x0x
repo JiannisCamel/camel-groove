@@ -1,5 +1,7 @@
 # a quick tap on a step that is on takes it off even when the UI sees its release late (a long frame or a flash
 # write between the press and the release): a tap is timed by the key scan, not by the main loop (fm1-x0x#47)
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect part 0
 tapkey w2

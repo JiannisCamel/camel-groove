@@ -1,4 +1,6 @@
 # Sends and Synth 3: an acid / ethnic jam built from the panel, 8 bars.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 # 909: kick on the quarters, closed hat on the off-beats, clap on 2 and 4
 tapkey b0

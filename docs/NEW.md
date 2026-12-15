@@ -4,7 +4,7 @@ The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier
 
 The newest version first. **0.2.51-beta is the production release** (15
 December 2026); 0.2.50-beta was the previous production release, and
-the 0.2.14–0.2.49 entries were draft previews on the way to them. Install with the
+the 0.2.46–0.2.49 entries were draft previews on the way to them. Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
@@ -33,8 +33,9 @@ everything in detail.
   newest state is repaired in after) instead of stealing speed
   mid-landing. Sound, TECHNO style, techno rebetiko, levels,
   patterns and projects are unchanged, and the identity stays
-  `FM-1_302`. Production remains 0.2.45-beta until this draft is
-  tested on the device.
+  `FM-1_302`. (This was the production release before 0.2.51-beta;
+  the draft-preview wording in the entries below is the status at the
+  time each was written.)
 
 ## 0.2.49-beta · 15 December 2026 (draft preview)
 

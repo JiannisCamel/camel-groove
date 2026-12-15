@@ -1,6 +1,8 @@
 # MIDI CC out (fm1-x0x#15): GLO > CC OUT (OFF, KNOBS, ALL) and MIX MIDI CH, saved with the settings.
 # KNOBS sends what is changed by hand, never what came in; ALL adds what the lanes play. A load, an undo and a
 # redo send every mapped value (the snapshot). An older project, saved without these two, loads them off and 1.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect ccoutset 0
 expect mixchset 0

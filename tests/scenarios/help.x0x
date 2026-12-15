@@ -1,5 +1,7 @@
 # Help cards: hold one button ~1 s and a card says what it does; letting go after the card does
 # nothing else; a key, a turn or another button puts the card away and the combination works.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect helpfits 1
 # SAVE held: the card (sooner than the others: SAVE is held to copy), and letting go does not save

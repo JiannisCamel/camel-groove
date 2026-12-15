@@ -291,6 +291,17 @@ GPL-3.0-only, see source/LICENSE.
 """
     entries.append((f"{top}/README-BACKUP.txt", readme.encode()))
     entries.sort(key=lambda item: item[0])
+    seen, duplicates = set(), []
+    for arc, _data in entries:
+        if arc in seen:
+            duplicates.append(arc)
+        seen.add(arc)
+    if duplicates or f"{top}/MANIFEST.sha256" in seen:
+        print("error: duplicate archive entries or a pre-existing MANIFEST.sha256: "
+              + ", ".join(sorted(set(duplicates))), file=sys.stderr)
+        return 2
+    # The manifest lists every other file, never itself: a self-entry can
+    # never verify (its hash would have to include its own line).
     manifest = "".join(f"{sha256(data)}  {arc[len(top) + 1:]}\n" for arc, data in entries)
     entries.append((f"{top}/MANIFEST.sha256", manifest.encode()))
     entries.sort(key=lambda item: item[0])
@@ -345,8 +356,15 @@ def verify_backup(args) -> int:
             print("error: MANIFEST.sha256 missing", file=sys.stderr)
             return 2
         listed, bad = {}, []
+        duplicate_names = sorted({n for n in names if names.count(n) > 1})
         for line in manifest.read_text().splitlines():
             digest, _, rel = line.partition("  ")
+            rel = rel[2:] if rel.startswith("./") else rel
+            if rel == "MANIFEST.sha256":
+                bad.append("MANIFEST.sha256 (manifest must not list itself)")
+                continue
+            if rel in listed:
+                bad.append(f"{rel} (duplicate manifest entry)")
             listed[rel] = digest
             target = root / rel
             if not target.is_file() or sha256(target.read_bytes()) != digest:
@@ -371,8 +389,10 @@ def verify_backup(args) -> int:
         print(f"verify: non-executable .sh: {non_exec or 'none'}; "
               f"junk files: {junk or 'none'}")
         print(f"verify: secret-looking filenames: {secret_names or 'none'}")
+        if duplicate_names:
+            print(f"verify: duplicate archive entries: {duplicate_names}")
         ok = (not bad and not unlisted and not missing and not secret_names
-              and not non_exec and not junk)
+              and not non_exec and not junk and not duplicate_names)
         if args.run_tests and ok:
             print("verify: running source/tests/run_tests.sh ...")
             proc = subprocess.run(["sh", "tests/run_tests.sh"], cwd=root / "source",

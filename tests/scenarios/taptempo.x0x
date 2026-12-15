@@ -1,6 +1,8 @@
 # Tap tempo: hold HOME and tap SEQ in time. From the third tap it sets the tempo (one or two taps
 # change nothing), the last four gaps average; a pause of two seconds starts over. SEQ's release does nothing (the steps screen doesn't open), nor HOME's.
 # (The simulator reads the buttons once a block: a tap lands a few ms late, so the tempo is a bound.)
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect tempo 125
 tapkey b0

@@ -1320,22 +1320,32 @@ fsLabel();
 <script>
 (function () {
   var NO_COUNT_KEY = "camel-groove-no-count";
+  var sessionNoCount = false;
+  function browserAsksNoCount() {
+    var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+    return navigator.globalPrivacyControl === true || dnt === "1" || dnt === "yes";
+  }
   function noCount() {
+    if (sessionNoCount || browserAsksNoCount()) return true;
     try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
   }
   try {
     var params = new URLSearchParams(location.search);
     if (params.has("camel-no-count")) {
-      localStorage.setItem(NO_COUNT_KEY, "1");
+      sessionNoCount = true;
+      var stored = true;
+      try { localStorage.setItem(NO_COUNT_KEY, "1"); } catch (e) { stored = false; }
       var note = document.createElement("div");
-      note.textContent = "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted.";
+      note.textContent = stored
+        ? "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted."
+        : "Αυτή η επίσκεψη δεν μετριέται· ο browser δεν επέτρεψε μόνιμη αποθήκευση της επιλογής. · This visit is not counted; the browser did not allow the choice to be stored.";
       note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
       document.body.appendChild(note);
       setTimeout(function () { note.remove(); }, 6000);
     } else if (params.has("camel-count")) {
-      localStorage.removeItem(NO_COUNT_KEY);
+      try { localStorage.removeItem(NO_COUNT_KEY); } catch (e) { /* nothing stored */ }
     }
-  } catch (e) { /* private mode: counting simply stays as it was */ }
+  } catch (e) { /* malformed query: DNT/GPC and any stored flag still apply */ }
   var queue = [];
   function send(name) {
     if (window.goatcounter && window.goatcounter.count) {

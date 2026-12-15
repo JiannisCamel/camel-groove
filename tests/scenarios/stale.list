@@ -1,0 +1,10 @@
+# Stale simulator scenarios: excluded from tests/run_scenarios.sh, by name
+# (without the .x0x suffix), one per line. See tests/STALE.md for why each
+# is here. A listed scenario that is present in this directory is reported
+# as excluded, never silently skipped; a listed name with no file is inert
+# (it only stops an old copy, restored from a backup/zip, from silently
+# rejoining the active suite). To revive one on purpose: adapt it to the
+# current firmware, remove its line here, and update tests/STALE.md.
+brkfilter
+slices
+upload

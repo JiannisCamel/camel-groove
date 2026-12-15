@@ -1,4 +1,6 @@
 # Build a groove from the panel, as a player would, and record it.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 500
 expect part 0
 shot 01_boot_909.png

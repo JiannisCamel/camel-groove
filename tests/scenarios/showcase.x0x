@@ -1,5 +1,7 @@
 # Showcase: every part running on the factory sound (big beat: sends, tape delay, the master
 # compressor with PUMP), and a filter sweep, played from the panel at 128 BPM. Audio: build/scenarios/showcase/showcase.wav
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 # ---- 909: four on the floor, clap on 2 and 4, closed hats on the off-beats, open hat, accents
 tapkey b0

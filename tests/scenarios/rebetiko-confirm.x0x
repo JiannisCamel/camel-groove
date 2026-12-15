@@ -13,9 +13,11 @@ expect gate0.0 0
 tapkey w0
 expect gate0.0 1
 wait 600
-# to the REBETIKO page (808 part, V_GEN, second page)
+# to the REBETIKO page (808 part, V_GEN, second page): 0.2.51 boots on JAM
+# (the fourth generator page), so ARP three times from SEQ: JAM, 808 GROOVE, REBETIKO
 turn ALGO -1
 expect part 0
+tap ARP
 tap ARP
 tap ARP
 snapline 2

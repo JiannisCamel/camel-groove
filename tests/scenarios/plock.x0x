@@ -1,5 +1,7 @@
 # P-locks: on EDIT, hold a step that is on and turn a sound knob: that step gets its own value (one
 # step of the knob's lane); a tap still toggles. SAVE + the knob, holding the step, clears it.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect view 1
 expect part 0

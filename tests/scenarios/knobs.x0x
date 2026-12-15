@@ -1,4 +1,6 @@
 # Knob acceleration: a few clicks are exact at any speed, a quick spin sweeps. 808 BD Tune (0..127) starts at 64.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect sound0.0.3 64
 # slow, 80 ms a detent: one step each

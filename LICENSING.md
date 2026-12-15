@@ -43,11 +43,17 @@ permission concerns those assets only, so it is not needed here.
 
 ## Third-party material
 
+Active components are distinguished below from optional/external ones
+(not included in the firmware, emulator or site package) and
+historical/inherited ones (retained for provenance); notices are kept
+in all three cases.
+
 | What | Licence | Where |
 | --- | --- | --- |
-| Barlow Semi Condensed (The Barlow Project Authors), the default UI face | SIL OFL 1.1 | `assets/fonts/BarlowSemiCondensed-*.ttf`, `assets/fonts/Barlow-OFL.txt` |
+| Barlow Semi Condensed (The Barlow Project Authors), the default UI face — **active in derived form**: display glyphs generated into `build/gen/felucca_font.h` (committed, in the source package) and site typography requested from Google Fonts; the TTFs are in the full working tree only, not in the pruned source package, and no Barlow font file is bundled in the firmware or site package | SIL OFL 1.1 | `build/gen/felucca_font.h`, `assets/fonts/BarlowSemiCondensed-*.ttf` (full working tree), `assets/fonts/Barlow-OFL.txt` |
 | Terminus (Dimitar Toshkov Zhekov), the `terminus` font set | SIL OFL 1.1 | `assets/fonts/ter-u*.bdf`, `assets/fonts/Terminus-LICENSE.txt` |
-| Fukiai icon font (Hügelton Instruments), web pages only | MIT | `web/fukiai.ttf`, `web/FUKIAI-LICENSE.txt` |
+| Fukiai icon font (Hügelton Instruments) — **historical/inherited only**: former upstream web-editor icon font; no `editor.html` in the current tree and no current page loads it. The licence text is retained and the full working tree still carries the font file, omitted from the pruned source package and the site | MIT | `web/fukiai.ttf` (full working tree only), `web/FUKIAI-LICENSE.txt` |
+| eSpeak NG, via [fm1-reader](https://github.com/charlesvestal/fm1-reader) (Charles Vestal) — **optional/external only, not included**: no eSpeak NG code or voice in the firmware, browser emulator ("This page's voice" is not included) or site package; the site's `reader/` page only redirects/links to the external fm1-reader project, which may offer that voice under its own distribution. Notice retained to credit the optional companion | GPL-3.0 | external project only; see `THIRD_PARTY_NOTICES.md` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
 ## Trademarks

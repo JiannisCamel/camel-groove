@@ -1,4 +1,6 @@
 # Undo / redo (HOME + REC / HOME + PLAY): a step is one gesture, what changed between quiet moments.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect sound0.0.3 64
 # gesture 1: kick on steps 1 and 5; gesture 2: step 9; gesture 3: 808 BD tune up

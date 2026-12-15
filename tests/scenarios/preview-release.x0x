@@ -18,8 +18,10 @@ expect voicegate3 0
 key w1 up
 wait 100
 # --- REBETIKO seed note, then change view with the key held
+# (ARP three times: 0.2.51 boot left the generator on JAM, then 808 GROOVE, then REBETIKO)
 turn ALGO 1
 expect part 0
+tap ARP
 tap ARP
 tap ARP
 key w5 down

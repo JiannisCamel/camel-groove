@@ -103,10 +103,16 @@ def analytics_problems(site, version):
             problems.append(f"{rel}: GoatCounter endpoint must appear exactly once")
         if page.count(f'location.hostname !== "{PRODUCTION_HOSTNAME}"') != 2:
             problems.append(f"{rel}: analytics must be gated to {PRODUCTION_HOSTNAME}")
+        for marker in ("navigator.globalPrivacyControl", "navigator.doNotTrack",
+                       "sessionNoCount"):
+            if marker not in page:
+                problems.append(f"{rel}: analytics must honour {marker}")
     for rel in NO_ANALYTICS_PAGES:
         if GOATCOUNTER_ENDPOINT in text(rel):
             problems.append(f"{rel}: analytics snippet must not be on this page")
     home = text("index.html")
+    if 'href="?camel-no-count=1"' not in home or "Global Privacy Control" not in home:
+        problems.append("index.html: analytics opt-out / DNT-GPC wording missing")
     if f'data-camel-download="{version}"' not in home or '"download-"' not in home:
         problems.append(f"index.html: missing download-{version} event")
     install = text("install/index.html")

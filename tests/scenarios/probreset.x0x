@@ -1,6 +1,8 @@
 # Probability cycles count from 1 again when a part changes pattern, the 909 too: a 909 kick on step 1 at
 # 1:4 in pattern 1, copied to pattern 2; six bars of P1 (kicks on bars 1 and 5), then P2 from bar 7: its
 # first pass, so a kick there. Through bar 8: 3 kicks (the 909 kept counting before: 2).
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 tapkey b0
 tapkey w0

@@ -1,6 +1,8 @@
 # Probability: hold a step (SEQ or EDIT) and turn SELECT: its chance, in 5 % steps (a T_PROB lane,
 # one per drum track; 100 % is no lane). Played: a kick on every step, step 1 at 50 %, step 2 at
 # 5 %, with NOTES OUT on, so midi_out.txt counts the kicks that played.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 expect part 0
 tapkey w0

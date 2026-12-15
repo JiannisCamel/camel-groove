@@ -247,7 +247,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.50-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.51-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

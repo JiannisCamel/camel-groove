@@ -3,6 +3,8 @@
 # device does once SEL answers RESTORE FROM USB?: everything as it was, at once and after a reboot. Refused while
 # playing (STOP FIRST), when the file is damaged and when it is Polly's: nothing changes. A backup of a project an
 # older X0X saved (format 1) restores, and loads as it would at power-on.
+# 0.2.51 boots on the JAM page; EDIT goes to the 808 page this scenario starts from.
+tap EDIT
 wait 300
 # the project: a kick on 1, 5, 9 and 13 at 120 BPM, not saved yet: the backup saves it first
 tapkey b0
