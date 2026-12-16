@@ -267,19 +267,42 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 }
 
 /* Guided first play (draft): two big buttons, hear it in seconds */
-.guided { margin: 0 0 14px; padding: 16px; border-radius: 18px; text-align: center;
+.guided { margin: 0 0 6px; padding: 5px 10px; border-radius: 14px; text-align: center;
   background: linear-gradient(120deg,#0a2a3a,#1c1440); border: 1px solid #43e4ee66; }
-.guided h2 { margin: 0 0 4px; font-size: 1.35rem; }
-.guided p { margin: 0 0 12px; }
-.guided .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-.guided button { flex: 1 1 220px; max-width: 360px; padding: 18px 14px; border-radius: 16px; cursor: pointer;
-  font: 700 1.3rem "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing: .03em; color: #04121a;
+.guided h2 { margin: 0 0 1px; font-size: .95rem; line-height:1.15; }
+.guided p { margin: 0 0 4px; font-size:.84rem; line-height:1.2; }
+.guided .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.guided button { flex: 0 1 175px; max-width: 175px; height:20px; min-height:20px; padding: 0 8px; line-height:1; border-radius: 7px; cursor: pointer;
+  font: 700 .82rem "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing: .03em; color: #04121a;
   background: linear-gradient(120deg,#43e4ee,#43b8ff); border: 0; box-shadow: 0 6px 24px #43e4ee44; }
-.guided button.reb { background: linear-gradient(120deg,#ffb03a,#ff7a3a); box-shadow: 0 6px 24px #ff9a3a44; }
+.guided button.reb { flex-basis: 205px; max-width: 205px; background: linear-gradient(120deg,#ffb03a,#ff7a3a); box-shadow: 0 6px 24px #ff9a3a44; }
 .guided button:disabled { opacity: .55; cursor: wait; }
-.guided .hint { margin: 12px 0 0; font-size: .95rem; }
+.guided .hint { margin: 4px 0 0; font-size: .8rem; line-height:1.2; }
 body.fs .guided { display: none; }
-#rec-toggle[aria-pressed="true"] { border-color: #ff5252; color: #ff8a80; }
+/* Record & download: right under the Play buttons, above the device,
+   bright and impossible to miss (Jiannis could not find it below). */
+.record-panel { margin: 0 0 7px; padding: 5px 10px; border-radius: 14px; text-align: center;
+  background: linear-gradient(120deg,#2a0a14,#1c1440); border: 1px solid #ff525288; }
+.record-panel h2 { margin: 0 0 4px; font-size: .92rem; line-height:1.15; color: #ffd9d9; }
+.record-panel .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.record-panel button { flex: 0 1 125px; max-width: 125px; height:20px; min-height:20px; padding: 0 7px; line-height:1; border-radius: 7px; cursor: pointer;
+  font: 700 .78rem "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing: .02em; color: #1a0408;
+  background: linear-gradient(120deg,#ff8a80,#ff5252); border: 0; box-shadow: 0 6px 24px #ff525244; }
+.record-panel button.wav, .record-panel button.midi { flex-basis: 150px; max-width: 150px; }
+.record-panel button.wav { background: linear-gradient(120deg,#43e4ee,#43b8ff); color: #04121a; box-shadow: 0 6px 24px #43e4ee44; }
+.record-panel button.midi { background: linear-gradient(120deg,#ffb03a,#ff7a3a); color: #1a0e04; box-shadow: 0 6px 24px #ff9a3a44; }
+.record-panel button:disabled { opacity: .68; cursor: default; box-shadow: none; }
+.record-panel small { display: block; margin: 4px auto 0; line-height:1.25; max-width: 98ch; color: #d7e6f5; font-size: .74rem; }
+#rec-toggle[aria-pressed="true"] { background: linear-gradient(120deg,#ff1744,#d50000); color: #fff; }
+body.fs .record-panel { display: none; }
+@media (max-width: 700px) {
+  .record-panel { margin-inline: 8px; padding: 5px 6px; }
+  .record-panel button { flex-basis: 115px; max-width: 115px; height:auto; min-height:24px; padding: 2px 6px; font-size: .76rem; }
+  .guided { margin-inline: 8px; padding: 5px 6px; }
+  .guided button { flex-basis: 150px; max-width: 150px; height:24px; min-height:24px; font-size: .8rem; }
+  .guided button.reb { flex-basis: 185px; max-width: 185px; }
+  .record-panel button.wav, .record-panel button.midi { flex-basis: 140px; max-width: 140px; }
+}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CAMEL GROOVE">
@@ -305,14 +328,24 @@ body.fs .guided { display: none; }
 </header>
 
 <section class="guided" aria-label="Guided first play">
-  <h2>First time here? Just press one · Πρώτη φορά; Πάτα ένα</h2>
-  <p>Camel Groove makes the whole track by itself. · Το Camel Groove φτιάχνει όλο το κομμάτι μόνο του.</p>
+  <h2>First time here? Just press one</h2>
+  <p>Camel Groove makes the whole track by itself.</p>
   <div class="row">
     <button id="guided-techno" type="button">▶ Play techno</button>
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
   </div>
-  <p class="hint" id="guided-hint" aria-live="polite">Then, on the device below: white key 2 = build, white key 3 = drop, white key 4 = break. PLAY stops. ·
-  Μετά, στη συσκευή από κάτω: 2ο άσπρο πλήκτρο = build, 3ο = drop, 4ο = break. Το PLAY σταματάει.</p>
+  <p class="hint" id="guided-hint" aria-live="polite">Then, on the device below: white key 2 = build, white key 3 = drop, white key 4 = break. PLAY stops.</p>
+</section>
+
+<section class="record-panel" aria-label="Record and download WAV and MIDI">
+  <h2>● Record and Download</h2>
+  <div class="row">
+    <button id="rec-toggle" type="button" aria-pressed="false">● Record</button>
+    <button id="wav-download" class="wav" type="button" disabled>Download WAV</button>
+    <button id="midi-download" class="midi" type="button" disabled>Download MIDI</button>
+  </div>
+  <small id="rec-status" role="status">Press Record, play your track (the Play buttons above, or PLAY on the device), press Stop, then download.
+    WAV is exactly what you hear; MIDI is the notes, for your DAW. Up to 10 minutes.</small>
 </section>
 <p class="turn">Turn your phone sideways for bigger controls. · Γύρισε το τηλέφωνό σου στο πλάι για μεγαλύτερα χειριστήρια.</p>
 <div class="devicebox">
@@ -358,16 +391,6 @@ body.fs .guided { display: none; }
   <small>Mouse controls: automatically open the generator and trigger the selected action. Select the 808 part first. · Χειριστήρια ποντικιού: ανοίγουν αυτόματα τη γεννήτρια και εκτελούν την επιλεγμένη ενέργεια. Διάλεξε πρώτα το μέρος 808.</small>
 </section>
 
-<section class="groove-tools" aria-label="Record and download WAV and MIDI">
-  <strong>Record &amp; download · Ηχογράφηση &amp; κατέβασμα</strong>
-  <button id="rec-toggle" type="button" aria-pressed="false">● Record · Ηχογράφηση</button>
-  <button id="wav-download" type="button" disabled>Download WAV · Κατέβασε WAV</button>
-  <button id="midi-download" type="button" disabled>Download MIDI (.mid) · Κατέβασε MIDI (.mid)</button>
-  <small id="rec-status" role="status">Press Record, play your track (the big buttons above, or PLAY), press Stop, then download.
-    WAV is exactly what you hear; MIDI is the notes — drums and every part on its own channel, at the track's tempo, for your DAW. Up to 10 minutes. ·
-    Πάτα Ηχογράφηση, παίξε το κομμάτι σου (τα μεγάλα κουμπιά από πάνω, ή PLAY), πάτα Στοπ, και μετά κατέβασε.
-    Το WAV είναι ακριβώς αυτό που ακούς· το MIDI είναι οι νότες — τα drums και κάθε μέρος στο δικό του κανάλι, στο τέμπο του κομματιού, για το DAW σου. Έως 10 λεπτά.</small>
-</section>
 
 <section class="reader" aria-labelledby="reader-h">
   <h2 id="reader-h">Screen reader · Αναγνώστης οθόνης</h2>
@@ -1455,7 +1478,7 @@ async function recStartTake() {
   recChunks = []; recEvents = []; recRate = audioCtx.sampleRate;
   recStart = performance.now();
   node.port.postMessage({ type: "midi-capture", on: true });
-  $("rec-toggle").textContent = "■ Stop · Στοπ";
+  $("rec-toggle").textContent = "■ Stop";
   $("rec-toggle").setAttribute("aria-pressed", "true");
   $("wav-download").disabled = true;
   $("midi-download").disabled = true;
@@ -1473,7 +1496,7 @@ function recStopTake() {
   recStart = 0;
   clearInterval(recTimer);
   if (node) node.port.postMessage({ type: "midi-capture", on: false });
-  $("rec-toggle").textContent = "● Record · Ηχογράφηση";
+  $("rec-toggle").textContent = "● Record";
   $("rec-toggle").setAttribute("aria-pressed", "false");
   const midi = buildMidi(recEvents);
   $("wav-download").disabled = recChunks.length === 0;
