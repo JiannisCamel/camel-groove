@@ -1,0 +1,36 @@
+# Dromoi (draft): OUSAK/RAST/SABAH/HIJKAR scale tables on the REBETIKO
+# page (knob 3 = SCALE, values 7-10 after HIJ). AUTO stays Hijaz; the
+# chosen dromos is respected on OCT+ even on an empty pattern.
+# Audio: build/scenarios/dromoi/dromoi-*.wav
+wait 300
+tap ARP
+tap ARP
+turn K3 7 100
+wav dromoi-ousak.wav
+tap OCT+
+tap PLAY
+wait 12000
+tap PLAY
+wavstop
+turn K3 1 100
+wav dromoi-rast.wav
+tap OCT+
+tap PLAY
+wait 12000
+tap PLAY
+wavstop
+turn K3 1 100
+wav dromoi-sabah.wav
+tap OCT+
+tap PLAY
+wait 12000
+tap PLAY
+wavstop
+turn K3 1 100
+wav dromoi-hijazkar.wav
+tap OCT+
+tap PLAY
+wait 12000
+tap PLAY
+wavstop
+shot dromoi.png

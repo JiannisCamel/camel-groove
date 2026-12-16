@@ -105,9 +105,6 @@ static uint8_t os_cfg[9] X0X_POOL;      /* level, root, rev, dly, last,
 /* the PERFX page's knobs, runtime only like the one-shots': WET, TONE, DEPTH,
  * SPACE; and the latch state (double-tap a white key to latch its effect) */
 static uint8_t pf_cfg[4] X0X_POOL;
-static uint16_t pf_latched, pf_suppress;   /* latched effects; unlatched-but-still-held keys */
-static uint32_t pf_last_down_t, pf_last_up_t;
-static int8_t pf_last_key;
 static const char *const FX16_NAMES[16] = {"ECHO", "SPRING", "PHASER", "CHORUS",
     "LOW", "HIGH", "FLANGE", "BAND", "SHIMMER", "DRIVE", "CRUSH", "DUB",
     "TREMOLO", "PAN", "PITCH", "SUB"};
@@ -279,6 +276,70 @@ static char *put_hex(char *b, uint32_t v, int digits)
     *b = 0;
     return b;
 }
+
+/* SONG CODE (0.2.57 draft): a JAM AUTO track is drawn from a 4-digit
+ * code, CG-4821, so the same code makes the same track again -- on
+ * this device (SEL + digits on JAM, then white 7 techno / white 8
+ * rebetiko) or in the emulator (?seed=CG-T4821 / CG-R4821).
+ * song_genre: 0 none, 1 techno, 2 rebetiko; code_in/code_n: digits
+ * being typed; code_ready: 4 digits typed, white 7/8 loads it. */
+static uint16_t song_code X0X_POOL;
+static uint8_t song_genre X0X_POOL, code_in_n X0X_POOL, code_ready X0X_POOL;
+static uint16_t code_in X0X_POOL;
+static char code_txt[24] X0X_POOL;      /* footer: CG-4821 TECHNO */
+static uint32_t song_seed(uint16_t code, int genre)
+{
+    uint32_t r = (uint32_t)code * 2654435761u ^ (genre == 1 ? 0x54454348u : 0x52454245u);
+    r ^= r >> 13; r *= 0x5bd1e995u; r ^= r >> 15;
+    return r ? r : 1u;
+}
+static uint16_t song_code_draw(void)
+{
+    return (uint16_t)((plat_ms() ^ (ui.frame << 7) ^
+                       ((uint32_t)seq.ppat[PART_808] << 19)) % 10000u);
+}
+static char *put_code(char *b, uint16_t code)   /* CG-4821, always 4 digits */
+{
+    b = put_s(b, "CG-");
+    *b++ = (char)('0' + code / 1000 % 10);
+    *b++ = (char)('0' + code / 100 % 10);
+    *b++ = (char)('0' + code / 10 % 10);
+    *b++ = (char)('0' + code % 10);
+    *b = 0;
+    return b;
+}
+/* LOCK PART (0.2.57 draft): SEL + black 1-5 on JAM locks one part;
+ * the next JAM generate (white 7/8, a song code, OCT+ on a techno
+ * track) redraws everything else and puts the locked part back --
+ * its lane and its sound -- then re-derives the intro from it, so
+ * the sections keep it too. One part at a time; the same keys again
+ * unlock. It stays locked across generates until unlocked. Rules,
+ * so the lock never promises what a section would take back:
+ * techno -> techno locks any of the five parts; rebetiko ->
+ * rebetiko locks the 808 groove or the Synth 2 melody (the 303A /
+ * Synth 1 / Synth 3 lanes there are derived from the melody every
+ * section, so they cannot be held); a pitched lock keeps the
+ * track's root, so the new parts are drawn in its key. A lock is
+ * only taken on a generated track (white 7/8 first), and generating
+ * the other genre drops it with a message. Runtime only, never
+ * saved: lock_part 0 = none, else PART_* + 1 (the pool is
+ * zero-initialised). The lane+sound copy is the only new buffer:
+ * 144 + 208 bytes of pool, no .data+.bss (RAM headroom is 8 bytes
+ * over the build's floor; the pool has the room). */
+static uint8_t lock_part X0X_POOL;
+static uint8_t lock_active X0X_POOL;   /* captured for the generate running now */
+static uint8_t lock_applied X0X_POOL;  /* that generate put the part back (its message) */
+static uint8_t lock_dropped X0X_POOL;  /* that generate dropped the lock (its message) */
+static union { dpart_t drum; bpart_t bass; } lock_lane X0X_POOL;
+static uint8_t lock_sound[208] X0X_POOL; /* 808: T_808 12 voices x 16 + its mixer voice;
+                                            a melodic part: its 16 pots + its mixer voice */
+static uint32_t lock_seed X0X_POOL;    /* rebetiko 808: the melody seed the groove derives from */
+static uint8_t lock_loop X0X_POOL;     /* ... and the drum lane's loop-length code */
+static uint8_t lock_swing X0X_POOL;
+static char lock_txt[16] X0X_POOL;     /* footer: LOCK 303A */
+static uint16_t pf_latched, pf_suppress;   /* latched effects; unlatched-but-still-held keys */
+static uint32_t pf_last_down_t, pf_last_up_t;
+static int8_t pf_last_key;
 
 static void say_as(const char *a, const char *b, uint32_t flags)
 {
@@ -1461,6 +1522,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_SEL:
         {
             L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES");
+            if (jam_page()) { L("SEL+WHITE: SONG CODE DIGITS"); L("SEL+BLACK 1-5: LOCK A PART"); }
         }
         break;
     case B_ENV:
@@ -1487,9 +1549,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         if (jam_page()) {
             L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION  5: AUTO  6: FILL");
             L("WHITE 7: TECHNO  8: REBETIKO");
-            L("REC OR KNOB1: ARM THE LOOP");
-            L("KNOB2 BARS  KNOB3 PLAY  KNOB4 CLEAR");
-            L("BLACK 1-5: CHANNELS  AGAIN: MIXER...");
+            L("SEL+BLACK 1-5: LOCK A PART");
+            L("HOME+REC: PREVIOUS TRACK");
+            L("SEL+DIGITS: SONG CODE CG-XXXX");
         } else if (home_808mix_page()) {
             L("808 MIX FADERS"); L("ALGO: PICK THE DRUM TRACK");
             L("WHITE 1-16: ONE-SHOTS"); L("BLACK 1-11: THROW THE LAST");
@@ -1653,6 +1715,158 @@ static void undo_commit_maybe(void)
     undo_user_edit = 0;
 }
 
+/* UNDO GENERATE (0.2.57 draft): a whole-track generate is exactly
+ * one undo step, always -- HOME + REC brings the previous track
+ * back (pattern, sound, tempo and song code), HOME + PLAY redoes
+ * it. Before, the step was whatever had changed since the last
+ * quiet moment: two generates in quick succession merged into one
+ * step and the track between them was lost, and a section change
+ * after the generate left the undo a hybrid window (the stored
+ * material restored, the playing window half new). So a generate
+ * commits whatever came before it first, then commits itself at
+ * once, tagged in the entry's pad/code (undo.c) with the tempo and
+ * code it replaced; do_undo swaps those back and re-derives the
+ * intro, so the previous track returns whole, from its intro.
+ * No new buffer: the diff lives in the existing undo pool (one
+ * generate entry measures ~1-2 KB of the 16 KB pool). */
+static uint16_t gen_prev_bpm X0X_POOL;   /* tempo x10 before the generate */
+static uint16_t gen_prev_code X0X_POOL;  /* its song code, and genre below */
+static uint8_t gen_prev_genre X0X_POOL;
+static void lock_capture(int genre);     /* LOCK PART, below */
+static void gen_begin(int genre, int lock_ok)
+{
+    int bpm;
+    undo_commit_maybe();                 /* what came before is its own step */
+    bpm = (int)(seq.bpm * 10.0f + 0.5f);
+    gen_prev_bpm = (uint16_t)(bpm < 200 ? 200 : bpm > 3000 ? 3000 : bpm);
+    gen_prev_code = song_code;
+    gen_prev_genre = song_genre;
+    lock_applied = 0;
+    lock_dropped = 0;
+    if (lock_ok)
+        lock_capture(genre);
+    else
+        lock_active = 0;
+}
+static void gen_end(int genre)
+{
+    (void)genre;
+    mark_dirty();
+    undo.next_pad = (uint16_t)(0x8000u | ((unsigned)gen_prev_genre << 12) | gen_prev_bpm);
+    undo.next_code = gen_prev_code;
+    undo_commit_maybe();                 /* the generate itself, one step, now */
+    undo.next_pad = 0;
+    undo.next_code = 0;
+    lock_active = 0;
+}
+
+/* LOCK PART: capture / restore (the rules are at lock_part, above).
+ * genre: 1 techno, 2 rebetiko, as song_genre. */
+static void lock_sound_copy(int part, int restore)
+{
+    int i, n = part == PART_808 ? 192 : 16;
+    uint8_t *dst = restore ? (part == PART_808 ? &proj.sound.v[T_808][0][0]
+                             : part == PART_SYNTH3 ? &proj.sound.v[T_S3][0][0]
+                             : &proj.sound.v[T_303][part - PART_303A][0])
+                           : lock_sound;
+    const uint8_t *src = restore ? lock_sound
+                         : (part == PART_808 ? &proj.sound.v[T_808][0][0]
+                            : part == PART_SYNTH3 ? &proj.sound.v[T_S3][0][0]
+                            : &proj.sound.v[T_303][part - PART_303A][0]);
+    for (i = 0; i < n; i++)
+        dst[i] = src[i];
+    for (i = 0; i < NPARAMS_MAX; i++)    /* its mixer voice goes with it */
+        if (restore)
+            proj.sound.v[T_MIX][part][i] = lock_sound[n + i];
+        else
+            lock_sound[n + i] = proj.sound.v[T_MIX][part][i];
+}
+static void lock_capture(int genre)
+{
+    pattern_t *p = cur_pat();
+    int part = lock_part - 1;
+    lock_active = 0;
+    if (!lock_part)
+        return;
+    if ((genre == 1 && !(p->komp & KOMP_TECHNO)) ||
+        (genre == 2 && !(p->komp & KOMP_REBETIKO))) {
+        lock_part = 0;                   /* the other genre: the lock goes, said at the end */
+        lock_dropped = 1;
+        return;
+    }
+    if (part == PART_808)
+        lock_lane.drum = p->drum[0];
+    else
+        lock_lane.bass = p->bass[part - PART_303A];
+    lock_seed = p->bass[2].gen.seed;
+    lock_loop = p->drum[0].rsv[1];
+    lock_swing = p->swing;
+    lock_sound_copy(part, 0);
+    lock_active = 1;
+}
+/* the root a locked pitched part keeps, or -1 (808 / no lock) */
+static int lock_root(void)
+{
+    if (!lock_active || lock_part <= PART_808 + 1)
+        return -1;
+    return lock_lane.bass.gen.root <= 11 ? lock_lane.bass.gen.root : -1;
+}
+static void lock_restore(pattern_t *p, int genre)
+{
+    int part = lock_part - 1, i;
+    if (!lock_active)
+        return;
+    if (genre == 2 && part == PART_808) {
+        /* the groove derives from the melody seed: the old seed
+         * back, and the new melody plays over the same groove */
+        p->bass[2].gen.seed = lock_seed;
+        p->drum[0].rsv[1] = lock_loop;
+        p->swing = lock_swing;
+    } else if (genre == 2) {             /* the Synth 2 melody: theme + answer back,
+                                            the new seed stays, so drums/bass redraw */
+        uint32_t seed = p->bass[2].gen.seed;
+        for (i = 18; i < 54; i++)
+            p->bass[2].step[i] = lock_lane.bass.step[i];
+        p->bass[2].gen = lock_lane.bass.gen;
+        p->bass[2].gen.seed = seed;
+    } else if (part == PART_808) {
+        p->drum[0] = lock_lane.drum;
+        p->swing = lock_swing;
+    } else
+        p->bass[part - PART_303A] = lock_lane.bass;
+    lock_sound_copy(part, 1);
+    engine_apply_sound(&proj.sound);     /* preset first, then pots, as on load */
+    /* the intro again, derived from the locked lane's stored
+     * material: the sections keep the part from here. The edit
+     * store starts empty (a new track), which also clears the old
+     * track's section edits the restored lane's spare bytes held. */
+    p->komp &= (uint8_t)~(KOMP_WINOK | KOMP_EDITSTORE);
+    pattern_apply_section_phase(p, SEC_INTRO, 0, 0);
+    song_genre = 0;                      /* no longer the code's track: no code shown */
+    lock_applied = 1;
+    lock_active = 0;
+}
+/* SEL + black 1-5 on JAM */
+static void lock_toggle(int part)
+{
+    pattern_t *p = cur_pat();
+    if (lock_part == part + 1) {
+        lock_part = 0;
+        say("LOCK OFF", 0);
+        return;
+    }
+    if (!(p->komp & KOMP_ARRANGE)) {
+        warn("LOCK: MAKE A TRACK FIRST", 0);
+        return;
+    }
+    if ((p->komp & KOMP_REBETIKO) && part != PART_808 && part != PART_SYNTH2) {
+        warn("LOCK: 808 OR SYNTH 2 HERE", 0);
+        return;
+    }
+    lock_part = (uint8_t)(part + 1);
+    say("LOCK ", PART_N[part]);
+}
+
 static void undo_tick(void)
 {
     if (perf_testing() || (ui.rec && seq.playing) || ui.btn || ui.keys || plat_ms() - ui.act_t < UNDO_QUIET ||
@@ -1715,12 +1929,49 @@ static void do_undo(int redo)
 {
     uint32_t lo, hi;
     char t[24];
+    int gen_step = 0;
     undo_commit_maybe();                             /* what was just done is a step too */
     undo_lanes = 0;
     undo_sound = 0;
+    /* a generate step carries the tempo/code of its other side in
+     * the entry's pad/code (gen_begin/gen_end): offer this side's */
+    {
+        int bpm = (int)(seq.bpm * 10.0f + 0.5f);
+        undo.swap_pad = (uint16_t)(0x8000u | ((unsigned)song_genre << 12) |
+                                   (unsigned)(bpm < 200 ? 200 : bpm > 3000 ? 3000 : bpm));
+        undo.swap_code = song_code;
+    }
     if (!(redo ? undo_redo : undo_undo)(&undo, undo_changed, &lo, &hi)) {
         say(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
         return;
+    }
+    if (undo.swap_pad & 0x8000u) {                   /* a generate step: the whole track back */
+        const uint32_t p0 = __builtin_offsetof(project_t, pat);
+        uint32_t a = hi + UNDO_OFF;
+        int bpm = undo.swap_pad & 0x0FFFu;
+        gen_step = 1;
+        if (bpm >= 200) {
+            proj.set.bpm_x10 = (uint16_t)bpm;
+            seq.bpm = (float)bpm / 10.0f;
+        }
+        song_genre = (uint8_t)((undo.swap_pad >> 12) & 3u);
+        song_code = undo.swap_code;
+        if (a >= p0 && a < p0 + NPAT * sizeof(pattern_t)) {
+            int pi = (int)((a - p0) / sizeof(pattern_t)), part;
+            pattern_t *p = &proj.pat[pi];
+            if (p->komp & KOMP_ARRANGE) {
+                /* the intro, derived clean from the restored stored
+                 * material (its section edits kept): never the
+                 * hybrid window a section change left behind */
+                p->komp &= (uint8_t)~KOMP_WINOK;
+                pattern_apply_section_phase(p, SEC_INTRO, 0, 0);
+                for (part = PART_808; part <= PART_SYNTH3; part++)
+                    seq_cue_part(&seq, part, pi);
+                seq.song_on = 0;
+                seq_jam_restart_intro(&seq, 0);
+            }
+        }
+        undo_resync(&undo);                          /* the shadow follows the re-derived intro */
     }
     if (undo_sound || undo_lanes)
         engine_apply_sound(&proj.sound);             /* preset first, then pots; lanes too:
@@ -1734,8 +1985,15 @@ static void do_undo(int redo)
     mark_dirty();
     undo_user_edit = 0;                              /* the undo itself is not a new gesture */
     cc_snapshot();                                   /* a controller's rings: the values as they are now */
-    undo_name(lo, hi, t);
-    say(redo ? "REDO " : "UNDO ", t);
+    if (gen_step && song_genre) {
+        put_code(t, song_code);
+        say(redo ? "REDO " : "UNDO ", t);
+    } else if (gen_step)
+        say(redo ? "REDO TRACK" : "UNDO TRACK", 0);
+    else {
+        undo_name(lo, hi, t);
+        say(redo ? "REDO " : "UNDO ", t);
+    }
 }
 
 /* SAVE while playing waits for the stop: writing the flash stops the audio (the code and the samples
@@ -2034,6 +2292,8 @@ static void set_view(int v);
 static void perf_apply_fx(void);
 static void rebetiko_generate(int auto_mode);  /* OCT+ on the REBETIKO page (0), JAM white 8 AUTO (1) */
 static void techno_generate(void);      /* JAM white 7: a whole techno track, AUTO, playing */
+static void techno_generate_code(uint16_t code);
+static void rebetiko_generate_code(uint16_t code);
 static void jam_intro_start(const char *what);  /* PLAY the intro loop, for the one-press tracks */
 
 static void run_action(int act, int arg)
@@ -2696,7 +2956,8 @@ static void os_key_event(int down, int w, int bl);
 /* the JAM page, HOME's first page since 0.2.52 (was beside KOMPANIA):
  * white 1-4 call the sections live (they land at the next bar line), 5 is
  * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
- * track; black 1-5 open/close the five channels. Jam by hand, or AUTO
+ * track; black 1-5 open/close the five channels, SEL + black 1-5
+ * locks a part for the next generate (LOCK PART). Jam by hand, or AUTO
  * evolves it -- a hand call always wins. REC LOOP (0.2.53): knob 1 -- and since 0.2.54 the red REC switch -- arms
  * it and, while armed/recording, the white keys are the one-shots (all
  * sixteen, recorded as played; black 6-8 throw the last sound, black
@@ -2739,11 +3000,27 @@ static void jam_key(int k, int down, int w, int bl)
     int st = engine_oneshot_loop_state();
     (void)k;
     if (w < 0) {                           /* black 1-5: open/close the channels */
-        if (down && bl >= 0 && bl < NPARTS)
+        if (down && bl >= 0 && bl < NPARTS && (ui.btn & (1u << B_SEL)) &&
+            st != OSL_ARMED && st != OSL_RECORDING) {
+            ui.btn_used |= 1u << B_SEL;    /* SEL + black 1-5: LOCK PART (again: unlock) */
+            lock_toggle(bl);
+        } else if (down && bl >= 0 && bl < NPARTS)
             mute_part(bl);
         else if (bl >= NPARTS && bl < OS_NTHROW &&
                  (st == OSL_ARMED || st == OSL_RECORDING))
             os_key_event(down, -1, bl);    /* black 6-8: throw, while recording */
+        return;
+    }
+    if (down && (ui.btn & (1u << B_SEL)) && w < 10 &&
+        st != OSL_ARMED && st != OSL_RECORDING) {
+        /* SEL held on JAM: white 1-9,10 type the song code's digits
+         * (white 10 = 0). SEL's release then does nothing. */
+        ui.btn_used |= 1u << B_SEL;
+        if (code_ready || code_in_n >= 4) { code_in = 0; code_in_n = 0; code_ready = 0; }
+        code_in = (uint16_t)(code_in * 10u + (uint16_t)((w + 1) % 10));
+        if (++code_in_n >= 4)
+            code_ready = 1;
+        { char t[20]; put_code(t, code_in); say(code_ready ? "CODE READY " : "CODE ", t); }
         return;
     }
     if (st == OSL_ARMED || st == OSL_RECORDING || w > 7) {
@@ -2753,6 +3030,21 @@ static void jam_key(int k, int down, int w, int bl)
     }
     if (!down)
         return;
+    if (code_ready && (w == 6 || w == 7)) {
+        /* 4 digits typed: white 7 loads it as techno, white 8 as
+         * techno rebetiko -- the same track the code made before */
+        uint16_t code = code_in;
+        code_ready = 0; code_in_n = 0; code_in = 0;
+        if (w == 6)
+            techno_generate_code(code);
+        else {
+            rebetiko_generate_code(code);
+            jam_intro_start("TECHNO REBETIKO INTRO");
+        }
+        mark_dirty();
+        return;
+    }
+    code_ready = 0; code_in_n = 0; code_in = 0;   /* any other key: typing forgotten */
     if (w < 4) {
         jam_section_call(w);
     } else if (w == 4) {                   /* AUTO on/off: it evolves, you can stop it */
@@ -3391,31 +3683,73 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
     proj.set.bpm_x10 = (uint16_t)(v->tempo * 10);
 }
 
+static uint16_t reb_code_next X0X_POOL;     /* set by rebetiko_generate_code, spent once */
+static uint8_t reb_code_set X0X_POOL;
 static void rebetiko_generate(int auto_mode)
 {
     pattern_t *p = cur_pat();
     bpart_t *mel = &p->bass[2];
     uint8_t scale = mel->gen.scale;
+    int32_t code = reb_code_set ? reb_code_next : -1;
     uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
+    reb_code_set = 0;
+    /* one undo step (gen_begin/gen_end); LOCK PART only on the JAM
+     * AUTO press, and seed notes win over a melody lock that once */
+    gen_begin(2, auto_mode && !ui.reb_nseed);
+    if (auto_mode && !ui.reb_nseed) {
+        /* AUTO draws its code first: the track is the code's, so
+         * typing CG-xxxx + white 8 (or ?seed=CG-Rxxxx) remakes it.
+         * Seed notes override the root, so a seeded song has no code. */
+        if (code < 0)
+            code = song_code_draw();
+        seed = song_seed((uint16_t)code, 2);
+        song_code = (uint16_t)code;
+        song_genre = 2;
+    } else
+        song_genre = 0;
     const uint8_t *seed_notes = ui.reb_nseed ? &ui.reb_seed[2 - ui.reb_nseed] : 0;
     int i, empty = 1;
     for (i = 0; i < NSTEPS; i++)
         if (bstep_gate(&mel->step[i]) == G_NOTE) { empty = 0; break; }
-    if (empty && scale != 6)
-        scale = 6;                    /* the first song: Hijaz */
+    if (empty && scale < 6)
+        scale = 6;                    /* the first song: Hijaz (a chosen dromos 7-10 stays) */
     if (auto_mode) {
         /* AUTO (JAM white 8): a drawn root/tempo/cast each press;
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
+        int lroot;
         pattern_auto_vary(seed, 0, &v);
         scale = 6;                  /* AUTO is Hijaz, whatever was set before */
+        if (lock_active && lock_part == PART_SYNTH2 + 1 &&
+            lock_lane.bass.gen.scale <= 10)
+            scale = lock_lane.bass.gen.scale;   /* a locked melody keeps its dromos */
         mel->gen.density = 62;      /* AUTO seats density too (0.2.36) */
-        pattern_generate_rebetiko(p, ui.reb_nseed ? mel->gen.root : v.root,
+        lroot = lock_root();
+        pattern_generate_rebetiko(p, ui.reb_nseed ? mel->gen.root
+                                                  : lroot >= 0 ? (uint8_t)lroot : v.root,
                                   scale, seed, seed_notes, ui.reb_nseed);
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
         auto_apply_vary(&v, 0);     /* strings lead, tempo 120-128 techno-led */
+        lock_restore(p, 2);
+        gen_end(2);
+        if (lock_applied) {
+            char t[24];
+            put_s(put_s(put_s(t, "LOCK "), PART_N[lock_part - 1]), ": NEW TRACK");
+            say(t, 0);
+            return;
+        }
+        if (lock_dropped) {
+            say("LOCK OFF: NEW GENRE", 0);
+            return;
+        }
+        if (song_genre == 2) {
+            char t[24];
+            put_s(put_code(t, song_code), " REBETIKO");
+            say(t, 0);
+            return;
+        }
     } else {
         /* OCT+ on the REBETIKO page (0.2.30): the user's knobs are
          * respected -- ROOT, tempo, presets, kompania and mixer stay as
@@ -3433,6 +3767,7 @@ static void rebetiko_generate(int auto_mode)
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
         ui.reb_nseed = 0;
+        gen_end(2);
     }
     say("TECHNO REBETIKO", 0);
 }
@@ -3456,19 +3791,69 @@ static void jam_intro_start(const char *what)
  * groove, acid 303 in front, Synth 1 bass, electronic Synth 2/3,
  * sections stored -- opening on the intro loop; the player calls
  * build/drop/break by hand or switches AUTO on (white 5). */
+static uint16_t tec_code_next X0X_POOL;     /* set by techno_generate_code, spent once */
+static uint8_t tec_code_set X0X_POOL;
 static void techno_generate(void)
 {
     pattern_t *p = cur_pat();
-    uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
+    uint16_t code = tec_code_set ? tec_code_next : song_code_draw();
+    uint32_t seed = song_seed(code, 1);
     auto_vary_t v;
+    tec_code_set = 0;
+    gen_begin(1, 1);                  /* one undo step; LOCK PART captured */
+    song_code = code;
+    song_genre = 1;
     pattern_auto_vary(seed, 1, &v);   /* AUTO variety: drawn electronic cast */
+    if (lock_root() >= 0)
+        v.root = (uint8_t)lock_root();   /* a locked pitched part keeps the key */
     pattern_generate_techno(p, v.root, seed, v.style);
     rebetiko_align_parts();
     seq_jam_restart_intro(&seq, 0);   /* intro from the downbeat, and stay */
     auto_apply_vary(&v, 1);
+    lock_restore(p, 1);
+    gen_end(1);
     jam_intro_start(v.style == 1 ? "TECHNO DUB INTRO" :
                     v.style == 2 ? "TECHNO ENERGY INTRO" :
                     v.style == 3 ? "TECHNO ETHNIC INTRO" : "TECHNO ACID INTRO");
+    if (lock_applied) {
+        char t[24];
+        put_s(put_s(put_s(t, "LOCK "), PART_N[lock_part - 1]), ": NEW TRACK");
+        say(t, 0);
+    } else if (lock_dropped)
+        say("LOCK OFF: NEW GENRE", 0);
+    else {
+        char t[24];
+        put_s(put_code(t, song_code), " TECHNO");
+        say(t, 0);
+    }
+}
+/* load a song code (JAM SEL+digits then white 7/8, or the emulator's
+ * ?seed=CG-T4821): the same track, drawn again from the code alone */
+static void techno_generate_code(uint16_t code)
+{
+    tec_code_next = code;
+    tec_code_set = 1;
+    techno_generate();
+}
+static void rebetiko_generate_code(uint16_t code)
+{
+    ui.reb_nseed = 0;
+    reb_code_next = code;
+    reb_code_set = 1;
+    rebetiko_generate(1);
+}
+void ui_song_code(int code, int genre)
+{
+    if (code < 0 || code > 9999)
+        return;
+    if (genre == 1)
+        techno_generate_code((uint16_t)code);
+    else if (genre == 2) {
+        rebetiko_generate_code((uint16_t)code);
+        jam_intro_start("TECHNO REBETIKO INTRO");
+    } else
+        return;
+    mark_dirty();
 }
 
 /* JAM favourite (0.2.55, Jiannis: one button): a tap of SAVE on the JAM
@@ -3713,6 +4098,7 @@ static void button_tap(int b)
                             seq_jam_reset(&seq, sec);
                             if (aut)
                                 seq_jam_auto(&seq, 1);
+                            song_genre = 0;
                             say("TECHNO VARIATION", 0);
                         }
                     } else if (up) {
@@ -3741,6 +4127,7 @@ static void button_tap(int b)
                     } else {
                         pattern_mutate_rebetiko(p, seed);
                         rebetiko_align_parts();
+                        song_genre = 0;
                         say("TECHNO REBETIKO MUTATED", 0);
                     }
                 } else if (up) {
@@ -5428,7 +5815,22 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
         }
         *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
         *b = "5 AUTO 6 FILL 7 TEC 8 REB";
-        *c = "REC: REC LOOP";
+        if (lock_part && !code_ready && !code_in_n) {
+            *a = "1-4: SECTION";
+            *b = "7 TEC 8 REB";
+            put_s(put_s(lock_txt, "LOCK "), PART_N[lock_part - 1]);
+            *c = lock_txt;
+        } else if (code_ready || code_in_n || song_genre) {
+            char *ct = code_txt;
+            *a = "1-4: SECTION";
+            *b = "7 TEC 8 REB";
+            if (code_ready || code_in_n)
+                put_s(put_code(ct, code_in), code_ready ? " 7=TEC 8=REB" : " ...");
+            else
+                put_s(put_code(ct, song_code), song_genre == 1 ? " TECHNO" : " REBETIKO");
+            *c = ct;
+        } else
+            *c = "REC: REC LOOP";
         return C_AMB;
     } else if (ui.view == V_HOME) {
         *a = "WHITE: PATTERN";
@@ -5789,8 +6191,13 @@ static void leds(void)
                 else
                     d |= 1u << WHITE_KEY[i];
             }
-            for (i = 0; i < NPARTS; i++)  /* channel open bright, muted dim */
-                if (part_muted((int)i))
+            for (i = 0; i < NPARTS; i++)  /* channel open bright, muted dim;
+                                              the locked part blinks */
+                if (lock_part == i + 1 && blink)
+                    d |= 1u << BLACK_KEY[i];
+                else if (lock_part == i + 1 && part_muted((int)i))
+                    ;
+                else if (part_muted((int)i))
                     d |= 1u << BLACK_KEY[i];
                 else
                     k |= 1u << BLACK_KEY[i];
@@ -6343,6 +6750,7 @@ void ui_init(void)
     os_cfg[0] = 100; os_cfg[1] = 0; os_cfg[2] = 24; os_cfg[3] = 18; os_cfg[4] = 1;
     os_cfg[5] = 0; os_cfg[6] = 1; os_cfg[7] = 1; os_cfg[8] = 0;   /* REC off, 2 bars, PLAY on */
     pf_cfg[0] = 127; pf_cfg[1] = 64; pf_cfg[2] = 100; pf_cfg[3] = 100; pf_last_key = -1;
+    lock_part = 0; lock_active = 0; lock_applied = 0; lock_dropped = 0;   /* session only */
     pf_cfg_push();
     os_cfg_push();
     palette_set(proj.set.palette);

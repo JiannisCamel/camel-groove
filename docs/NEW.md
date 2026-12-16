@@ -2,8 +2,9 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.56-beta is the production release**
-(16 December 2026); **0.2.55-beta was the previous production release**
+The newest version first. **0.2.57-beta is the production release**
+(16 December 2026); **0.2.56-beta was the previous production release**
+(16 December 2026); **0.2.55-beta was an earlier production release**
 (16 December 2026), 0.2.54-beta was the previous production release
 (16 December 2026), 0.2.53-beta was the previous production release
 (16 December 2026), and 0.2.52-beta was an earlier production release
@@ -11,7 +12,40 @@ The newest version first. **0.2.56-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.56-beta · 16 December 2026 (production release)
+## 0.2.57-beta · 16 December 2026 (production release)
+
+- **Dromoi scale tables.** On the REBETIKO page, knob 3 (SCALE) now
+  continues past HIJ: OUSAK, RAST, SABAH, HIJKAR — the Greek roads as
+  scale tables for techno rebetiko, no new engines. AUTO still makes
+  Hijaz exactly as before; a chosen dromos is respected on OCT+.
+  One-shots follow the dromos too. Default sound unchanged.
+- **Song code.** A track made with the 7th (TECHNO) or 8th
+  (REBETIKO) white key on JAM now shows its code, e.g. `CG-4821
+  TECHNO`, at the bottom of the JAM page. The same code makes the
+  same track again: on the device hold `SEL` on JAM and press the
+  four digits on the white keys (white 10 is 0), then press the 7th
+  white key for techno or the 8th for techno rebetiko; in the
+  emulator open `emu/?seed=CG-T4821` or `emu/?seed=CG-R4821`.
+  A variation (OCT-) or a seeded song has no code.
+- **Undo a generation, lock a part.** After generating, hold `HOME`
+  and press `REC` to go back to the previous track (with its tempo
+  and song code); hold `HOME` and press `PLAY` to come forward
+  again. Hold `SEL` and press a black key 1–5 to lock a part
+  (1 = 808, 2 = 303A, 3 = SYNTH 1, 4 = SYNTH 2, 5 = SYNTH 3):
+  generating again changes everything else and keeps the locked
+  part's notes and sound. Same black key again unlocks. In techno
+  rebetiko the 808 or the SYNTH 2 melody can lock; the screen says
+  so for the others.
+- **Guided emulator, export, cheat sheet.** The emulator page now
+  opens with two big buttons, **Play techno** and **Play techno
+  rebetiko** — one press starts a generated track (it asks first
+  before replacing a personal pattern). Record/Stop plus
+  **Download WAV** and **Download MIDI** export what you hear.
+  A one-page cheat sheet (English/Greek) is on the site as
+  `cheat-sheet.pdf`. Homepage cards now stack one per row on
+  phones.
+
+## 0.2.56-beta · 16 December 2026 (previous production release)
 
 - **Drum-track mutes follow the pattern in SONG too.** The song
   bars still decide the five channel mutes, but each pattern's own

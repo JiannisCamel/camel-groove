@@ -79,6 +79,20 @@ int main(void)
     CHECK(undo_undo(&u, 0, &lo, &hi) == 1 && region[10] != 0x11,
           "older entry still undoes after resync");
     CHECK(undo_redo(&u, 0, &lo, &hi) == 1 && region[10] == 0x11, "and redoes");
+    /* pad/code: the caller's outside-the-region state swaps with
+     * the entry, both directions (ui.c generate steps: tempo/code) */
+    undo_reset(&u);
+    region[0] = 0xA0;
+    u.next_pad = 0x8127; u.next_code = 4821;
+    CHECK(undo_commit(&u) == 1, "pad/code step committed");
+    u.next_pad = 0; u.next_code = 0;
+    u.swap_pad = 0x8139; u.swap_code = 1234;
+    CHECK(undo_undo(&u, 0, &lo, &hi) == 1, "pad/code undo");
+    CHECK(u.swap_pad == 0x8127 && u.swap_code == 4821,
+          "undo brings the entry's pad/code (%04x/%u)", u.swap_pad, u.swap_code);
+    CHECK(undo_redo(&u, 0, &lo, &hi) == 1, "pad/code redo");
+    CHECK(u.swap_pad == 0x8139 && u.swap_code == 1234,
+          "redo brings the other side's pad/code (%04x/%u)", u.swap_pad, u.swap_code);
     /* a region too large for u16 offsets refuses instead of wrapping */
     {
         static uint8_t big[70000], big_shadow[70000];

@@ -65,6 +65,7 @@ __attribute__((used, visibility("default"))) void web_said_clear(void) { said_n 
 __attribute__((used, visibility("default"))) uint8_t *web_sysex_in(void) { return sx_in; }
 __attribute__((used, visibility("default"))) void web_sysex(uint32_t n) { ann_frame(sx_in, n > sizeof sx_in ? sizeof sx_in : n, now_ms); }
 __attribute__((used, visibility("default"))) void web_buttons(uint32_t m) { held_btn = m; }
+__attribute__((used, visibility("default"))) void web_song_code(int code, int genre) { ui_song_code(code, genre); }
 __attribute__((used, visibility("default"))) void web_keys(uint32_t m) { set_keys(m); }  /* 0.2.43: key timing/edges, not just the mask */
 __attribute__((used, visibility("default"))) void web_enc(int role, int32_t n)
 {
@@ -78,6 +79,29 @@ __attribute__((used, visibility("default"))) uint32_t web_dim_keys(void) { retur
 __attribute__((used, visibility("default"))) uint16_t *web_fb(void) { return fb; }
 __attribute__((used, visibility("default"))) uint32_t web_blits(void) { return blits; }
 __attribute__((used, visibility("default"))) uint32_t web_now(void) { return now_ms; }
+
+/* MIDI export (web/emu/export.js): capture the notes the sequencer sends out.
+ * Notes out is a project setting and may be off; while recording it is forced
+ * on and restored after, so the .mid has the parts whatever the setting says.
+ * (Saving during a take would save it on.) The ring lives in host/x0x_host.c;
+ * the worklet drains it through web_midi_buf/count/clear. */
+static int web_midi_prev_notes = -1;
+__attribute__((used, visibility("default"))) void web_midi_set(int on)
+{
+    if (on && !web_midi_on) {
+        web_midi_prev_notes = seq.send_notes;
+        seq.send_notes = 1;
+        web_midi_r = web_midi_w;
+    } else if (!on && web_midi_on && web_midi_prev_notes >= 0) {
+        seq.send_notes = (uint8_t)web_midi_prev_notes;
+        web_midi_prev_notes = -1;
+    }
+    web_midi_on = on;
+}
+__attribute__((used, visibility("default"))) uint64_t *web_midi_buf(void) { return web_midi_ring; }
+__attribute__((used, visibility("default"))) uint32_t web_midi_count(void) { return web_midi_w - web_midi_r; }
+__attribute__((used, visibility("default"))) uint32_t web_midi_head(void) { return web_midi_r; }
+__attribute__((used, visibility("default"))) void web_midi_clear(void) { web_midi_r = web_midi_w; }
 __attribute__((used, visibility("default"))) uint32_t web_cpu(void) { return cpu_pct; }
 
 /* saved objects: the page keeps them (localStorage) and gives them back before boot */

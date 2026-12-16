@@ -12,8 +12,13 @@
  * whatever was undone and not redone. An entry bigger than the whole pool cannot be kept: the
  * history is emptied (undo_commit says so).
  *
- * Entry: u16 run count, u16 first changed offset, u16 last, u16 pad, then per run u16 offset,
- * u16 length and its bytes, padded to 2. */
+ * Entry: u16 run count, u16 first changed offset, u16 last, u16 pad, u16 code, then per run
+ * u16 offset, u16 length and its bytes, padded to 2. Pad/code are the caller's, for state
+ * outside the region that belongs to the step (ui.c: a generate step's tempo and song code,
+ * which live in the settings / runtime, not in the undoable region): the caller sets
+ * next_pad/next_code before the commit that makes the entry, and sets swap_pad/swap_code to
+ * the current values before undo/redo; the swap exchanges them with the entry's, exactly as
+ * it exchanges the region's bytes, so both directions carry their own side's values. */
 #include <stdint.h>
 
 #ifndef UNDO_POOL
@@ -29,6 +34,8 @@ typedef struct {
     uint32_t used;
     uint32_t at[UNDO_MAX + 1];         /* entry k starts at pool[at[k]]; at[n] == used */
     int n, cur;                        /* entries kept; how many of them are applied */
+    uint16_t next_pad, next_code;      /* the next entry's pad/code (the caller sets, then clears) */
+    uint16_t swap_pad, swap_code;      /* exchanged with the entry's pad/code on undo/redo */
 } undo_t;
 
 static uint16_t ud_get16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -50,6 +57,7 @@ static void undo_init(undo_t *u, void *region, void *shadow, uint32_t len)
     u->used = 0;
     u->n = u->cur = 0;
     u->at[0] = 0;
+    u->next_pad = u->next_code = u->swap_pad = u->swap_code = 0;
 }
 
 /* forget the history and take the region as it is (a load, a factory reset kept as is) */
@@ -89,7 +97,7 @@ static void ud_drop_oldest(undo_t *u)
  * write between the passes made it write past the entry (and past the pool). */
 static int undo_commit(undo_t *u)
 {
-    uint32_t i = 0, sz = 8, runs = 0, lo = 0, hi = 0;
+    uint32_t i = 0, sz = 10, runs = 0, lo = 0, hi = 0;
     uint8_t *e;
     if (u->len > 0xFFFFu) {               /* offsets/lengths are u16 in an entry */
         undo_reset(u);
@@ -134,7 +142,7 @@ static int undo_commit(undo_t *u)
      * entries. A dry recount first: if it disagrees with pass one,
      * abort with the history exactly as it was. */
     {
-        uint32_t vruns = 0, vsz = 8, vlo = 0, vhi = 0;
+        uint32_t vruns = 0, vsz = 10, vlo = 0, vhi = 0;
         i = 0;
         while (i < u->len) {
             uint32_t s, end, q;
@@ -174,8 +182,9 @@ static int undo_commit(undo_t *u)
     ud_put16(e, runs);
     ud_put16(e + 2, lo);
     ud_put16(e + 4, hi);
-    ud_put16(e + 6, 0);
-    e += 8;
+    ud_put16(e + 6, u->next_pad);
+    ud_put16(e + 8, u->next_code);
+    e += 10;
     /* second pass, the same runs: the previous bytes into the entry, the shadow brought up to date.
      * Bounded by the first pass: a run outside [lo, hi], more runs than counted, or a byte
      * past the entry's end means the ISR changed the region between the passes -- abort
@@ -236,7 +245,12 @@ static void ud_swap(undo_t *u, int k, void (*changed)(uint32_t off, uint32_t len
 {
     uint8_t *e = u->pool + u->at[k];
     uint32_t runs = ud_get16(e), r;
-    e += 8;
+    uint16_t pad = ud_get16(e + 6), code = ud_get16(e + 8);
+    ud_put16(e + 6, u->swap_pad);
+    ud_put16(e + 8, u->swap_code);
+    u->swap_pad = pad;
+    u->swap_code = code;
+    e += 10;
     for (r = 0; r < runs; r++) {
         uint32_t off = ud_get16(e), n = ud_get16(e + 2), j;
         e += 4;

@@ -67,6 +67,10 @@ class X0X extends AudioWorkletProcessor {
       }
     } else if (!this.ex) {
       return;
+    } else if (m.type === "midi-capture") {
+      if (this.ex.web_midi_set) this.ex.web_midi_set(m.on ? 1 : 0);
+    } else if (m.type === "songcode") {
+      if (this.ex.web_song_code) this.ex.web_song_code(m.code | 0, m.genre | 0);
     } else if (m.type === "buttons") {
       this.ex.web_buttons(m.mask >>> 0);
     } else if (m.type === "keys") {
@@ -106,6 +110,21 @@ class X0X extends AudioWorkletProcessor {
       this.sentBlits = blits;
       msg.fb = new Uint16Array(this.mem.buffer, ex.web_fb(), 240 * 240).slice();
       transfer.push(msg.fb.buffer);
+    }
+    if (ex.web_midi_count) {                          // MIDI export capture
+      const n = ex.web_midi_count();
+      if (n > 0) {
+        const head = ex.web_midi_head(), base = ex.web_midi_buf();
+        const view = new DataView(this.mem.buffer);
+        const events = new Uint32Array(n * 2);        // pairs: ms, packet
+        for (let i = 0; i < n; i++) {
+          const at = base + ((head + i) % 8192) * 8;
+          events[2 * i] = view.getUint32(at + 4, true);       // now_ms (high word)
+          events[2 * i + 1] = view.getUint32(at, true);       // packet (low word)
+        }
+        ex.web_midi_clear();
+        this.port.postMessage({ type: "midi", events }, [events.buffer]);
+      }
     }
     const writes = ex.web_store_writes();
     if (writes !== this.sentWrites) {

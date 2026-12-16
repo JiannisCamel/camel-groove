@@ -3,8 +3,9 @@
 # VA preset whole -- pref_set used to clamp it to 3 because the
 # descriptor read camel2_engine before the audio ISR had applied
 # the engine change queued just before it. This seed draws preset
-# 7 (Short Pluck); before the fix it landed as 3 (Rave PWM).
-wait 473
+# a VA preset above 3; before the fix it landed clamped as 3 (Rave PWM).
+# (0.2.57 song code: the seed is the code's, so the exact preset moved.)
+wait 100
 listen
 tap ARP
 tap ARP
@@ -20,7 +21,7 @@ key w6 up
 tap SEL
 wait 500
 expect sound1.2.10 0
-expect sound1.2.11 7
+expect sound1.2.11 >3
 autosnap
 wait 3000
 key w6 down

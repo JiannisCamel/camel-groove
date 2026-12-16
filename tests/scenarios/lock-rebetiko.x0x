@@ -1,0 +1,92 @@
+# LOCK PART (0.2.57 draft), techno rebetiko: the Synth 2 melody
+# and the 808 groove can be held across a generate; the 303A /
+# Synth 1 / Synth 3 lanes there follow the melody every section,
+# so locking one of those is refused with a message. Generating
+# the other genre drops the lock, also with a message.
+wait 300
+listen
+# CG-4821 techno rebetiko (SEL + digits, white 8)
+press SEL
+tapkey w3
+tapkey w7
+tapkey w1
+tapkey w0
+release SEL
+tapkey w7
+wait 200
+said CG-4821 REBETIKO
+snapline 2
+snapdrum
+# SEL + black 4: lock the Synth 2 melody
+press SEL
+tapkey b3
+release SEL
+said LOCK SYNTH 2
+expect lockpart 3
+# CG-1234 rebetiko with the lock on: the melody is the old one,
+# the groove is new, no song code is claimed
+press SEL
+tapkey w0
+tapkey w1
+tapkey w2
+tapkey w3
+release SEL
+tapkey w7
+wait 200
+said LOCK SYNTH 2: NEW TRACK
+expect linechg2 0
+expect drumchg 1
+expect songgenre 0
+# THEME and back to INTRO (stopped): the stored melody is intact
+tap PLAY
+wait 200
+tapkey w1
+wait 200
+expect jamsection 1
+tapkey w0
+wait 200
+expect jamsection 0
+expect linechg2 0
+# unlock, then lock the 808 groove on a fresh track
+press SEL
+tapkey b3
+release SEL
+said LOCK OFF
+expect lockpart -1
+tapkey w7
+wait 300
+snapdrum
+snapline 2
+press SEL
+tapkey b0
+release SEL
+said LOCK 808
+expect lockpart 0
+# a derived lane cannot be locked here, and the 808 lock stays
+press SEL
+tapkey b1
+release SEL
+said LOCK: 808 OR SYNTH 2 HERE
+expect lockpart 0
+# CG-9999 rebetiko: the groove stays, the melody is new
+press SEL
+tapkey w8
+tapkey w8
+tapkey w8
+tapkey w8
+release SEL
+tapkey w7
+wait 200
+said LOCK 808: NEW TRACK
+expect drumchg 0
+expect linechg2 1
+# white 7 (techno) over a rebetiko lock: asked first, then the
+# lock is dropped with a message and the techno track is whole
+tapkey w6
+wait 200
+tap SEL
+wait 300
+said LOCK OFF: NEW GENRE
+expect lockpart -1
+expect songgenre 1
+shot lock-rebetiko.png

@@ -178,9 +178,21 @@ static void cc_last_clear(void)
 }
 int plat_midi_out_room(void) { return HOST_MOQ - (int)host_moq; }
 void plat_midi_out_main(uint32_t pkt) { plat_midi_out(pkt); }
+#ifdef X0X_WEB
+/* MIDI export capture (web/emu/export.js): while the page records, every
+ * packet the firmware sends out is kept with its device time for the .mid
+ * download. The worklet drains the ring ~30 times a second. */
+static uint64_t web_midi_ring[8192];        /* (uint64)now_ms << 32 | pkt */
+static uint32_t web_midi_w, web_midi_r;
+static int web_midi_on;
+#endif
 void plat_midi_out(uint32_t pkt)
 {
     uint32_t st = (pkt >> 8) & 0xFF;
+#ifdef X0X_WEB
+    if (web_midi_on && web_midi_w - web_midi_r < 8192u)
+        web_midi_ring[web_midi_w++ % 8192u] = ((uint64_t)now_ms << 32) | pkt;
+#endif
     if (host_moq >= HOST_MOQ) {
         if ((st & 0xF0) == 0x90 || (st & 0xF0) == 0x80)
             note_drops++;
@@ -901,6 +913,7 @@ static int key_of(const char *s)
 }
 
 static bpart_t line_snap[NSEQ_BASS];            /* "snapline" */
+static dpart_t drum_snap;                       /* "snapdrum": the 808 lane (expect drumchg) */
 static pattern_t pat_snap[NPAT];                  /* "snapproj": the patterns, for "expect projsame" */
 static uint32_t auto_snap[8];                     /* "autosnap": AUTO cast, for "expect autochg" */
 static void auto_snapshot(uint32_t *o)
@@ -1136,7 +1149,24 @@ static int expect(const char *what, const char *val)
         pref_t r = pg.r[cur_page()][(atoi(what + 7) - 1) & 3];
         const x0x_param_t *d = pref_desc(r);
         got = d && pref_get(r) == d->def;
-    } else if (!strcmp(what, "projsame"))           /* 1: the patterns are as at the last snapproj */
+    } else if (!strcmp(what, "undoused"))           /* bytes of the undo pool in use */
+        got = (int)undo.used;
+    else if (!strcmp(what, "undon"))              /* undo steps kept */
+        got = undo.n;
+    else if (!strcmp(what, "lockpart"))           /* LOCK PART: -1 none, else PART_* */
+        got = lock_part - 1;
+    else if (!strcmp(what, "songgenre"))          /* song code genre: 0 none, 1 techno, 2 rebetiko */
+        got = song_genre;
+    else if (!strncmp(what, "genroot", 7))        /* genrootB: bass lane B's generator root */
+        got = cur_pat()->bass[atoi(what + 7) % NSEQ_BASS].gen.root;
+    else if (!strcmp(what, "drumchg")) {          /* the 808 hits/accents differ from snapdrum
+                                                     (word 0 only: word 1 is the section-edit store) */
+        int v;
+        got = cur_pat()->drum[0].accent[0] != drum_snap.accent[0];
+        for (v = 0; v < NDRUM; v++)
+            got |= cur_pat()->drum[0].hit[v][0] != drum_snap.hit[v][0];
+    }
+    else if (!strcmp(what, "projsame"))           /* 1: the patterns are as at the last snapproj */
         got = memcmp(proj.pat, pat_snap, sizeof pat_snap) == 0;
     else if (!strcmp(what, "view"))
         got = ui.view;
@@ -1491,6 +1521,8 @@ int main(int argc, char **argv)
         } else if (!strcmp(cmd, "snapline")) {
             int b = atoi(a) % NSEQ_BASS;
             line_snap[b] = cur_pat()->bass[b];
+        } else if (!strcmp(cmd, "snapdrum")) {
+            drum_snap = cur_pat()->drum[0];
         } else if (!strcmp(cmd, "load"))              /* load N: every block costs N% (the guard's input) */
             load_force = atoi(a);
         else if (!strcmp(cmd, "peakreset"))

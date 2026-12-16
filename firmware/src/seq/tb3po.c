@@ -12,8 +12,12 @@ static const scale_t SCALES[TB3PO_NSCALES] = {     /* schwung-tb3po's SCALES, sa
     {{0, 2, 3, 5, 7, 9, 10}, 7},                     /* Dorian */
     {{0, 2, 4, 5, 7, 9, 11}, 7},                     /* Major */
     {{0, 1, 4, 5, 7, 8, 10}, 7},                     /* Hijaz (rebetiko): 1.5-step second, the zeibekiko scale */
+    {{0, 1, 3, 5, 7, 8, 10}, 7},                     /* Ousak dromos: Hijaz with a minor 3rd */
+    {{0, 2, 4, 5, 7, 9, 10}, 7},                     /* Rast dromos: major with a flat 7th */
+    {{0, 2, 3, 4, 7, 8, 10}, 7},                     /* Sabah dromos: flat 4th, the mourning road */
+    {{0, 1, 4, 5, 7, 8, 11}, 7},                     /* Hijazkar dromos: Hijaz with a major 7th */
 };
-const char *const TB3PO_SCALE_NAMES[TB3PO_NSCALES] = {"MIN", "PHRY", "HARM", "MPEN", "DOR", "MAJ", "HIJ"};
+const char *const TB3PO_SCALE_NAMES[TB3PO_NSCALES] = {"MIN", "PHRY", "HARM", "MPEN", "DOR", "MAJ", "HIJ", "OUSAK", "RAST", "SABAH", "HIJKAR"};
 
 static uint32_t rng_u32(uint32_t *r)                 /* xorshift32, as schwung-tb3po */
 {

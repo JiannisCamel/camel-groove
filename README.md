@@ -10,7 +10,7 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.56-beta is the production release (16 December 2026): per-pattern drum-track mutes now follow the pattern in SONG playback too, and the installer asks for an explicit backup confirmation before flashing. 0.2.55-beta was the previous production release:
+> **Status:** 0.2.57-beta is the production release (16 December 2026): dromoi scale tables (OUSAK/RAST/SABAH/HIJKAR on the REBETIKO page SCALE knob, AUTO still Hijaz), song code CG-xxxx on JAM (SEL+digits then white 7/8, or emu/?seed=CG-Txxxx / CG-Rxxxx remakes the same track), undo generate (HOME+REC / HOME+PLAY), lock part (SEL+black 1-5), guided emulator with WAV/MIDI export and a one-page cheat sheet. 0.2.56-beta was the previous production release (16 December 2026): per-pattern drum-track mutes now follow the pattern in SONG playback too, and the installer asks for an explicit backup confirmation before flashing. 0.2.55-beta was the previous production release:
 > cleaner bouzouki/baglamas string pots only; on HOME's 808 MIX page
 > white keys are the one-shots and every black key 1–11 throws the
 > last sound (TRIPLET…STUTTER plus BOUNCE/WAVE/ROLL, no PERFX
@@ -107,7 +107,7 @@ The former 909 and BREAK parts have been removed from the live instrument. The a
 is 808, 303 A, Synth 1, Synth 2 and SYNTH 3, with four melodic lanes. Synth 1 has a dedicated
 eleven-preset bass bank; Synth 2 has independent VA, FM and PLUCK engines; SYNTH 3 is a preset
 synth. All have separate voice allocation, MIDI note handling, mixer channels and CPU profiling.
-On top: REBETIKO/KOMPANIA techno-rebetiko generation (a drawn 122–128 BPM, the techno beat leads; techno draws 126–136 BPM, has no kompania, and uses the plucked strings as about-30% colour over a techno foundation),
+On top: REBETIKO/KOMPANIA techno-rebetiko generation (a drawn 122–128 BPM, the techno beat leads; techno draws 126–136 BPM, has no kompania and no rebetiko strings at all — no guitar accompaniment, no PLUCK on Synth 2; the strings belong to techno rebetiko only),
 JAM sections and AUTO whole-track generation, 16 one-shot performance sounds with a
 session-only REC LOOP (1–4 bars, 96 events), and 16 PERFX performance effects.
 New projects start the 303 sweet and round; saved projects keep their own settings.

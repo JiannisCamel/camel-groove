@@ -538,7 +538,7 @@ static void sanitize_patterns(void)
             if (bp->gen.oct_range < 1) bp->gen.oct_range = 1;
             if (bp->gen.oct_range > 3) bp->gen.oct_range = 3;
             if (bp->gen.root > 11) bp->gen.root = 0;
-            if (bp->gen.scale > 6) bp->gen.scale = 6;
+            if (bp->gen.scale > 10) bp->gen.scale = 6;
             if (bp->gen.base_oct > 4) bp->gen.base_oct = 4;
             /* mutate_bars is a divisor guard (0 = off) and a byte: any
              * value is safe; seed is any word. The step loop has its own

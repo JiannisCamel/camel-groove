@@ -39,7 +39,8 @@
 #define OS_NSOUNDS 16
 /* scale ids, TB-3PO numbering (seq/tb3po.c SCALES, gen.scale) */
 enum { OS_SCALE_MIN, OS_SCALE_PHRY, OS_SCALE_HARM, OS_SCALE_MPEN,
-       OS_SCALE_DOR, OS_SCALE_MAJ, OS_SCALE_HIJ, OS_NSCALES };
+       OS_SCALE_DOR, OS_SCALE_MAJ, OS_SCALE_HIJ, OS_SCALE_OUSAK,
+       OS_SCALE_RAST, OS_SCALE_SABAH, OS_SCALE_HIJKAR, OS_NSCALES };
 #define OS_NTHROW 8        /* the throws on the ordinary 1-SHOT pages */
 #define OS_NTHROW_ALL 11   /* HOME 808 MIX: every black key throws */
 #define OS_VOICES 4

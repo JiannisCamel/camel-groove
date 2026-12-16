@@ -44,7 +44,7 @@ static uint32_t melodic_rng(uint32_t *s)
     return x;
 }
 
-static const uint16_t melodic_scales[7] = {
+static const uint16_t melodic_scales[11] = {
     0x0AB5u, /* major:         0 2 4 5 7 9 11 */
     0x05ADu, /* natural minor: 0 2 3 5 7 8 10 */
     0x06ADu, /* dorian:        0 2 3 5 7 9 10 */
@@ -52,6 +52,10 @@ static const uint16_t melodic_scales[7] = {
     0x04A9u, /* minor pent.:   0 3 5 7 10 */
     0x0295u, /* major pent.:   0 2 4 7 9 */
     0x05B3u, /* hijaz:         0 1 4 5 7 8 10 (rebetiko) */
+    0x05ABu, /* ousak:         0 1 3 5 7 8 10 (dromos) */
+    0x06B5u, /* rast:          0 2 4 5 7 9 10 (dromos) */
+    0x059Du, /* sabah:         0 2 3 4 7 8 10 (dromos) */
+    0x09B3u, /* hijazkar:      0 1 4 5 7 8 11 (dromos) */
 };
 
 
@@ -112,7 +116,7 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
         {0, 0, 4, 7}, {1, 1, 5, 8}, {0, 0, 4, 7}, {7, 7, 0, 7}};  /* V cell: melody stays in Hijaz (root/5th over the dominant; the kompania's V has the major 3rd) */
     if (!part) return;
     if (root > 11) root = 0;
-    if (scale > 6) scale = 0;
+    if (scale > 10) scale = 0;
     if (density > 100) density = 100;
     if (complexity > 100) complexity = 100;
     if (octave_range < 1) octave_range = 1;
@@ -255,7 +259,7 @@ static void ethnic_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
     int scale_notes = 0;
     if (!part) return;
     if (root > 11) root = 0;
-    if (scale > 6) scale = 0;
+    if (scale > 10) scale = 0;
     if (density > 100) density = 100;
     if (complexity > 100) complexity = 100;
     if (octave_range < 1) octave_range = 1;
@@ -524,8 +528,8 @@ static void rebetiko_tremolo(bpart_t *mel, uint32_t *r)
  * out-of-range value falls back to Hijaz, as the rebetiko path did before. */
 static uint8_t tb_to_melodic_scale(uint8_t tb)
 {
-    static const uint8_t map[7] = {1, 3, 1, 4, 2, 0, 6};
-    return tb < 7 ? map[tb] : 6;
+    static const uint8_t map[11] = {1, 3, 1, 4, 2, 0, 6, 7, 8, 9, 10};
+    return tb < 11 ? map[tb] : 6;
 }
 
 /* The kompania's chords. In Hijaz the song moves the way rebetiko does:
@@ -710,7 +714,7 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
         return;
     if (root > 11)
         root = 0;
-    if (scale > 6)
+    if (scale > 10)
         scale = 6;
     /* The seed notes set the root (their first note's pitch class) and the
      * random stream, so the same notes always continue the same way. */
@@ -1574,10 +1578,11 @@ int pattern_ethnic_style(const pattern_t *p)
 }
 
 /* scale masks in TB-3PO numbering (gen.scale), bit = pitch class */
-static const uint16_t follow_scales[7] = {
+static const uint16_t follow_scales[11] = {
     0x05ADu, /* MIN */ 0x05ABu, /* PHRY */ 0x09ADu, /* HARM */
     0x04A9u, /* MPEN */ 0x06ADu, /* DOR */ 0x0AB5u, /* MAJ */
-    0x05B3u, /* HIJ */
+    0x05B3u, /* HIJ */ 0x05ABu, /* OUSAK */ 0x06B5u, /* RAST */
+    0x059Du, /* SABAH */ 0x09B3u, /* HIJKAR */
 };
 void pattern_follow_key(const pattern_t *song, const bpart_t *const lanes[NSEQ_BASS],
                         int *root_pc, int *scale_tb)
@@ -1587,13 +1592,13 @@ void pattern_follow_key(const pattern_t *song, const bpart_t *const lanes[NSEQ_B
     int w[12] = {0}, total = 0, notes = 0, b, i, r, sc;
     int best = -1000000, broot = 9, bscale = 0;
     if (song && (song->komp & KOMP_TECHNO) &&
-        song->bass[0].gen.root <= 11 && song->bass[0].gen.scale <= 6) {
+        song->bass[0].gen.root <= 11 && song->bass[0].gen.scale <= 10) {
         *root_pc = song->bass[0].gen.root;
         *scale_tb = song->bass[0].gen.scale;
         return;
     }
     if (song && (song->komp & KOMP_REBETIKO) &&
-        song->bass[2].gen.root <= 11 && song->bass[2].gen.scale <= 6) {
+        song->bass[2].gen.root <= 11 && song->bass[2].gen.scale <= 10) {
         *root_pc = song->bass[2].gen.root;
         *scale_tb = song->bass[2].gen.scale;
         return;
@@ -1639,7 +1644,7 @@ void pattern_follow_key(const pattern_t *song, const bpart_t *const lanes[NSEQ_B
         return;
     }
     (void)total;
-    if (song && song->bass[2].gen.root <= 11 && song->bass[2].gen.scale <= 6) {
+    if (song && song->bass[2].gen.root <= 11 && song->bass[2].gen.scale <= 10) {
         *root_pc = song->bass[2].gen.root;
         *scale_tb = song->bass[2].gen.scale;
         return;

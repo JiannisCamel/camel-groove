@@ -1,0 +1,80 @@
+# LOCK PART (0.2.57 draft), techno: SEL + black 1-5 on JAM locks
+# one part; the next generate redraws everything else and puts the
+# locked part back (lane + sound), in its key, sections included.
+# The same keys again unlock. No track yet: the lock is refused.
+wait 300
+listen
+press SEL
+tapkey b0
+release SEL
+said LOCK: MAKE A TRACK FIRST
+expect lockpart -1
+# CG-4821 techno: the 303A line and its root (11)
+press SEL
+tapkey w3
+tapkey w7
+tapkey w1
+tapkey w0
+release SEL
+tapkey w6
+wait 200
+said CG-4821 TECHNO
+snapline 0
+snapdrum
+expect genroot0 11
+expect sound1.0.0 52
+# SEL + black 2: lock the 303A
+press SEL
+tapkey b1
+release SEL
+said LOCK 303A
+expect lockpart 1
+# CG-1234 techno with the lock on: the 303A line is the old one,
+# in the old key; the drums are new; no song code is claimed
+press SEL
+tapkey w0
+tapkey w1
+tapkey w2
+tapkey w3
+release SEL
+tapkey w6
+wait 200
+said LOCK 303A: NEW TRACK
+expect linechg0 0
+expect drumchg 1
+expect genroot0 11
+expect sound1.0.0 52
+expect songgenre 0
+expect lockpart 1
+# the sections keep it: DROP and back to INTRO (stopped, so each
+# lands at once at phase 0), the stored line is still the old one
+tap PLAY
+wait 200
+tapkey w2
+wait 200
+expect jamsection 2
+tapkey w0
+wait 200
+expect jamsection 0
+expect linechg0 0
+# SEL + black 2 again: unlock
+press SEL
+tapkey b1
+release SEL
+said LOCK OFF
+expect lockpart -1
+# lock the 808 instead, generate plain (white 7): the groove
+# stays, the 303A line is redrawn
+snapdrum
+snapline 0
+press SEL
+tapkey b0
+release SEL
+said LOCK 808
+expect lockpart 0
+tapkey w6
+wait 300
+said LOCK 808: NEW TRACK
+expect drumchg 0
+expect linechg0 1
+shot lock-part.png

@@ -1,0 +1,84 @@
+# UNDO GENERATE (0.2.57 draft): a whole-track generate is exactly
+# one undo step. Two generates in quick succession (no quiet moment
+# between them) used to merge into one step and lose the track in
+# between; a section change after the generate used to leave the
+# undo a hybrid window. HOME + REC now brings the previous track
+# back whole -- pattern, tempo and song code -- from its intro,
+# and HOME + PLAY redoes it.
+wait 300
+listen
+# CG-4821 techno (SEL + digits, white 7): tempo 127
+press SEL
+tapkey w3
+tapkey w7
+tapkey w1
+tapkey w0
+release SEL
+tapkey w6
+wait 200
+said CG-4821 TECHNO
+expect tempo 127
+expect undon 1
+expect undoused >0
+expect undoused <4096
+snapproj
+# CG-1234 techno at once (tempo 139): no quiet moment between them
+press SEL
+tapkey w0
+tapkey w1
+tapkey w2
+tapkey w3
+release SEL
+tapkey w6
+wait 200
+said CG-1234 TECHNO
+expect tempo 139
+expect undon 2
+# HOME + REC: the previous track back, whole
+press HOME
+tap REC
+release HOME
+said UNDO CG-4821
+expect projsame 1
+expect tempo 127
+expect songgenre 1
+expect jamsection 0
+# HOME + PLAY: redo the newer track
+press HOME
+tap PLAY
+release HOME
+said REDO CG-1234
+expect tempo 139
+# undo again, then a rebetiko track over it (white 8 asks, SEL yes),
+# and undo that: the techno track returns from its intro
+press HOME
+tap REC
+release HOME
+said UNDO CG-4821
+expect projsame 1
+tapkey w7
+wait 200
+tap SEL
+wait 300
+expect songgenre 2
+press HOME
+tap REC
+release HOME
+said UNDO CG-4821
+expect projsame 1
+expect tempo 127
+# AUTO evolving the new track (sections rewrite the window) does
+# not break the undo either: no hybrid window comes back
+tapkey w6
+wait 300
+snapproj
+tapkey w6
+wait 300
+tapkey w4
+wait 9000
+press HOME
+tap REC
+release HOME
+expect projsame 1
+expect jamsection 0
+shot undo-generate.png

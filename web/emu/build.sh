@@ -22,7 +22,7 @@ emcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wno-unused-function -Wno-unused-par
     -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL -DX0X_WEB "-DX0X_VERSION=\"$(printf %s "${X0X_VERSION:-DEV}" | tr a-z A-Z)\"" -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o build/emu/x0x.wasm web/emu/x0x_web.c $U
-cp web/emu/worklet.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.webp build/emu/
+cp web/emu/worklet.js web/emu/export.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.webp build/emu/
 # the visible version on the page is the same X0X_VERSION baked into the wasm above
 sed "s/__VERSION__/${X0X_VERSION:-DEV}/g" web/emu/index.html > build/emu/index.html
 # the screen reader's voice (the "This page's voice" choice): fm1-reader's tts.js and eSpeak NG, beside X0X

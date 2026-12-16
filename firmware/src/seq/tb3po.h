@@ -7,7 +7,7 @@
 #pragma once
 #include "pattern.h"
 
-#define TB3PO_NSCALES 7
+#define TB3PO_NSCALES 11
 extern const char *const TB3PO_SCALE_NAMES[TB3PO_NSCALES];
 
 void tb3po_defaults(tb3po_cfg_t *g, uint32_t seed);

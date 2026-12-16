@@ -298,6 +298,10 @@ static const uint16_t OS_SCALE_MASK[OS_NSCALES] = {
     0x06ADu, /* DOR:  0 2 3 5 7 9 10 */
     0x0AB5u, /* MAJ:  0 2 4 5 7 9 11 */
     0x05B3u, /* HIJ:  0 1 4 5 7 8 10 (major 3rd, flat 2nd) */
+    0x05ABu, /* OUSAK: 0 1 3 5 7 8 10 */
+    0x06B5u, /* RAST:  0 2 4 5 7 9 10 */
+    0x059Du, /* SABAH: 0 2 3 4 7 8 10 */
+    0x09B3u, /* HIJKAR: 0 1 4 5 7 8 11 */
 };
 static uint16_t os_mask(const oneshot_t *s)
 {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Synthetic one-bar test loops (no recordings): 8 tone bursts each, a different pitch set per
+"""STALE (see tests/STALE.md): synthetic one-bar test loops (no recordings): 8 tone bursts each, a different pitch set per
 loop, so a slice is identifiable. Used by the upload scenario.
   make_test_loops.py OUTDIR"""
 import math

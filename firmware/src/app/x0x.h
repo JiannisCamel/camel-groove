@@ -89,6 +89,7 @@ void ui_warn(const char *a, const char *b);   /* ui_say for what did not happen:
 /* backup and restore over USB (backup.c) */
 void ui_flush(void);                     /* stopped: the unsaved changes saved now (a backup takes the flash's) */
 void ui_hold_saves(int on);              /* 1: no save until 0 (a backup streams the flash) */
+void ui_song_code(int code, int genre); /* song code CG-xxxx: genre 1 techno, 2 rebetiko (0.2.57 draft) */
 void ui_redraw(void);                    /* the whole screen drawn again at the next frame */
 void ui_mirror_redraw(void);             /* the same, without blanking (screen mirroring, mirror.c) */
 void app_restored(void);                 /* a restore wrote the project: loaded again, as at power-on */

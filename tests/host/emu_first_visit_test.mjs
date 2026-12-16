@@ -46,4 +46,34 @@ ok(canonHash(getConst("DEMO_STORE_B64")) ===
    /DEMO_CURRENT_HASH = "([0-9a-f]{64})"/.exec(html)[1], "current demo hash matches embedded track");
 ok(/demoDecision === "confirm"[\s\S]*?confirm\(/.test(html), "confirm gate present in switchOn");
 ok(/needsDemo \? demoStore\(\) : loadStore\(\)/.test(html), "demo seeds fixed track, else saved store");
+
+// Guided Play (ChatGPT audit 0.2.57): never silently clear a personal
+// pattern. Untouched demo/factory may proceed; own/edited/corrupt asks.
+const gBlock = /let guidedMadeTrack[\s\S]*?async function guidedProjectIsPersonal\(\) \{[\s\S]*?\n\}/.exec(html);
+ok(!!gBlock, "guided personal-project check present");
+async function guidedPersonal(rawText, madeTrack = false) {
+  const store = new Map();
+  if (rawText !== null) store.set("x0x-emu-store", rawText);
+  const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
+                         setItem: (k, v) => store.set(k, String(v)) };
+  const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
+    `${block[0]}\n${gBlock[0].replace("let guidedMadeTrack = false;", `let guidedMadeTrack = ${madeTrack};`)}\nreturn guidedProjectIsPersonal;`);
+  return fn(localStorage, "x0x-emu-store", ids, { search: "", hostname: "camel-x0x.netlify.app" })();
+}
+ok(await guidedPersonal(null) === false, "guided: fresh browser proceeds");
+ok(await guidedPersonal(JSON.stringify(getConst("DEMO_STORE_B64"))) === false,
+   "guided: untouched demo proceeds");
+ok(await guidedPersonal(JSON.stringify(getConst("DEMO_PREV_B64"))) === false,
+   "guided: untouched old demo proceeds");
+const edited2 = getConst("DEMO_STORE_B64"); edited2["1"] = edited2["1"].slice(0, -4) + "AAAA";
+ok(await guidedPersonal(JSON.stringify(edited2)) === true, "guided: edited demo asks first");
+ok(await guidedPersonal(JSON.stringify({ 0: "AQID", 1: "BAUG" })) === true,
+   "guided: own project asks first");
+ok(await guidedPersonal("not-json") === true, "guided: unreadable store asks first");
+ok(await guidedPersonal(JSON.stringify({ 0: "AQID" }), true) === false,
+   "guided: track it just made may be replaced without asking");
+ok(/CLEARS THIS PATTERN[\s\S]*?!personal \|\| confirm\(/.test(html),
+   "guided: confirm gate before SEL yes");
+ok(/if \(!ok\)[\s\S]*?tapBtn\(BTN\.HOME\)/.test(html),
+   "guided: cancel answers HOME, pattern kept");
 process.exit(failures ? 1 : 0);
