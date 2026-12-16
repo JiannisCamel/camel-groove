@@ -457,6 +457,11 @@ a { color:var(--cyan); }
 .status-footer { border-radius:18px; padding:20px 22px; margin:0; }
 @media(max-width:1050px) { .screens { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) {
+  /* Mobile only: one full-width card per row. This block sits after the
+     two-column .ways rule above, so it wins on phones; desktop (>760px)
+     keeps the approved two-column layout pixel-identical. */
+  .ways { grid-template-columns:1fr; gap:12px; }
+  .ways code { overflow-wrap:anywhere; }
   .ways > a:has(.card-icon), .ways > .card:has(.card-icon) { padding-right:98px; }
   .ways > a, .ways .card { min-height:118px; padding-top:18px; padding-bottom:18px; padding-left:18px; }
   .screens { grid-template-columns:1fr; }
