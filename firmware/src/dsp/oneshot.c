@@ -88,7 +88,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.2f, .drive=1.4f, .width=0.5f, .noise=0.02f, .nlp=0.06f, .nhp=0.0f,
       .aux_semi=12, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.20f, .sub_level=0,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.52f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.399f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.1f, .burst=0 },
     /* 2 KICKFIL: drum fill -- membrane kick + saw skin + sub, beats
      * plus a double-kick fill at the bar's end */
@@ -97,7 +97,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.6f, .width=0.5f, .noise=0.16f, .nlp=0.08f, .nhp=0.0f,
       .aux_semi=0, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.22f, .sub_level=0.30f,
       .glide_from=12, .glide_ms=55,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.56f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.439f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.6f, .evo_pan=0.1f, .burst=0 },
     /* 3 ACID: saw + detuned square unison + sub, resonant envelope */
     { .semi=-5, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
@@ -105,7 +105,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.55f, .drive=2.2f, .width=0.5f, .noise=0.02f, .nlp=0.3f, .nhp=0.3f,
       .aux_semi=12, .aux_wave=W_SQUARE, .aux_detune=8, .aux_level=0.30f, .sub_level=0.40f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.54f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.440f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=1.0f, .evo_pan=0.25f, .burst=0 },
     /* 4 ETHBASS: narrow pulse + saw fifth + sub, flat-2/flat-6 accents */
     { .semi=-10, .wave=W_PULSE, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
@@ -113,7 +113,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.8f, .drive=1.5f, .width=0.25f, .noise=0.03f, .nlp=0.25f, .nhp=0.2f,
       .aux_semi=7, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.25f, .sub_level=0.30f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.15f, .level=0.52f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.15f, .level=0.502f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.25f, .burst=0 },
     /* 5 STAB: saw minor chord + pulse third + sub, on the offbeats */
     { .semi=7, .wave=W_SAW, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
@@ -121,7 +121,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.9f, .drive=1.8f, .width=0.5f, .noise=0.04f, .nlp=0.35f, .nhp=0.4f,
       .aux_semi=3, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.60f, .sub_level=0.25f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.56f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.604f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.4f, .burst=0 },
     /* 6 DARKCHD: square root+flat-7 + saw layer + sub, long and dark */
     { .semi=5, .wave=W_SQUARE, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
@@ -129,7 +129,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.1f, .drive=1.1f, .width=0.5f, .noise=0.02f, .nlp=0.15f, .nhp=0.1f,
       .aux_semi=10, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.45f, .sub_level=0.20f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.30f, .level=0.28f,  /* 0.2.43 trim up */
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.30f, .level=0.188f,  /* 0.2.43 trim up */
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.3f, .burst=0 },
     /* 7 ARP: saw 16ths + pulse octave layer, minor arpeggio */
     { .semi=12, .wave=W_SAW, .cls=CLS_ARP, .choke=CH_NONE, .fmode=F_LP,
@@ -137,7 +137,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.85f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
       .aux_semi=12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.30f, .sub_level=0.10f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.25f, .level=0.40f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.25f, .level=0.431f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=1.0f, .evo_pan=0.7f, .burst=0 },
     /* 8 ETHARP: thin pulse + square fifth + sub, syncopated, high */
     { .semi=17, .wave=W_PULSE, .cls=CLS_ARP, .choke=CH_NONE, .fmode=F_LP,
@@ -145,7 +145,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.0f, .width=0.18f, .noise=0.03f, .nlp=0.4f, .nhp=0.5f,
       .aux_semi=7, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.30f, .sub_level=0.12f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.35f, .level=0.38f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.35f, .level=0.322f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.7f, .burst=0 },
     /* 9 PLUCK: FM transient only + saw octave whisper + sub */
     { .semi=7, .wave=W_FM, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
@@ -153,7 +153,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.08f, .nlp=0.35f, .nhp=0.4f,
       .aux_semi=12, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.15f, .sub_level=0.18f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=2.0f, .fm_idx=0.85f, .fm_tau_ms=35, .pan=0.35f, .level=0.36f,
+      .fm_ratio=2.0f, .fm_idx=0.85f, .fm_tau_ms=35, .pan=0.35f, .level=0.307f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
     /* 10 HOOK: square lead + detuned saw unison + sub, glide, vibrato */
     { .semi=19, .wave=W_SQUARE, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
@@ -161,7 +161,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
       .aux_semi=0, .aux_wave=W_SAW, .aux_detune=-7, .aux_level=0.40f, .sub_level=0.15f,
       .glide_from=-2, .glide_ms=60,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.20f, .level=0.21f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.20f, .level=0.191f,
       .lfo_hz=5.5f, .lfo_depth=0.18f, .evo_filter=0.6f, .evo_pan=0.5f, .burst=0 },
     /* 11 PULSE: offbeat synth chord, high thin pulse + saw third, half-bar */
     { .semi=12, .wave=W_PULSE, .cls=CLS_CHORD, .choke=CH_TOP, .fmode=F_LP,
@@ -169,7 +169,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.9f, .drive=1.3f, .width=0.18f, .noise=0.03f, .nlp=0.35f, .nhp=0.4f,
       .aux_semi=3, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.40f, .sub_level=0.22f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.30f, .level=0.60f,  /* 0.2.43 trim up */
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.30f, .level=0.553f,  /* 0.2.43 trim up */
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.6f, .burst=0 },
     /* 12 OCTARP: soft square 16ths alternating octaves + pulse fifth */
     { .semi=5, .wave=W_SQUARE, .cls=CLS_ARP, .choke=CH_TOP, .fmode=F_LP,
@@ -177,7 +177,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
       .aux_semi=7, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.25f, .sub_level=0.10f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.40f,  /* 0.2.43 OCTARP centred */
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.334f,  /* 0.2.43 OCTARP centred */
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.6f, .burst=0 },
     /* 13 SNRROLL: drum fill -- bandpassed noise snare + square body +
      * sub, eighth-note roll accelerating into 32nds at the bar's end */
@@ -186,7 +186,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=0.8f, .drive=1.2f, .width=0.5f, .noise=0.0f, .nlp=0.5f, .nhp=0.9f,
       .aux_semi=-7, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.35f, .sub_level=0.15f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.10f, .level=1.05f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.10f, .level=1.046f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
     /* 14 TOMFILL: drum fill -- descending membrane toms + saw layer +
      * sub, eighth notes down the minor scale, extra hit at the end */
@@ -195,7 +195,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.0f, .drive=1.3f, .width=0.5f, .noise=0.10f, .nlp=0.12f, .nhp=0.1f,
       .aux_semi=0, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.30f, .sub_level=0.20f,
       .glide_from=7, .glide_ms=45,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.46f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.378f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
     /* 15 HATFILL: drum fill -- highpassed noise hat bursts over a
      * pitched pulse layer (so the burst reads in the mix), half-bar */
@@ -204,7 +204,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.1f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.5f, .nhp=0.9f,
       .aux_semi=-12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.28f, .sub_level=0.0f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.25f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.234f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.6f, .burst=0 },
     /* 16 SWELL: saw fifth + pulse layer + sub, slow attack, whole bar */
     { .semi=12, .wave=W_SAW, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
@@ -212,7 +212,7 @@ static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
       .damp=1.1f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
       .aux_semi=7, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.50f, .sub_level=0.18f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.20f, .level=0.22f,  /* 0.2.43 trim up */
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.20f, .level=0.141f,  /* 0.2.43 trim up */
       .lfo_hz=0.7f, .lfo_depth=0.06f, .evo_filter=0.9f, .evo_pan=0.4f, .burst=0 },
 };
 

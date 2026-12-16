@@ -17,8 +17,8 @@ key w7 up
 expect playing 1
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 122
-expect tempo_le 128
+expect tempo_ge 110
+expect tempo_le 140
 said TECHNO REBETIKO INTRO
 expect gate3.15 0   # restored 0.2.26 generator: step 15 rests
 expect hit0.0.16 1

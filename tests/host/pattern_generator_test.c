@@ -279,7 +279,7 @@ int main(void)
                 if (bstep_gate(&p.bass[2].step[i]) == G_NOTE) n2++;
                 if (bstep_gate(&p.bass[0].step[i]) == G_NOTE) {
                     n303++;
-                    assert((i & 3) == 0);   /* 0.2.42 intro 303 on 8ths */
+                    assert((i & 1) == 0);   /* draft quality: intro 303 quarters or offbeat quarters, per track */
                 }
                 if (bstep_gate(&p.bass[3].step[i]) == G_NOTE) {
                     ns3++;
@@ -340,7 +340,7 @@ int main(void)
             for (i = 0; i < 32; i++) {
                 if (bstep_gate(&p.bass[2].step[i]) == G_NOTE) n2++;
                 if (bstep_gate(&p.bass[0].step[i]) == G_NOTE)
-                    assert((i & 3) == 2);
+                    assert((i & 1) == 0);   /* draft quality: break 303 offbeat or quarter stabs, per track */
             }
             assert(n2 <= 2);   /* 0.2.42 break: last figure hit per bar */
             /* determinism: same seed + same style, bit-identical (0.2.41 styles matter) */
@@ -433,6 +433,80 @@ int main(void)
         }
     }
     puts("sections: rebetiko intro/theme/answer/ending, techno intro/build/drop/break OK");
+
+    /* Section turns vary per song (draft turns): over 240 songs the
+     * intro rhythm, the answer cadence and the ending turn (rhythm +
+     * relative contour of steps 12-17) must each take many shapes --
+     * not the same turnaround every press. Step 16 always lands home. */
+    {
+        static uint32_t intro_sig[240], answer_sig[240], ending_sig[240];
+        static uint32_t intro_rhy[240], ending_rhy[240];
+        int seed, distinct[3] = {0, 0, 0}, distinct_rhy[2] = {0, 0}, sec;
+        for (seed = 0; seed < 240; seed++) {
+            pattern_t p;
+            uint32_t sig[3] = {2166136261u, 2166136261u, 2166136261u};
+            int root = seed % 12, i;
+            memset(&p, 0, sizeof p);
+            p.bass[2].gen.density = 62;
+            pattern_generate_rebetiko(&p, (uint8_t)root, 6,
+                (uint32_t)seed * 2246822519u + 97u, NULL, 0);
+            for (sec = 0; sec < 3; sec++) {
+                int from = sec == 1 ? 12 : 0;
+                pattern_apply_section(&p,
+                    sec == 0 ? SEC_INTRO : sec == 1 ? SEC_ANSWER : SEC_ENDING, 0);
+                for (i = from; i < 18; i++) {
+                    int rel = bstep_gate(&p.bass[2].step[i]) == G_NOTE
+                        ? (int)p.bass[2].step[i].note - root : -1;
+                    sig[sec] = (sig[sec] ^ (uint32_t)(rel + 64)) * 16777619u;
+                }
+                if (sec > 0) {
+                    assert(bstep_gate(&p.bass[2].step[16]) == G_NOTE);
+                    assert((p.bass[2].step[16].note % 12) == root % 12);
+                }
+            }
+            intro_rhy[seed] = ending_rhy[seed] = 0;
+            pattern_apply_section(&p, SEC_INTRO, 0);
+            for (i = 0; i < 18; i++)
+                if (bstep_gate(&p.bass[2].step[i]) == G_NOTE)
+                    intro_rhy[seed] |= 1u << i;
+            pattern_apply_section(&p, SEC_ENDING, 0);
+            for (i = 0; i < 18; i++)
+                if (bstep_gate(&p.bass[2].step[i]) == G_NOTE)
+                    ending_rhy[seed] |= 1u << i;
+            intro_sig[seed] = sig[0];
+            answer_sig[seed] = sig[1];
+            ending_sig[seed] = sig[2];
+        }
+        for (sec = 0; sec < 3; sec++) {
+            uint32_t *arr = sec == 0 ? intro_sig : sec == 1 ? answer_sig : ending_sig;
+            int a, b;
+            for (a = 0; a < 240; a++) {
+                int seen = 0;
+                for (b = 0; b < a; b++)
+                    if (arr[b] == arr[a]) seen = 1;
+                if (!seen) distinct[sec]++;
+            }
+        }
+        for (sec = 0; sec < 2; sec++) {
+            uint32_t *arr = sec == 0 ? intro_rhy : ending_rhy;
+            int a, b;
+            for (a = 0; a < 240; a++) {
+                int seen = 0;
+                for (b = 0; b < a; b++)
+                    if (arr[b] == arr[a]) seen = 1;
+                if (!seen) distinct_rhy[sec]++;
+            }
+        }
+        printf("section turns distinct/240: intro %d (rhythm %d) "
+               "answer-cadence %d ending %d (rhythm %d)\n",
+               distinct[0], distinct_rhy[0], distinct[1],
+               distinct[2], distinct_rhy[1]);
+        assert(distinct_rhy[0] >= 20 && distinct_rhy[1] >= 20);
+        assert(distinct[0] >= 40);
+        assert(distinct[1] >= 6);
+        assert(distinct[2] >= 100);
+    }
+    puts("section turns: intro/answer/ending vary per song OK");
 
     /* Per-section user edits persist (0.2.36 regression): edit DROP and
      * BREAK (drums + sequence, add/delete/change), leave, come back --

@@ -37,7 +37,7 @@ tapkey w0
 release SEL
 tapkey w7
 wait 300
-said CG-4821 REBETIKO
+said CG-4821
 snapproj
 press SEL
 tapkey w3
@@ -47,6 +47,6 @@ tapkey w0
 release SEL
 tapkey w7
 wait 300
-said CG-4821 REBETIKO
+said CG-4821
 expect projsame 1
 shot song-code.png

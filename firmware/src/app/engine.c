@@ -2574,7 +2574,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         oneshot_set_key(&oneshot, os_root, os_scale);
         /* the one-shots sit on top of the mix, into the same sends; the
          * level knob's 100 is a performance level, not unity over the band */
-        float g = os_level * 0.0120f;   /* 0.2.43 +3 dB: LEVEL 100 = 1.20 over the band; LEVEL 0 is silent */
+        float g = os_level * 0.0090f;   /* DRAFT QUALITY: LEVEL 100 = 0.90, seated IN the band (was 1.20 over it; Jiannis: one-shots jumped out louder than the track). Patch levels normalized to one RMS/peak family in oneshot.c. LEVEL 0 is silent */
         uint32_t i2;
         for (i2 = 0; i2 < n; i2++)
             t0[i2] = tr[i2] = 0.0f;          /* the 808's scratch, free by now */

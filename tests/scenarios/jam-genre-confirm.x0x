@@ -17,8 +17,8 @@ wait 200
 key w6 up
 tap HOME
 said CANCELLED
-expect tempo_ge 120
-expect tempo_le 128
+expect tempo_ge 110
+expect tempo_le 140
 # white 7 again, SEL generates ethnic
 key w6 down
 wait 200
@@ -46,15 +46,15 @@ tap SEL
 said TECHNO REBETIKO INTRO
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 120
-expect tempo_le 128
+expect tempo_ge 110
+expect tempo_le 140
 # same genre: white 8 on rebetiko generates at once, no question
 key w7 down
 wait 200
 key w7 up
 said TECHNO REBETIKO INTRO
-expect tempo_ge 120
-expect tempo_le 128
+expect tempo_ge 110
+expect tempo_le 140
 # opposite direction again: white 7 asks, SEL generates ethnic
 key w6 down
 wait 200

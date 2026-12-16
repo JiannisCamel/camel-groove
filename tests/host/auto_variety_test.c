@@ -63,7 +63,7 @@ int main(void)
                 CHECK(v.style < 4, "techno style range i=%d", i);
                 CHECK(v.tempo >= 118 && v.tempo <= 140,
                       "techno tempo %d outside 118-140 i=%d", v.tempo, i);
-                CHECK(v.s2_engine == 0 && v.s2_preset != 4 && v.s2_preset != 6 &&
+                CHECK(v.s2_engine == 0 && v.s2_preset != 4 && /* draft quality: Detuned Lead 6 in cast */
                       v.s2_preset <= 8,
                       "techno Synth 2 not VA stab cast (eng %d preset %d i=%d)",
                       v.s2_engine, v.s2_preset, i);
@@ -89,7 +89,7 @@ int main(void)
             CHECK(v.s1_preset != 2 && v.s1_preset != 3 && v.s1_preset != 4 && v.s1_preset != 6,
                   "AUTO Synth 1 harsh preset %d tech=%d i=%d", v.s1_preset, tech, i);
             if (tech && v.s2_engine == 0)
-                CHECK(v.s2_preset != 4 && v.s2_preset != 6 && v.s2_preset <= 8,
+                CHECK(v.s2_preset != 4 && /* draft quality: Detuned Lead 6 in cast */ v.s2_preset <= 8,
                       "AUTO Synth 2 VA preset %d outside techno cast i=%d", v.s2_preset, i);
             if (v.s2_engine == 1)
                 CHECK(v.s2_preset == 5 || v.s2_preset == 6,
@@ -105,7 +105,7 @@ int main(void)
             if (tech)
                 pattern_generate_techno(&P[i], v.root, seed, v.style);
             else
-                pattern_generate_rebetiko(&P[i], v.root, 6, seed, 0, 0);
+                pattern_generate_rebetiko(&P[i], v.root, v.dromos, seed, 0, 0);
             P[i].swing = v.swing;
             P[i].komp |= (uint8_t)(v.form << KOMP_FORM_SHIFT);
             /* count the full groove (DROP/ANSWER), not the sparse intro
@@ -139,9 +139,36 @@ int main(void)
             CHECK(distinct_u8(s2p, 32, 8) >= 4, "techno Synth 2 stab presets too few"); /* 0.2.42 VA cast */
             CHECK(dc >= 12, "techno matched cast combos too few (%d/32)", dc);
         } else {
-            CHECK(tmin >= 120 && tmax <= 128, "rebetiko tempo range %d-%d", tmin, tmax);
+            CHECK(tmin >= 110 && tmax <= 140, "rebetiko world tempo range %d-%d", tmin, tmax);
             CHECK(distinct_u8(s2p, 32, 3) >= 3, "rebetiko instruments too few");
         }
+    }
+    {   /* DRAFT WORLDS: 1000 AUTO draws cover all 4 worlds + 5 dromoi,
+         * each world inside its tempo/density table, canonical dromos */
+        int wc[4] = {0,0,0,0}, dc[5] = {0,0,0,0,0}, k;
+        static const uint8_t tlo[4] = {124,116,110,132}, thi[4] = {128,121,116,140};
+        static const uint8_t dlo[4] = {62,50,40,78}, dhi[4] = {70,60,50,88};
+        for (k = 0; k < 1000; k++) {
+            auto_vary_t v;
+            pattern_auto_vary(0x9E3779B9u * (uint32_t)(k + 1), 0, &v);
+            CHECK(v.world < 4 && v.dromos >= 6 && v.dromos <= 10, "world/dromos range k=%d", k);
+            if (v.world < 4) {
+                wc[v.world]++;
+                CHECK(v.tempo >= tlo[v.world] && v.tempo <= thi[v.world],
+                      "world %d tempo %d", v.world, v.tempo);
+                CHECK(v.density >= dlo[v.world] && v.density <= dhi[v.world],
+                      "world %d density %d", v.world, v.density);
+            }
+            if (v.dromos >= 6 && v.dromos <= 10) dc[v.dromos - 6]++;
+        }
+        printf("worlds/1000: PIRAEUS %d SMYRNA %d DUB %d HASAPIKO %d; "
+               "dromoi HIJ %d OUSAK %d RAST %d SABAH %d HIJKAR %d\n",
+               wc[0], wc[1], wc[2], wc[3], dc[0], dc[1], dc[2], dc[3], dc[4]);
+        for (k = 0; k < 4; k++) CHECK(wc[k] > 150, "world %d too rare %d", k, wc[k]);
+        for (k = 0; k < 5; k++) CHECK(dc[k] > 100, "dromos %d too rare %d", k, dc[k]);
+        CHECK(pattern_world_dromos(0) == 6 && pattern_world_dromos(1) == 8 &&
+              pattern_world_dromos(2) == 7 && pattern_world_dromos(3) == 9,
+              "canonical world dromoi");
     }
     {   /* loop-length draw (0.2.43): 20/35/45 over 400 seeds; the old
          * (h>>24)%100 roll biased it to roughly 9/38/53 */

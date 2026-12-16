@@ -221,5 +221,23 @@ typedef struct {
     uint8_t style;                    /* techno style TEC_* (0.2.41) */
     uint8_t s2_rev;                   /* Synth 2 reverb send, techno (0.2.42) */
     uint8_t s2_dly;                   /* Synth 2 delay send, techno (0.2.42) */
+    uint8_t world;                    /* rebetiko world 0..3 (draft worlds) */
+    uint8_t dromos;                   /* rebetiko scale 6..10 HIJ..HIJKAR */
+    uint8_t density;                  /* rebetiko melody density by world */
+    int8_t s2_shape[8];               /* DRAFT QUALITY Synth 2 shaping offsets
+                                       * over the preset: cutoff, reso, attack,
+                                       * decay, sustain, release, detune, pulse
+                                       * -- one preset, many sounds per track */
+    int8_t s2_pan;                    /* Synth 2 pan offset per track */
+    int8_t s2_filt;                   /* Synth 2 DJ-filter offset per track */
 } auto_vary_t;
 void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *out);
+/* Factory worlds (draft): setting tables only, no new sound engine.
+ * 0 PIRAEUS/Hijaz, 1 SMYRNA/Rast, 2 ZEIBEKIKO DUB/Ousak,
+ * 3 HASAPIKO ACID/Sabah. pattern_world_apply seats tempo/density/
+ * kompania/cast biases on an auto_vary draw; the canonical dromos
+ * is returned by pattern_world_dromos. */
+#define NWORLD 4
+extern const char *const WORLD_NAMES[NWORLD];
+uint8_t pattern_world_dromos(int world);
+void pattern_world_apply(auto_vary_t *v, int world, uint32_t seed);

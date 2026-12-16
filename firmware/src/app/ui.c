@@ -287,6 +287,15 @@ static uint16_t song_code X0X_POOL;
 static uint8_t song_genre X0X_POOL, code_in_n X0X_POOL, code_ready X0X_POOL;
 static uint16_t code_in X0X_POOL;
 static char code_txt[24] X0X_POOL;      /* footer: CG-4821 TECHNO */
+/* DRAFT WORLDS: world_next -1 = random world+dromos on AUTO white 8;
+ * 0..3 = forced world (JAM: hold SEL + hold white 1-4, canonical
+ * dromos). A SEL+white 1-4 TAP still types the song-code digit, so
+ * the code entry is untouched: the digit lands on release, a hold
+ * of WORLD_HOLD ms makes the world track instead. */
+static int8_t world_next X0X_POOL;      /* 0 = random (pool zero-init), else world+1 */
+static int8_t world_cand X0X_POOL;      /* 0 = none, else white key+1 held with SEL */
+static uint32_t world_cand_t X0X_POOL;
+#define WORLD_HOLD 600u
 static uint32_t song_seed(uint16_t code, int genre)
 {
     uint32_t r = (uint32_t)code * 2654435761u ^ (genre == 1 ? 0x54454348u : 0x52454245u);
@@ -2995,6 +3004,32 @@ static void jam_section_call(int section)
         say("SECTION ", sec_name(section));
     mark_dirty();
 }
+static void jam_intro_start(const char *what);
+static void world_tick(void)
+{
+    int w;
+    if (!world_cand)
+        return;
+    if (!(ui.btn & (1u << B_SEL)) || !jam_page()) { world_cand = 0; return; }
+    if (plat_ms() - world_cand_t < WORLD_HOLD) {
+        if (plat_ms() - world_cand_t >= 250u && world_cand > 0) {
+            say("HOLD: ", WORLD_NAMES[world_cand - 1]);
+            world_cand = (int8_t)-world_cand;   /* said once; sign = announced */
+        }
+        return;
+    }
+    w = (world_cand < 0 ? -world_cand : world_cand) - 1;
+    world_cand = 0;
+    world_next = (int8_t)(w + 1);
+    code_ready = 0; code_in_n = 0; code_in = 0;
+    if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_REBETIKO))
+        ask(ACT_REBETIKO, 1, "NEW TECHNO REBETIKO?", "CLEARS THIS PATTERN");
+    else {
+        rebetiko_generate(1);
+        jam_intro_start("TECHNO REBETIKO INTRO");
+        mark_dirty();
+    }
+}
 static void jam_key(int k, int down, int w, int bl)
 {
     int st = engine_oneshot_loop_state();
@@ -3011,9 +3046,28 @@ static void jam_key(int k, int down, int w, int bl)
             os_key_event(down, -1, bl);    /* black 6-8: throw, while recording */
         return;
     }
+    if ((ui.btn & (1u << B_SEL)) && w < 4 &&
+        st != OSL_ARMED && st != OSL_RECORDING) {
+        /* DRAFT WORLDS vs SONG CODE, same keys: SEL + white 1-4 TAP
+         * types the digit (on release, as before in effect); SEL +
+         * white 1-4 HOLD makes that world track (world_tick). */
+        ui.btn_used |= 1u << B_SEL;
+        if (down) {
+            world_cand = (int8_t)(w + 1);
+            world_cand_t = plat_ms();
+        } else if (world_cand == w + 1 || world_cand == -(w + 1)) {
+            world_cand = 0;                 /* a tap: the digit */
+            if (code_ready || code_in_n >= 4) { code_in = 0; code_in_n = 0; code_ready = 0; }
+            code_in = (uint16_t)(code_in * 10u + (uint16_t)(w + 1));
+            if (++code_in_n >= 4)
+                code_ready = 1;
+            { char t[20]; put_code(t, code_in); say(code_ready ? "CODE READY " : "CODE ", t); }
+        }
+        return;
+    }
     if (down && (ui.btn & (1u << B_SEL)) && w < 10 &&
         st != OSL_ARMED && st != OSL_RECORDING) {
-        /* SEL held on JAM: white 1-9,10 type the song code's digits
+        /* SEL held on JAM: white 5-9,10 type the song code's digits
          * (white 10 = 0). SEL's release then does nothing. */
         ui.btn_used |= 1u << B_SEL;
         if (code_ready || code_in_n >= 4) { code_in = 0; code_in_n = 0; code_ready = 0; }
@@ -3629,9 +3683,60 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
             pref_set(PR(R_ENG, T_MIX, i, MX_REV), rev_[i]);
             pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly_[i]);
         }
+        {   /* DRAFT QUALITY cast seating: the right level for the
+             * instrument actually drawn, not one level for all --
+             * bright stabs sit back, dark ones come forward, the
+             * baglamas/tzouras lead is lifted over the bouzouki's
+             * seating, a pluck SYNTH 3 answers behind the strings */
+            int s2t = 0, s3t = 0;
+            if (techno) {
+                if (v->s2_preset == 0 || v->s2_preset == 3) s2t = -7;
+                else if (v->s2_preset == 8 || v->s2_preset == 5) s2t = 5;
+                else if (v->s2_preset == 7) s2t = 3;
+                if (v->s3_preset == 7) s3t = -5;
+                else if (v->s3_preset == 1) s3t = 3;
+            } else {
+                if (v->s2_preset == 2) s2t = 6;       /* baglamas */
+                else if (v->s2_preset == 1) s2t = 3;  /* tzouras */
+                if (v->s3_preset == 4) s3t = -5;
+                else if (v->s3_preset == 1) s3t = 3;
+            }
+            if (s2t)
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_LEVEL),
+                         lvl[PART_SYNTH2] + s2t);
+            if (s3t)
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL),
+                         lvl[PART_SYNTH3] + s3t);
+        }
         if (techno) {                     /* drawn Synth 2 sends (0.2.42) */
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), v->s2_rev);
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), v->s2_dly);
+        } else {                          /* strings FX shaping (draft) */
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), v->s2_rev);
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), v->s2_dly);
+        }
+        pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_PAN),
+                 pan_[PART_SYNTH2] + v->s2_pan);
+        if (v->s2_filt)
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_FILTER),
+                     64 + v->s2_filt);
+        if (techno && v->s2_engine == 0) {
+            /* DRAFT QUALITY Synth 2 shaping: preset value + drawn
+             * offset, clamped -- filter/envelope/detune/pulse move
+             * together with the preset, per track */
+            static const uint8_t shape_param[8] = {
+                SYNTHVA_CUTOFF, SYNTHVA_RESONANCE, SYNTHVA_ATTACK,
+                SYNTHVA_DECAY, SYNTHVA_SUSTAIN, SYNTHVA_RELEASE,
+                SYNTHVA_DETUNE, SYNTHVA_PULSE};
+            int k;
+            for (k = 0; k < 8; k++) {
+                int val = synthva_preset_value(v->s2_preset,
+                                               shape_param[k]) +
+                          v->s2_shape[k];
+                if (val < 0) val = 0;
+                if (val > 127) val = 127;
+                pref_set(PR(R_ENG, T_303, 2, shape_param[k]), val);
+            }
         }
         /* The send delay is seated per mode: ethnic back to the
          * factory dotted-8th tape (as rebetiko), so no dub delay
@@ -3718,12 +3823,17 @@ static void rebetiko_generate(int auto_mode)
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
         int lroot;
-        pattern_auto_vary(seed, 0, &v);
-        scale = 6;                  /* AUTO is Hijaz, whatever was set before */
+        pattern_auto_vary(seed, 0, &v);   /* random world + dromos (draft) */
+        if (world_next) {                 /* forced world: canonical dromos */
+            pattern_world_apply(&v, world_next - 1, seed);
+            v.dromos = pattern_world_dromos(world_next - 1);
+            world_next = 0;
+        }
+        scale = v.dromos;           /* HIJ/OUSAK/RAST/SABAH/HIJKAR, drawn */
         if (lock_active && lock_part == PART_SYNTH2 + 1 &&
             lock_lane.bass.gen.scale <= 10)
             scale = lock_lane.bass.gen.scale;   /* a locked melody keeps its dromos */
-        mel->gen.density = 62;      /* AUTO seats density too (0.2.36) */
+        mel->gen.density = v.density;     /* world density (was fixed 62) */
         lroot = lock_root();
         pattern_generate_rebetiko(p, ui.reb_nseed ? mel->gen.root
                                                   : lroot >= 0 ? (uint8_t)lroot : v.root,
@@ -3745,8 +3855,9 @@ static void rebetiko_generate(int auto_mode)
             return;
         }
         if (song_genre == 2) {
-            char t[24];
-            put_s(put_code(t, song_code), " REBETIKO");
+            char t[40];
+            put_code(put_s(put_s(put_s(put_s(t, WORLD_NAMES[v.world]), " "),
+                        TB3PO_SCALE_NAMES[scale]), " "), song_code);
             say(t, 0);
             return;
         }
@@ -6809,6 +6920,7 @@ void ui_frame(void)
     osl_prev_state = osl_state;
     osl_prev_full = engine_oneshot_loop_full();
     input();
+    world_tick();
     page_transition_cleanup();
     os_follow_tick();                 /* one-shots follow root/scale live */
     undo_tick();

@@ -14,7 +14,7 @@ tapkey w0
 release SEL
 tapkey w7
 wait 200
-said CG-4821 REBETIKO
+said CG-4821
 snapline 2
 snapdrum
 # SEL + black 4: lock the Synth 2 melody

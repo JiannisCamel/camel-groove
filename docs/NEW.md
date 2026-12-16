@@ -2,8 +2,8 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.57-beta is the production release**
-(16 December 2026); **0.2.56-beta was the previous production release**
+The newest version first. **0.2.58-beta is the production release**
+(16 December 2026); **0.2.57-beta was the previous production release**
 (16 December 2026); **0.2.55-beta was an earlier production release**
 (16 December 2026), 0.2.54-beta was the previous production release
 (16 December 2026), 0.2.53-beta was the previous production release
@@ -12,7 +12,41 @@ The newest version first. **0.2.57-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.57-beta · 16 December 2026 (production release)
+## 0.2.58-beta · 16 December 2026 (production release)
+
+- **Worlds and a random dromos.** The 8th white key on JAM (techno
+  rebetiko) no longer makes Hijaz every time: each press draws a
+  random **world** — PIRAEUS (124–128 BPM), SMYRNA (116–121, sparser),
+  ZEIBEKIKO DUB (110–116, slow and sparse), HASAPIKO ACID (132–140,
+  dense, 303 in front; the drums stay zeibekiko 9/8) — and a random
+  **dromos** (HIJ, OUSAK, RAST, SABAH, HIJKAR). The screen shows both,
+  e.g. `SMYRNA HIJKAR CG-8563`, and the same song code remakes the
+  same world, dromos and track. To choose the world yourself: on the
+  JAM page hold `SEL` and **hold** the 1st white key (PIRAEUS), the
+  2nd (SMYRNA), the 3rd (ZEIBEKIKO DUB) or the 4th (HASAPIKO ACID)
+  until the screen says `HOLD: <world>`; a chosen world plays in its
+  own dromos (Hijaz, Rast, Ousak, Sabah). A short tap of SEL + white
+  key still types a song-code digit, exactly as before.
+- **Better seating, more sounds.** Both generators seat their
+  instruments and levels per instrument drawn, and Synth 2 now draws
+  its preset together with filter/envelope/FX shaping (cutoff,
+  resonance, attack, decay, sustain, release, detune, pulse width,
+  reverb/delay sends, pan) per style — the same preset sounds
+  different on every track, so there are more sounds without new
+  presets. Melody phrases answer and thin out instead of repeating
+  exactly; the techno 303's second bar echoes the first with octave
+  turnarounds.
+- **Section turnarounds change every track.** Intro, build/theme,
+  drop/answer and break/ending each draw their rhythm, positions and
+  contour per track — the ending no longer plays the same turnaround
+  every time. Only the last hit home on the root always stays, so the
+  section still closes properly. Same song code, same turnarounds; a
+  locked melody keeps its own.
+- **One-shots at the track's level.** The 16 one-shots are normalised
+  into one level family and sit inside the band at the drop's level —
+  no longer some much louder and some quieter than the playing track.
+
+## 0.2.57-beta · 16 December 2026 (previous production release)
 
 - **Dromoi scale tables.** On the REBETIKO page, knob 3 (SCALE) now
   continues past HIJ: OUSAK, RAST, SABAH, HIJKAR — the Greek roads as

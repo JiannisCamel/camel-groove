@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.57-beta (production release)
+**Version:** 0.2.58-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -352,7 +352,7 @@ The approximately 25% figure describes internal algorithm behaviour; it is not a
 REBETIKO writes a complete song by itself, or continues from notes you play. Since 0.2.19 it is **techno rebetiko**, not plain rebetiko: the rebetiko melody, kompania and bouzouki play over a techno groove, the sounds intermingled, while the zeibekiko feel stays. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` once and check the title (**808 GROOVE**), press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
 - **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **120–128 BPM** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out.
-- **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. AUTO always makes Hijaz.
+- **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 8th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
 - **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, rolling with breathing gaps (group starts only in the INTRO/ENDING) and following the harmony — each group's chord root, the fifth at the tail/push (step 17); **techno layers:** 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 - **OCT+:** new song. If the pattern has notes and is not already a techno-rebetiko song (for example an techno track), `OCT+` asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. With an empty pattern, or on a techno-rebetiko song, `OCT+` writes a new song immediately.
 - **OCT-:** continue/mutate — never asks; the 303A/SYNTH 3 techno layers are re-derived from the mutated harmony. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm.
@@ -453,7 +453,7 @@ rebetiko. A variation (`OCT-`), a song from your seed notes, or your
 own edits are not in the code.
 
 **Every generate press is a different track.** Generating draws the
-whole cast from a seed: tempo (techno rebetiko 120–128 BPM; techno
+whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140 BPM; techno
 by style — dub 118–124, acid 126–132, energy 132–140, ethnic
 124–130 BPM), root/key, SYNTH 3, Synth 1 and Synth 2 presets
 (rebetiko stays on the plucked strings — bouzouki, tzouras, baglamas
@@ -485,6 +485,41 @@ of mutating nothing. Section edits are remembered up to **36 edits
 in total** across the four sections; beyond that the store keeps a
 fair share from every section (the section you are editing keeps
 the largest share), so no section can silently eat the others.
+
+**Worlds and a random dromos (0.2.58).** The 8th white key on JAM no
+longer makes Hijaz every time: each press draws a random **world** and
+a random **dromos** (HIJ, OUSAK, RAST, SABAH, HIJKAR). The screen shows
+both with the song code, for example `SMYRNA HIJKAR CG-8563`, and the
+same code remakes the same world, dromos and track. The worlds are
+seatings of tempo, density, kompania and instruments: **PIRAEUS**
+124–128 BPM, **SMYRNA** 116–121 BPM and sparser, **ZEIBEKIKO DUB**
+110–116 BPM, slow and sparse, **HASAPIKO ACID** 132–140 BPM, dense
+with the 303 in front (the drums stay zeibekiko 9/8). To choose the
+world yourself:
+
+1. Press `HOME` once. Check the title: **JAM**.
+2. Hold `SEL` down.
+3. Hold the **1st white key** for PIRAEUS, the **2nd** for SMYRNA,
+   the **3rd** for ZEIBEKIKO DUB or the **4th** for HASAPIKO ACID,
+   and keep holding.
+4. The screen says `HOLD: SMYRNA` (for example) and the track is
+   made in that world, in its own dromos (PIRAEUS Hijaz, SMYRNA Rast,
+   ZEIBEKIKO DUB Ousak, HASAPIKO ACID Sabah). Let go.
+
+A short tap of `SEL` + white key still types a song-code digit,
+exactly as before; only holding makes a world.
+
+**Quality, variety and one-shot level (0.2.58).** Both generators seat
+their instruments and levels per instrument drawn. Synth 2 draws its
+preset together with filter/envelope/FX shaping (cutoff, resonance,
+attack, decay, sustain, release, detune, pulse width, reverb/delay
+sends, pan) per style, so the same preset sounds different on every
+track — more sounds without new presets. Intro, build/theme,
+drop/answer and break/ending each draw their turnaround (rhythm,
+positions, contour) per track, so the ending does not play the same
+turnaround every time; only the last hit home on the root always
+stays. The 16 one-shots are normalised into one level family and play
+at the same level as the playing track, not louder and not quieter.
 
 **Favourite copy on JAM (0.2.55).** When a track you like is playing:
 

@@ -1,0 +1,29 @@
+# Draft worlds: JAM hold SEL + hold white 1-4 makes that world
+# (canonical dromos); a SEL+white tap still types a song-code digit;
+# white 8 alone draws a random world + dromos (message names both).
+wait 300
+listen
+# SMYRNA: hold SEL, hold 2nd white key past 600 ms
+press SEL
+key w1 down
+wait 800
+key w1 up
+release SEL
+said SMYRNA RAST
+# HASAPIKO ACID: hold SEL, hold 4th white key
+press SEL
+key w3 down
+wait 800
+key w3 up
+release SEL
+said HASAPIKO ACID SABAH
+# digit tap still works: SEL + tap white 1 types digit 1
+press SEL
+tapkey w0
+release SEL
+said CODE CG-0001
+# white 8 random world+dromos: message carries a code
+tapkey w7
+wait 300
+said CG-
+shot worlds.png
