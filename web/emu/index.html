@@ -300,7 +300,45 @@ body.fs .guided { display: none; }
 .record-panel small { display: block; margin: 4px auto 0; line-height:1.25; max-width: 98ch; color: #d7e6f5; font-size: .74rem; }
 #rec-toggle[aria-pressed="true"] { background: linear-gradient(120deg,#ff1744,#d50000); color: #fff; }
 body.fs .record-panel { display: none; }
+/* Below-device panels: same banner language as Play/Record above,
+   homepage hover light (Jiannis: black panels did not read). */
+.bar,.groove-tools,.reader,.help>div {
+  border:1px solid #43e4ee55; border-radius:14px;
+  background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);
+  box-shadow:0 10px 28px #0006; color:#d7e6f5;
+  transition:transform .18s,border-color .18s,box-shadow .18s;
+}
+.bar { padding:8px 12px; margin-top:10px; }
+.groove-tools { padding:10px 14px; }
+.reader { padding:12px 16px; margin-top:12px; }
+.help { gap:12px; margin-top:12px; }
+.help>div { padding:12px 16px; }
+.bar:hover,.groove-tools:hover,.reader:hover,.help>div:hover {
+  transform:translateY(-2px); border-color:#7df3ff;
+  box-shadow:0 16px 38px #0008,0 0 28px #43d9e855,inset 0 0 44px #43d9e81f;
+}
+.bar button,.groove-tools button,.reader button,.help button {
+  border:0; color:#04121a; font-weight:700;
+  background:linear-gradient(120deg,#43e4ee,#43b8ff);
+  box-shadow:0 4px 16px #43e4ee33; transition:transform .15s,box-shadow .15s,filter .15s;
+}
+.bar button:hover,.groove-tools button:hover,.reader button:hover,.help button:hover {
+  transform:translateY(-1px); filter:brightness(1.12);
+  box-shadow:0 6px 22px #43e4ee66;
+}
+#fullscreen,#groove-mutate,#again { background:linear-gradient(120deg,#ffb03a,#ff7a3a); color:#1a0e04; box-shadow:0 4px 16px #ff9a3a33; }
+#reset { background:linear-gradient(120deg,#ff8a80,#ff5252); color:#1a0408; box-shadow:0 4px 16px #ff525233; }
+.bar button[aria-pressed="true"] { background:linear-gradient(120deg,#ae83ff,#7a5cff); color:#fff; }
+.bar button:disabled,.groove-tools button:disabled,.reader button:disabled { opacity:.55; box-shadow:none; transform:none; }
+.groove-tools strong,.reader h2,.help h2 { color:#f1f8ff; }
+.groove-tools small,.reader>p,.reader label,.help p,.help li,.help label { color:#c4d8ea; }
+.reader .now,.help .now { background:#081827cc; border-color:#43e4ee44; color:#dffaff; }
+@media (prefers-reduced-motion: reduce) {
+  .bar,.groove-tools,.reader,.help>div,.bar button,.groove-tools button,.reader button,.help button { transition:none; }
+  .bar:hover,.groove-tools:hover,.reader:hover,.help>div:hover { transform:none; }
+}
 @media (max-width: 700px) {
+  .bar { margin-inline:8px; }
   .record-panel { margin-inline: 8px; padding: 5px 6px; }
   .record-panel button { flex-basis: 115px; max-width: 115px; height:auto; min-height:24px; padding: 2px 6px; font-size: .76rem; }
   .guided { margin-inline: 8px; padding: 5px 6px; }
