@@ -13,6 +13,8 @@
   new/index.html, img/new/    what's new in each version (the same, from docs/NEW.md)
   firmware/x0x-VERSION.fwsc   the package the installer writes; also the download
   licenses/                   GPL, MIT and font license notices
+  cheat-sheet.pdf             one-page English/Greek cheat sheet (docs/cheat-sheet.pdf)
+  sitemap.xml, robots.txt     search-engine index (every public page, manuals and PDFs)
 
   tools/make_pages.py build/x0x-0.1-beta.fwsc 0.1-beta OUT_DIR
 
@@ -600,7 +602,7 @@ a { color:var(--cyan); }
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
-<li><b class="ver">0.2.57</b> <span class="lang-en">— production release: dromoi scale tables (OUSAK, RAST, SABAH, HIJKAR after HIJ on the REBETIKO page SCALE knob; AUTO still Hijaz), song code CG-xxxx on JAM (same code, same track), undo a generation (HOME+REC back, HOME+PLAY forward), lock a part (SEL+black 1–5), guided emulator with big Play techno / Play techno rebetiko buttons plus WAV/MIDI export, one-page cheat sheet, homepage cards one per row on phones. Default sound unchanged.</span><span class="lang-el">— production release: δρόμοι (OUSAK, RAST, SABAH, HIJKAR μετά το HIJ στο κουμπί SCALE της σελίδας REBETIKO· το AUTO μένει Hijaz), κωδικός κομματιού CG-xxxx στη JAM (ίδιος κωδικός, ίδιο κομμάτι), undo generation (HOME+REC πίσω, HOME+PLAY μπροστά), κλείδωμα μέρους (SEL+μαύρο 1–5), guided emulator με μεγάλα κουμπιά Play techno / Play techno rebetiko και export WAV/MIDI, cheat sheet μίας σελίδας, κάρτες αρχικής μία ανά σειρά στο κινητό. Ο βασικός ήχος ίδιος.</span></li>
+<li><b class="ver">0.2.57</b> <span class="lang-en">— production release: dromoi scale tables (OUSAK, RAST, SABAH, HIJKAR after HIJ on the REBETIKO page SCALE knob; AUTO still Hijaz), song code CG-xxxx on JAM (same code, same track), undo a generation (HOME+REC back, HOME+PLAY forward), lock a part (SEL+black 1–5), guided emulator with big Play techno / Play techno rebetiko buttons plus WAV/MIDI export, <a href="cheat-sheet.pdf">one-page cheat sheet</a>, homepage cards one per row on phones. Default sound unchanged.</span><span class="lang-el">— production release: δρόμοι (OUSAK, RAST, SABAH, HIJKAR μετά το HIJ στο κουμπί SCALE της σελίδας REBETIKO· το AUTO μένει Hijaz), κωδικός κομματιού CG-xxxx στη JAM (ίδιος κωδικός, ίδιο κομμάτι), undo generation (HOME+REC πίσω, HOME+PLAY μπροστά), κλείδωμα μέρους (SEL+μαύρο 1–5), guided emulator με μεγάλα κουμπιά Play techno / Play techno rebetiko και export WAV/MIDI, <a href="cheat-sheet.pdf">cheat sheet μίας σελίδας</a>, κάρτες αρχικής μία ανά σειρά στο κινητό. Ο βασικός ήχος ίδιος.</span></li>
 <li><b class="ver">0.2.56</b> <span class="lang-en">— previous production release: per-pattern closed drum tracks now follow the pattern during SONG playback too (the bars still decide the channels), and the installer asks for an explicit backup confirmation before flashing. Sound and projects unchanged.</span><span class="lang-el">— προηγούμενη production release: τα κλειστά drum tracks κάθε pattern ακολουθούν τώρα το pattern και στην αναπαραγωγή SONG (τα bars αποφασίζουν ακόμα τα κανάλια), και ο installer ζητά ρητή επιβεβαίωση backup πριν το flash. Ήχος και projects ίδια.</span></li>
 <li><b class="ver">0.2.55</b> <span class="lang-en">— previous production release: cleaner bouzouki/baglamas string pots only; on HOME's 808 MIX page white keys stay the one-shots and every black key 1–11 throws the last sound (TRIPLET…STUTTER plus BOUNCE/WAVE/ROLL on black 9–11, no PERFX there — they live on the FX button's PERFX page), tap OCT+ alone for patterns 17–32; CLOCK OUT USB is the first GLOBAL MIDI row, ON by default, USB only (TRS is MIDI in only, no clock out); on JAM tap SAVE for a favourite copy into the next empty pattern plus project save, never overwriting (other pages SAVE normally); the emulator light-organ glow behind the panel and the waveform line inside the synthesizer now play on phones too (driven by the audio worklet's own output measurement, larger halo behind the panel, bold bright waveform, gentle single-hue pulse under reduced motion), desktop unchanged; each pattern remembers its own closed mixer channels and drum tracks (close drums+bass on P2, SAVE, P1 stays open), so a song is built pattern by pattern.</span><span class="lang-el">— προηγούμενη production release: καθαρότερα pots χορδών μόνο σε μπουζούκι/μπαγλαμά· στη σελίδα 808 MIX του HOME άσπρα τα one-shots και κάθε μαύρο πλήκτρο 1–11 ρίχνει τον τελευταίο ήχο (TRIPLET…STUTTER και BOUNCE/WAVE/ROLL στα μαύρα 9–11, όχι PERFX εκεί — ζουν στη σελίδα PERFX του κουμπιού FX), πάτα OCT+ μόνο του για patterns 17–32· CLOCK OUT USB πρώτη γραμμή στο GLOBAL MIDI, ON από προεπιλογή, μόνο USB (το TRS μόνο MIDI in, χωρίς clock out)· στη JAM πάτα SAVE για αγαπημένο αντίγραφο στο επόμενο άδειο pattern μαζί με αποθήκευση project, χωρίς ποτέ να γράφει πάνω σε pattern (στις άλλες σελίδες SAVE κανονικά)· το φωτορυθμικό πίσω από το panel και η γραμμή κυματομορφής μέσα στο synthesizer παίζουν τώρα και στο κινητό (από τη μέτρηση εξόδου του ίδιου του audio worklet, μεγαλύτερη λάμψη πίσω από το panel, έντονη φωτεινή κυματομορφή, ήπιος παλμός ενός χρώματος με reduced motion), PC αμετάβλητο· κάθε pattern θυμάται τα δικά του κλειστά κανάλια mixer και drum tracks (κλείσε drums+μπάσο στο P2, SAVE, το P1 μένει ανοιχτό), για χτίσιμο κομματιού pattern προς pattern.</span></li>
 <li><b class="ver">0.2.54</b> <span class="lang-en">— previous production release: on the JAM page the red REC switch arms/cancels the REC LOOP, exactly knob 1's ARM/OFF (knob 1 keeps working; on every other page REC still toggles pattern recording, HOME + REC undo and SAVE + REC clear unchanged). Sound and projects are unchanged.</span><span class="lang-el">— προηγούμενη production release: στη σελίδα JAM ο κόκκινος διακόπτης REC οπλίζει/ακυρώνει το REC LOOP, ακριβώς το ARM/OFF του knob 1 (το knob 1 δουλεύει ακόμα· σε κάθε άλλη σελίδα το REC ενεργοποιεί/απενεργοποιεί την εγγραφή στο pattern, HOME + REC undo και SAVE + REC εκκαθάριση αμετάβλητα). Ήχος και projects ίδια.</span></li>
@@ -738,23 +740,29 @@ def main(pkg, version, out):
         subprocess.run([
             sys.executable, str(SRC / "tools" / "manual_html.py"),
             str(SRC / "docs" / "CAMEL-XOX_USER_GUIDE.md"),
-            str(manual_root / "current" / "index.html")
+            str(manual_root / "current" / "index.html"),
+            "--title=Current user guide · CAMEL GROOVE",
+            "--description=The current general user guide for CAMEL GROOVE, "
+            "groovebox firmware for the M-VAVE FM-1.",
         ], check=True, capture_output=True)
 
-        for lang, source in (
-            ("en", "CAMEL-XOX_ENGLISH_BETA_MANUAL.md"),
-            ("el", "CAMEL-XOX_GREEK_BETA_MANUAL.md"),
+        for lang, source, extra in (
+            ("en", "CAMEL-XOX_ENGLISH_BETA_MANUAL.md",
+             ["--title=User manual · CAMEL GROOVE",
+              "--description=The English beta user manual for CAMEL GROOVE, "
+              "groovebox firmware for the M-VAVE FM-1."]),
+            ("el", "CAMEL-XOX_GREEK_BETA_MANUAL.md",
+             ["--lang=el", "--title=Οδηγός χρήσης · CAMEL GROOVE",
+              "--description=Ο ελληνικός οδηγός χρήσης (beta) του CAMEL GROOVE, "
+              "firmware groovebox για το M-VAVE FM-1."]),
         ):
             target = manual_root / lang / "index.html"
             subprocess.run([
                 sys.executable, str(SRC / "tools" / "manual_html.py"),
-                str(SRC / "docs" / source), str(target)
+                str(SRC / "docs" / source), str(target), *extra
             ], check=True, capture_output=True)
-            if lang == "el":
-                page = target.read_text(encoding="utf-8")
-                if page.count('<html lang="en">') != 1:
-                    raise SystemExit("Greek manual: unexpected HTML language declaration")
-                target.write_text(page.replace('<html lang="en">', '<html lang="el">', 1), encoding="utf-8")
+            if lang == "el" and '<html lang="el">' not in target.read_text(encoding="utf-8"):
+                raise SystemExit("Greek manual: unexpected HTML language declaration")
 
         for manual_page in (manual_root / "current" / "index.html",
                             manual_root / "en" / "index.html",
@@ -826,6 +834,7 @@ small { color:var(--muted); }
 <a href="el/"><strong>Ελληνικά</strong><small>Ελληνικό Beta Manual</small></a>
 <a href="el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf"><strong>Ελληνικά PDF</strong><small>Ελληνικό Beta Manual, λήψη PDF</small></a>
 <a href="current/"><strong>Current User Guide</strong><small>General instrument and operation guide</small></a>
+<a href="../cheat-sheet.pdf"><strong>Cheat sheet · Σύντομος οδηγός</strong><small>One page, English/Greek, PDF download · Μία σελίδα, English/Ελληνικά, λήψη PDF</small></a>
 </nav>
 <p><small>Anonymous statistics: manual visits are counted without cookies or persistent identifiers; no IP addresses or full browser strings are stored (anonymous aggregates such as country and browser may be); Do Not Track / Global Privacy Control browsers are not counted, and you can <a href="../?camel-no-count=1">stop counting this browser</a>. · Ανώνυμα στατιστικά: οι επισκέψεις στον οδηγό μετρώνται χωρίς cookies ή μόνιμα αναγνωριστικά· δεν αποθηκεύονται διευθύνσεις IP ή πλήρη στοιχεία browser (μπορεί να αποθηκεύονται ανώνυμα σύνολα, π.χ. χώρα και browser)· browser με Do Not Track / Global Privacy Control δεν μετριέται, και μπορείς να <a href="../?camel-no-count=1">σταματήσεις τη μέτρηση αυτού του browser</a>.</small></p>
 <p><a href="../">← Back to CAMEL GROOVE</a></p>
@@ -872,6 +881,13 @@ small { color:var(--muted); }
         shutil.copy(SRC / "LICENSING.md", licenses / "LICENSING.md")
         subprocess.run([sys.executable, str(SRC / "tools" / "manual_html.py"), str(notices_copy),
                         str(licenses / "index.html")], check=True, capture_output=True)
+        lic_page = (licenses / "index.html").read_text(encoding="utf-8")
+        lic_h1 = "<h1>CAMEL GROOVE — Third-party notices</h1>"
+        if lic_page.count(lic_h1) != 1:
+            raise SystemExit("licenses/index.html: expected the notices heading once")
+        (licenses / "index.html").write_text(lic_page.replace(lic_h1, lic_h1 +
+            '<p>Plain-text files: <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>'
+            ' · <a href="LICENSING.md">LICENSING.md</a></p>', 1), encoding="utf-8")
         # the landing page
         repo = source_repo_url()
         is_prod = version == PRODUCTION_VERSION
@@ -950,10 +966,29 @@ small { color:var(--muted); }
                 (stage / "manual" / "en" / "index.html", "User manual · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/en/"),
                 (stage / "manual" / "el" / "index.html", "Οδηγός χρήσης · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/el/"),
                 (stage / "mirror" / "index.html", "Your FM-1 screen on your computer · CAMEL GROOVE", "https://camel-x0x.netlify.app/mirror/"),
-                (stage / "backup" / "index.html", "Backup · CAMEL GROOVE", "https://camel-x0x.netlify.app/backup/"),
+                (stage / "manual" / "current" / "index.html", "Current user guide · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/current/"),
+                (stage / "licenses" / "index.html", "Third-party notices · CAMEL GROOVE", "https://camel-x0x.netlify.app/licenses/"),
+                (stage / "backup" / "index.html", "Back up · CAMEL GROOVE", "https://camel-x0x.netlify.app/backup/"),
                 (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-x0x.netlify.app/new/")):
             if og_path.is_file():
                 add_og_file(og_path, og_title, og_url)
+        cheat = SRC / "docs" / "cheat-sheet.pdf"
+        if not cheat.is_file() or not cheat.read_bytes().startswith(b"%PDF"):
+            raise SystemExit("docs/cheat-sheet.pdf missing or not a PDF: the manual "
+                             "selector and homepage link it")
+        shutil.copy2(cheat, stage / "cheat-sheet.pdf")
+        sitemap_urls = ("", "emu/", "install/", "manual/", "manual/en/", "manual/el/",
+                        "manual/current/", "manual/en/CAMEL-GROOVE_English_Beta_User_Guide.pdf",
+                        "manual/el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf", "cheat-sheet.pdf",
+                        "new/", "licenses/", "mirror/", "backup/")
+        (stage / "sitemap.xml").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+            "".join(f"  <url><loc>https://{PRODUCTION_HOSTNAME}/{u}</loc></url>\n"
+                    for u in sitemap_urls) + "</urlset>\n", encoding="utf-8")
+        (stage / "robots.txt").write_text(
+            f"User-agent: *\nAllow: /\nSitemap: https://{PRODUCTION_HOSTNAME}/sitemap.xml\n",
+            encoding="utf-8")
         (stage / "_headers").write_text(
             "/*\n"
             "  X-Content-Type-Options: nosniff\n"

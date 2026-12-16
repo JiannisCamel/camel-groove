@@ -124,11 +124,61 @@ def analytics_problems(site, version):
     return problems
 
 
+def meta_problems(site):
+    """Titles/descriptions/og, cheat-sheet links and the sitemap (audit
+    2026-12-16): the Greek manual titled in Greek, no doubled CAMEL GROOVE
+    on the licences page, Back up (not Backup) everywhere, og meta on the
+    licences and current-guide pages too, an installer description, the
+    cheat sheet linked where it is mentioned, and a sitemap that lists
+    the current guide and both manual PDFs."""
+    site = Path(site)
+    problems = []
+
+    def text(rel):
+        p = site / rel
+        return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
+
+    def need(rel, marker, why):
+        if marker not in text(rel):
+            problems.append(f"{rel}: {why} (missing {marker!r})")
+
+    need("manual/el/index.html", "<title>Οδηγός χρήσης · CAMEL GROOVE</title>",
+         "Greek manual title must be Greek")
+    need("manual/el/index.html", '<html lang="el">', "Greek manual lang")
+    need("licenses/index.html", "<title>Third-party notices · CAMEL GROOVE</title>",
+         "licences title must not double the name")
+    need("licenses/index.html", 'href="THIRD_PARTY_NOTICES.md"',
+         "licences page must link the plain-text notices")
+    need("backup/index.html", "<title>Back up · CAMEL GROOVE</title>", "backup title")
+    need("backup/index.html", 'property="og:title" content="Back up · CAMEL GROOVE"',
+         "backup og:title must match its title (Back up, not Backup)")
+    need("install/index.html", '<meta name="description"', "installer meta description")
+    for rel in ("licenses/index.html", "manual/current/index.html"):
+        need(rel, 'property="og:image"', "og meta missing")
+        need(rel, '<meta name="description"', "meta description missing")
+    need("manual/index.html", 'href="../cheat-sheet.pdf"',
+         "manual index must link the cheat sheet visibly")
+    need("index.html", 'href="cheat-sheet.pdf"',
+         "homepage must link the cheat sheet where it mentions it")
+    cheat = site / "cheat-sheet.pdf"
+    if not cheat.is_file() or not cheat.read_bytes().startswith(b"%PDF"):
+        problems.append("cheat-sheet.pdf: missing or not a PDF")
+    sitemap = text("sitemap.xml")
+    for url in ("manual/current/", "manual/en/CAMEL-GROOVE_English_Beta_User_Guide.pdf",
+                "manual/el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf", "cheat-sheet.pdf"):
+        if f"https://{PRODUCTION_HOSTNAME}/{url}" not in sitemap:
+            problems.append(f"sitemap.xml: missing {url}")
+    if f"Sitemap: https://{PRODUCTION_HOSTNAME}/sitemap.xml" not in text("robots.txt"):
+        problems.append("robots.txt: missing sitemap line")
+    return problems
+
+
 def check_site(site, version):
     site = Path(site)
     problems = [f"{page}: broken local link {link!r}" for page, link in find_broken_links(site)]
     problems += pdf_problems(site, version)
     problems += analytics_problems(site, version)
+    problems += meta_problems(site)
 
     def text(rel):
         p = site / rel

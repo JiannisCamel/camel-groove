@@ -87,6 +87,37 @@ class SiteLinks(unittest.TestCase):
         problems = check_site_links.analytics_problems(self.site, "0.2.45-beta")
         self.assertTrue(any("emu/index.html" in p for p in problems))
 
+    def test_meta_titles_cheat_sheet_and_sitemap(self):
+        og = '<meta property="og:image" content="x"><meta name="description" content="d">'
+        self.write("manual/el/index.html",
+                   '<html lang="el"><title>Οδηγός χρήσης · CAMEL GROOVE</title>')
+        self.write("licenses/index.html",
+                   '<title>Third-party notices · CAMEL GROOVE</title>'
+                   '<a href="THIRD_PARTY_NOTICES.md">n</a>' + og)
+        self.write("backup/index.html",
+                   '<title>Back up · CAMEL GROOVE</title>'
+                   '<meta property="og:title" content="Back up · CAMEL GROOVE">')
+        self.write("install/index.html", '<meta name="description" content="d">')
+        self.write("manual/current/index.html", og)
+        self.write("manual/index.html", '<a href="../cheat-sheet.pdf">cheat</a>')
+        self.write("index.html", '<a href="cheat-sheet.pdf">cheat</a>')
+        (self.site / "cheat-sheet.pdf").write_bytes(b"%PDF-1.7 cheat")
+        host = check_site_links.PRODUCTION_HOSTNAME
+        self.write("sitemap.xml", "".join(
+            f"<url><loc>https://{host}/{u}</loc></url>" for u in (
+                "manual/current/",
+                "manual/en/CAMEL-GROOVE_English_Beta_User_Guide.pdf",
+                "manual/el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf",
+                "cheat-sheet.pdf")))
+        self.write("robots.txt", f"Sitemap: https://{host}/sitemap.xml\n")
+        self.assertEqual(check_site_links.meta_problems(self.site), [])
+        # the pre-fix shapes must fail: English Greek-manual title, no sitemap entry
+        self.write("manual/el/index.html", "<title>CAMEL GROOVE · User guide</title>")
+        self.write("sitemap.xml", "<urlset></urlset>")
+        problems = check_site_links.meta_problems(self.site)
+        self.assertTrue(any("manual/el" in p for p in problems))
+        self.assertTrue(any("sitemap" in p for p in problems))
+
     def test_junk_names(self):
         for name in (".DS_Store", "x.c.bak", "make_pages.py.pre_x", "a.py:Zone.Identifier",
                      "._index.html", "x.tmp", "x.pyc"):

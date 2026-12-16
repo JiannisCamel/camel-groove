@@ -41,8 +41,8 @@ everything in detail.
   rebetiko** — one press starts a generated track (it asks first
   before replacing a personal pattern). Record/Stop plus
   **Download WAV** and **Download MIDI** export what you hear.
-  A one-page cheat sheet (English/Greek) is on the site as
-  `cheat-sheet.pdf`. Homepage cards now stack one per row on
+  A one-page [cheat sheet (English/Greek)](../cheat-sheet.pdf)
+  is on the site as `cheat-sheet.pdf`. Homepage cards now stack one per row on
   phones.
 
 ## 0.2.56-beta · 16 December 2026 (previous production release)

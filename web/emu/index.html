@@ -151,8 +151,13 @@ a { color: var(--accent); }
 .reader .row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
 .reader button { font: inherit; font-size: .92rem; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: .3em .8em; cursor: pointer; }
 .reader button:disabled { opacity: .5; cursor: default; }
+/* why Read/Say are disabled, in plain sight -- not only in a title tooltip */
+.reader .reader-why { margin: .55rem 0 0; font-weight: 600; }
+.reader .reader-why:empty { display: none; }
 .reader .now { margin: .6rem 0 0; padding: .45rem .8rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); min-height: 1.55em; }
 .reader .now:empty::before { content: "Nothing said yet. · Τίποτα δεν ειπώθηκε ακόμη."; color: var(--muted); }
+.reader .now { transition: border-color .15s, box-shadow .15s; }
+.reader .now.flash { border-color: #43e4ee; box-shadow: 0 0 0 2px #43e4ee; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
 .breaks { margin: 1.6rem 0 0; }
 .breaks h2, .help h2 { font: 600 1.1rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .3rem; }
@@ -406,9 +411,10 @@ body.fs .record-panel { display: none; }
     <label><input type="radio" name="rmode" value="off"> Nobody · Κανείς</label>
   </fieldset>
   <div class="row">
-    <button id="where" type="button" disabled>Read the whole screen · Διάβασε όλη την οθόνη</button>
-    <button id="again" type="button" disabled>Say it again · Πες το ξανά</button>
+    <button id="where" type="button" disabled aria-describedby="reader-why">Read the whole screen · Διάβασε όλη την οθόνη</button>
+    <button id="again" type="button" disabled aria-describedby="reader-why">Say it again · Πες το ξανά</button>
   </div>
+  <p class="reader-why" id="reader-why" role="status">Switch the emulator on first, then these buttons read the screen. · Άνοιξε πρώτα τον emulator, μετά αυτά τα κουμπιά διαβάζουν την οθόνη.</p>
   <p class="now" id="now" aria-hidden="true"></p>
   <div id="live-a" class="sr" aria-live="assertive" aria-atomic="true"></div>
   <div id="live-p" class="sr" aria-live="polite" aria-atomic="true"></div>
@@ -464,8 +470,8 @@ body.fs .record-panel { display: none; }
 
 <script type="module">
 // The screen reader's words: words.js is fm1-reader's (web/emu/words.js, a copy), the words file X0X's own
-// (../words/, the one its HELLO names). The page's voice (reader/tts.js and espeak) is copied in from fm1-reader
-// by web/emu/build.sh, and loaded only when it is chosen.
+// (../words/, the one its HELLO names). The page's own voice is deliberately not included in this
+// bundle: the visitor's own screen reader reads the screen (see the reader section).
 import { spoken, wordsOf } from "./words.js";
 import { startAudioVisual } from "./audio-visual.js";
 import { encodeProjectBackup, decodeProjectBackup, PROJECT_OBJECT_IDS } from "./project-transfer.js";
@@ -655,12 +661,17 @@ function send(m) { if (node) node.port.postMessage(m); }
 // Mouse-only shortcut for the 808 generator. The firmware handles button
 // actions on release, so ARP must be tapped and released before OCT+/OCT-.
 let grooveBusy = false;
-function grooveAction(octBit) {
-  if (grooveBusy || !node) return Promise.resolve(false);
+async function grooveAction(octBit) {
+  if (grooveBusy) return false;
   grooveBusy = true;
   const gen = document.getElementById("groove-generate");
   const mut = document.getElementById("groove-mutate");
   gen.disabled = mut.disabled = true;
+  const genLabel = gen.textContent, mutLabel = mut.textContent;
+  (octBit === BTN["OCT+"] ? gen : mut).textContent = "Working\u2026 \u00b7 \u0394\u03bf\u03c5\u03bb\u03b5\u03cd\u03b5\u03b9\u2026";
+  if (!node) await switchOn();                     // never a silent dead press: open the emulator first
+  if (!node) { grooveBusy = false; gen.disabled = mut.disabled = false;
+               gen.textContent = genLabel; mut.textContent = mutLabel; return false; }
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   const tapFirmwareButton = async (id, bit) => {
     btnHeldBy.set(id, bit);
@@ -678,6 +689,7 @@ function grooveAction(octBit) {
     } finally {
       grooveBusy = false;
       gen.disabled = mut.disabled = false;
+      gen.textContent = genLabel; mut.textContent = mutLabel;
     }
   })();
 }
@@ -1051,8 +1063,21 @@ function drawLights(b, k, d = 0) {
 // The page is the reader: HELLO every 2 s while someone reads, and the device's SAY frames in its own words.
 const SR = [0x7D, 0x53, 0x52], R_HELLO = 1, R_BYE = 2, R_WHERE = 3, R_SAY = 16;
 const rmode = () => document.querySelector('input[name="rmode"]:checked').value;
-if (prefs.rmode) { const r = document.querySelector(`input[name="rmode"][value="${prefs.rmode}"]`); if (r) r.checked = true; }
-let words = null, wordsReady = null, helloTimer = 0, saidAny = false, lastScreen = "", lastFlags = 0, liveFlip = false, tts = null, ttsLoad = null;
+// The page's own voice is deliberately not included in this bundle (the
+// radio is disabled). An old saved "voice" choice therefore falls back to
+// the visitor's own screen reader, with a visible note -- it must not
+// silently try to load voice files that are not here.
+let readerNote = "";
+if (prefs.rmode === "voice") {
+  prefs.rmode = "sr"; savePrefs();
+  readerNote = "This page's voice is not included, so your own screen reader reads the screen instead. · Η φωνή αυτής της σελίδας δεν περιλαμβάνεται, οπότε διαβάζει την οθόνη ο δικός σου αναγνώστης οθόνης.";
+}
+if (prefs.rmode) { const r = document.querySelector(`input[name="rmode"][value="${prefs.rmode}"]`); if (r && !r.disabled) r.checked = true; }
+let words = null, wordsReady = null, helloTimer = 0, saidAny = false, lastScreen = "", lastFlags = 0, liveFlip = false;
+// Guided Play checks the real page/state even when the reader choice is
+// Nobody: a short internal probe (HELLO + WHERE) captures the screen text
+// without speaking it and without changing the visitor's choice.
+let readerProbe = false;
 const sendReader = (...b) => send({ type: "sysex", bytes: [...SR, ...b] });
 async function loadWords(link) {
   // the words file the device names, from this site first (../words/), else from its link
@@ -1068,22 +1093,45 @@ async function loadWords(link) {
 function readerOn() {
   const on = !!node && rmode() !== "off";
   $("where").disabled = $("again").disabled = !on;
+  const parts = [];
+  if (!node) parts.push("Switch the emulator on first, then these buttons read the screen. · Άνοιξε πρώτα τον emulator, μετά αυτά τα κουμπιά διαβάζουν την οθόνη.");
+  if (rmode() === "off") parts.push("Nobody is chosen, so nothing is read out. Choose \u201cYour own screen reader\u201d above to use these buttons. · Είναι επιλεγμένο το «Κανείς», οπότε τίποτα δεν διαβάζεται. Διάλεξε «Ο δικός σου αναγνώστης οθόνης» παραπάνω για να δουλέψουν αυτά τα κουμπιά.");
+  if (readerNote) parts.push(readerNote);
+  const why = parts.join(" ");
+  $("where").title = $("again").title = why;
+  // the explanation is visible text under the buttons, not only a tooltip
+  $("reader-why").textContent = why;
   clearInterval(helloTimer);
-  if (!on) { if (node) sendReader(R_BYE); saidAny = false; return; }
+  if (!on) {
+    if (node) sendReader(R_BYE);
+    saidAny = false;
+    if (rmode() === "off") $("now").textContent = "Screen reader off. · Ο αναγνώστης οθόνης είναι κλειστός.";
+    return;
+  }
   sendReader(R_HELLO, 1);
   helloTimer = setInterval(() => sendReader(R_HELLO, 1), 2000);
 }
-function speak(screen, flags) {
+let flashTimer = 0, pendingWhere = 0;
+function flashNow() {                                // a press must be seen to do something, even when the words are the same
+  const box = $("now");
+  box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => box.classList.remove("flash"), 900);
+}
+function speak(screen, flags, force) {
   const now = !!(flags & 1), keep = !!(flags & 2), said = spoken(screen, words || []);
   lastScreen = screen;
   lastFlags = flags;
   $("now").textContent = said;
-  if (rmode() === "voice") {
-    if (tts) tts.speak(said, { rate: 260, interrupt: now && !keep });
-  } else if (rmode() === "sr") {
-    const live = now || keep ? $("live-a") : $("live-p");
+  if (force) flashNow();
+  if (rmode() === "sr") {
+    const live = now || keep || force ? $("live-a") : $("live-p");
+    if (force) {                                     // same words again: clear first, or screen readers skip them
+      live.textContent = "";
+      setTimeout(() => { live.textContent = said; }, 40);
+    } else {
     liveFlip = !liveFlip;                            // the same words twice: some screen readers skip them otherwise
     live.textContent = said + (liveFlip ? "" : " ");
+    }
   }
 }
 function heard(bytes) {
@@ -1098,36 +1146,42 @@ function heard(bytes) {
     if (f[4] === R_HELLO && !wordsReady) {
       const link = body.split("\0")[1] || "";
       wordsReady = loadWords(link).then((w) => { words = w; });
-      setTimeout(() => { if (!saidAny && rmode() !== "off") sendReader(R_WHERE); }, 400);
-    } else if (f[4] === R_SAY && rmode() !== "off") {
+      setTimeout(() => { if (!saidAny && (rmode() !== "off" || readerProbe)) sendReader(R_WHERE); }, 400);
+    } else if (f[4] === R_SAY && (rmode() !== "off" || readerProbe)) {
       saidAny = true;
       const flags = f[5], text = body.replace(/\0/g, "");
-      (wordsReady || Promise.resolve()).then(() => speak(text, flags));
+      if (rmode() === "off") {          // probe only: capture, never speak
+        lastScreen = text; lastFlags = flags; continue;
+      }
+      const forced = !!pendingWhere; pendingWhere = 0;
+      (wordsReady || Promise.resolve()).then(() => speak(text, flags, forced));
     }
   }
 }
-async function useVoice() {
-  if (!ttsLoad) {
-    ttsLoad = import("./reader/tts.js").then((m) => m.createTTS(new URL("reader/", location.href).href)).then((t) => (tts = t));
-  }
-  try {
-    await ttsLoad;
-    tts.unlock();
-  } catch {
-    ttsLoad = null;
-    document.querySelector('input[name="rmode"][value="sr"]').checked = true;
-    prefs.rmode = "sr"; savePrefs();
-    $("alert").textContent = "The page's voice could not load. Your own screen reader reads the screen. · Η φωνή της σελίδας δεν φορτώθηκε. Ο δικός σου αναγνώστης οθόνης διαβάζει την οθόνη.";
-  }
+function voiceNotIncluded() {
+  // reached only if the disabled voice radio is somehow selected
+  document.querySelector('input[name="rmode"][value="sr"]').checked = true;
+  prefs.rmode = "sr"; savePrefs();
+  readerNote = "This page's voice is not included, so your own screen reader reads the screen instead. · Η φωνή αυτής της σελίδας δεν περιλαμβάνεται, οπότε διαβάζει την οθόνη ο δικός σου αναγνώστης οθόνης.";
 }
 document.querySelectorAll('input[name="rmode"]').forEach((r) => r.addEventListener("change", () => {
+  if (rmode() === "voice") voiceNotIncluded();
   prefs.rmode = rmode(); savePrefs();
-  if (rmode() !== "voice" && tts) tts.stop();
-  if (rmode() === "voice") useVoice();
   readerOn();
 }));
-$("where").addEventListener("click", () => sendReader(R_WHERE));
-$("again").addEventListener("click", () => { if (lastScreen) speak(lastScreen, lastFlags | 1); });
+$("where").addEventListener("click", () => {
+  flashNow();                                        // seen at once; the answer re-reads the whole screen
+  pendingWhere = 1;
+  sendReader(R_WHERE);
+  setTimeout(() => {                                 // no answer from the device: re-read what we last heard
+    if (pendingWhere) { pendingWhere = 0; if (lastScreen) speak(lastScreen, lastFlags | 1, true); }
+  }, 700);
+});
+$("again").addEventListener("click", () => {
+  if (lastScreen) speak(lastScreen, lastFlags | 1, true);
+  else { flashNow(); $("now").textContent = "Nothing said yet. · Τίποτα δεν ειπώθηκε ακόμη."; }
+});
+readerOn();                                          // disabled buttons explain themselves from the start
 
 // ---------------------------------------------------------------- storage
 function loadStore() {
@@ -1137,12 +1191,20 @@ function loadStore() {
     return out;
   } catch { return {}; }
 }
+let saveStoreFailed = false;
 function saveStore(store) {
   try {
     const raw = {};
     for (const [o, u8] of Object.entries(store)) { let s = ""; for (const c of u8) s += String.fromCharCode(c); raw[o] = btoa(s); }
     localStorage.setItem(STORE_KEY, JSON.stringify(raw));
-  } catch { /* storage unavailable: this session only */ }
+    saveStoreFailed = false;
+  } catch {
+    // never silent: the visitor must know SAVE will not survive a reload
+    if (!saveStoreFailed) {
+      saveStoreFailed = true;
+      $("alert").textContent = "Your project could not be saved in this browser (storage is full or blocked), so it will be lost when you reload. Export it as .x0b below to keep it. · Το project σου δεν μπόρεσε να αποθηκευτεί σε αυτόν τον browser (η αποθήκευση είναι γεμάτη ή μπλοκαρισμένη), οπότε θα χαθεί όταν ξαναφορτώσεις. Εξήγαγέ το ως .x0b παρακάτω για να το κρατήσεις.";
+    }
+  }
 }
 function encodeBase64(bytes) {
   let binary = "";
@@ -1200,6 +1262,7 @@ let muted = false;
 $("mute").addEventListener("click", () => {
   muted = !muted;
   $("mute").setAttribute("aria-pressed", String(muted));
+  $("mute").textContent = muted ? "Unmute \u00b7 \u0386\u03c1\u03c3\u03b7 \u03c3\u03af\u03b3\u03b1\u03c3\u03b7\u03c2" : "Mute \u00b7 \u03a3\u03af\u03b3\u03b1\u03c3\u03b7";
   if (gain) gain.gain.value = muted ? 0 : 1;
 });
 // Demo seeding (Jiannis, 2026-12-15): a fresh browser gets the fixed demo
@@ -1282,7 +1345,16 @@ async function firstVisitDemo() {
   await tap(BTN.HOME);          // -> SONG
   await tap(BTN.HOME);          // -> back to JAM
 }
-async function switchOn() {
+// One start at a time: a double press (or Record/guided racing Switch on)
+// joins the same attempt instead of building a second AudioContext/node.
+let switchOnPromise = null;
+function switchOn() {
+  if (node) return Promise.resolve();
+  if (!switchOnPromise)
+    switchOnPromise = switchOnOnce().finally(() => { switchOnPromise = null; });
+  return switchOnPromise;
+}
+async function switchOnOnce() {
   const go = $("go");
   let ac;
   const demoDecision = await demoSeedDecision();
@@ -1367,10 +1439,15 @@ async function switchOn() {
     device.focus({ preventScroll: true });          // the Switch on button is gone: the FM-1 has the focus
     status.textContent = ac.sampleRate === 44100 ? "On. · Ανοιχτό." : `On (the browser runs audio at ${ac.sampleRate} Hz). · Ανοιχτό (ο browser τρέχει ήχο στα ${ac.sampleRate} Hz).`;
     syncButtons(); syncKeys();
-    if (rmode() === "voice") useVoice();
     readerOn();
   } catch (err) {
+    // reset everything a half-started attempt created, so the next press
+    // is a clean retry (a leftover node/audioCtx made guided/record
+    // believe the emulator was on when it was not)
+    if (node) { try { node.disconnect(); } catch (_) {} }
+    node = null; audioCtx = null; gain = null; audioVisual = null;
     if (ac && ac.state !== "closed") { try { await ac.close(); } catch (_) {} }
+    readerOn();
     go.disabled = false;
     go.textContent = "Switch on · Άνοιξέ το";
     $("alert").textContent = "Could not start: " + (err && err.message || err) + ". Chrome, Edge, Firefox and Safari should all work. · Δεν μπόρεσε να ξεκινήσει. Chrome, Edge, Firefox και Safari πρέπει όλα να δουλεύουν.";
@@ -1398,32 +1475,89 @@ async function guidedProjectIsPersonal() {
     return hash !== DEMO_CURRENT_HASH && !DEMO_REPLACEABLE_HASHES.has(hash);
   } catch (_) { return true; }
 }
+// Ask the firmware what is on its screen right now (HELLO + WHERE) and
+// wait for the answer. Works with every reader choice, Nobody included:
+// the probe captures the text without speaking it (see heard()).
+async function probeScreen() {
+  if (!node) return "";
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const before = lastScreen;
+  lastScreen = "";
+  sendReader(R_HELLO, 1);
+  await wait(120);
+  sendReader(R_WHERE);
+  for (let i = 0; i < 24 && !lastScreen; i++) await wait(50);
+  if (!lastScreen) lastScreen = before;
+  return lastScreen;
+}
+const onJamPage = (screen) => /(^|\. )JAM([:.]|$)/.test(screen);
+
 async function guidedPlay(whiteIndex, label) {
   if (guidedBusy) return;
   guidedBusy = true;
   const btns = [$("guided-techno"), $("guided-rebetiko")];
   btns.forEach((b) => b.disabled = true);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const hint = (s) => { $("guided-hint").textContent = s; };
   try {
     if (!node) await switchOn();
-    if (!node) return;
+    if (!node) {
+      hint("The emulator did not switch on, so nothing is playing. Press Switch on and try again. · Ο emulator δεν άνοιξε, οπότε τίποτα δεν παίζει. Πάτα «Άνοιξέ το» και ξαναδοκίμασε.");
+      return;
+    }
+    readerProbe = true;                 // check state even if Nobody is chosen
     const tapKey = async (bit) => { keyHeldBy.set("guided", bit); syncKeys(); await wait(160); keyHeldBy.delete("guided"); syncKeys(); };
     const tapBtn = async (bit) => { btnHeldBy.set("guided", bit); syncButtons(); await wait(160); btnHeldBy.delete("guided"); syncButtons(); };
+    // The white keys only generate on the JAM page. From anywhere else
+    // they edit steps, so first walk HOME (JAM, MIXER, 808 MIX, SONG,
+    // JAM...) until the screen itself says JAM -- never press blind.
+    let screen = "";
+    for (let i = 0; i < 6; i++) {
+      screen = await probeScreen();
+      if (onJamPage(screen)) break;
+      if (!screen) break;
+      await tapBtn(BTN.HOME);
+      await wait(350);
+      screen = "";
+    }
+    if (!onJamPage(screen)) {
+      hint("I could not check which page the device is on, so I did not generate anything. Press HOME until the screen title says JAM, then press this button again. · Δεν μπόρεσα να ελέγξω σε ποια σελίδα είναι η συσκευή, οπότε δεν έφτιαξα τίποτα. Πάτα HOME μέχρι ο τίτλος της οθόνης να λέει JAM, μετά πάτα ξανά αυτό το κουμπί.");
+      return;
+    }
     const personal = await guidedProjectIsPersonal();
     await tapKey(WHITE_K[whiteIndex]);
-    await wait(700);
-    if (lastScreen.includes("CLEARS THIS PATTERN")) {
-      const ok = !personal || confirm("Make a new track? It replaces the current pattern in your saved browser project. Cancel keeps your pattern untouched.\n\nΝα φτιαχτεί καινούργιο κομμάτι; Αντικαθιστά το τωρινό pattern στο αποθηκευμένο project σου. Με Άκυρο το pattern σου μένει όπως είναι.");
-      if (!ok) {
-        await tapBtn(BTN.HOME); await wait(400);
-        $("guided-hint").textContent = "Kept your pattern — nothing was replaced. · Κράτησα το pattern σου — τίποτα δεν αντικαταστάθηκε.";
-        return;
+    // Poll the device: the CLEARS prompt and the playing state can both
+    // take a moment to settle. Only say "playing" when the device agrees
+    // (PLAY light lit, or the new track's song code on the JAM screen).
+    let playing = false, answered = false;
+    for (let i = 0; i < 12 && !playing; i++) {
+      await wait(450);
+      screen = await probeScreen();
+      if (!answered && (screen.includes("CLEARS THIS PATTERN") || lastScreen.includes("CLEARS THIS PATTERN"))) {
+        answered = true;
+        const ok = !personal || confirm("Make a new track? It replaces the current pattern in your saved browser project. Cancel keeps your pattern untouched.\n\nΝα φτιαχτεί καινούργιο κομμάτι; Αντικαθιστά το τωρινό pattern στο αποθηκευμένο project σου. Με Άκυρο το pattern σου μένει όπως είναι.");
+        if (!ok) {
+          await tapBtn(BTN.HOME); await wait(400);
+          hint("Kept your pattern — nothing was replaced. · Κράτησα το pattern σου — τίποτα δεν αντικαταστάθηκε.");
+          return;
+        }
+        await tapBtn(BTN.SEL);
+        continue;
       }
-      await tapBtn(BTN.SEL); await wait(400);
+      playing = !!(litButtons & (1 << BTN.PLAY)) || /CG-\d{4}/.test(screen);
+    }
+    if (!playing) {
+      hint("I pressed the generate key on the JAM page, but I could not confirm a track is playing. Look at the screen below: if it asks a question, answer it there, or press PLAY. · Πάτησα το πλήκτρο δημιουργίας στη σελίδα JAM, αλλά δεν μπόρεσα να επιβεβαιώσω ότι παίζει κομμάτι. Κοίτα την οθόνη παρακάτω: αν ρωτάει κάτι, απάντησε εκεί, ή πάτα PLAY.");
+      return;
     }
     guidedMadeTrack = true;
-    $("guided-hint").textContent = label + " — white key 2 = build, white key 3 = drop, white key 4 = break, white key 1 = intro. PLAY stops. Press the big button again for a new track. · 2ο άσπρο = build, 3ο = drop, 4ο = break, 1ο = intro. Το PLAY σταματάει. Πάτα ξανά το μεγάλο κουμπί για καινούργιο κομμάτι.";
+    hint(label + " — white key 2 = build, white key 3 = drop, white key 4 = break, white key 1 = intro. PLAY stops. Press the big button again for a new track. · 2ο άσπρο = build, 3ο = drop, 4ο = break, 1ο = intro. Το PLAY σταματάει. Πάτα ξανά το μεγάλο κουμπί για καινούργιο κομμάτι.");
   } finally {
+    if (readerProbe && rmode() === "off") {
+      sendReader(R_BYE);                // Nobody stays Nobody after the check
+      $("now").textContent = "Screen reader off. · Ο αναγνώστης οθόνης είναι κλειστός.";
+    }
+    readerProbe = false;
     guidedBusy = false;
     btns.forEach((b) => b.disabled = false);
   }
@@ -1456,9 +1590,21 @@ function recDownload(bytes, name, type) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+let recStarting = false;
 async function recStartTake() {
-  if (!node) await switchOn();
-  if (!node || !audioCtx) { recStatus("Switch the emulator on first. · Άνοιξε πρώτα τον emulator."); return; }
+  if (recStarting || recStart) return;   // double press: one take only
+  recStarting = true;
+  $("rec-toggle").disabled = true;
+  try {
+    if (!node) await switchOn();
+    if (!node || !audioCtx) { recStatus("Switch the emulator on first. · Άνοιξε πρώτα τον emulator."); return; }
+    await recStartTakeInner();
+  } finally {
+    recStarting = false;
+    $("rec-toggle").disabled = false;
+  }
+}
+async function recStartTakeInner() {
   try {
     if (!recNode) {
       const url = URL.createObjectURL(new Blob([RECORDER_WORKLET], { type: "text/javascript" }));
@@ -1505,7 +1651,7 @@ function recStopTake() {
     ? `Take ready: ${secs.toFixed(0)} s, ${midi.notes} MIDI notes at ${midi.bpm} BPM. Download the WAV, the MIDI, or both. · Η λήψη είναι έτοιμη: ${secs.toFixed(0)} δευτ., ${midi.notes} νότες MIDI στα ${midi.bpm} BPM. Κατέβασε το WAV, το MIDI, ή και τα δύο.`
     : `Take ready: ${secs.toFixed(0)} s of WAV. No MIDI notes were captured — was the track playing? · Η λήψη είναι έτοιμη: ${secs.toFixed(0)} δευτ. WAV. Δεν πιάστηκαν νότες MIDI — έπαιζε το κομμάτι;`);
 }
-$("rec-toggle").addEventListener("click", () => { if (recStart) recStopTake(); else recStartTake(); });
+$("rec-toggle").addEventListener("click", () => { if (recStarting) return; if (recStart) recStopTake(); else recStartTake(); });
 $("wav-download").addEventListener("click", () =>
   recDownload(encodeWav(recChunks, recRate), recStamp() + ".wav", "audio/wav"));
 $("midi-download").addEventListener("click", () => {
@@ -1513,6 +1659,7 @@ $("midi-download").addEventListener("click", () => {
   if (midi) recDownload(midi.bytes, recStamp() + ".mid", "audio/midi");
 });
 addEventListener("pagehide", () => { if (node && rmode() !== "off") sendReader(R_BYE); });
+let resetTimer = 0;
 $("reset").addEventListener("click", () => {
   if ($("reset").dataset.armed) {
     try { localStorage.removeItem(STORE_KEY); } catch {}
@@ -1520,6 +1667,11 @@ $("reset").addEventListener("click", () => {
   } else {
     $("reset").dataset.armed = "1";
     $("reset").textContent = "Click again to forget everything · Πάτα ξανά για να ξεχαστούν όλα";
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {                  // disarm: a later stray click must not wipe the project
+      delete $("reset").dataset.armed;
+      $("reset").textContent = "Factory reset · Εργοστασιακή επαναφορά";
+    }, 6000);
   }
 });
 // ---------------------------------------------------------------- fullscreen
@@ -1530,8 +1682,9 @@ $("reset").addEventListener("click", () => {
 // told to turn the phone — and when fullscreen is not supported at all, the
 // button says so instead of failing silently.
 const fsBtn = $("fullscreen");
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 function fsLabel() {
-  const on = !!document.fullscreenElement;
+  const on = !!fsElement();
   fsBtn.textContent = on ? "Exit fullscreen · Έξοδος πλήρους οθόνης" : "Fullscreen · Πλήρης οθόνη";
   fsBtn.setAttribute("aria-pressed", String(on));
   document.body.classList.toggle("fs", on);
@@ -1549,8 +1702,9 @@ function snapToDevice() {
 window.addEventListener("orientationchange", () => setTimeout(snapToDevice, 60));
 fsBtn.addEventListener("click", async () => {
   try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen();
+    if (fsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
       if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
       $("alert").textContent = "";
     } else {
@@ -1572,6 +1726,7 @@ fsBtn.addEventListener("click", async () => {
   }
 });
 document.addEventListener("fullscreenchange", fsLabel);
+document.addEventListener("webkitfullscreenchange", fsLabel);   // Safari
 fsLabel();
 </script>
 </body>

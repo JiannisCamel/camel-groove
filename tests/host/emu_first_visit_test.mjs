@@ -76,4 +76,25 @@ ok(/CLEARS THIS PATTERN[\s\S]*?!personal \|\| confirm\(/.test(html),
    "guided: confirm gate before SEL yes");
 ok(/if \(!ok\)[\s\S]*?tapBtn\(BTN\.HOME\)/.test(html),
    "guided: cancel answers HOME, pattern kept");
+// Reader/guided/record fixes (audit 2026-12-16): visible why, voice pref
+// fallback, guided state check, double-press guards, Safari fullscreen,
+// visible save failure.
+ok(/id="reader-why"/.test(html) && /\$\("reader-why"\)\.textContent = why/.test(html),
+   "reader: disabled Read/Say explain themselves visibly, not only in title");
+ok(/Nobody is chosen, so nothing is read out/.test(html),
+   "reader: Nobody choice explained visibly");
+ok(/prefs\.rmode === "voice"[\s\S]*?prefs\.rmode = "sr"/.test(html)
+   && !/import\("\.\/reader\/tts\.js"\)/.test(html),
+   "reader: old voice pref falls back to own screen reader, no tts load");
+ok(/readerProbe = true/.test(html) && /onJamPage\(screen\)/.test(html)
+   && /could not confirm a track is playing/.test(html),
+   "guided: checks JAM page and playing state before saying playing");
+ok(/switchOnPromise/.test(html) && /node = null; audioCtx = null/.test(html),
+   "switch on: double-press guard and failure resets node/audioCtx");
+ok(/recStarting/.test(html), "record: double-press guard while starting");
+ok(/webkitFullscreenElement/.test(html) && /webkitfullscreenchange/.test(html)
+   && /webkitExitFullscreen/.test(html),
+   "fullscreen: Safari webkit element/event/exit handled");
+ok(/saveStoreFailed/.test(html) && /could not be saved in this browser/.test(html),
+   "saveStore: failure is visible, not silent");
 process.exit(failures ? 1 : 0);

@@ -280,7 +280,17 @@ def convert(md):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--fragment"]
+    # --title=/--description=/--lang= let the site builder name a page in
+    # its own language (the Greek manual, the licences page) instead of
+    # deriving an English title from the shared H1.
+    opts = {}
+    args = []
+    for a in sys.argv[1:]:
+        if a.startswith("--") and "=" in a:
+            k, v = a[2:].split("=", 1)
+            opts[k] = v
+        elif a != "--fragment":
+            args.append(a)
     global EMBED
     fragment = "--fragment" in sys.argv
     EMBED = fragment
@@ -288,10 +298,20 @@ def main():
     dst = Path(args[1]) if len(args) > 1 else SRC / "docs" / "manual.html"
     md = src.read_text()
     h1 = re.search(r"^# (.+)$", md, re.M)
-    title, what = ("CAMEL GROOVE · User guide", "The CAMEL GROOVE user guide") if not h1 or h1.group(1) in ("X0X", "CAMEL GROOVE by JiannisCamel") else (f"{h1.group(1)} · CAMEL GROOVE", h1.group(1))
+    if not h1 or h1.group(1) in ("X0X", "CAMEL GROOVE by JiannisCamel"):
+        title, what = "CAMEL GROOVE · User guide", "The CAMEL GROOVE user guide"
+    elif h1.group(1).startswith("CAMEL GROOVE — "):
+        # "CAMEL GROOVE — Third-party notices": do not repeat the name
+        what = h1.group(1)[len("CAMEL GROOVE — "):]
+        title = f"{what} · CAMEL GROOVE"
+    else:
+        title, what = f"{h1.group(1)} · CAMEL GROOVE", h1.group(1)
+    title = opts.get("title", title)
+    description = opts.get("description",
+                           f"{what} for CAMEL GROOVE, groovebox firmware for the M-VAVE FM-1.")
     body = convert(md)
     page = (f"<title>{html.escape(title)}</title>\n"
-            f'<meta name="description" content="{html.escape(what)} for CAMEL GROOVE, groovebox firmware for the M-VAVE FM-1.">\n'
+            f'<meta name="description" content="{html.escape(description, quote=True)}">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&'
@@ -303,7 +323,7 @@ def main():
     if not fragment:
         head, _, rest = page.partition('<a class="skip"')
         rest = '<a class="skip"' + rest
-        page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        page = ('<!doctype html>\n<html lang="' + html.escape(opts.get("lang", "en"), quote=True) + '">\n<head>\n<meta charset="utf-8">\n'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">\n' + head +
                 "</head>\n<body>\n" + rest + "</body>\n</html>\n")
     dst.write_text(page)
