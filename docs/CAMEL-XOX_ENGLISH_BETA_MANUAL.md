@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.54-beta (production release)
+**Version:** 0.2.55-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -204,7 +204,7 @@ The panel labels are:
 
 `FX`, `SEL`, `ENV`, `LFO`, `EDIT`, `GLO`, `HOME`, `SAVE`, `ARP`, `SEQ`, `PLAY`, `REC`, `OCT-`, `OCT+`.
 
-- **HOME:** press once and check the title: **JAM** (also the boot page). Press HOME again: **MIXER**. Press HOME again: **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; black keys 1–11 first eleven PERFX, white keys 1–16 one-shots). Press HOME again: **SONG** (the P1 bars table). Press HOME again: back to **JAM**. In a list or question, it acts as Back/Cancel.
+- **HOME:** press once and check the title: **JAM** (also the boot page). Press HOME again: **MIXER**. Press HOME again: **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 are the one-shots and every black key 1–11 throws the last sound (TRIPLET, CLIMB, FALL, RISER, DOWN, LONG, PUSH, STUTTER, BOUNCE, WAVE, ROLL — no PERFX here, they live on the FX button's PERFX page); tap `OCT+` alone for patterns 17–32). Press HOME again: **SONG** (the P1 bars table). Press HOME again: back to **JAM**. In a list or question, it acts as Back/Cancel.
 - **SEL:** opens the current screen as a list. In a list, it executes the selected action; in a question, it selects Yes.
 - **EDIT:** on PART, advances to the next sound page. From other screens, it selects the PART view; from MIX, it first selects the current mix part.
 - **ARP:** opens the generator pages and advances through them. On a melodic part: `GENERATE`, then `SCALE` (TB-3PO, section 4). On the 808, press ARP once and check the title (**808 GROOVE**), press ARP again (**REBETIKO**), again (**KOMPANIA**) — section 5. JAM is the first HOME page (section 5.2).
@@ -213,7 +213,7 @@ The panel labels are:
 - **SEQ:** opens SEQ settings or advances to the next page.
 - **PLAY:** starts or stops playback.
 - **REC:** on the **JAM** page, arms/cancels the REC LOOP (section 10A; knob 1 does the same). On every other page it toggles pattern recording.
-- **SAVE:** also acts as a modifier for pattern-copy and editing commands. `GLOBAL → PROJECT` includes `SAVE PROJECT`.
+- **SAVE:** on the **JAM** page, tap `SAVE` once to keep a favourite copy of the track in the next empty pattern and save the project (section 5.2); it never overwrites a pattern. On every other page `SAVE` saves normally. It also acts as a modifier for pattern-copy and editing commands. `GLOBAL → PROJECT` includes `SAVE PROJECT`.
 - **OCT+ / OCT-:** their function depends on the current screen. They can change octave, move through step pages, or trigger Generate/Mutate in TB-3PO.
 
 ### 2.2 Encoders
@@ -471,6 +471,14 @@ in total** across the four sections; beyond that the store keeps a
 fair share from every section (the section you are editing keeps
 the largest share), so no section can silently eat the others.
 
+**Favourite copy on JAM (0.2.55).** When a track you like is playing:
+
+1. Press `HOME` once. Check the title: **JAM**.
+2. Tap `SAVE` once (a short tap, not a hold).
+3. Read the screen: `FAVOURITE SAVED -> P<n>` means the whole track was copied into the next empty pattern `P<n>` and the project was saved. If the save has to wait until playback stops, the screen says `FAVOURITE -> P<n> AT STOP`. Every tap takes the next empty pattern after the current one, so tapping SAVE again copies into the following empty pattern. If every pattern is full, it says `SAVED (NO EMPTY PATTERN)` (or `NO EMPTY: SAVES AT STOP` while playing) and only saves the project.
+
+A favourite copy never overwrites anything: it only ever goes into an empty pattern. On every other page, tapping `SAVE` saves the project normally, exactly as before.
+
 The black keys 1–5 on JAM open and close the five channels; seed notes are played on the REBETIKO/KOMPANIA pages. Sections rewrite the
 playing window's drums/bass/melody from the stored theme, so edits to the
 window are replaced at the next section call — edit the stored theme
@@ -493,7 +501,7 @@ To select an instrument, go to Synth 2 and turn the first knob (`Engine`) to `PL
 | Baglamas | one octave up, tighter and shorter |
 | Kithara | one octave down, deep and long |
 
-Five settings: `Body` and `Pick` on the `PLUCK` page, `Damp`, `Sustain` and `Volume` on the `STRING` page. Your PLUCK tweaks are saved with the project and restored when it loads.
+Five settings: `Body` and `Pick` on the `PLUCK` page, `Damp`, `Sustain` and `Volume` on the `STRING` page. Your PLUCK tweaks are saved with the project and restored when it loads. Since 0.2.55 the bouzouki and baglamas string pots are cleaner — only those two instruments' pots changed.
 
 ---
 
@@ -503,9 +511,13 @@ HOME gathers the live pages. Press `HOME` once: **JAM** (sections, AUTO,
 TECHNO, REBETIKO; black keys 1–5 open/close the channels). Press `HOME`
 again: **MIXER**, the whole mixer. Press `HOME` again: **808 MIX**,
 the 808 faders (ALGO picks the drum track; knob 1 is its volume,
-knobs 2–4 pan/reverb/delay; black keys 1–11 are the first eleven PERFX
-— ECHO to CRUSH, hold or double-tap to latch — and white keys 1–16
-are the one-shots, so you can jam from HOME's third press). Press `HOME` again: **SONG**, the P1 bars
+knobs 2–4 pan/reverb/delay; white keys 1–16 are the one-shots and
+every black key 1–11 throws the last sound — TRIPLET, CLIMB, FALL,
+RISER, DOWN, LONG, PUSH, STUTTER, and BOUNCE, WAVE, ROLL on black
+9–11 so no key is empty. There are no PERFX on this page; the sixteen
+performance effects live on the FX button's PERFX page. Tapping
+`OCT+` alone still chooses patterns 17–32, so you can jam from HOME's
+third press). Press `HOME` again: **SONG**, the P1 bars
 table. Press `HOME` again: back to **JAM**. Turning `SELECT` on HOME
 also walks its pages: JAM, MIXER, 808 MIX, PERFORM (patterns; knobs `TEMPO`,
 `SWING`, master `FILTER` and `PUMP`), 1-SHOT and 1-SHOT REC.
@@ -515,7 +527,12 @@ also walks its pages: JAM, MIXER, 808 MIX, PERFORM (patterns; knobs `TEMPO`,
 3. Press a black key **1–5** once to pick that channel (808, 303A,
    SYNTH 1, SYNTH 2, SYNTH 3). The screen shows whose knobs they are.
 4. Press the **same black key again** to mute that channel; press it
-   once more to bring it back.
+   once more to bring it back. **Each pattern remembers its own
+   closed channels** (and closed drum tracks): close drums and bass
+   on P2, press `SAVE`, go back to P1 and they are open there; P2
+   keeps them closed, also after switching the FM-1 off and on. That
+   is how you build a song pattern by pattern. A favourite copy
+   (JAM, tap `SAVE`) carries the track's mixer with it.
 
 The four knobs set the picked channel: `LEVEL`, `FILTER`, `REV`, `DLY`.
 `FILTER` is a DJ filter: centre is off, turn left for a low-pass closing
@@ -540,9 +557,17 @@ Default MIDI channels are:
 
 Each part can be assigned a different channel or set to `OFF` in `GLOBAL` MIDI settings.
 
+**MIDI clock out over USB (0.2.55).** To check or change it:
+
+1. Press `GLO` once. Check the title: **GLOBAL**.
+2. Open the `MIDI` group.
+3. The first row is `CLOCK OUT USB`. It is `ON` by default: the FM-1 sends MIDI clock and start/stop over the USB cable, so a computer or another USB-MIDI device can follow its tempo. Turn it `OFF` there if you do not want clock sent.
+
+The clock goes out over USB only. The TRS socket is MIDI in only — it never sends clock out.
+
 The recorded `GLOBAL → MIDI` options are:
 
-- `CLOCK OUT`
+- `CLOCK OUT USB` (`ON` by default; USB only)
 - `NOTES OUT`
 - MIDI channel per part
 - `CC OUT`: `OFF`, `KNOBS` or `ALL`
@@ -602,6 +627,7 @@ The `GLOBAL` groups are:
 
 Recorded options:
 
+- **MIDI:** first row `CLOCK OUT USB` (`ON` by default; clock out over USB only — the TRS socket is MIDI in only and sends no clock)
 - **AUDIO:** `OUTPUT` (`NORMAL`/`LOUD`), `USB AUDIO` (`FOLLOWS KNOB`/`FULL`)
 - **SYSTEM:** `PERFORMANCE` (section 11.2), `2ND CORE` (`ON`/`OFF`, takes effect on next power-on), `ABOUT CAMEL GROOVE` (version, memory and CPU), `BATTERY`
 - **KEYS AND SCREEN:** `LIGHTS` (`OFF`/`ON`/`KEYS`), `KEY SOUND` (`STOPPED`/`ALWAYS`), `THEME` (`GREEN`/`AMBER`/`CYAN`/`RED`/`MONO`, default `CYAN`)
@@ -649,7 +675,8 @@ glide instead of stepping; PITCH/SHIMMER really rise an octave;
 SUB DROP follows the MASTER volume; and stacked effects pass a soft
 ceiling so they do not clip harshly. Knob 0 means 0 (WET 0 = no
 effect). Leaving the page switches held/latched effects off, and
-leaving a one-shot page stops held repeats.
+leaving a one-shot page stops held repeats. The sixteen effects live here on the PERFX page; HOME's 808 MIX page
+has one-shot throw effects on its black keys instead (section 7).
 
 ## 10A. One-shot sounds (1-SHOT)
 
@@ -674,7 +701,7 @@ RhinoTiger's one-shots; the sounds are our own.)
 | FX `REVERB` and `DELAY` | sounds 1–16 | 1–8 throw |
 | FX `PERFX` | the 16 effects (section 10) | one-shot drums, as before |
 | HOME `MIXER` | patterns, as before | 1–5 pick/mute the channel (section 7) |
-| HOME `808 MIX` | sounds 1–16 | 1–11 first eleven PERFX (ALGO picks the fader track) |
+| HOME `808 MIX` | sounds 1–16 | 1–11 throw the last sound (TRIPLET…STUTTER, BOUNCE, WAVE, ROLL); tap `OCT+` alone patterns 17–32 (ALGO picks the fader track) |
 | HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO (section 5.2); knobs REC/BARS/PLAY/CLEAR (REC LOOP) | 1–5 open/close the channels |
 | HOME `PERFORM`, SONG, part/SEQ/REBETIKO/KOMPANIA pages | patterns / steps / seed notes, as before | mutes / tracks / seed notes, as before |
 
@@ -850,7 +877,7 @@ kompania, a SYNTH 3 pad, a PERFX effect stack and held one-shots):
 
 ## 12. Saving, compatibility and notes
 
-`SAVE` saves the project. `GLOBAL → PROJECT` also contains `SAVE PROJECT` and `AUTOSAVE` (`ON`/`OFF`).
+`SAVE` saves the project — on the JAM page a tap of `SAVE` also keeps a favourite copy of the track in the next empty pattern (section 5.2); on every other page it saves normally. `GLOBAL → PROJECT` also contains `SAVE PROJECT` and `AUTOSAVE` (`ON`/`OFF`).
 
 **Upgrading to 0.2.19 or later — back up first.** BREAK is gone. Old projects
 open fine: drums, 303A, Synth 1, Synth 2, song, motion lanes and sound
@@ -938,7 +965,7 @@ The upstream X0X project maintains its original manual online:
 - [Upstream X0X manual](https://charlesvestal.github.io/fm1-x0x/manual/)
 - [Upstream X0X source repository](https://github.com/charlesvestal/fm1-x0x)
 
-The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.54-beta draft build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
+The upstream manual was consulted as a technical reference for the general FM-1/X0X control environment. This guide's wording has been independently written and its CAMEL GROOVE-specific descriptions describe the 0.2.55-beta production build. Upstream X0X identifies its software as **GPL-3.0-only**; distribution of firmware derived from it must preserve the applicable licence notices and provide the corresponding source as required by that licence. The project's credits and licence bundle are published with this release — see the [licences page](../../licenses/).
 
 ---
 

@@ -18,6 +18,14 @@ class X0X extends AudioWorkletProcessor {
     this.playLit = false;
     this.busy = 0;
     this.frames = 0;
+    // Visualization feed, measured here from the actual output samples:
+    // a 96-point signed-peak waveform plus RMS/peak/bass since the last
+    // publish. The page prefers this on phones, where some browsers
+    // leave an AnalyserNode flat even in the audible path (Jiannis's
+    // phone, 2026-12-16: neither glow nor waveform played).
+    this.visWave = new Float32Array(96);
+    this.visN = 0; this.visBucket = 0; this.visInBucket = 0;
+    this.visSq = 0; this.visBassSq = 0; this.visPeak = 0; this.visLp = 0;
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
@@ -83,6 +91,17 @@ class X0X extends AudioWorkletProcessor {
       this.busy = this.frames = 0;
     }
     const transfer = [];
+    if (this.visN > 0) {
+      const wave = this.visWave.slice(0, Math.min(96, this.visBucket + 1));
+      msg.visual = { wave,
+        rms: Math.sqrt(this.visSq / this.visN),
+        bass: Math.sqrt(this.visBassSq / this.visN),
+        peak: this.visPeak };
+      transfer.push(wave.buffer);
+      this.visWave.fill(0);
+      this.visN = 0; this.visBucket = 0; this.visInBucket = 0;
+      this.visSq = 0; this.visBassSq = 0; this.visPeak = 0;
+    }
     if (blits !== this.sentBlits) {
       this.sentBlits = blits;
       msg.fb = new Uint16Array(this.mem.buffer, ex.web_fb(), 240 * 240).slice();
@@ -123,6 +142,18 @@ class X0X extends AudioWorkletProcessor {
     this.playLit = playLit;
     out[0].set(new Float32Array(this.mem.buffer, this.ex.web_out_l(), n));
     if (out[1]) out[1].set(new Float32Array(this.mem.buffer, this.ex.web_out_r(), n));
+    for (let i = 0; i < n; i++) {
+      const mono = out[1] ? (out[0][i] + out[1][i]) * 0.5 : out[0][i];
+      const a = Math.abs(mono);
+      this.visLp += 0.02 * (mono - this.visLp);   // ~140 Hz one-pole: the bass
+      this.visSq += mono * mono;
+      this.visBassSq += this.visLp * this.visLp;
+      if (a > this.visPeak) this.visPeak = a;
+      if (this.visBucket < 96 && a > Math.abs(this.visWave[this.visBucket]))
+        this.visWave[this.visBucket] = mono;
+      if (++this.visInBucket >= 16) { this.visInBucket = 0; this.visBucket++; }
+      this.visN++;
+    }
     if (currentTime - this.lastFrame >= 1 / 30) {
       this.lastFrame = currentTime;
       this.publish();

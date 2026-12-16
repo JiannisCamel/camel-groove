@@ -27,7 +27,8 @@
  *     over an 8-repeat cycle (filter, velocity, pan, FM index, class
  *     transpose: bass/chord minor progression, arp/melodic walk);
  *   - the black keys throw the last white loop's sound in a rhythm
- *     (triplet, climb, fall, riser, down, long, push, stutter).
+ *     (triplet, climb, fall, riser, down, long, push, stutter; HOME's
+ *     808 MIX fills all eleven black keys, adding bounce, wave, roll).
  *
  * The short-gesture rules are inspired by RhinoTiger's performance
  * one-shots (GPL-3.0); the code and voicings here are our own. Four
@@ -39,7 +40,8 @@
 /* scale ids, TB-3PO numbering (seq/tb3po.c SCALES, gen.scale) */
 enum { OS_SCALE_MIN, OS_SCALE_PHRY, OS_SCALE_HARM, OS_SCALE_MPEN,
        OS_SCALE_DOR, OS_SCALE_MAJ, OS_SCALE_HIJ, OS_NSCALES };
-#define OS_NTHROW 8
+#define OS_NTHROW 8        /* the throws on the ordinary 1-SHOT pages */
+#define OS_NTHROW_ALL 11   /* HOME 808 MIX: every black key throws */
 #define OS_VOICES 4
 #define OS_SCHED 6
 
@@ -75,7 +77,7 @@ typedef struct {
     uint16_t swing;                 /* the odd 16th's lateness, samples */
     uint16_t pos12;                 /* grid position of the last hit, twelfths
                                      * of a step from an even step (swing) */
-    uint8_t sound, kind;            /* kind: 0 = white-key loop, 1..8 = throw + 1 */
+    uint8_t sound, kind;            /* kind: 0 = white-key loop, 1..11 = throw + 1 */
     uint8_t count, total;           /* loop hits fired / in the loop (throws: hits) */
     uint8_t rep;                    /* loop repeats so far (the hold evolution) */
     uint8_t active, held, fired;    /* hits fired this cycle (rotation) */
@@ -110,7 +112,7 @@ void oneshot_set_key(oneshot_t *s, int root_midi, int scale);
  * the repeats (a tap released before its first hit still plays once) */
 void oneshot_key(oneshot_t *s, int sound, int down, uint32_t delay, uint32_t step,
                  uint32_t swing, int parity, int bar_pos);
-/* a black key: throw `sound` in rhythm `kind` (0..OS_NTHROW-1), first hit
+/* a black key: throw `sound` in rhythm `kind` (0..OS_NTHROW_ALL-1), first hit
  * after `delay` samples, `step` = one 16th, swing/parity as oneshot_key */
 void oneshot_throw(oneshot_t *s, int kind, int sound, uint32_t delay, uint32_t step,
                    uint32_t swing, int parity);

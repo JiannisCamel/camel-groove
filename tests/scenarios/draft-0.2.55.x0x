@@ -1,0 +1,118 @@
+# Draft 0.2.55: MIDI clock out over USB (start/clock/stop, the GLOBAL
+# row says CLOCK OUT USB), HOME 808 MIX black keys are one-shot throw
+# effects on all eleven black keys (no PERFX there), and JAM favourite
+# (tap SAVE copies the track to the next empty pattern and saves).
+wait 300
+listen
+# --- MIDI clock out: on by default, USB packets start + 24ppqn + stop
+expect midi_start_out 0
+expect clocks_out 0
+tap PLAY
+wait 1100
+expect playing 1
+expect midi_start_out 1
+expect clocks_out >20
+tap PLAY
+wait 200
+expect playing 0
+expect midi_stop_out 1
+# the GLOBAL row names the socket: CLOCK OUT USB, first MIDI row
+tap GLO
+wait 400
+said CLOCK OUT USB ON
+# off means off: no start/stop packets on the next play
+turn ALGO -1
+wait 300
+said CLOCK OUT USB OFF
+tap GLO
+wait 300
+tap PLAY
+wait 600
+tap PLAY
+wait 200
+expect midi_start_out 1
+expect midi_stop_out 1
+# back on for the rest of the scenario
+tap GLO
+wait 300
+turn ALGO 1
+wait 300
+said CLOCK OUT USB ON
+tap GLO
+wait 300
+expect view 0
+expect page 0
+# --- JAM favourite: generate a techno track (white 7)
+tapkey w6
+said TECHNO
+wait 500
+expect playing 1
+expect pattern 1
+# one tap of SAVE while it plays: copy to the next empty pattern,
+# the project save itself waits for the stop, as SAVE always does
+tap SAVE
+said FAVOURITE -> P2 AT STOP
+# tapping again takes the NEXT empty pattern (Jiannis: choose the third)
+tap SAVE
+said FAVOURITE -> P3 AT STOP
+tap PLAY
+wait 800
+expect playing 0
+# the favourite is a real pattern: cue P2 from the MIXER page
+tap HOME
+expect page 1
+tapkey w1
+wait 300
+expect pattern 2
+expect jamsection 0
+# back to JAM (808 MIX, SONG, JAM); SAVE on P2 copies to next empty P4
+tap HOME
+tap HOME
+tap HOME
+expect view 0
+expect page 0
+tap SAVE
+said FAVOURITE SAVED -> P4
+# --- 808 MIX: white one-shots, black 1-11 throw effects, no PERFX
+tap HOME
+tap HOME
+expect view 0
+expect page 2
+tapkey w2
+said ONESHOT ACID
+expect oneshots >0
+tapkey b0
+said THROW TRIPLET
+expect perf16 0
+tapkey b7
+said THROW STUTTER
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+expect perf16 0
+# holding OCT+ with a black key throws, and letting OCT+ go after
+# the key is not a pattern-bank tap either
+wait 600
+press OCT+
+tapkey b0
+said THROW TRIPLET
+release OCT+
+wait 200
+# a tap of OCT+ alone is still the pattern bank
+tap OCT+
+said PATTERNS 17-32
+tap OCT-
+said PATTERNS 1-16
+# SEL is the ordinary list again here, not an FX bank
+tap SEL
+wait 300
+tap HOME
+wait 300
+expect view 0
+expect page 2
+tapkey b10
+said THROW ROLL
+shot draft-0.2.55.png

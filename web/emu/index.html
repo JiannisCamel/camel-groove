@@ -183,15 +183,46 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
    No pinch/scroll with a finger is needed. Desktop layout (fine pointer)
    is untouched by every rule in this block. dvh tracks the mobile browser
    chrome as it shows/hides and as the phone turns. */
-@media (pointer: coarse) and (max-width: 1024px) {
+@media (pointer: coarse) and (max-width: 1024px), (any-pointer: coarse) and (max-width: 1024px) {
   body { padding-inline: 0; padding-block: 12px 32px; overflow-x: clip; }
   header { margin-bottom: .5rem; padding-inline: 10px; }
   h1 { font-size: 1.5rem; }
   .turn, .bar { padding-inline: 10px; }
   .groove-tools, .reader, .breaks, .help { margin-inline: 8px; }
   .device { width: 100vw; }
+  /* On a phone the panel fills the screen edge to edge, so the light-organ
+     glow behind it (::before) has nowhere to show. The same glow therefore
+     also lights the panel's own edges from inside, driven by the same
+     --glow-level/--glow-hue; the centre stays clear. Desktop is untouched. */
+  .device::after { content: ""; position: absolute; inset: 0; z-index: 1;
+    pointer-events: none; border-radius: 5.9% / 9.2%;
+    box-shadow:
+      inset 0 0 64px 10px hsla(var(--glow-hue, 190), 100%, 55%, calc(var(--glow-level, 0) * .7)),
+      inset 0 0 20px 3px hsla(calc(var(--glow-hue, 190) + 70), 100%, 62%, calc(var(--glow-level, 0) * .6)); }
+  /* The glow behind the panel, stronger on the phone: upright there is
+     page above/below the panel for it to spill into. Sideways the panel
+     is the whole screen, so the edge glow above carries it there. */
+  .device::before { filter: blur(clamp(24px, 6vw, 40px));
+    opacity: calc(var(--glow-level, 0) * 1); }
+  /* A second, larger halo behind the whole device box on phones: the
+     panel-shaped ::before alone was too easy for a phone browser to
+     clip or composite away (Jiannis: no glow behind at all). This one
+     spills well past the panel into the page above/below in portrait;
+     sideways the edge glow inside the panel carries it. */
+  .devicebox { isolation: isolate; }
+  .devicebox::before { content: ""; position: absolute; inset: -6vh -8vw; z-index: -1;
+    pointer-events: none; border-radius: 12%;
+    background: radial-gradient(ellipse at 50% 50%,
+      hsla(var(--glow-hue, 190), 100%, 55%, .9) 0%,
+      hsla(calc(var(--glow-hue, 190) + 70), 100%, 55%, .55) 55%,
+      transparent 78%);
+    filter: blur(28px);
+    opacity: calc(var(--glow-level, 0) * .95); }
+  /* The waveform inside the synthesizer above the edge glow (the screen
+     canvas follows it in the markup, so the screen stays on top). */
+  #audio-visual { z-index: 2; }
 }
-@media (pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
+@media (pointer: coarse) and (max-width: 1024px) and (orientation: landscape), (any-pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
   /* sideways: the synthesizer IS the screen. Header and hint are gone, the
      panel takes the full viewport height (or full width, whichever limits
      first, keeping its shape), and the button bar shrinks to a small
@@ -558,6 +589,7 @@ function setState(c, lit, latched = false) {
 
 // ---------------------------------------------------------------- state and input
 let node = null, gain = null, btnMask = 0, keyMask = 0, latched = 0, master = 2800;
+let audioVisual = null;   // glow + waveform; fed by the worklet (see audio-visual.js)
 const btnHeldBy = new Map(), keyHeldBy = new Map();      // pointer / key id -> bit
 function send(m) { if (node) node.port.postMessage(m); }
 // Mouse-only shortcut for the 808 generator. The firmware handles button
@@ -1170,13 +1202,25 @@ function demoStore() {
 async function firstVisitDemo() {
   // The demo project was handed to the worklet as its store; SAVE once so it
   // is published back and becomes an ordinary browser project in localStorage.
+  // NOT on the JAM page: since 0.2.55 a SAVE tap there is the favourite
+  // copy, which duplicated the demo track P1 -> P2 on every fresh start /
+  // factory reset (Jiannis, 2026-12-16). Step to MIXER (HOME once), SAVE
+  // plainly there, then HOME three more times back to JAM.
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-  btnHeldBy.set("first-demo-save", BTN.SAVE);
-  syncButtons();
-  await wait(140);
-  btnHeldBy.delete("first-demo-save");
-  syncButtons();
+  const tap = async (btn) => {
+    btnHeldBy.set("first-demo-save", btn);
+    syncButtons();
+    await wait(140);
+    btnHeldBy.delete("first-demo-save");
+    syncButtons();
+    await wait(160);
+  };
+  await tap(BTN.HOME);          // JAM -> MIXER
+  await tap(BTN.SAVE);          // plain save, no favourite copy
   await wait(350); // let the worklet publish the saved project to localStorage
+  await tap(BTN.HOME);          // MIXER -> 808 MIX
+  await tap(BTN.HOME);          // -> SONG
+  await tap(BTN.HOME);          // -> back to JAM
 }
 async function switchOn() {
   const go = $("go");
@@ -1197,10 +1241,15 @@ async function switchOn() {
     node = new AudioWorkletNode(ac, "x0x", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     gain = ac.createGain();
     gain.gain.value = muted ? 0 : 1;
-    node.connect(gain).connect(ac.destination);
     const visualAnalyser = ac.createAnalyser();
-    gain.connect(visualAnalyser);
-    startAudioVisual(visualAnalyser);
+    // The analyser sits IN the audible path (gain -> analyser ->
+    // destination; an analyser passes audio through unchanged). As a
+    // leaf branch -- even with a silent sink -- some mobile browsers
+    // never pull it, leaving the waveform inside the synthesizer and
+    // the glow behind it flat while the sound plays (Jiannis's phone,
+    // 2026-12-16). In the main path it is rendered every block.
+    node.connect(gain).connect(visualAnalyser).connect(ac.destination);
+    audioVisual = startAudioVisual(visualAnalyser);
     const ready = new Promise((res, rej) => {
       const timer = setTimeout(() => rej(new Error("AudioWorklet did not become ready within 10 seconds.")), 10000);
       node.port.onmessage = (e) => {
@@ -1221,6 +1270,10 @@ async function switchOn() {
           midiSync.beatAt(at);
         }
         else if (m.type === "frame") {
+          // The worklet's own output measurement drives the glow and
+          // waveform on phones (analyser fallback); muted means still.
+          if (audioVisual && m.visual)
+            audioVisual.push(muted ? { wave: new Float32Array(2), rms: 0, bass: 0, peak: 0 } : m.visual);
           if (m.fb) drawScreen(m.fb);
           drawLights(m.buttons, m.keys, m.dim);
           if (!sawBeatMsg) midiSync.frameButtons(m.buttons);   // fallback if no beat edges arrive

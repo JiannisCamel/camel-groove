@@ -16,21 +16,20 @@ tap HOME
 expect view 0
 expect page 1
 # HOME again: 808 MIX faders (the LFO page); ALGO picks the track,
-# black 1-11 PERFX, white 1-16 one-shots
+# white 1-16 one-shots, black 1-11 throw effects (no PERFX here)
 tap HOME
 expect view 0
 expect page 2
 turn ALGO 1
 expect sel 1
-key b0 down
-wait 400
-expect perf16 1
-said ECHO
-key b0 up
-wait 600
-expect perf16 0
 tapkey w0
 expect oneshots >0
+tapkey b0
+said THROW TRIPLET
+expect perf16 0
+tapkey b10
+said THROW ROLL
+expect perf16 0
 # HOME again: SONG, the P1 bars table
 tap HOME
 expect view 6

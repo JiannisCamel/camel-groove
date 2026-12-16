@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.54-beta (production release)
+**Version:** 0.2.55-beta (production release)
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -50,7 +50,7 @@ The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, I
 
 The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The four melodic lanes are 303 A, Synth 1, Synth 2 and SYNTH 3; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
 
-Patterns can be arranged into a song. Each part has its own mixer channel — HOME twice → MIXER picks a channel; HOME three times → 808 MIX, the 808 faders (ALGO picks the drum track, knob 1 its volume; black keys 1–11 first eleven PERFX, white keys 1–16 one-shots) with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 120–128 BPM (techno draws by style: dub 118–124, acid 126–132, energy 132–140, ethnic 124–130 BPM), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
+Patterns can be arranged into a song. Each part has its own mixer channel — HOME twice → MIXER picks a channel; HOME three times → 808 MIX, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 one-shots and every black key 1–11 throws the last sound (TRIPLET…STUTTER, BOUNCE, WAVE, ROLL; no PERFX here), tap OCT+ alone for patterns 17–32) with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 120–128 BPM (techno draws by style: dub 118–124, acid 126–132, energy 132–140, ethnic 124–130 BPM), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
 
 ## REBETIKO generation
 
@@ -87,7 +87,7 @@ The Synth 1 bass follows the harmony too: the root of each group's harmony, with
 
 ## PLUCK string instruments
 
-Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no samples (Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo). Go to Synth 2 and turn the first knob (Engine) to PLUCK; the page becomes PLUCK and the second knob (Instrument) picks the instrument: Bouzouki (the default — medium body, long decay), Tzouras (one octave up, sharper), Baglamas (one octave up, tighter and shorter), or Kithara (one octave down, deep and long). Body and Pick are on the PLUCK page; Damp, Sustain and Volume are on the STRING page. Your PLUCK tweaks are saved with the project and restored when it loads.
+Synth 2 has a third engine, PLUCK: four synthesized string instruments, with no samples (Karplus-Strong plucked string with body resonance, double courses, pick noise and tremolo). Go to Synth 2 and turn the first knob (Engine) to PLUCK; the page becomes PLUCK and the second knob (Instrument) picks the instrument: Bouzouki (the default — medium body, long decay), Tzouras (one octave up, sharper), Baglamas (one octave up, tighter and shorter), or Kithara (one octave down, deep and long). Body and Pick are on the PLUCK page; Damp, Sustain and Volume are on the STRING page. Your PLUCK tweaks are saved with the project and restored when it loads. Since 0.2.55 the bouzouki and baglamas string pots are cleaner — only those two instruments' pots changed.
 
 ## One-shot sounds (1-SHOT) — layered loops + drum fills in 0.2.29-beta
 
@@ -121,8 +121,10 @@ FALL, RISER, DOWN, LONG, PUSH (steps 0, 3, 6, 10, 14, 15) and
 STUTTER, the transpose adapted to the sound's class and kept inside
 the song's scale (bass on root/fifth/octave, the rest by scale degrees). On MIX `PARTS`
 black 1–5 still pick the part (6–8 throw) on LFO/MIX `808 MIX` the black
-keys still pick tracks, while HOME `808 MIX` has black 1–11 PERFX and
-white 1–16 one-shots (ALGO picks the fader track). The `1-SHOT` knobs are LEVEL, ROOT (`FOLLOW` =
+keys still pick tracks, while HOME `808 MIX` throws on every black
+key 1–11 (TRIPLET…STUTTER plus BOUNCE, WAVE, ROLL on black 9–11),
+white 1–16 one-shots, and tap OCT+ alone for patterns 17–32
+(ALGO picks the fader track). The `1-SHOT` knobs are LEVEL, ROOT (`FOLLOW` =
 the song's root and scale; a root you pick yourself still keeps the
 following scale, transposed with it), REV and DLY; they are not saved
 with the project.
@@ -199,6 +201,16 @@ techno has none), 303 settings, 808 kit character, groove, swing,
 section form and loop length (1/2/4 bars, larger preferred) — so
 consecutive tracks no longer sound alike.
 
+**Favourite copy (0.2.55):** on the JAM page (press HOME once,
+check the title: **JAM**), tap SAVE once and the whole track is
+copied into the next empty pattern and the project is saved —
+the screen says `FAVOURITE SAVED -> P<n>`, or `FAVOURITE -> P<n> AT STOP`
+if the save waits until playback stops; every tap takes the next
+empty pattern after the current one; or `SAVED (NO EMPTY PATTERN)`
+(`NO EMPTY: SAVES AT STOP` while playing) if every pattern is
+full. It never overwrites a pattern. On every other page SAVE
+saves normally, as before.
+
 ## MIDI defaults
 
 The default part MIDI channels are:
@@ -212,6 +224,14 @@ The default part MIDI channels are:
 | SYNTH 3 | 5 |
 
 The channels can be changed in the firmware's global MIDI settings. A channel can be set to OFF to disable MIDI notes and control changes for that part. The mixer has its own configurable MIDI channel.
+
+**MIDI clock out (0.2.55):** press GLO once (check the title:
+**GLOBAL**), open the MIDI group, and the first row is
+`CLOCK OUT USB`, ON by default — the FM-1 sends MIDI clock and
+start/stop over the USB cable so a computer or another USB-MIDI
+device can follow its tempo; turn it OFF there if you do not want
+clock sent. USB only: the TRS socket is MIDI in only and never
+sends clock out.
 
 ## Screen reader announcements
 
@@ -256,7 +276,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.54-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.55-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

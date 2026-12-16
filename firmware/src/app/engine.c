@@ -61,7 +61,9 @@ static volatile uint8_t os_scale;   /* OS_SCALE_*: .bss, the pool is full */
  * the events live in the pool, never in the project (no format change,
  * nothing to migrate; a power-off forgets the loop). Compact events,
  * 2 bytes each: pos 7 bits (a 4-bar zeibekiko loop is 72 steps),
- * type 2 (white down / white up / throw), sound 4, throw kind 3.
+ * type 2 (white down / white up / throw kinds 0-7 / throw kinds 8-10,
+ * the last three only on HOME 808 MIX's eleven black keys), sound 4,
+ * throw kind 3 (kinds 8-10 stored as kind-8 under type 3).
  * 96 events = 192 pool bytes; RAM cost is the handful of state bytes
  * below. Recording a white key records its down and up, so a hold
  * replays as an evolving hold, not a frozen retrigger. REC again
@@ -220,7 +222,7 @@ __attribute__((noinline)) static void osl_capture(int type, int sound, int kind,
     } else {                          /* throw: mark it, so the loop does not
                                        * fire it again on the step the live
                                        * throw is already quantized to */
-        int idx = osl_add(pos, 2, sound, kind);
+        int idx = osl_add(pos, kind >= 8 ? 3 : 2, sound, kind >= 8 ? kind - 8 : kind);
         if (idx >= 0)
             osl_new[idx >> 3] = (uint8_t)(osl_new[idx >> 3] | (1u << (idx & 7)));
     }
@@ -281,12 +283,13 @@ __attribute__((noinline)) static void osl_step(int p)
                 continue;
             type = (ev >> 7) & 3;
             sound = (ev >> 9) & 15;
-            if (type == 2 && osl_mode == 2 && (osl_new[i >> 3] & (1u << (i & 7))))
+            if (type >= 2 && osl_mode == 2 && (osl_new[i >> 3] & (1u << (i & 7))))
                 continue;             /* captured this pass: the live throw
                                        * is sounding on this very step */
             oneshot_set_key(&oneshot, os_root, os_scale);
-            if (type == 2)
-                oneshot_throw(&oneshot, (ev >> 13) & 7, sound, 0, step, swing, pos & 1);
+            if (type >= 2)
+                oneshot_throw(&oneshot, ((ev >> 13) & 7) + (type == 3 ? 8 : 0),
+                              sound, 0, step, swing, pos & 1);
             else
                 osl_held_key(sound, type == 0, 1, 0, step, swing, p & 1, p);
         }

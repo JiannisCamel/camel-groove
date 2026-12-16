@@ -142,6 +142,8 @@ typedef struct {
     volatile uint32_t mute;           /* MUTE_* bits */
     volatile uint32_t vmute;          /* drum tracks muted on their own (bit k * NDRUM + v): kept apart from
                                        * the part mutes, which the song and HOME set as a whole */
+    const uint16_t *pat_mute;         /* per-pattern closed mixer, NPAT packed words (bits 0-4 channels,
+                                       * bits 5-15 drum tracks), the project's; 0 = none (perf bench) */
     volatile uint16_t perf16;         /* the 16 performance effects held/latched (FX16_* bits): the UI
                                        * sets them, the engine's perf16_process reads them. Runtime
                                        * only: never saved, never in a pattern. (Was perf+perf2, two
@@ -205,6 +207,7 @@ void seq_cue_part(seq_t *s, int part, int pattern);
 void seq_chain(seq_t *s, int a, int b);
 int seq_cue_of(const seq_t *s, int part);   /* the part's cued pattern, or -1 */
 int seq_part_muted(const seq_t *s, int part);
+void seq_apply_pat_mutes(seq_t *s);   /* the playing patterns' own mixer mutes into mute/vmute */
 
 /* steps of one part's rate, in samples Q8 (no swing) at the current tempo */
 uint32_t seq_step_q8(const seq_t *s, int rate);

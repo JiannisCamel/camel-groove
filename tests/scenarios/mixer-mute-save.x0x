@@ -1,0 +1,44 @@
+# Per-pattern mixer mutes (0.2.55, Jiannis): each pattern remembers its
+# own closed channels, so a song is built pattern by pattern.
+# P1: everything open. Go to P2, close drums + Synth 1 bass there, SAVE.
+# Back to P1: open again. P2 again: still closed. Reboot: P1 open,
+# P2 closed. Playing, a cued pattern brings its own mixer at the bar.
+wait 300
+expect mute 0
+tap HOME
+tapkey w1
+expect pattern 2
+tap HOME
+tap HOME
+tap HOME
+tapkey b0
+tapkey b2
+expect mute 6143
+tap HOME
+tap SAVE
+wait 300
+tapkey w0
+expect pattern 1
+expect mute 0
+tapkey w1
+expect pattern 2
+expect mute 6143
+reboot
+expect mute 0
+tap HOME
+tapkey w1
+expect pattern 2
+expect mute 6143
+tapkey w0
+expect mute 0
+tap PLAY
+wait 300
+tapkey w1
+wait 2100
+expect pattern 2
+expect mute 6143
+tapkey w0
+wait 2100
+expect pattern 1
+expect mute 0
+tap PLAY

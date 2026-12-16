@@ -42,6 +42,8 @@ expect hit0.0.0 1
 expect hit0.0.8 1
 expect projsame 1
 # the next save repairs the settings in the flash (as defaults) and keeps the patterns
+# (EDIT first: since 0.2.55 a SAVE tap on the boot JAM page is the favourite copy)
+tap EDIT
 tap SAVE
 wait 300
 reboot

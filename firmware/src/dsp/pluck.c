@@ -17,21 +17,27 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
     /* Bouzouki: D3-A3-D4. Polish (2026-12-10): the box is warmer and fuller
      * (420 Hz, a broader Q), the pick is softer (less first-difference snap),
      * the highs live longer (less damping) and the ring is a little longer.
+     * 0.2.55 cleaner string (pots only, measured on the host): less pick
+     * snap, a little more body and damping -- the attack's noise ratio
+     * fell ~10% and harmonics 2-8 rose ~1.5-3 dB against the fundamental
+     * at the same level, so the string reads clearer, less sine-like.
      * Only t60 / body_fc / body_q are read from here; pick / damp are the
      * pots' defaults below (kept in sync). */
-    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.66f, 0.31f},
+    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.52f, 0.41f},
     /* Tzouras: a smaller bouzouki, an octave up, shorter and brighter. */
     {"Tzouras", 12, 760.0f, 1.8f, 1.6f, 0.79f, 0.46f},   /* 0.2.36: smaller box, higher resonance */
-    /* Baglamas: the smallest, highest and brightest, the shortest ring. */
-    {"Baglamas", 12, 920.0f, 1.4f, 1.2f, 0.82f, 0.52f},
+    /* Baglamas: the smallest, highest and brightest, the shortest ring.
+     * 0.2.55: the same cleaner-string pots as the bouzouki (less pick
+     * snap, more body/damping; attack noise ratio -9% at D5, level kept). */
+    {"Baglamas", 12, 920.0f, 1.4f, 1.2f, 0.68f, 0.61f},
     /* Guitar: an octave down, warm, the box at ~210 Hz, the longest ring. */
     {"Kithara", -12, 260.0f, 1.2f, 3.0f, 0.60f, 0.28f},
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
-    {55, 84, 40, 95, 92},    /* Bouzouki 0.2.36: dry string forward, body as colour */
+    {63, 66, 52, 95, 90},    /* Bouzouki 0.2.55: cleaner string (was 55/84/40/95/92) */
     {50, 100, 58, 80, 110},        /* Tzouras */
-    {48, 104, 66, 70, 96},         /* Baglamas */
+    {56, 86, 78, 70, 93},          /* Baglamas 0.2.55: cleaner string (was 48/104/66/70/96) */
     {45, 76, 36, 108, 90},         /* Kithara */
 };
 

@@ -10,7 +10,17 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.54-beta is the production release (16 December 2026): on the
+> **Status:** 0.2.55-beta is the production release (16 December 2026):
+> cleaner bouzouki/baglamas string pots only; on HOME's 808 MIX page
+> white keys are the one-shots and every black key 1–11 throws the
+> last sound (TRIPLET…STUTTER plus BOUNCE/WAVE/ROLL, no PERFX
+> there), tap OCT+ alone patterns 17–32; the phone emulator glow
+> and waveform are driven by the worklet's own output measurement; `CLOCK OUT USB` is the
+> first GLOBAL MIDI row, ON by default, USB only (the TRS socket is
+> MIDI in only, no clock out); on JAM, tap SAVE for a favourite copy
+> into the next empty pattern plus project save (never overwrites;
+> other pages SAVE normally). 0.2.54-beta was the previous production
+> release (16 December 2026): on the
 > JAM page the red REC switch arms/cancels the REC LOOP, exactly knob 1's
 > ARM/OFF (knob 1 keeps working; elsewhere REC still toggles pattern
 > recording, and HOME + REC undo / SAVE + REC clear are unchanged).

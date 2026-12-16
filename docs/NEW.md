@@ -2,14 +2,57 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.54-beta is the production release**
-(16 December 2026); 0.2.53-beta was the previous production release
+The newest version first. **0.2.55-beta is the production release**
+(16 December 2026); **0.2.54-beta was the previous production release**
+(16 December 2026), 0.2.53-beta was the previous production release
 (16 December 2026), and 0.2.52-beta was an earlier production release
 (16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.54-beta · 16 December 2026 (production release)
+## 0.2.55-beta · 16 December 2026 (production release)
+
+- **Each pattern remembers its own closed channels.** Close drums
+  and bass on P2 in the MIXER (or on JAM's black keys 1–5), press
+  `SAVE`, go back to P1: open there. P2 keeps them closed, also
+  after switching the FM-1 off and on — build a song pattern by
+  pattern. Closed drum tracks are per pattern too, a favourite
+  copy carries the track's mixer, and a new AUTO track still comes
+  out whole.
+- **Cleaner bouzouki and baglamas.** The bouzouki and baglamas
+  string pots are cleaner — only those two instruments' pots
+  changed.
+- **Throw effects on every black key of 808 MIX.** On HOME's 808 MIX
+  page (press HOME three times, check the title) the PERFX are gone
+  from the black keys: white keys 1–16 stay the one-shots and every
+  black key 1–11 throws the last sound, as on the 1-SHOT page —
+  TRIPLET, CLIMB, FALL, RISER, DOWN, LONG, PUSH, STUTTER, plus the
+  new BOUNCE, WAVE and ROLL on black 9–11 so no key is empty. The
+  sixteen PERFX live on the FX button's PERFX page. Tapping `OCT+`
+  alone still chooses patterns 17–32, and `SEL` is the ordinary list
+  again. Throws from black 9–11 record into the REC LOOP too.
+- **Phone visualization that cannot be starved.** The emulator's
+  light-organ glow behind the panel and the waveform inside the
+  synthesizer are now driven on phones by the audio worklet's own
+  output measurement, not only by an AnalyserNode some mobile
+  browsers leave flat; a larger halo spills behind the panel, and
+  reduced-motion phones get a gentle single-hue pulse instead of a
+  frozen display.
+- **MIDI clock out over USB, on by default.** Press `GLO` once
+  (check the title: **GLOBAL**), open the `MIDI` group: the first
+  row is `CLOCK OUT USB`, `ON` by default, so a computer or
+  another USB-MIDI device can follow the FM-1's tempo. USB only —
+  the TRS socket is MIDI in only and never sends clock out.
+- **Favourite copy on JAM.** On the JAM page, tap `SAVE` once and
+  the whole track is copied into the next empty pattern and the
+  project is saved: `FAVOURITE SAVED -> P<n>` (or
+  `FAVOURITE -> P<n> AT STOP` if the save waits until playback
+  stops; every tap takes the next empty pattern after the current
+  one; `SAVED (NO EMPTY PATTERN)` / `NO EMPTY: SAVES AT STOP` if
+  every pattern is full). It never overwrites a pattern. On every
+  other page `SAVE` saves normally. Identity stays `FM-1_302`.
+
+## 0.2.54-beta · 16 December 2026 (previous production release)
 
 - **The red REC switch works the REC LOOP on JAM.** On the JAM page,
   press the red `REC` switch once to arm the REC LOOP, again to cancel

@@ -126,6 +126,11 @@ int main(void)
           !strcmp(oneshot_name(12), "SNRROLL") && !strcmp(oneshot_name(15), "SWELL"),
           "loop names %s..%s", oneshot_name(0), oneshot_name(15));
     CHECK(!strcmp(oneshot_throw_name(6), "PUSH"), "throw 7 is %s", oneshot_throw_name(6));
+    CHECK(!strcmp(oneshot_throw_name(8), "BOUNCE") &&
+          !strcmp(oneshot_throw_name(9), "WAVE") &&
+          !strcmp(oneshot_throw_name(10), "ROLL"),
+          "808 MIX throws 9-11 are %s %s %s", oneshot_throw_name(8),
+          oneshot_throw_name(9), oneshot_throw_name(10));
     /* every loop: tap plays it once, seated peak/RMS, dies inside its
      * period (tail past the loop end: none -- gates end inside the bar) */
     for (i = 0; i < OS_NSOUNDS; i++) {
@@ -234,8 +239,8 @@ int main(void)
     CHECK(!oneshot_active(&s), "acid gate rang past its steps at fast tempo");
     /* throws: counts */
     {
-        static const int want[OS_NTHROW] = {3, 8, 8, 12, 8, 1, 6, 8};
-        for (i = 0; i < OS_NTHROW; i++) {
+        static const int want[OS_NTHROW_ALL] = {3, 8, 8, 12, 8, 1, 6, 8, 6, 8, 12};
+        for (i = 0; i < OS_NTHROW_ALL; i++) {
             oneshot_init(&s);
             oneshot_throw(&s, i, 6, 0, 5512, 0, 0);
             render(&s, 44100 * 3);
@@ -361,7 +366,7 @@ int main(void)
      * flat-6/flat-2 accents outside). */
     {
         static const int pat_n[16] = {5,7,6,6,5,2,16,6,5,5,3,8,12,9,11,1};
-        static const int throw_n[8] = {3,8,8,12,8,1,6,8};
+        static const int throw_n[OS_NTHROW_ALL] = {3,8,8,12,8,1,6,8,6,8,12};
         int root, scale, snd, kind;
         os_bad_hits = 0;
         for (scale = 0; scale < 7; scale++)
@@ -391,7 +396,7 @@ int main(void)
         for (scale = 0; scale < 7; scale++)
             for (root = 0; root < 12; root += 3)
                 for (snd = 0; snd < 16; snd++)
-                    for (kind = 0; kind < 8; kind++) {
+                    for (kind = 0; kind < OS_NTHROW_ALL; kind++) {
                         oneshot_init(&s);
                         oneshot_set_key(&s, 48 + root, scale);
                         oneshot_throw(&s, kind, snd, 0, 1000, 0, 0);

@@ -137,9 +137,11 @@ fi
 if command -v node >/dev/null 2>&1; then
     run emu-project-transfer node tests/host/emu_project_transfer_test.mjs
     run emu-first-visit node tests/host/emu_first_visit_test.mjs
+    run audio-visual node tests/host/audio_visual_test.mjs
 else
     skip emu-project-transfer "no node"
     skip emu-first-visit "no node"
+    skip audio-visual "no node"
 fi
 
 # the M-UPGRADE handshake (firmware/src/ota.c): a release's identity cut to NAME_ and three digits for the plain

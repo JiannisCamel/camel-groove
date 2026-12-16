@@ -160,7 +160,7 @@ int plat_midi_in(uint32_t *pkt)
     *pkt = min_q[mi_r++ % MQ];
     return 1;
 }
-static uint32_t midi_out_count, clock_out_count, note_ons;
+static uint32_t midi_out_count, clock_out_count, note_ons, midi_start_count, midi_stop_count;
 /* the out queue, as usb.c's (64 packets): "midirate N" lets the computer take N packets a second (0: all of it,
  * every millisecond); what does not fit is dropped and counted (expect notedrops) */
 #define HOST_MOQ 64
@@ -199,7 +199,11 @@ void plat_midi_out(uint32_t pkt)
         note_ons++;                                  /* the notes the sequence sent (expect noteons) */
     if (((pkt >> 8) & 0xFF) == 0xF8)
         clock_out_count++;
-    else if (midi_log)
+    if (((pkt >> 8) & 0xFF) == 0xFA)
+        midi_start_count++;
+    if (((pkt >> 8) & 0xFF) == 0xFC)
+        midi_stop_count++;
+    if (midi_log)
         fprintf(midi_log, "%u ms: %02X %02X %02X\n", now_ms, (pkt >> 8) & 0xFF, (pkt >> 16) & 0xFF, (pkt >> 24) & 0xFF);
 }
 
@@ -1145,6 +1149,10 @@ static int expect(const char *what, const char *val)
     }
     else if (!strcmp(what, "clocks_out"))
         got = (int)clock_out_count;
+    else if (!strcmp(what, "midi_start_out"))
+        got = (int)midi_start_count;
+    else if (!strcmp(what, "midi_stop_out"))
+        got = (int)midi_stop_count;
     else if (!strcmp(what, "noteons"))
         got = (int)note_ons;
     else if (!strcmp(what, "notedrops"))           /* note packets the full out queue dropped */

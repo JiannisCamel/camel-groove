@@ -60,6 +60,10 @@ void project_defaults(void)
     proj.set.accent_q7 = 88;
     proj.set.stereo = PROJ_STEREO;
     proj.set.snd_rev = PROJ_SND_REV;
+    proj.set.vmute = 0;
+    proj.set.part_mute = 0;
+    for (i = 0; i < NPAT; i++)
+        proj.set.pat_mute[i] = 0;
     engine_sound_defaults(&proj.sound);
     arrange_defaults();
     /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */
@@ -648,6 +652,9 @@ static void sanitize_sound_settings(void)
     st->one_core = (uint8_t)(st->one_core != 0);
     if (st->cc_out > CC_OUT_ALL) st->cc_out = CC_OUT_OFF;
     if (st->mix_ch > 17) st->mix_ch = 17;
+    st->vmute &= (uint16_t)((1u << NDRUM) - 1u);
+    st->part_mute &= (uint8_t)((1u << NPARTS) - 1u);
+    /* pat_mute words: every bit is a channel or a drum track, nothing to clamp */
     for (i = 0; i < NPARTS; i++)
         if (st->midi_ch[i] > 17) st->midi_ch[i] = 17;
 }
@@ -743,6 +750,14 @@ int project_load(void)
                 proj.arr.lane[i2].used = 0;
     }
     proj.set.snd_rev = PROJ_SND_REV;
+    if (proj.set.part_mute || proj.set.vmute) {  /* the first 0.2.55 draft's global mutes: they were
+                                                  * the playing pattern's (P1 at power-on), so they
+                                                  * land there; per-pattern mutes already saved win */
+        if (!proj.set.pat_mute[0])
+            proj.set.pat_mute[0] = (uint16_t)(proj.set.part_mute | proj.set.vmute << NPARTS);
+        proj.set.part_mute = 0;
+        proj.set.vmute = 0;
+    }
     sanitize_patterns();          /* again: the revisions touched lanes/pots */
     sanitize_sound_settings();
     return bad ? -1 : 0;
@@ -753,6 +768,8 @@ void project_apply_io(void)
     static const uint8_t DEF[NPARTS] = {10, 1, 2, 3, 4};   /* 808, 303 A, Synth 1, Synth 2, Synth 3 */
     int p;
     seq.send_clock = proj.set.clk_out;
+    seq.pat_mute = proj.set.pat_mute;        /* each pattern's own mixer (0.2.55) */
+    seq_apply_pat_mutes(&seq);               /* the playing patterns' channels, as saved */
     seq.send_notes = proj.set.notes_out;
     for (p = 0; p < NPARTS; p++) {
         int v = proj.set.midi_ch[p];
@@ -790,6 +807,10 @@ int project_save(void)
     proj.set.bpm_x10 = (uint16_t)(seq.bpm * 10.0f + 0.5f);
     proj.set.accent_q7 = seq.accent_q7;
     proj.set.clk_out = seq.send_clock;
+    proj.set.part_mute = 0;              /* legacy global mutes stay 0: the per-pattern arrays in
+                                          * the settings are written at toggle time (ui.c), so a
+                                          * song bar's mutes never leak into a pattern on SAVE */
+    proj.set.vmute = 0;
     proj.set.notes_out = seq.send_notes;
     sanitize_sound_settings();
     /* an edit in the playing window (DROP/BREAK) saved without a

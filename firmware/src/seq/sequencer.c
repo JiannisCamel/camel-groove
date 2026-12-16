@@ -261,6 +261,24 @@ int seq_part_muted(const seq_t *s, int p)
     return (s->mute & m) == m;
 }
 
+/* Each pattern remembers its own closed channels (0.2.55, Jiannis: build
+ * the song pattern by pattern -- P1 drums+bass open, the P2 copy with
+ * them closed, back to P1 open again). A part takes its mute from the
+ * pattern it plays, so parts on different patterns keep their own.
+ * The song's bars override this while the song plays (song_read). */
+void seq_apply_pat_mutes(seq_t *s)
+{
+    uint32_t mute = 0;
+    int p;
+    if (!s->pat_mute)
+        return;
+    for (p = 0; p < NTRACKS; p++)
+        if (s->pat_mute[s->ppat[p]] >> p & 1u)
+            mute |= seq_part_mask(p);
+    s->mute = mute;
+    s->vmute = s->pat_mute[s->ppat[TRK_CLOCK]] >> NTRACKS & ((1u << NDRUM) - 1u);
+}
+
 /* the song's bar k into the parts and their mutes (into next[]: the caller switches) */
 static void song_read(seq_t *s, int k, uint8_t *next)
 {
@@ -348,6 +366,8 @@ static uint32_t bar_end(seq_t *s, int start)
             s->ppat[t] = next[t];
             changed |= 1u << t;
         }
+    if ((changed || start) && !(song_plays(s) && !s->song_rec))  /* song bar mutes win while it plays */
+        seq_apply_pat_mutes(s);             /* else the new pattern's own mixer (cue/chain/start) */
     if (!start && !song_plays(s))
         jam_bar(s);
     return changed;
@@ -769,11 +789,17 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     if (!s->playing) {
         if (!s->ext)
             s->clk_to_next = 0;
-        for (t = 0; t < NTRACKS; t++)                /* stopped: a cue takes effect at once */
-            if (s->pcue[t] < NPAT) {
-                s->ppat[t] = s->pcue[t];
-                s->pcue[t] = 0xFF;
-            }
+        {
+            int cued = 0;
+            for (t = 0; t < NTRACKS; t++)            /* stopped: a cue takes effect at once */
+                if (s->pcue[t] < NPAT) {
+                    s->ppat[t] = s->pcue[t];
+                    s->pcue[t] = 0xFF;
+                    cued = 1;
+                }
+            if (cued && !s->song_on)
+                seq_apply_pat_mutes(s);              /* the pattern you land on, its own mixer */
+        }
         return;
     }
     for (t = 0; t < NTRACKS; t++) {                 /* move time */

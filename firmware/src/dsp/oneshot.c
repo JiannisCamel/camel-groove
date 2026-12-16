@@ -49,11 +49,16 @@ static const char *const OS_NAMES[OS_NSOUNDS] = {
     "SUBDUB", "KICKFIL", "ACID", "ETHBASS", "STAB", "DARKCHD", "ARP", "ETHARP",
     "PLUCK", "HOOK", "PULSE", "OCTARP", "SNRROLL", "TOMFILL", "HATFILL", "SWELL"
 };
-static const char *const OS_THROW_NAMES[OS_NTHROW] = {
-    "TRIPLET", "CLIMB", "FALL", "RISER", "DOWN", "LONG", "PUSH", "STUTTER"
+static const char *const OS_THROW_NAMES[OS_NTHROW_ALL] = {
+    "TRIPLET", "CLIMB", "FALL", "RISER", "DOWN", "LONG", "PUSH", "STUTTER",
+    "BOUNCE", "WAVE", "ROLL"
 };
 const char *oneshot_name(int i) { return OS_NAMES[i & 15]; }
-const char *oneshot_throw_name(int i) { return OS_THROW_NAMES[i & 7]; }
+const char *oneshot_throw_name(int i)
+{
+    i %= OS_NTHROW_ALL;
+    return OS_THROW_NAMES[i < 0 ? i + OS_NTHROW_ALL : i];
+}
 
 /* The sixteen loops (0.2.29): every sound is a layered synth loop --
  * main waveform + an aux layer in its own waveform (chord tone, octave
@@ -635,9 +640,22 @@ static void os_fire_throw(oneshot_t *s, const os_sched_t *e)
               degree = push_deg[n % 6];
               evo.vel = n == 5 ? 1.05f : n == 0 ? 1.0f : 0.85f;
               evo.pan_shift = (float)(n - 2) * 0.12f; } break;
-    default: degree = n == 7 ? 7 : 0; evo.vel = 1.0f - 0.08f * (float)n;
-             evo.pan_shift = (n & 1) ? 0.3f : -0.3f;
-             gate_pct = 55; break;                                  /* STUTTER */
+    case 7: degree = n == 7 ? 7 : 0; evo.vel = 1.0f - 0.08f * (float)n;
+            evo.pan_shift = (n & 1) ? 0.3f : -0.3f;
+            gate_pct = 55; break;                                   /* STUTTER */
+    case 8: { static const int8_t bounce_deg[6] = {0, 7, 4, 7, 2, 7}; /* BOUNCE */
+              degree = bounce_deg[n % 6];
+              evo.vel = n == 0 || n == 5 ? 1.0f : 0.82f;
+              evo.pan_shift = (n & 1) ? 0.28f : -0.28f;
+              gate_pct = 70; } break;
+    case 9: { static const int8_t wave_deg[8] = {0, 2, 4, 7, 4, 2, 0, 2}; /* WAVE */
+              degree = wave_deg[n % 8];
+              evo.vel = 0.78f + 0.035f * (float)(n < 4 ? n : 7 - n);
+              evo.pan_shift = -0.42f + 0.12f * (float)n; } break;
+    default: degree = (n & 3) == 3 ? 7 : 0;                         /* ROLL */
+             evo.vel = 0.62f + 0.035f * (float)n;
+             evo.pan_shift = (n & 1) ? 0.18f : -0.18f;
+             gate_pct = 55; break;
     }
     os_fire(s, e->sound, os_throw_semi(p, degree, &evo.deg_shift),
             gate_pct, &evo, e->step);
@@ -682,6 +700,8 @@ static uint32_t os_interval(os_sched_t *e)
     case 6: { static const uint8_t push_iv[5] = {36, 36, 48, 48, 12};
               d12 = push_iv[(e->count - 1) % 5]; } break;  /* PUSH: 0 3 6 10 14 15 */
     case 7: d12 = 6; break;                        /* STUTTER: 32nds */
+    case 8: d12 = 6; break;                        /* BOUNCE: 32nds */
+    case 10: d12 = 3; break;                       /* ROLL: 64ths */
     default: d12 = 12; break;                      /* CLIMB, FALL, LONG */
     }
     iv = (int32_t)(step * d12 / 12u) +
@@ -773,10 +793,12 @@ void oneshot_key(oneshot_t *s, int sound, int down, uint32_t delay, uint32_t ste
 void oneshot_throw(oneshot_t *s, int kind, int sound, uint32_t delay, uint32_t step,
                    uint32_t swing, int parity)
 {
-    static const uint8_t total[OS_NTHROW] = {3, 8, 8, 12, 8, 1, 6, 8};
+    static const uint8_t total[OS_NTHROW_ALL] = {3, 8, 8, 12, 8, 1, 6, 8, 6, 8, 12};
     os_sched_t *e;
     int i;
-    kind &= 7;
+    kind %= OS_NTHROW_ALL;
+    if (kind < 0)
+        kind += OS_NTHROW_ALL;
     sound &= 15;
     for (i = 0; i < OS_SCHED; i++)                  /* a throw takes over from a hold of the same sound */
         if (s->sched[i].active && s->sched[i].kind == 0 && s->sched[i].sound == sound)

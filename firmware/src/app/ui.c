@@ -114,6 +114,7 @@ static const char *const FX16_NAMES[16] = {"ECHO", "SPRING", "PHASER", "CHORUS",
 static void pf_cfg_push(void) { engine_perf_cfg(pf_cfg[0], pf_cfg[1], pf_cfg[2], pf_cfg[3]); }
 static void perf_clear(void);           /* defined with perf_key, below */
 static void os_cfg_push(void);          /* defined after cur_pat, below */
+static int part_muted(int p);           /* defined with the mixer channels, below */
 
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
 static uint8_t undo_user_edit;         /* a user edit is waiting for its undo commit:
@@ -325,7 +326,9 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t SEQ_P[NSQ] = {
     {"SWING", 100, 0, 0}, {"LENGTH", NSTEPS - 1, 15, 0}, {"RATE", 3, 0, RATE_N}, {"LENGTH", NSTEPS - 1, 15, 0},
     {"RATE", 3, 0, RATE_N}, {"DIR", 3, 0, DIR_N}, {"TRANSP", 48, 24, 0}, {"TEMPO", 255, 105, 0},
-    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 2, THEME_N},
+    {"ACCENT", 127, 88, 0},
+    {"CLOCK OUT USB", 1, 1, ONOFF_N},   /* 0.2.55: USB only; the TRS socket is MIDI in only */
+    {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 2, THEME_N},
     {"LIGHTS", 2, 1, LIGHTS_N}, {"KEY SOUND", 1, 0, KEYSOUND_N},
     {"AUTOSAVE", 1, 1, ONOFF_N},
 };
@@ -1035,8 +1038,11 @@ static void build_pages(void)
                  PR(R_ENG, T_MIX, ui.mixsel, MX_REV), PR(R_ENG, T_MIX, ui.mixsel, MX_DLY));
         /* HOME third press: the 808 faders (the LFO/MIX 808 MIX page),
          * screen and knobs LEVEL/PAN/REV/DLY as they are; ALGO picks the
-         * drum track, black keys 1-11 are the first eleven PERFX and
-         * white keys 1-16 the one-shots (jam from HOME, Jiannis). */
+         * drum track, white keys 1-16 are the one-shots and every black
+         * key 1-11 throws the last sound, as on the 1-SHOT page plus
+         * BOUNCE/WAVE/ROLL on black 9-11 so none is empty (Jiannis,
+         * 0.2.55: no PERFX here; the 16 PERFX live on FX's PERFX page).
+         * OCT+ alone still switches the pattern bank. */
         add_page("808 MIX", find_ref(T_808, ui.sel[PART_808], "Level"),
                  find_ref(T_808, ui.sel[PART_808], "Pan"),
                  find_ref(T_808, ui.sel[PART_808], "Rev"),
@@ -1452,7 +1458,11 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("WHITE: ONE-SHOT SOUNDS"); L("BLACK 1-8: THROW THE LAST");
         }
         break;
-    case B_SEL: L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES"); break;
+    case B_SEL:
+        {
+            L("THIS SCREEN AS A LIST"); L("IN A LIST: RUN THE ACTION"); L("IN A QUESTION: YES");
+        }
+        break;
     case B_ENV:
         if (is_303()) { L("HOLD + KEY: AN ACCENT"); if (kbd) L("WRITING: + OCT: A REST"); }
         else if (is_drum()) { L("HOLD + WHITE KEY: ACCENT"); L("HOLD + BLACK KEY: LOUD HIT"); }
@@ -1480,6 +1490,10 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("REC OR KNOB1: ARM THE LOOP");
             L("KNOB2 BARS  KNOB3 PLAY  KNOB4 CLEAR");
             L("BLACK 1-5: CHANNELS  AGAIN: MIXER...");
+        } else if (home_808mix_page()) {
+            L("808 MIX FADERS"); L("ALGO: PICK THE DRUM TRACK");
+            L("WHITE 1-16: ONE-SHOTS"); L("BLACK 1-11: THROW THE LAST");
+            L("SOUND, A DIFFERENT EFFECT"); L("ON EVERY BLACK KEY");
         } else if (mixer_page()) {
             L("HOME MIXER"); L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE");
             L("KNOBS: LEVEL FILTER REV DLY"); L("FILTER: LP LEFT, HP RIGHT");
@@ -1487,7 +1501,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("ONE-SHOT SOUNDS"); L("WHITE: A SOUND, HOLD: REPEAT");
             L("BLACK 1-8: THROW THE LAST"); L("SELECT LEFT: THE PATTERNS");
         }
-        if (!mixer_page() && !oneshot_page() && !jam_page()) {
+        if (!mixer_page() && !oneshot_page() && !jam_page() && !home_808mix_page()) {
             L("THE PATTERN: ALL FIVE PARTS"); L("HOME: JAM, MIXER, SONG"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
             if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
             L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
@@ -1497,7 +1511,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         static char cp[40], cl[32];
         put_s(put_i(put_s(cp, "+ WHITE KEY: PASTE P"), seq.ppat[PART_808] + 1), " THERE");
         put_s(put_s(cl, "+ REC: CLEAR "), PART_N[ui.part]);
-        L("TAP: SAVE EVERYTHING"); L(cp); L(ui.pbank ? "    TO P17-32 (+ OCT-: P1-16)" : "    TO P1-16 (+ OCT+: P17-32)"); L(cl);
+        L(jam_page() ? "TAP: FAVOURITE -> NEXT EMPTY" : "TAP: SAVE EVERYTHING"); L(cp); L(ui.pbank ? "    TO P17-32 (+ OCT-: P1-16)" : "    TO P1-16 (+ OCT+: P17-32)"); L(cl);
         L("+ KNOB: FORGET ITS MOTION"); L(proj.set.autosave_off ? "AUTOSAVE IS OFF" : "STOPPED: SAVES BY ITSELF");
         break;
     }
@@ -1539,7 +1553,9 @@ static int help_lines(int b, const char *l[HELP_LINES])
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (jam_page() && (cur_pat()->komp & KOMP_TECHNO))
+        if (home_808mix_page() && b == B_OCTUP) {
+            L("TAP: PATTERNS 17-32"); L("BLACK 1-11: THROW EFFECTS");
+        } else if (jam_page() && (cur_pat()->komp & KOMP_TECHNO))
             L(b == B_OCTUP ? "A NEW TECHNO TRACK" : "TECHNO VARIATION");
         else if ((gen && is_drum() && reb_or_komp()) || jam_page()) L(b == B_OCTUP ? "A NEW REBETIKO SONG" : "CONTINUE THE SONG");
         else if (gen && is_drum()) L(b == B_OCTUP ? "GENERATE 808 GROOVE" : "MUTATE 808 GROOVE");
@@ -1570,8 +1586,12 @@ static void copy_tick(uint32_t btn, uint32_t keys)
     if (!said && btn == m && !keys && !(ui.btn_used & m) && ui.overlay != O_ASK &&
         plat_ms() - ui.down_t[B_SAVE] >= COPY_HOLD && (int32_t)(ui.turn_t - ui.down_t[B_SAVE]) <= 0) {
         char t[16];
-        put_s(put_i(put_s(t, "P"), seq.ppat[PART_808] + 1), " COPIED");
-        say(t, 0);
+        if (jam_page())                      /* 0.2.55: tap SAVE = favourite */
+            say("RELEASE: SAVE FAVOURITE", 0);
+        else {
+            put_s(put_i(put_s(t, "P"), seq.ppat[PART_808] + 1), " COPIED");
+            say(t, 0);
+        }
         said = 1;
     }
 }
@@ -1722,12 +1742,12 @@ static void do_undo(int redo)
  * are read from it, and a 4 KB erase takes tens of ms) */
 static uint8_t save_wait;
 static uint8_t save_hold;              /* a backup over USB is reading the flash (backup.c): saves wait */
-static void save_project(void)
+static void save_project_say(const char *done, const char *deferred)
 {
     int rc;
     if (seq.playing || seq.req_stop || save_hold) {
         save_wait = 1;
-        say(save_hold ? "SAVES AFTER THE BACKUP" : "SAVES WHEN STOPPED", 0);
+        say(save_hold ? "SAVES AFTER THE BACKUP" : deferred ? deferred : "SAVES WHEN STOPPED", 0);
         return;
     }
     save_wait = 0;
@@ -1735,10 +1755,11 @@ static void save_project(void)
     if (rc)
         warn(rc == -7 ? "MEMORY FULL: NOT SAVED" : "SAVE FAILED", 0);
     else
-        say("SAVED", 0);
+        say(done ? done : "SAVED", 0);
     if (!rc)
         ui.dirty = 0;
 }
+static void save_project(void) { save_project_say(0, 0); }
 
 /* ============================================================ performance === */
 /* PERF: what the FM-1 measures of itself, a window a second: the clock (the core's cycle counter
@@ -1857,6 +1878,7 @@ static void perf_restore(void)
         seq.pcue[p] = 0xFF;
     }
     seq.mute = perf.mute;
+    seq.pat_mute = proj.set.pat_mute;
     seq.song_on = perf.song_on;
     seq_chain(&seq, perf.ca, perf.cb);
     seq.bpm = perf.bpm;
@@ -1913,6 +1935,7 @@ static void perf_test_tick(void)
             seq.pcue[p] = 0xFF;
         }
         seq.pat = perf_bench;
+        seq.pat_mute = 0;                 /* the bench patterns have no mixer of their own */
         seq.mute = 0;
         seq.song_on = 0;
         seq_chain(&seq, 0, 0);
@@ -2021,6 +2044,10 @@ static void run_action(int act, int arg)
     case ACT_CLEAR_PART:
         clear_part(pat_of(arg), arg);
         clear_lanes(seq.ppat[arg], arg);
+        proj.set.pat_mute[seq.ppat[arg]] &= (uint16_t)~(1u << arg);
+        if (arg == PART_808)
+            proj.set.pat_mute[seq.ppat[arg]] &= (uint16_t)((1u << NPARTS) - 1u);
+        seq_apply_pat_mutes(&seq);
         mark_dirty();
         say("CLEARED ", PART_N[arg]);
         break;
@@ -2029,7 +2056,10 @@ static void run_action(int act, int arg)
         for (i = 0; i < NPARTS; i++) {
             clear_part(pat_of(i), i);
             clear_lanes(seq.ppat[i], i);
+            proj.set.pat_mute[seq.ppat[i]] &= (uint16_t)~(1u << i);
         }
+        proj.set.pat_mute[seq.ppat[PART_808]] &= (uint16_t)((1u << NPARTS) - 1u);
+        seq_apply_pat_mutes(&seq);
         mark_dirty();
         say("PATTERN CLEARED", 0);
         break;
@@ -2043,6 +2073,11 @@ static void run_action(int act, int arg)
             proj.pat[dst].komp = proj.pat[seq.ppat[PART_808]].komp;
             proj.pat[dst].rsv[0] = proj.pat[seq.ppat[PART_808]].rsv[0];
             proj.pat[dst].rsv[1] = proj.pat[seq.ppat[PART_808]].rsv[1];
+            proj.set.pat_mute[dst] =          /* and its mixer: the channels as they play now */
+                (uint16_t)((seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);
+            for (i = 0; i < NPARTS; i++)
+                if (part_muted(i))
+                    proj.set.pat_mute[dst] |= (uint16_t)(1u << i);
         }
         mark_dirty();
         q = put_i(put_s(t, "P"), seq.ppat[PART_808] + 1);
@@ -2614,12 +2649,26 @@ static void mute_part(int p)                         /* a whole part on / off (H
         song_bar_t *b = &song()->bar[seq.song_pos];
         b->mute = (uint8_t)(part_muted(p) ? b->mute | 1u << p : b->mute & ~(1u << p));
     }
+    if (!(seq.song_on && seq.playing)) { /* the pattern this part plays remembers its own channels
+                                          * (0.2.55): SAVE keeps them with that pattern, the next
+                                          * pattern keeps its own. While the song plays the bar
+                                          * decides, so a live toggle stays performance-only. */
+        uint16_t *m = &proj.set.pat_mute[seq.ppat[p]];
+        *m = (uint16_t)(part_muted(p) ? *m | 1u << p : *m & ~(1u << p));
+    }
+    mark_dirty();                        /* saved with the project (0.2.55) */
     say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
 }
 static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
 static void mute_track(int km, int v)                /* one drum track on / off */
 {
     seq.vmute ^= 1u << (km * NDRUM + v);
+    {   /* the 808 pattern's own closed tracks (0.2.55), channels kept */
+        uint16_t *m = &proj.set.pat_mute[seq.ppat[PART_808]];
+        *m = (uint16_t)((*m & ((1u << NPARTS) - 1u)) |
+                        (seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);
+    }
+    mark_dirty();                        /* saved with the project (0.2.55) */
     say(track_muted(km, v) ? "MUTED " : "UNMUTED ", engine_voice_name(km ? T_808 : T_808, v));
 }
 
@@ -2745,9 +2794,9 @@ static int perf_fx_page(void)
            t[4] == 'X' && t[5] == 0;
 }
 
-/* HOME's 808 MIX (third HOME press): faders on screen/knobs, black
- * 1-11 PERFX, white 1-16 one-shots. Only HOME's copy -- LFO/MIX's
- * 808 MIX keeps black = pick track. ALGO picks the track here. */
+/* HOME's 808 MIX (third HOME press): faders on screen/knobs, white
+ * 1-16 one-shots, black 1-11 throw effects. Only HOME's copy --
+ * LFO/MIX's 808 MIX keeps black = pick track. ALGO picks it here. */
 static int home_808mix_page(void)
 {
     const char *t = pg.title[cur_page()];
@@ -2779,7 +2828,7 @@ static int pg_was_perf = -1, pg_was_os = -1;
 static int pg_was_ctx = -1;
 static void page_transition_cleanup(void)
 {
-    int perf = perf_fx_page() || home_808mix_page();
+    int perf = perf_fx_page();
     int os = oneshot_page() || home_808mix_page() || jam_page() ||
              ((ui.view == V_MIX || ui.view == V_FX) && !perf_fx_page());
     /* the context a preview note's key-up is routed by: view, page, part,
@@ -2905,6 +2954,14 @@ static int synth3_page(void)
            t[0] == 'S' && t[1] == 'Y' && t[2] == 'N';
 }
 
+/* a black key throws the last white sound in its rhythm */
+static void os_throw_key(int bl)
+{
+    os_cfg_push();                      /* ROOT FOLLOW: the song as it is now */
+    say("THROW ", oneshot_throw_name(bl));
+    engine_oneshot_throw(bl, os_cfg[4]);
+}
+
 /* a one-shot key, on a page whose keys choose nothing: white = the sound
  * (tap once, hold to repeat evolving), black 1-8 = throw the last sound */
 static void os_key_event(int down, int w, int bl)
@@ -2916,11 +2973,8 @@ static void os_key_event(int down, int w, int bl)
             say("ONESHOT ", oneshot_name(w));
         }
         engine_oneshot_key(w, down);
-    } else if (bl >= 0 && bl < OS_NTHROW && down) {
-        os_cfg_push();
-        say("THROW ", oneshot_throw_name(bl));
-        engine_oneshot_throw(bl, os_cfg[4]);
-    }
+    } else if (bl >= 0 && bl < OS_NTHROW && down)
+        os_throw_key(bl);
 }
 
 static void key_event(int k, int down)
@@ -2942,9 +2996,15 @@ static void key_event(int k, int down)
         return;
     }
     if (home_808mix_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
-        if (bl >= 0)
-            perf_toggle(bl, down);          /* black 1-11: first eleven PERFX */
-        else if (w >= 0)
+        if (bl >= 0) {                  /* black 1-11: every key a throw
+                                           effect, as on 1-SHOT (plus
+                                           BOUNCE/WAVE/ROLL on 9-11) */
+            if (down && bl < OS_NTHROW_ALL) {
+                if (ui.btn & (1u << B_OCTUP))
+                    ui.btn_used |= 1u << B_OCTUP;   /* held with a key: not a bank tap */
+                os_throw_key(bl);
+            }
+        } else if (w >= 0)
             os_key_event(down, w, -1);      /* white 1-16: one-shots */
         return;
     }
@@ -3232,6 +3292,9 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
      * kick+bass one dry body, strings in front, answer behind. */
     seq.mute = 0;
     seq.vmute = 0;                        /* drum-track mutes too: a new track whole */
+    for (i = 0; i < NPARTS; i++)          /* and its pattern forgets the old track's closed channels */
+        proj.set.pat_mute[seq.ppat[i]] &= (uint16_t)~(1u << i);
+    proj.set.pat_mute[seq.ppat[PART_808]] &= (uint16_t)((1u << NPARTS) - 1u);
     for (i = 0; i < NPARTS; i++)
         pref_set(PR(R_ENG, T_MIX, i, MX_FILTER), 64);   /* DJ filter centred, every part */
     {
@@ -3406,6 +3469,65 @@ static void techno_generate(void)
                     v.style == 3 ? "TECHNO ETHNIC INTRO" : "TECHNO ACID INTRO");
 }
 
+/* JAM favourite (0.2.55, Jiannis: one button): a tap of SAVE on the JAM
+ * page copies the track as it plays now -- all five parts, the
+ * arrangement and the knob motion, exactly ACT_COPY -- into the next
+ * empty pattern and saves the project (deferred to the stop while
+ * playing, as SAVE always is). Nothing is overwritten: a pattern with
+ * notes is never the target, and every tap takes the next empty
+ * pattern after the current one (Jiannis 2026-12-16: SAVE again must
+ * choose the third, not stop at the copy it already made). SAVE held
+ * + white still pastes where you choose, SAVE + REC still clears,
+ * SAVE + OCT still picks the copy bank, SAVE + knob still forgets
+ * motion -- those mark SAVE used, so their release never lands here.
+ * On every other page a SAVE tap is the plain save it always was. */
+static void jam_favourite(void)
+{
+    char done[32], deferred[32];
+    int i, dst = -1, used = 0;
+    for (i = 0; i < NPARTS; i++)
+        used |= pattern_used(&proj.pat[seq.ppat[i]]);
+    if (!used) {                             /* SAVE still saves, favourite or not */
+        save_project_say("SAVED (NO TRACK YET)", "NO TRACK: SAVES AT STOP");
+        return;
+    }
+    for (i = 1; i <= NPAT && dst < 0; i++) { /* the next empty pattern, wrapping */
+        int d = (seq.ppat[PART_808] + i) % NPAT, j, playing = 0;
+        for (j = 0; j < NPARTS; j++)
+            playing |= seq.ppat[j] == d;
+        if (!playing && !pattern_used(&proj.pat[d]) &&
+            !(proj.pat[d].komp & KOMP_ARRANGE))
+            dst = d;
+    }
+    if (dst < 0) {                           /* SAVE still saves, favourite or not */
+        save_project_say("SAVED (NO EMPTY PATTERN)", "NO EMPTY: SAVES AT STOP");
+        return;
+    }
+    {
+        int rc = 0;
+        for (i = 0; i < NPARTS; i++)
+            rc |= copy_part(dst, seq.ppat[i], i);
+        proj.pat[dst].komp = proj.pat[seq.ppat[PART_808]].komp;
+        proj.pat[dst].rsv[0] = proj.pat[seq.ppat[PART_808]].rsv[0];
+        proj.pat[dst].rsv[1] = proj.pat[seq.ppat[PART_808]].rsv[1];
+        proj.set.pat_mute[dst] =              /* the favourite keeps the track's mixer too: close
+                                               * drums+bass on the copy, P1 stays open (Jiannis) */
+            (uint16_t)((seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);
+        for (i = 0; i < NPARTS; i++)
+            if (part_muted(i))
+                proj.set.pat_mute[dst] |= (uint16_t)(1u << i);
+        mark_dirty();
+        {
+            char *q = put_i(put_s(done, rc ? "FAVOURITE -> P" : "FAVOURITE SAVED -> P"), dst + 1);
+            if (rc)
+                put_s(q, " MOTION FULL");
+            q = put_i(put_s(deferred, "FAVOURITE -> P"), dst + 1);
+            put_s(q, " AT STOP");
+        }
+        save_project_say(done, deferred);
+    }
+}
+
 static void button_tap(int b)
 {
     if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
@@ -3537,7 +3659,12 @@ static void button_tap(int b)
         else
             set_view(V_SEQ);
         break;
-    case B_SAVE: save_project(); break;
+    case B_SAVE:
+        if (jam_page() && ui.overlay == O_NONE)
+            jam_favourite();                 /* 0.2.55: one tap keeps the track */
+        else
+            save_project();
+        break;
     case B_OCTUP:
     case B_OCTDN: {
         int up = b == B_OCTUP;
@@ -5280,6 +5407,11 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (synth3_page()) {
         *a = "WHITE 1-8: PRESET";
         *b = "HOLD: HEAR IT";
+    } else if (home_808mix_page()) {
+        *a = "WHITE: ONE-SHOT";
+        *b = "BLACK 1-11: THROW";
+        *c = "ALGO: TRACK";
+        return C_AMB;
     } else if (drum_mix_page() >= 0) {
         *a = "BLACK: 808 TRACK";
         *b = "KNOB1: ITS VOLUME";
@@ -5627,16 +5759,16 @@ static void leds(void)
             for (i = 0; i < OS_NTHROW; i++)
                 d |= 1u << BLACK_KEY[i];
         } else if (drum_mix_page() >= 0 && ui.view == V_HOME) {
-            for (i = 0; i < NDRUM && i < 11u; i++) {
-                int mu = track_muted(0, (int)i);
-                if ((int)i == ui.sel[0] ? !mu || blink : 0)
-                    k |= 1u << BLACK_KEY[i];
-                else if ((int)i != ui.sel[0] && !mu)
-                    d |= 1u << BLACK_KEY[i];
-            }
-            for (i = 0; i < 16; i++)
-                if (pattern_used(&proj.pat[ui.pbank * 16 + i]))
+            /* HOME 808 MIX: white one-shots (last bright), black 1-11
+             * all throw effects, so all eleven are lit dim */
+            for (i = 0; i < OS_NTHROW_ALL; i++)
+                d |= 1u << BLACK_KEY[i];
+            for (i = 0; i < 16; i++) {
+                if (i == (uint32_t)(os_cfg[4] & 15))
+                    k |= 1u << WHITE_KEY[i];
+                else
                     d |= 1u << WHITE_KEY[i];
+            }
         } else if (jam_page()) {          /* sections 1-4, AUTO/FILL/TECHNO/REB 5-8, channels black */
             int cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
             int st = engine_oneshot_loop_state();
