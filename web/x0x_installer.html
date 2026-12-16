@@ -129,6 +129,7 @@ const TEXT = {
     stockwhy: "M-VAVE の FM-1 ファームウェア（V15 または V16）を、CAMEL GROOVE（またはそのセーフモード）から同じ USB ケーブルで書き込みます。保存したプロジェクトは消えることがあります。",
     keep: "他のファームウェアを入れると、CAMEL GROOVE のプロジェクトは消えます。先にファイルに保存しておけます:",
     keeplink: "プロジェクトのバックアップ",
+    backupconfirm: "プロジェクトのバックアップは取りましたか？ 書き込みを始めると、保存していないプロジェクトは失われることがあります。続ける場合は OK、バックアップを取る場合はキャンセルしてください。",
     stock1: "M-VAVE の FM-1 ファームウェアをダウンロード:",
     stock1b: "FM-1 が受け付けない場合は V15（Internet Archive）:",
     stock2: "ダウンロードしたファイルを選ぶ:",
@@ -172,6 +173,7 @@ const TEXT = {
     stockwhy: "This writes M-VAVE's own FM-1 firmware (V15 or V16) back, from CAMEL GROOVE (or its safe mode) over the same USB cable. Patterns saved in CAMEL GROOVE may be lost.",
     keep: "Installing other firmware replaces the CAMEL GROOVE project. To keep it, save it to a file first:",
     keeplink: "back up your project",
+    backupconfirm: "Have you backed up your project? Once writing starts, an unsaved project may be lost. Press OK to install, or Cancel to back up first.",
     stock1: "Download M-VAVE's FM-1 firmware:",
     stock1b: "If the FM-1 doesn't take it, V15 (Internet Archive):",
     stock2: "Choose the file you downloaded:",
@@ -194,7 +196,7 @@ const TEXT = {
     mismatch: "Written, but the FM-1 reports another version: ",
     badpkg: "The file to install is damaged. Reload the page.",
     leave: "Writing. Do not close the page.",
-    analytics: "Anonymous statistics: visits, downloads and completed installs are counted without cookies or personal identifiers.",
+    analytics: "Anonymous statistics: visits, downloads and completed installs are counted without cookies or persistent identifiers; no IP addresses or full browser strings are stored.",
     license: "GPL-3.0, no warranty. Source:",
     newtab: " (opens in a new tab)", progress: "Install progress", percent: " percent",
   },
@@ -276,6 +278,7 @@ $("stockfile").addEventListener("change", async (e) => {
 });
 
 async function run(img, product, isStock) {
+  if (!window.confirm(t("backupconfirm"))) return;   /* explicit backup check before any flash */
   if (!isStock && window.camelGrooveCount) window.camelGrooveCount(`install-start-${meta.version}`);
   let midi;
   try { midi = await navigator.requestMIDIAccess({ sysex: true }); }

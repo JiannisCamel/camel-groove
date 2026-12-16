@@ -291,6 +291,10 @@ static void song_read(seq_t *s, int k, uint8_t *next)
             mute |= seq_part_mask(p);
     }
     s->mute = mute;
+    /* the bars carry no drum-track mutes: the 808 pattern that plays
+     * brings its own closed tracks (0.2.56, ChatGPT audit 0.2.55) */
+    if (s->pat_mute)
+        s->vmute = s->pat_mute[next[TRK_CLOCK]] >> NTRACKS & ((1u << NDRUM) - 1u);
 }
 
 /* the live state (next[], the mutes) into the song's bar k, growing it */

@@ -2,13 +2,29 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.55-beta is the production release**
-(16 December 2026); **0.2.54-beta was the previous production release**
+The newest version first. **0.2.56-beta is the production release**
+(16 December 2026); **0.2.55-beta was the previous production release**
+(16 December 2026), 0.2.54-beta was the previous production release
 (16 December 2026), 0.2.53-beta was the previous production release
 (16 December 2026), and 0.2.52-beta was an earlier production release
 (16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.56-beta · 16 December 2026 (production release)
+
+- **Drum-track mutes follow the pattern in SONG too.** The song
+  bars still decide the five channel mutes, but each pattern's own
+  closed drum tracks now load with the pattern that plays, bar by
+  bar (before, they could stay over from the previous pattern).
+  A live drum-track toggle while the song plays is performance-only,
+  like the channel toggles.
+- **Installer backup confirmation.** Pressing Install first asks
+  explicitly whether the project is backed up; Cancel backs out
+  before anything is written.
+- Site hardening and wording: safe security headers, precise
+  anonymous-statistics wording, corrected font notices. Sound and
+  projects are unchanged.
 
 ## 0.2.55-beta · 16 December 2026 (production release)
 

@@ -10,7 +10,7 @@ audio input, with no driver needed.
 
 - **Browser emulator, installer, manuals (English/Greek), screen mirror and release downloads** are assembled together from the matching CAMEL GROOVE release package and published on the project site.
 
-> **Status:** 0.2.55-beta is the production release (16 December 2026):
+> **Status:** 0.2.56-beta is the production release (16 December 2026): per-pattern drum-track mutes now follow the pattern in SONG playback too, and the installer asks for an explicit backup confirmation before flashing. 0.2.55-beta was the previous production release:
 > cleaner bouzouki/baglamas string pots only; on HOME's 808 MIX page
 > white keys are the one-shots and every black key 1–11 throws the
 > last sound (TRIPLET…STUTTER plus BOUNCE/WAVE/ROLL, no PERFX

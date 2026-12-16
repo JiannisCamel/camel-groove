@@ -1,0 +1,48 @@
+# Per-pattern drum-track mutes in SONG (ChatGPT audit 0.2.55): the song
+# bars decide the channel mutes, but each pattern's own closed drum
+# tracks must still follow the pattern that plays.
+# P1: drum track 1 closed (vmute 2). P2: drum track 3 closed (vmute 8).
+# Song bars P1, P2, P1: vmute must go 2 -> 8 -> 2 as the bars change.
+wait 300
+tap EDIT
+press HOME
+tapkey b1
+release HOME
+expect vmute 2
+tap HOME
+tap HOME
+tapkey w1
+expect pattern 2
+expect vmute 0
+tap HOME
+tap HOME
+tap HOME
+tap EDIT
+press HOME
+tapkey b3
+release HOME
+expect vmute 8
+tap HOME
+tap HOME
+tapkey w0
+expect pattern 1
+expect vmute 2
+tap HOME
+tap HOME
+expect view 6
+tapkey w0
+tapkey w1
+tapkey w0
+expect songlen 3
+turn K1 -5
+tap PLAY
+wait 100
+expect songpos 1
+expect vmute 2
+wait 2000
+expect songpos 2
+expect vmute 8
+wait 2000
+expect songpos 3
+expect vmute 2
+tap PLAY

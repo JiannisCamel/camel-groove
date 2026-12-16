@@ -2663,7 +2663,9 @@ static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + 
 static void mute_track(int km, int v)                /* one drum track on / off */
 {
     seq.vmute ^= 1u << (km * NDRUM + v);
-    {   /* the 808 pattern's own closed tracks (0.2.55), channels kept */
+    if (!(seq.song_on && seq.playing)) { /* as mute_part: while the song plays a
+                                          * live toggle is performance-only (0.2.56) */
+        /* the 808 pattern's own closed tracks (0.2.55), channels kept */
         uint16_t *m = &proj.set.pat_mute[seq.ppat[PART_808]];
         *m = (uint16_t)((*m & ((1u << NPARTS) - 1u)) |
                         (seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);

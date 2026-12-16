@@ -2,7 +2,7 @@
 ## Οδηγός χρήσης — Ελληνική έκδοση Beta
 
 **Έκδοση οδηγού:** Beta
-**Έκδοση firmware:** 0.2.55-beta (production release)
+**Έκδοση firmware:** 0.2.56-beta (production release)
 **Συσκευή:** M-VAVE FM-1
 **Ταυτότητα firmware:** `FM-1_302` (δική του σταθερή ταυτότητα του Camel Groove από την 0.2.45· παλιότερες εκδόσεις Camel Groove δήλωναν ταυτότητα έκδοσης `FM-1_9000…`)
 
