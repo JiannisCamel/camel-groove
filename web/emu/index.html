@@ -369,6 +369,23 @@ body.fs .record-panel { display: none; }
   .guided button.reb { flex-basis: 185px; max-width: 185px; }
   .record-panel button.wav, .record-panel button.midi { flex-basis: 140px; max-width: 140px; }
 }
+/* Donation bar (Jiannis): discreet, below the synthesizer, same banner
+   language as the panels below; hidden in fullscreen by the body.fs rule. */
+.donate-bar { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  margin-top:10px; padding:7px 12px; border:1px solid #ffb03a55; border-radius:14px;
+  background:linear-gradient(120deg,#2a1a08e8,#1c1440e8); box-shadow:0 10px 28px #0006;
+  color:#f3e2c8; font-size:.88rem; text-align:center;
+  transition:transform .18s,border-color .18s,box-shadow .18s; }
+.donate-bar:hover { transform:translateY(-2px); border-color:#ffc46b;
+  box-shadow:0 16px 38px #0008,0 0 28px #ffb03a44,inset 0 0 44px #ffb03a1a; }
+.donate-bar .cup { color:#ffd24d; flex:0 0 auto; display:inline-flex; }
+.donate-bar a { display:inline-block; padding:5px 14px; border-radius:999px; font-weight:700;
+  text-decoration:none; transition:transform .15s,box-shadow .15s,filter .15s; }
+.donate-bar a.paypal { background:linear-gradient(120deg,#43b8ff,#2f7bff); color:#04121a !important; box-shadow:0 4px 16px #43b8ff33; }
+.donate-bar a.coffee { background:linear-gradient(120deg,#ffd24d,#ffb03a); color:#1a1004 !important; box-shadow:0 4px 16px #ffb03a33; }
+.donate-bar a:hover { transform:translateY(-1px); filter:brightness(1.12); text-shadow:none; }
+@media (prefers-reduced-motion: reduce) { .donate-bar,.donate-bar a { transition:none; } .donate-bar:hover { transform:none; } }
+@media (max-width: 700px) { .donate-bar { margin-inline:8px; font-size:.82rem; padding:6px 8px; gap:7px; } }
 /* Fullscreen snap (Jiannis, draft v5): the synthesizer ALONE, snapped to
    the screen, no banners above or below it, and the Exit button always
    visible. The old rule hid a fixed list of panels, so the newer draft
@@ -478,6 +495,13 @@ body.fs .bar #alert { display:none !important; }
   <button id="reset" type="button" title="Forget the saved patterns and sound, and start again from the factory settings · Ξέχνα τα αποθηκευμένα patterns και τον ήχο, και ξεκίνα ξανά από τις εργοστασιακές ρυθμίσεις">Factory reset · Εργοστασιακή επαναφορά</button>
 </div>
 
+
+<div class="donate-bar">
+  <span class="cup" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h26v10a10 10 0 0 1-10 10h-6A10 10 0 0 1 8 28z"/><path d="M34 21h3a6 6 0 0 1 0 12h-4M15 6c0 3-2 4-2 7M23 6c0 3-2 4-2 7"/></svg></span>
+  <span>Enjoying Camel Groove? It is free — a small tip keeps it growing. Thank you! · Σου αρέσει το Camel Groove; Είναι δωρεάν — ένα μικρό φιλοδώρημα το βοηθά να μεγαλώνει. Ευχαριστώ!</span>
+  <a class="paypal" href="https://paypal.com/paypalme/jantonitsas" rel="noopener" target="_blank">PayPal</a>
+  <a class="coffee" href="https://buymeacoffee.com/jianniscamel" rel="noopener" target="_blank">Buy Me a Coffee</a>
+</div>
 
 <section class="jamcard" aria-label="JAM page help">
  <h2>JAM page · Η σελίδα JAM, με απλά λόγια</h2>
