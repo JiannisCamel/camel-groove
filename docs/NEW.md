@@ -2,8 +2,9 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.60-beta is the production release**
-(17 December 2026); **0.2.59-beta was the previous production release**
+The newest version first. **0.2.61-beta is the production release**
+(18 December 2026); **0.2.60-beta was the previous production release**
+(17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
 (16 December 2026); **0.2.55-beta was an earlier production release**
@@ -14,7 +15,73 @@ The newest version first. **0.2.60-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.60-beta · 17 December 2026 (production release)
+## 0.2.61-beta · 18 December 2026 (production release)
+
+- **BREAKBEAT, a third generator on the 9th white key.** On the JAM
+  page the 7th white key makes TECHNO, the 8th makes REBETIKO and
+  now the **9th white key makes BREAKBEAT**: broken drums — no
+  four-on-the-floor, kick syncopations around a backbeat snare,
+  ghost snares and toms — a Prodigy-style synth riff seated under
+  the other parts so everything is heard, the 303 in front, bass
+  syncopations and SYNTH 3 stab answers. Sections work as in the
+  other genres: intro / build / drop / break on white keys 1–4,
+  AUTO on the 5th. About 60% of tracks are aggressive
+  (132–139 BPM, denser drums and riff) and 40% are soft
+  (124–131 BPM, sparser; the banner says `BREAKBEAT SOFT`). The
+  emulator page has a **Play breakbeat** button beside Play techno
+  and Play techno rebetiko.
+- **Breakbeat song codes `CG-Bxxxx`.** A breakbeat track shows its
+  code like the others, and the same code remakes the same track:
+  on the device hold `SEL` on JAM, press the four digits on the
+  white keys (white 10 is 0), then press the **9th white key**; in
+  the emulator open `emu/?seed=CG-Bxxxx` with your four digits.
+  `OCT+` stays breakbeat, an `OCT-` variation keeps the style, and
+  lock part works as before.
+- **Hold/latch effects on JAM instead of one-shots.** The
+  one-shots have left the JAM page (they stay on HOME's 808 MIX
+  page, and on JAM while the REC LOOP is armed so they can still be
+  recorded). In their place, white keys 10–16 and black keys 6–11
+  are effects you **hold or latch**: hold the key and the effect
+  is on, let go and it closes; tap a key once to latch the
+  effect on, tap it again to switch it off — or hold it for as
+  long as you want it (your choice),
+  and leaving JAM closes them. White 10 ECHO, 11 DUB, 12 DRIVE,
+  13 CRUSH, 14 LOW, 15 HIGH, 16 SUB; black 6 PHASER, 7 FLANGE,
+  8 CHORUS, 9 TREMOLO, 10 PAN, 11 PITCH. SPRING, BAND and SHIMMER
+  stay on the FX → PERFX page only. Black keys 1–5 still open/close
+  the five channels, white keys 1–9 stay lit, and the effect keys
+  stay dark unless active (latched ones blink). While the REC LOOP is
+  armed the white keys are the one-shots again and black keys 6–8
+  throw the last sound, as before.
+- **SYNTH 3 presets on knob 1, white keys are steps again.** On the
+  SYNTH page knob 1 is now PRESET (then CUTOFF / RESO / ENV, with
+  MOD / LEVEL on the more page); the presets no longer sit on the
+  white keys, so the white keys toggle SYNTH 3 steps like every
+  other instrument.
+- **Preview notes, and the pattern follows at once.** Turning the
+  SYNTH 3 preset, CUTOFF, RESO, ENV or MOD — or changing a SYNTH 2
+  instrument/engine or its filter — plays a short preview note so
+  you hear the change even between pattern hits, and the playing
+  pattern takes the new sound immediately: preset and filter knobs
+  are global now, so no recorded motion lane or p-lock quietly
+  rewrites them back on the next step. SYNTH 3 also sits higher in
+  the breakbeat mix, so its preset and filter changes are audible
+  in the track, not only in the preview.
+- **Steps toggle on the press.** On every instrument (808, 303,
+  SYNTH 1, SYNTH 2, SYNTH 3) a step switches on or off the moment
+  you press its key — no quick-tap timing to miss, in the emulator
+  or on the device. Holding a step and turning a knob still edits
+  and p-locks that step, exactly as before.
+- **Nothing is locked to the generated cast.** What a generator
+  picks is only the starting point: after a track is made, every
+  instrument stays changeable — including the breakbeat synth,
+  whose instrument/engine you can change on the SYNTH 2 page and
+  whose filter is knob 4 (FILTER) on the STRING page.
+- **Emulator page tidier.** The presets panel below the emulator
+  synthesizer is removed — presets live on the synthesizer itself,
+  so the panel only repeated them.
+
+## 0.2.60-beta · 17 December 2026 (previous production release)
 
 - **HASAPIKO ACID plays true hasapiko 2/4.** The world no longer
   rides the zeibekiko 9/8: drums, melody phrase, bass, kompania

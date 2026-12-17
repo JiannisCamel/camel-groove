@@ -2060,7 +2060,8 @@ void pattern_apply_section(pattern_t *p, int section, int fill)
 
 int pattern_ethnic_style(const pattern_t *p)
 {
-    return p ? (p->drum[0].rsv[0] & 3) : ETH_DUB;
+    int s = p ? (p->drum[0].rsv[0] & 7) : ETH_DUB;
+    return s < NTEC_STYLE ? s : TEC_ACID;
 }
 
 /* scale masks in TB-3PO numbering (gen.scale), bit = pitch class */
@@ -2225,6 +2226,66 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         if ((drum_rng(&vr) % 100u) < 40u)
             sm_set(dr->hit[D8_RS], 16 + 14);
     }
+    if (style == TEC_BREAK || style == TEC_BREAK_SOFT) {
+        /* DRAFT BREAKBEAT drums: broken, not four-on-the-floor.
+         * Kick syncopated around a backbeat snare, hats driving,
+         * ghost snare / tom colour. Soft: fewer kicks, no ghosts,
+         * hats on 8ths. Own stream; stored groove 17-32, so the
+         * sections derive as usual (INTRO kick+hats, BUILD +snare,
+         * DROP all, BREAK hats). */
+        static const uint16_t bd_t[6] = {
+            (uint16_t)((1u<<0)|(1u<<7)|(1u<<10)),
+            (uint16_t)((1u<<0)|(1u<<10)|(1u<<14)),
+            (uint16_t)((1u<<0)|(1u<<6)|(1u<<10)),
+            (uint16_t)((1u<<0)|(1u<<7)|(1u<<12)|(1u<<14)),
+            (uint16_t)((1u<<0)|(1u<<3)|(1u<<10)),
+            (uint16_t)((1u<<0)|(1u<<8)|(1u<<11)|(1u<<14))};
+        static const uint16_t bd_s[4] = {
+            (uint16_t)((1u<<0)|(1u<<10)),
+            (uint16_t)((1u<<0)|(1u<<7)),
+            (uint16_t)((1u<<0)|(1u<<8)|(1u<<14)),
+            (uint16_t)((1u<<0)|(1u<<10)|(1u<<14))};
+        uint32_t br = seed ^ 0xB12EA57u;
+        int soft = style == TEC_BREAK_SOFT;
+        uint16_t bd = soft ? bd_s[drum_rng(&br) & 3u]
+                           : bd_t[drum_rng(&br) % 6u];
+        for (row = 0; row < NDRUM; row++)
+            for (i = 0; i < 16; i++)
+                dr->hit[row][0] &= ~(1u << (16 + i));
+        for (i = 0; i < 16; i++) {
+            if (bd & (uint16_t)(1u << i)) {
+                sm_set(dr->hit[D8_BD], 16 + i);
+                sm_set(dr->accent, 16 + i);
+            }
+            if (soft ? !(i & 1) : 1)
+                sm_set(dr->hit[D8_CH], 16 + i);
+        }
+        sm_set(dr->hit[D8_SD], 16 + 4);
+        sm_set(dr->hit[D8_SD], 16 + 12);
+        sm_set(dr->accent, 16 + 4);
+        sm_set(dr->accent, 16 + 12);
+        if (!soft) {
+            if ((drum_rng(&br) % 100u) < 70u)
+                sm_set(dr->hit[D8_CP], 16 + 12);
+            if ((drum_rng(&br) % 100u) < 45u)
+                sm_set(dr->hit[D8_SD], 16 + 15);   /* ghost */
+            if ((drum_rng(&br) % 100u) < 35u)
+                sm_set(dr->hit[D8_SD], 16 + 3);    /* ghost */
+            if ((drum_rng(&br) % 100u) < 50u) {
+                sm_set(dr->hit[D8_LT], 16 + 14);
+                sm_set(dr->hit[D8_HT], 16 + 15);
+            }
+            if ((drum_rng(&br) % 100u) < 40u)
+                sm_set(dr->hit[D8_RS], 16 + 11);
+        }
+        sm_set(dr->hit[D8_OH], 16 + 2);
+        if ((drum_rng(&br) % 100u) < (soft ? 40u : 75u))
+            sm_set(dr->hit[D8_OH], 16 + 10);
+        if (!soft && (drum_rng(&br) % 100u) < 55u)
+            sm_set(dr->hit[D8_OH], 16 + 14);
+        if ((drum_rng(&br) % 100u) < 25u)
+            sm_set(dr->hit[D8_CY], 16 + 0);
+    }
     /* 303: a 32-step minor acid line, stored at steps 33-64 */
     {
         bpart_t *a = &p->bass[0];
@@ -2240,6 +2301,8 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         int tsc = (int)((seed >> 9) % 5u);
         int dens = style == TEC_DUB ? 22 + (int)(drum_rng(&r) % 14u) :
                    style == TEC_ENERGY ? 50 + (int)(drum_rng(&r) % 19u) :
+                   style == TEC_BREAK ? 32 + (int)(drum_rng(&r) % 15u) :   /* v8: v4 density restored */
+                   style == TEC_BREAK_SOFT ? 20 + (int)(drum_rng(&r) % 11u) :
                    38 + (int)(drum_rng(&r) % 21u);
         ethnic_generate_melodic(a, root, style == TEC_ETHNIC ? 6 : tscale[tsc],
                                 (uint8_t)dens,
@@ -2355,11 +2418,13 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
              (uint16_t)((1u << 0) | (1u << 6) | (1u << 10))}   /* bar-head stab */
         };
         /* weighted figure bags per style (TEC_ACID/DUB/ENERGY/ETHNIC) */
-        static const uint8_t bag[4][16] = {
+        static const uint8_t bag[6][16] = {
             {0, 2, 3, 11, 5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 4, 13},
             {0, 0, 1, 2, 3, 4, 11, 2, 4, 5, 7, 15, 3, 11, 6, 9},
             {12, 13, 8, 5, 6, 14, 12, 7, 10, 9, 13, 8, 5, 11, 12, 11},
-            {0, 2, 11, 5, 6, 14, 7, 4, 9, 3, 8, 11, 6, 15, 10, 13}
+            {0, 2, 11, 5, 6, 14, 7, 4, 9, 3, 8, 11, 6, 15, 10, 13},
+            {12, 13, 8, 5, 6, 14, 12, 7, 10, 9, 13, 8, 5, 11, 12, 11},
+            {0, 2, 3, 11, 5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 4, 13}
         };
         /* pitch schemes (semitones, cycled per hit); 0-3 are safe
          * over Hijaz, 4-7 add the minor third for the other styles */
@@ -2386,6 +2451,7 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         f = bag[style][drum_rng(&sr) & 15u];
         sch = (int)(drum_rng(&sr) % (style == TEC_ETHNIC ? 4u : 8u));
         thin = style == TEC_DUB ? 72 : style == TEC_ENERGY ? 96 :
+               style == TEC_BREAK ? 96 :
                style == TEC_ACID ? 88 : 84;
         for (bar = 0; bar < 2; bar++)
             for (step = 0; step < 16; step++) {
@@ -2449,6 +2515,74 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         }
         s3->gen.root = root; s3->gen.scale = 0; s3->gen.seed = r;
     }
+    if (style == TEC_BREAK || style == TEC_BREAK_SOFT) {
+        /* DRAFT BREAKBEAT guitar riff on the Synth 2 lane: the
+         * E-Guitar power chord (root+fifth, pluck.c) LOW on the
+         * root, palm-mute chugs between accented chord moves --
+         * heavy-metal riff, not an acid line. Root-heavy: the
+         * moves land on bar heads / the 10 push (b2 phrygian,
+         * b3, b7, octave), the chugs stay home. Aggressive:
+         * gallop chug groups; soft: sparse 8th chugs, cleaner.
+         * Stored 33-64, sections derive (intro plays it whole:
+         * the guitar is the first thing heard). */
+        static const int8_t move_n[8][2] = {
+            {0,1},{0,3},{3,0},{0,10},{8,7},{0,12},{1,0},{10,3}};
+        /* v8: the v4 dense riff exactly -- it IS the Prodigy
+         * character Jiannis liked; no sparse/separate-guitar riff. */
+        static const uint16_t riff_a[4] = {
+            (uint16_t)0x57D7u, (uint16_t)0xD757u,
+            (uint16_t)0x7777u, (uint16_t)0x5DD7u};
+        static const uint16_t riff_s[4] = {
+            (uint16_t)0x4545u, (uint16_t)0x4145u,
+            (uint16_t)0x4541u, (uint16_t)0x1115u};
+        uint32_t gr = seed ^ 0x6717A12u;
+        int soft = style == TEC_BREAK_SOFT;
+        int base = 48 + root, rn = (int)(drum_rng(&gr) & 7u); /* v4: above bass, audible on small speakers */
+        uint16_t rm = soft ? riff_s[drum_rng(&gr) & 3u]
+                           : riff_a[drum_rng(&gr) & 3u];
+        if (base > 55) base -= 12;   /* guitar strings: 45-55 + fifth, bass stays below */
+        for (i = 0; i < 32; i++) {
+            int step = i & 15, bar = i >> 4, note = base, acc = 0;
+            p->bass[2].step[32 + i].note = (uint8_t)base;
+            p->bass[2].step[32 + i].flags = G_REST;
+            if (!(rm & (uint16_t)(1u << step)))
+                continue;
+            if (bar && (drum_rng(&gr) % 100u) < (soft ? 20u : 12u))
+                continue;              /* bar 2 breathes a little */
+            if (step == 0 || step == 8 || step == 10) {
+                note = base + move_n[rn][step == 0 ? 0 : 1];
+                acc = 1;               /* the chord move, let it ring */
+            }
+            p->bass[2].step[32 + i].note = (uint8_t)note;
+            p->bass[2].step[32 + i].flags =
+                (uint8_t)(G_NOTE | (acc ? BS_ACCENT : 0));
+        }
+        /* Synth 1: syncopated root following the broken kick,
+         * not rolling 16ths (that would read psy/energy) */
+        for (i = 0; i < 16; i++) {
+            int on = (i == 0 || i == 10 ||
+                      (!soft && (i == 7 || i == 14)) ||
+                      (soft && i == 8));
+            p->bass[1].step[16 + i].note = (uint8_t)(36 + root);
+            p->bass[1].step[16 + i].flags =
+                on ? (uint8_t)(G_NOTE | (i == 0 ? BS_ACCENT : 0))
+                   : (uint8_t)G_REST;
+        }
+        p->bass[1].step[16 + 14].note =
+            (uint8_t)(36 + root + 7 > 50 ? 36 + root - 5 : 36 + root + 7);
+        if (soft)
+            p->bass[1].step[16 + 14].flags = G_NOTE;
+        /* SYNTH 3: syncopated stab answers, not bar-head pad */
+        for (i = 0; i < 32; i++) {
+            int step = i & 15;
+            int on = step == 0 || step == 6 || step == 10 ||
+                     (!soft && step == 14); /* v8: v4 stab answers restored */
+            p->bass[3].step[32 + i].note =
+                (uint8_t)(48 + root + (step == 10 ? 7 : 0));
+            p->bass[3].step[32 + i].flags =
+                on ? (uint8_t)(G_NOTE | (step == 0 || step == 10 ? BS_ACCENT : 0)) : (uint8_t)G_REST;
+        }
+    }
     p->komp = KOMP_ARRANGE | KOMP_TECHNO;
     p->swing = 0;
     edit_init(p);                       /* a new track: no section edits yet */
@@ -2481,7 +2615,7 @@ static int vary_range(uint32_t *r, int lo, int hi)   /* inclusive */
  * accompaniment in ethnic techno; strings are kompania/rebetiko only.
  * The 303 pots keep the 0.2.26 sweet-acid caps, tune centred and
  * volume seated so the acid line is in front deterministically. */
-static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r)
+static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int force_style)
 {
     /* Matched cast combos (0.2.42): Synth 1 bass + Synth 2 stab +
      * SYNTH 3 pad/stab are drawn as one curated combination per
@@ -2504,7 +2638,7 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r)
      * The combo index reuses the old SYNTH 3 draw and the old
      * Synth 1 / Synth 2 draws are still taken, so tempo, 303, kit
      * and every other cast draw stay bit-identical to 0.2.41. */
-    static const uint8_t cast[4][8][3] = {
+    static const uint8_t cast[6][8][3] = {
         {   /* acid */
             {10, 1, 1}, {8, 2, 7}, {1, 7, 2}, {10, 0, 1},
             {9, 2, 7}, {8, 1, 7}, {0, 7, 1}, {10, 3, 1}
@@ -2523,19 +2657,33 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r)
              * stacks put a minor third against the Hijaz major third. */
             {9, 2, 0}, {8, 5, 3}, {10, 7, 4}, {0, 3, 0},
             {9, 5, 3}, {8, 2, 4}, {1, 7, 0}, {10, 6, 3}
+        },
+        {   /* breakbeat aggressive: firm bass, E-Guitar (4), stab top */
+            {10, 4, 2}, {8, 4, 7}, {10, 4, 7}, {5, 4, 2},
+            {10, 4, 7}, {8, 4, 2}, {10, 4, 7}, {0, 4, 2}
+        },
+        {   /* breakbeat soft: round bass, E-Guitar cleaner, pad/stab */
+            {9, 4, 1}, {8, 4, 7}, {0, 4, 2}, {9, 4, 7},
+            {1, 4, 1}, {8, 4, 2}, {9, 4, 7}, {0, 4, 1}
         }
     };
     static const uint8_t fm[3] = {2, 5, 2};      /* kept for draw shape, VA forced */
     int combo;
     (void)seed;
-    {   /* 0.2.41 styles: acid 35 / dub 25 / energy 25 / ethnic 15 */
+    {   /* 0.2.41 styles: acid 35 / dub 25 / energy 25 / ethnic 15.
+         * DRAFT BREAKBEAT is its own genre (JAM white 9), forced
+         * here; white 7 techno and its CG-T codes are untouched. */
         int roll = (int)(vary_rng(&r) % 100u);
         o->style = (uint8_t)(roll < 35 ? TEC_ACID : roll < 60 ? TEC_DUB :
                              roll < 85 ? TEC_ENERGY : TEC_ETHNIC);
+        if (force_style >= 0)
+            o->style = (uint8_t)force_style;
     }
     o->tempo = (uint8_t)(o->style == TEC_DUB ? vary_range(&r, 118, 124) :
                          o->style == TEC_ENERGY ? vary_range(&r, 130, 136) :  /* cap: never psy-adjacent */
                          o->style == TEC_ETHNIC ? vary_range(&r, 124, 130) :
+                         o->style == TEC_BREAK ? vary_range(&r, 132, 139) :
+                         o->style == TEC_BREAK_SOFT ? vary_range(&r, 124, 131) :
                                                   vary_range(&r, 126, 132));
     o->swing = (uint8_t)vary_range(&r, 0, 4);   /* 0.2.41 techno grid */
     o->form = (uint8_t)(vary_rng(&r) & 3u);
@@ -2634,6 +2782,44 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r)
         o->s2_pan = (int8_t)vary_range(&sr2, -14, 14);
         o->s2_filt = (int8_t)vary_range(&sr2, -10, 10);
     }
+    if (o->style == TEC_BREAK || o->style == TEC_BREAK_SOFT) {
+        /* DRAFT BREAKBEAT cast: Synth 2 = E-Guitar pluck (preset 4).
+         * s2_shape[0] carries the distortion drive offset over the
+         * BODY pot (ui.c applies it for the guitar), shape[3] the
+         * palm-mute DAMP offset. Aggressive: drive up, 303 pots
+         * forward, kit accent/snappy up. Soft: drive down (cleaner
+         * guitar), 303 seated, kit eased. Separate hash stream. */
+        uint32_t br2 = seed ^ 0xB12EA57u;
+        int soft = o->style == TEC_BREAK_SOFT;
+        o->s2_engine = 2;
+        o->s2_preset = 4;
+        o->s2_shape[0] = (int8_t)(soft ? vary_range(&br2, -34, -16)
+                                       : vary_range(&br2, 26, 46));
+        o->s2_shape[3] = (int8_t)(soft ? vary_range(&br2, -18, -4)
+                                       : vary_range(&br2, 4, 22));
+        o->s2_rev = (uint8_t)vary_range(&br2, 0, soft ? 8 : 4);
+        o->s2_dly = (uint8_t)vary_range(&br2, 0, soft ? 10 : 6);
+        /* 303 seated BEHIND the guitar in both styles (it was
+         * pushed forward and read as acid with guitar behind):
+         * cutoff/reso/env/accent capped, volume down, no RAT. */
+        if (o->p303[0] > (soft ? 44 : 54)) o->p303[0] = (uint8_t)(soft ? 44 : 54);
+        if (o->p303[1] > (soft ? 30 : 40)) o->p303[1] = (uint8_t)(soft ? 30 : 40);
+        if (o->p303[2] > (soft ? 34 : 44)) o->p303[2] = (uint8_t)(soft ? 34 : 44);
+        if (o->p303[4] > (soft ? 34 : 44)) o->p303[4] = (uint8_t)(soft ? 34 : 44);
+        o->p303[7] = (uint8_t)(soft ? 108 : 114);  /* v8: v4 303 level restored */
+        /* v8: NO separate guitar. The electric character lives
+         * inside the Synth 2 E-Guitar/Prodigy voice itself;
+         * kompania stays silent here (komp[0] = 0 above). */
+        o->p303[9] = 1;                            /* Soft drive only */
+        if (o->p303[8] > 14) o->p303[8] = 14;
+        if (!soft) {
+            o->kit[4] = (uint8_t)vary_range(&br2, 10, 34);  /* BD drive */
+            o->kit[6] = (uint8_t)vary_range(&br2, 78, 112); /* SD snappy */
+            o->kit[16] = (uint8_t)vary_range(&br2, 104, 122); /* accent */
+        } else {
+            o->kit[16] = (uint8_t)vary_range(&br2, 92, 108);
+        }
+    }
 }
 
 
@@ -2717,7 +2903,7 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
     o->world = 0; o->dromos = 6; o->density = 62;
     if (techno) {                              /* ethnic techno: its own cast (0.2.38);
                                                 * the rebetiko draws below are untouched */
-        auto_vary_ethnic(seed, o, r);
+        auto_vary_ethnic(seed, o, r, -1);
         return;
     }
     o->tempo = (uint8_t)vary_range(&r, 120, 128);
@@ -2804,4 +2990,20 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
             o->s2_shape[i] = 0;         /* strings: no VA shaping */
     }
     (void)i;
+}
+
+void pattern_auto_vary_break(uint32_t seed, auto_vary_t *o)
+{
+    static const uint8_t roots[12] = {2, 7, 9, 4, 5, 0, 11, 1, 6, 8, 3, 10};
+    uint32_t r = seed ^ 0x51ED270Bu;
+    uint32_t hr = (seed ^ 0xB12EA57u) * 2654435761u;
+    int soft;
+    if (!o)
+        return;
+    hr ^= hr >> 16;
+    soft = (hr % 100u) < 40u;          /* ~40% soft, 60% aggressive */
+    o->root = (uint8_t)vary_pick(&r, roots, 12);
+    o->style = 0;
+    o->world = 0; o->dromos = 6; o->density = 62;
+    auto_vary_ethnic(seed, o, r, soft ? TEC_BREAK_SOFT : TEC_BREAK);
 }

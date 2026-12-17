@@ -97,6 +97,7 @@ void engine_sound_defaults(sound_t *s);                     /* each engine's pow
 void engine_sound_centre_drum_pans(sound_t *s);             /* every drum voice's PAN (its last pot) to centre */
 void engine_drum(int kit, int voice, float vel);            /* play now (keys) */
 void engine_kompania_preview(void);
+void engine_preview_note(int part);   /* v20: SYNTH 2/3 preset+filter knob feedback */
 /* one-shots (dsp/oneshot.h): white keys on HOME's ONESHOT page, MIX and FX;
  * quantized to the next 16th while playing, at once while stopped. The
  * config is runtime only (not saved): level/rev/dly 0..127, root a MIDI

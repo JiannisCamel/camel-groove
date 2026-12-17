@@ -8,12 +8,12 @@ tapkey w2
 expect hit0.0.2 1
 slowtap w2
 expect hit0.0.2 0
-# held long, its release seen late too: a hold, the step stays
+# v20: held long toggles on the press itself, like a tap
 tapkey w2
 key w2 down
 wait 600
 key w2 up
-expect hit0.0.2 1
+expect hit0.0.2 0
 # a 303 step
 turn ALGO 1
 expect part 1

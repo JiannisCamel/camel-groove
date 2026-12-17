@@ -20,10 +20,12 @@ expect sound0.0.3 64
 expect lanes 1
 expect laneval0.0.3.4 84
 expect laneval0.0.3.0 255
-# held without a knob: the step stays; a tap takes it off, and back on
+# v20: the press toggles at once (hold or tap); hold+knob edits instead
 key w0 down
 wait 600
 key w0 up
+expect hit0.0.0 0
+tapkey w0
 expect hit0.0.0 1
 tapkey w0
 expect hit0.0.0 0

@@ -178,7 +178,14 @@ void pattern_capture_edits(pattern_t *p);
  * plucked strings, no Dub Stab; SYNTH 3 techno bank only (0.2.39). The style argument and
  * ETH_* values are kept for call compatibility (0.2.37 projects/host
  * scripts); generation ignores them and stores 0. */
-enum { TEC_ACID, TEC_DUB, TEC_ENERGY, TEC_ETHNIC, NTEC_STYLE };
+/* DRAFT BREAKBEAT (Jiannis 2026-12-17): breakbeat/industrial,
+ * Prodigy-style -- broken drums (no four-on-the-floor), 303 attack,
+ * synthesized electric-guitar distortion riff (PLUCK E-Guitar, no
+ * samples). Two flavours drawn per press: aggressive and soft
+ * (moderate tempo, sparser, cleaner guitar), so it is not always
+ * fast/aggressive. Stored like the other styles in drum[0].rsv[0]. */
+enum { TEC_ACID, TEC_DUB, TEC_ENERGY, TEC_ETHNIC, TEC_BREAK,
+       TEC_BREAK_SOFT, NTEC_STYLE };
 #define ETH_DUB TEC_ACID
 #define NETH_STYLE NTEC_STYLE
 /* One press, a whole ethnic-techno track in this pattern (808 groove,
@@ -240,6 +247,9 @@ typedef struct {
     int8_t s2_filt;                   /* Synth 2 DJ-filter offset per track */
 } auto_vary_t;
 void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *out);
+/* DRAFT BREAKBEAT: the JAM white 9 genre -- aggressive/soft drawn
+ * 60/40, moderate tempo, E-Guitar cast. White 7 techno is untouched. */
+void pattern_auto_vary_break(uint32_t seed, auto_vary_t *out);
 /* Factory worlds (draft): setting tables only, no new sound engine.
  * 0 PIRAEUS/Hijaz, 1 SMYRNA/Rast, 2 ZEIBEKIKO DUB/Ousak,
  * 3 HASAPIKO ACID/Sabah. pattern_world_apply seats tempo/density/

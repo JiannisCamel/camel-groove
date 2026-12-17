@@ -29,6 +29,14 @@ static const komp_preset_t PRESETS[KOMP_INSTRUMENTS] = {
      * the kithara's: at the same pitch the two were too easy to confuse
      * under the bouzouki, drums and bass. */
     {1050.0f, 1.4f, 0.25f, 0.55f, 0.85f, 0.60f, 12, 0.52f, 1.35f, 110},  /* 0.2.43: +4 dB, pick HF tamed (0.92->0.85; 0.78 went duller than kithara) */
+    /* E-Guitar (draft breakbeat): no wooden box -- the body peak is the
+     * cabinet presence at 2.6 kHz, kept low in the mix (0.30) so the
+     * string/pick speaks; the amp after the strings does the shaping.
+     * Bright pick, highs damped like a wound string, an octave above the
+     * written riff (see kompania.h), a ~1 ms pick spread across the
+     * power chord instead of a strum. gate/gain: the palm gate is
+     * per note in kompania_guitar, not this field. */
+    {2600.0f, 0.8f, 0.30f, 1.05f, 0.92f, 0.60f, 12, 1.0f, 1.2f, 40},
 };
 
 static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
@@ -71,12 +79,39 @@ static uint32_t rng_next(uint32_t *r)
     return x;
 }
 
+/* The E-Guitar amp's state, in voice[2]'s scratch fields (that string
+ * never sounds on the guitar: root+fifth only). RAM-neutral on purpose
+ * -- see kompania.h. hp_x/hp_y: amp input highpass; cab_y: cabinet
+ * lowpass; dc_x/dc_y: DC block after the asymmetric clip; pick: the
+ * pick-noise envelope (voice[2].env). */
+#define AMP_HP_X(s)  ((s)->voice[2].body_x1)
+#define AMP_HP_Y(s)  ((s)->voice[2].body_x2)
+#define AMP_CAB_Y(s) ((s)->voice[2].body_y1)
+#define AMP_DC_X(s)  ((s)->voice[2].body_y2)
+#define AMP_DC_Y(s)  ((s)->voice[2].body_b0)
+#define AMP_PICK(s)  ((s)->voice[2].env)
+
+static void amp_reset(kompania_t *s)
+{
+    AMP_HP_X(s) = AMP_HP_Y(s) = AMP_CAB_Y(s) = 0.0f;
+    AMP_DC_X(s) = AMP_DC_Y(s) = AMP_PICK(s) = 0.0f;
+    s->voice[2].active = 0;
+    s->voice[2].gate_left = 0;
+    s->voice[2].delay_left = 0;
+}
+
 static void load_instrument(kompania_t *s, int i)
 {
     int v;
+    if (i < 0)
+        i = 0;
+    if (i >= KOMP_INSTRUMENTS)
+        i = KOMP_INSTRUMENTS - 1;
     s->instrument = i;
     for (v = 0; v < KOMP_VOICES; v++)
         body_coeffs(&s->voice[v], PRESETS[i].body_fc, PRESETS[i].body_q);
+    if (i == 2)
+        amp_reset(s);           /* no stale chop string / amp state */
 }
 
 void kompania_init(kompania_t *s)
@@ -125,9 +160,11 @@ void kompania_set(kompania_t *s, int p, uint8_t v)
                 s->voice[i].gate_left = 0;
                 s->voice[i].delay_left = 0;
             }
+            if (s->instrument == 2)
+                amp_reset(s);   /* the amp tail dies with the level too */
         }
         break;
-    case KOMP_INSTR: load_instrument(s, v > 0 ? 1 : 0); break;
+    case KOMP_INSTR: load_instrument(s, v); break;   /* clamped in load */
     case KOMP_DENS: s->dens = v; break;
     case KOMP_DAMP: s->damp = norm(v); break;
     default: break;
@@ -150,12 +187,17 @@ uint8_t kompania_get(const kompania_t *s, int p)
 }
 
 /* excite one string of the chord (the lead's recipe: pick noise + a sine
- * burst at the fundamental, so the chord has body under the chop) */
-static void excite(kompania_t *s, komp_voice_t *v, float vel)
+ * burst at the fundamental, so the chord has body under the chop).
+ * t60_scale / pick_add are the guitar's per-note palm/pick (a chug's
+ * string dies fast and speaks brighter than a ringing accent); the
+ * chop path passes 1/0, which is sample-identical to the old excite. */
+static void excite_ex(kompania_t *s, komp_voice_t *v, float vel,
+                      float t60_scale, float pick_add)
 {
     const komp_preset_t *pr = &PRESETS[s->instrument];
     float f = note_hz((uint8_t)(v->note + pr->transpose));
-    float len_f = KOMP_SR / f - 0.22f, prev = 0.0f, blend = pr->pick;  /* tuning compensation (0.2.36) */
+    float len_f = KOMP_SR / f - 0.22f, prev = 0.0f;
+    float blend = fm_clampf(pr->pick + pick_add, 0.0f, 1.0f);  /* tuning compensation (0.2.36) */
     int ni, i;
     if (len_f < 8.0f)
         len_f = 8.0f;
@@ -172,12 +214,22 @@ static void excite(kompania_t *s, komp_voice_t *v, float vel)
     v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
     {
         float burst_step = 6.28318530718f / (float)ni;   /* no divide per sample */
+        float sm = 0.0f;            /* E-Guitar excitation smoothing */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
         float d = e - prev;
         float x = e * (1.0f - blend) + d * blend;
-        x += 0.15f * fm_sinf(burst_step * (float)i);
+        /* guitar: less sine burst (the amp's intermodulation supplies
+         * the body; a strong fundamental read as organ, not string) */
+        x += (s->instrument == 2 ? 0.06f : 0.15f) * fm_sinf(burst_step * (float)i);
         prev = e;
+        if (s->instrument == 2) {   /* wound-string pick: smoothed
+                                     * excitation, attack without the
+                                     * 10 kHz fizz the pluck guitar
+                                     * measured before its smoothing */
+            sm += 0.55f * (x - sm);
+            x = sm * 1.30f;
+        }
         /* 0.2.25: a little excitation headroom (0.90); the seated level
          * comes from the preset gains + AUTO caps. Solo peak at the
          * default level was 0.63/0.76 (kithara/baglamas). */
@@ -187,7 +239,7 @@ static void excite(kompania_t *s, komp_voice_t *v, float vel)
     for (; i < KOMP_LINE; i++)
         v->line[i] = 0;
     {
-        float t60 = pr->t60 * (1.0f - 0.55f * s->damp) * (1.0f - 0.3f * pr->damp);
+        float t60 = pr->t60 * (1.0f - 0.55f * s->damp) * (1.0f - 0.3f * pr->damp) * t60_scale;
         if (t60 < 0.15f)
             t60 = 0.15f;
         v->g = fm_expf(-6.907755279f / (f * t60));
@@ -208,12 +260,68 @@ static void excite(kompania_t *s, komp_voice_t *v, float vel)
  * kept at cap 2 either way. rank 0 = first struck, most important. */
 static int komp_rank(int v, int up) { return up ? (KOMP_VOICES - 1 - v) : v; }
 
+static void excite(kompania_t *s, komp_voice_t *v, float vel)
+{
+    excite_ex(s, v, vel, 1.0f, 0.0f);
+}
+
+/* One electric-guitar note. Accent: root+fifth power chord through the
+ * one amp (the intermodulation is the crunch), left to ring. Plain:
+ * root only, palm-muted -- a shorter gate AND a faster-dying string
+ * (t60 x0.32, brighter pick), so the chug is a percussive thock, not
+ * just a quieter chord. KOMP_DAMP moves both gates (default pot 64:
+ * accent ~290 ms, chug ~77 ms before the ~40 ms palm fade; the drawn
+ * breakbeat damp range 52..92 keeps accent 240..310 ms, chug 65..82 ms).
+ * The guard cap sheds the fifth first (cap 1 = root chug/accent root),
+ * never the root. Voice[2] stays silent: its fields are the amp state. */
+void kompania_guitar(kompania_t *s, uint8_t note, float velocity, int accent)
+{
+    int v, root = note;
+    float vel;
+    if (!s || s->level <= 0.0f || s->instrument != 2)
+        return;
+    s->last_up = 0;                     /* guard: root first, fifth next */
+    /* one guitar position: fold the written note to 44..55 (pitch class
+     * kept, octave moves land back on the root), sounding 56..67 with
+     * the preset's +12 -- in tune on the 384 line, clear of the lead */
+    while (root < 44)
+        root += 12;
+    while (root > 55)
+        root -= 12;
+    vel = 0.35f + 0.55f * fm_clampf(velocity, 0.0f, 1.0f);
+    s->voice[2].active = 0;
+    s->voice[2].gate_left = 0;
+    s->voice[2].delay_left = 0;
+    for (v = 0; v < 2; v++) {
+        komp_voice_t *pv = &s->voice[v];
+        if ((v == 1 && !accent) || v >= s->voice_cap) {
+            pv->gate_left = 0;          /* palm: chug drops the fifth */
+            continue;
+        }
+        pv->note = (uint8_t)(root + (v ? 7 : 0));   /* root, fifth */
+        excite_ex(s, pv, vel * (v ? 0.82f : 1.0f) * (accent ? 1.0f : 0.92f),
+                  accent ? 1.0f : 0.32f,           /* palm: string dies */
+                  accent ? 0.03f : 0.06f);         /* chug pick brighter */
+        pv->delay_left = v * PRESETS[2].strum;     /* pick crosses ~1 ms */
+        /* v6: longer ring (ChatGPT) -- accent ~500 ms at damp pot
+         * 48, chug ~135 ms, before the palm fade */
+        pv->gate_left = (int32_t)((accent ? 0.66f - 0.42f * s->damp
+                                          : 0.19f - 0.14f * s->damp) *
+                                  KOMP_SR);
+    }
+    AMP_PICK(s) = vel * (accent ? 0.55f : 0.42f);  /* pick scrape, in amp */
+}
+
 void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float velocity, int up)
 {
     int v;
     float vel;
     if (!s || !notes || s->level <= 0.0f)
         return;
+    if (s->instrument == 2) {           /* guitar: down = accent, up = chug */
+        kompania_guitar(s, notes[0], velocity, !up);
+        return;
+    }
     s->last_up = (uint8_t)(up != 0);
     vel = 0.35f + 0.55f * fm_clampf(velocity, 0.0f, 1.0f);
     for (v = 0; v < KOMP_VOICES; v++) {
@@ -251,6 +359,8 @@ void kompania_all_off(kompania_t *s)
         return;
     for (v = 0; v < KOMP_VOICES; v++)
         s->voice[v].gate_left = 0;      /* the palm comes down: a fast fade */
+    if (s->instrument == 2)
+        AMP_PICK(s) = 0.0f;             /* no pick scrape after the stop */
 }
 
 int kompania_active(const kompania_t *s)
@@ -283,14 +393,28 @@ void kompania_render_add(kompania_t *s, float *out, int n)
 {
     int i, v;
     float body_mix, dry_mix, out_gain;
+    int guitar, nvoices;
+    float lp_a, lp_b, attack_inc, drive;
     if (!s || !out || n <= 0 || s->level <= 0.0f)
         return;
+    guitar = s->instrument == 2;
+    nvoices = guitar ? 2 : KOMP_VOICES; /* voice[2] is the amp state */
+    /* guitar string: highs live longer (brighter wound string) and the
+     * attack is a pick, not a chop swell. Constants selected, not
+     * computed, so instruments 0/1 stay sample-identical. */
+    lp_a = guitar ? 0.84f : 0.78f;
+    lp_b = guitar ? 0.16f : 0.22f;
+    attack_inc = guitar ? 1.0f / 55.0f : 1.0f / 110.0f;
+    /* amp drive from the Chop Dens pot (its guitar meaning): the drawn
+     * breakbeat range 20..60 gives 3.4..5.7 (crunch..heavy), the pot's
+     * ends 2.2 (clean-ish) .. 9.7 (full distortion) */
+    drive = 2.2f + (float)s->dens * (7.5f / 127.0f);
     body_mix = PRESETS[s->instrument].body_mix;
     dry_mix = 1.0f - body_mix;
     out_gain = s->level * 1.2f * PRESETS[s->instrument].gain;
     for (i = 0; i < n; i++) {
         float mix = 0.0f;
-        for (v = 0; v < KOMP_VOICES; v++) {
+        for (v = 0; v < nvoices; v++) {
             komp_voice_t *pv = &s->voice[v];
             float x, ap, lp, y, body;
             int ni, r;
@@ -303,7 +427,7 @@ void kompania_render_add(kompania_t *s, float *out, int n)
             if (pv->gate_left > 0) {
                 pv->gate_left--;
                 if (pv->env < 1.0f) {
-                    pv->env += 1.0f / 110.0f;       /* ~2.5 ms attack: a chop, not a swell */
+                    pv->env += attack_inc;          /* ~2.5 ms chop / ~1.2 ms pick */
                     if (pv->env > 1.0f)
                         pv->env = 1.0f;
                 }
@@ -326,7 +450,7 @@ void kompania_render_add(kompania_t *s, float *out, int n)
                 pv->ap_x = x;
                 pv->ap_y = ap;
             }
-            lp = 0.78f * ap + 0.22f * pv->ap_prev;
+            lp = lp_a * ap + lp_b * pv->ap_prev;
             pv->ap_prev = ap;
             y = lp * pv->g;
             pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);
@@ -341,6 +465,38 @@ void kompania_render_add(kompania_t *s, float *out, int n)
             pv->body_y1 = body;
             mix += (y * dry_mix + body * body_mix) * pv->env;
         }
-        out[i] += mix * out_gain;
+        if (guitar) {
+            /* The amp: input highpass ~100 Hz (tight palm chug, no mud
+             * into the clipper), pick transient + pick-scrape noise,
+             * asymmetric high-gain soft clip (the hp*|hp| term bends one
+             * side harder: even harmonics, the tube-amp crunch -- the
+             * pluck E-Guitar's recipe, voiced stronger here because this
+             * voice must read as guitar beside the lead synth, not as
+             * another synth), DC block for the asymmetry's offset, then
+             * a cabinet lowpass with a presence shelf so the pick stays
+             * audible on small speakers. Level (out_gain) sits AFTER the
+             * amp: Komp Lev seats the guitar without changing its drive. */
+            float in = mix, hp, x, ax, y, dc;
+            if (AMP_PICK(s) > 0.002f) {
+                float nz = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) *
+                           (1.0f / 16384.0f);
+                in += nz * AMP_PICK(s) * 0.35f;
+                AMP_PICK(s) *= 0.965f;      /* ~3 ms scrape */
+            }
+            hp = 0.986f * (AMP_HP_Y(s) + in - AMP_HP_X(s));
+            x = (hp + 0.32f * (in - AMP_HP_X(s)) +
+                 0.30f * hp * (hp < 0.0f ? -hp : hp)) * drive;
+            AMP_HP_X(s) = in;
+            AMP_HP_Y(s) = hp;
+            ax = x < 0.0f ? -x : x;
+            y = x / (1.0f + 0.58f * ax);
+            dc = 0.995f * (AMP_DC_Y(s) + y - AMP_DC_X(s));
+            AMP_DC_X(s) = y;
+            AMP_DC_Y(s) = dc;
+            AMP_CAB_Y(s) += 0.58f * (dc - AMP_CAB_Y(s));
+            out[i] += (AMP_CAB_Y(s) + 0.30f * (dc - AMP_CAB_Y(s))) *
+                      out_gain * 1.05f; /* v7: guitar forward, was buried */
+        } else
+            out[i] += mix * out_gain;
     }
 }

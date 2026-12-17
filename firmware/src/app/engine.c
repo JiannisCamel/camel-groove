@@ -49,7 +49,9 @@ static synthfm_t camel2_fm POOL;
 static pluck_t camel2_pluck;
 /* The kompania: the rebetiko song's accompaniment strings (dsp/kompania.h),
  * also .bss, also not in the pool. It sounds only on a rebetiko pattern
- * while Synth 2 is the plucked strings; its pots are Synth 2's 12..15. */
+ * while Synth 2 is the plucked strings; its pots are Synth 2's 12..15.
+ * (v8: no separate breakbeat guitar layer -- the electric character
+ * is inside the Synth 2 E-Guitar/Prodigy voice itself.) */
 static kompania_t komp;
 /* the one-shots: in the pool like the perf16 state */
 static oneshot_t oneshot POOL;
@@ -517,8 +519,8 @@ static const char *const SYNTH_ENGINE_NAMES[] = {"VA", "FM", "PLUCK"};
 static const x0x_param_t SYNTH_ENGINE_P = {"Engine", 2, 0, SYNTH_ENGINE_NAMES};
 static const x0x_param_t VA_PRESET_P = {"Preset", SYNTHVA_PRESETS - 1, 0, VA_PRESET_NAMES};
 static const x0x_param_t FM_PRESET_P = {"Preset", 7, 0, FM_PRESET_NAMES};
-static const char *const PLUCK_PRESET_NAMES[] = {"Bouzouki", "Tzouras", "Baglamas", "Kithara"};
-static const x0x_param_t PLUCK_PRESET_P = {"Instrument", 3, 0, PLUCK_PRESET_NAMES};
+static const char *const PLUCK_PRESET_NAMES[] = {"Bouzouki", "Tzouras", "Baglamas", "Kithara", "E-Guitar"};
+static const x0x_param_t PLUCK_PRESET_P = {"Instrument", 4, 0, PLUCK_PRESET_NAMES};
 static const x0x_param_t PLUCK_P[PLUCK_NPARAMS] = {
     /* defaults = the Bouzouki preset the screen names (0.2.36) */
     {"Body", 127, 55, 0}, {"Pick", 127, 84, 0}, {"Damp", 127, 40, 0},
@@ -528,6 +530,7 @@ static const x0x_param_t PLUCK_P[PLUCK_NPARAMS] = {
 static const char *const KOMP_INSTR_NAMES[] = {"Kithara", "Baglamas"};
 static const x0x_param_t KOMP_P[KOMP_NPARAMS] = {
     {"Komp Lev", 127, 80, 0}, {"Instrument", 1, 0, KOMP_INSTR_NAMES},
+    /* on the E-Guitar: Chop Dens = amp drive, Komp Damp = palm mute */
     {"Chop Dens", 127, 48, 0}, {"Komp Damp", 127, 64, 0}
 };
 static const x0x_param_t VA_P[SYNTHVA_NPARAMS] = {
@@ -566,12 +569,12 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
  * per part and side; the coefficient glides (~120 ms) so turns sweep. */
 static float mix_filt[NPARTS] = {64, 64, 64, 64, 64};        /* knob, gliding */
 static float mix_filt_tgt[NPARTS] = {64, 64, 64, 64, 64};
-static float mix_filt_lp[NPARTS][4];                          /* lowpass state per buffer */
+static float mix_filt_lp[NPARTS][4] POOL;                     /* lowpass state (pool: RAM floor) */
 
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_KOMP, C_OS, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_KOMP, C_OS, C_PREV, C_NOP };
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -696,11 +699,11 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
                 synthva_all_off(&camel2_va); synthfm_all_off(&camel2_fm); pluck_all_off(&camel2_pluck);
                 /* the kompania is its own instrument: changing the lead's
                  * engine does not silence the accompaniment */
-                if (camel2_engine == 2) pluck_load_instrument(&camel2_pluck, camel2_preset > 3 ? 0 : camel2_preset);
+                if (camel2_engine == 2) pluck_load_instrument(&camel2_pluck, camel2_preset >= PLUCK_INSTRUMENTS ? 0 : camel2_preset) /* E-Guitar=4 must load (was clamped to Kithara: no electric guitar heard) */;
                 else if (camel2_engine) synthfm_load_preset(&camel2_fm, camel2_preset);
                 else synthva_load_preset(&camel2_va, camel2_preset);
             } else if (i == SYNTHVA_NPARAMS + 1) {
-                camel2_preset = (uint8_t)(camel2_engine == 2 ? (val > 3 ? 3 : val) :
+                camel2_preset = (uint8_t)(camel2_engine == 2 ? (val >= PLUCK_INSTRUMENTS ? PLUCK_INSTRUMENTS - 1 : val) :
                                   camel2_engine == 1 ? (val > 7 ? 7 : val) :
                                   (val > SYNTHVA_PRESETS - 1 ? SYNTHVA_PRESETS - 1 : val));
                 if (camel2_engine == 2) pluck_load_instrument(&camel2_pluck, camel2_preset);
@@ -1540,6 +1543,11 @@ void engine_bass_on(int part, int note, int accent, int slide)
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_kompania_preview(void) { cq_put(C_KOMP, 0, 0, 0); }
+/* v20: one preview note on SYNTH 2 (part 2) or SYNTH 3 (part 3) so a
+ * preset/filter knob turn is heard at once -- in breakbeat the SYNTH 3
+ * lane is sparse and quiet, so its preset knob seemed dead (Jiannis). */
+void engine_preview_note(int part) { cq_put(C_PREV, (uint32_t)part, 0, 0); }
+static int prev_frames, prev_part;
 /* one-shots: a = sound (or throw kind), b = 0 key up / 1 key down / 2 throw,
  * c = the throw's sound. The quantization is worked out in the ISR (drain),
  * where the sequencer's grid is known exactly. */
@@ -2250,6 +2258,15 @@ static void drain(void)
             else { notes[0] = 50; notes[1] = 54; notes[2] = 57; }
             kompania_chop(&komp, notes, 0.9f, 0);
             komp_preview = 22050;                   /* ~0.5 s: let it ring stopped */
+        } else if (type == C_PREV) {
+            prev_part = (int)a;
+            prev_frames = 15435;                    /* ~0.35 s gate */
+            if (a == 2) {
+                if (camel2_engine == 2) pluck_note_on(&camel2_pluck, 57, 120, 0);
+                else if (camel2_engine) synthfm_note_on(&camel2_fm, 57, 120);
+                else synthva_note_on(&camel2_va, 57, 120);
+            } else
+                synth3_note_on(&camel3, 60, 1, 0);
         }
     }
     cq_r = r;
@@ -2496,6 +2513,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     float *bb[NBASS] = {out_l, out_r};
     int idle[NBASS], b;
     uint32_t arg = n & 0xFFu, i, pt;
+    if (prev_frames > 0 && (prev_frames -= (int)n) <= 0) {
+        if (prev_part == 2) s_synth2_note_off(57);
+        else synth3_note_off(&camel3, 60);
+    }
     int on2 = plat_cpu2_run(core2_job, arg | 0x100u);
     for (i = 0; i < n; i++)
         dry_l[i] = dry_r[i] = rev[i] = dly[i] = 0.0f;

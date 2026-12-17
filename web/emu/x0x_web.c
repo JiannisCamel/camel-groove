@@ -67,7 +67,7 @@ __attribute__((used, visibility("default"))) void web_sysex(uint32_t n) { ann_fr
 __attribute__((used, visibility("default"))) void web_buttons(uint32_t m) { held_btn = m & ((1u << NB) - 1u); }
 __attribute__((used, visibility("default"))) void web_song_code(int code, int genre)
 {
-    if (code < 0 || code > 9999 || (genre != 1 && genre != 2))
+    if (code < 0 || code > 9999 || (genre < 1 || genre > 3))
         return;                     /* ui_song_code checks again; never trust the page */
     ui_song_code(code, genre);
 }

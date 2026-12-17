@@ -32,6 +32,11 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
     {"Baglamas", 12, 920.0f, 1.4f, 1.2f, 0.68f, 0.61f},
     /* Guitar: an octave down, warm, the box at ~210 Hz, the longest ring. */
     {"Kithara", -12, 260.0f, 1.2f, 3.0f, 0.60f, 0.28f},
+    /* E-Guitar (draft breakbeat): synthesized electric guitar, no
+     * samples -- the same Karplus string through a distortion
+     * waveshaper + cabinet lowpass in pluck_render. Body resonance
+     * is the cabinet presence; BODY pot = drive amount. */
+    {"E-Guitar", 0, 2300.0f, 1.0f, 1.15f, 0.92f, 0.62f}, /* v10 ChatGPT exact: body 2300 Hz Q1.0 */
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
@@ -39,6 +44,7 @@ static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
     {50, 100, 58, 80, 110},        /* Tzouras */
     {56, 86, 78, 70, 93},          /* Baglamas 0.2.55: cleaner string (was 48/104/66/70/96) */
     {45, 76, 36, 108, 90},         /* Kithara */
+    {78, 112, 72, 58, 96},         /* E-Guitar v4: pick forward, level seated in band */
 };
 
 static float norm(uint8_t v) { return (float)v * (1.0f / 127.0f); }
@@ -152,10 +158,11 @@ void pluck_init(pluck_t *s)
         v->g = 0.988f;
         v->env = 0.0f;
         v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
-        v->note = v->active = v->gate = 0;
+        v->note = v->active = v->gate = v->accent = 0;
         v->age = 0;
     }
     s->age = 0;
+    s->cab_y = s->hp_x = s->hp_y = 0.0f;
     s->rng = 0x2545F491u;
     pluck_load_instrument(s, 0);
 }
@@ -165,7 +172,7 @@ void pluck_init(pluck_t *s)
 static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
 {
     float f = pluck_line_hz(v->note) * detune;
-    float len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 ? 0.16f : 0.22f)), prev = 0.0f, blend = s->pick;  /* -0.22: loop-LP delay compensation, was flat to -15c high */
+    float len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 || s->instrument == 4 ? 0.16f : 0.22f)), prev = 0.0f, blend = s->instrument == 4 ? s->pick * 0.62f : s->pick; /* v4: audible pick scrape, not synth swell */  /* -0.22: loop-LP delay compensation, was flat to -15c high */
     int ni = (int)len_f, i;
     if (ni < 8)
         ni = 8;
@@ -179,6 +186,7 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
     v->ap_len = -1.0f;              /* allpass coeff recomputed on first render */
     {
         float burst_step = 6.28318530718f / (float)ni;   /* 0.2.26: no divide per sample */
+        float sm = 0.0f;            /* E-Guitar excitation smoothing */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
         float d = e - prev;         /* the pick's snap: bright */
@@ -187,8 +195,15 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
          * over every harmonic, so the fundamental comes out ~16% of the noise.
          * The burst puts the string's body under the pick (a real plucked
          * string's fundamental is strong); the noise still gives the attack. */
-        x += (s->instrument == 0 ? 0.10f : 0.15f) * fm_sinf(burst_step * (float)i);  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
+        x += (s->instrument == 4 ? 0.07f : s->instrument == 0 ? 0.10f : 0.15f) /* v8: less organ fundamental, pick speaks */ * fm_sinf(burst_step * (float)i); /* guitar: fundamental body under the crunch */  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
         prev = e;
+        if (s->instrument == 4) {   /* wound-string pick: smoothed
+                                     * excitation, attack without
+                                     * the 10 kHz fizz centroid the
+                                     * chug retriggers measured */
+            sm += 0.34f * (x - sm); /* v10 ChatGPT exact: smoothing 0.34 */
+            x = sm * 1.25f;        /* v10 ChatGPT exact: excitation gain 1.25 */
+        }
         /* 0.2.25: a little excitation headroom (0.90) + softer pick and
          * volume 84; solo peak was 0.66-0.74, RMS 0.20-0.29. */
         v->line[i] = (int16_t)(fm_clampf(x * vel * 0.55f * (ni < 90 ? 1.35f : ni < 140 ? 1.18f : 1.0f) /* 0.2.36: high strings died (A5 peak 0.037); headroom kept by clamp */, -1.0f, 1.0f) * 32767.0f);
@@ -238,17 +253,28 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
     if (slide && s->voice[0].active && s->voice[0].gate) {
         for (v = 0; v < PLUCK_VOICES; v++) {
             pluck_voice_t *pv = &s->voice[v];
-            float f = pluck_line_hz(note) *
-                      (v ? 1.0015f : 1.0f);
-            pv->target_len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 ? 0.16f : 0.22f));
-            pv->note = note;
+            int vn = note + (s->instrument == 4 && v ? 7 : 0);
+            float f = pluck_line_hz((uint8_t)(vn > 127 ? 127 : vn)) *
+                      (v ? (s->instrument == 4 ? 1.0005f : 1.0015f) : 1.0f);
+            pv->target_len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 || s->instrument == 4 ? 0.16f : 0.22f));
+            pv->note = (uint8_t)(vn > 127 ? 127 : vn);
         }
         return;
     }
     for (v = 0; v < PLUCK_VOICES; v++) {
         pluck_voice_t *pv = &s->voice[v];
-        pv->note = note;
-        excite(s, pv, vel, v ? 1.0015f : 1.0f);
+        /* E-Guitar is a power chord, not a double course: root +
+         * fifth through one distortion amp (the intermodulation
+         * is the heavy-metal crunch). Other strings keep the
+         * detuned pair. */
+        int vn = note + (s->instrument == 4 && v ? 7 : 0);
+        pv->note = (uint8_t)(vn > 127 ? 127 : vn);
+        /* v10 ChatGPT exact: fifth 0.90, detune 1.0005 (tight
+         * power chord, not chorus/organ). Other strings keep
+         * the 1.0015 double-course detune. */
+        pv->accent = (uint8_t)(velocity >= 110);
+        excite(s, pv, vel * (s->instrument == 4 && v ? 0.90f : 1.0f),
+               v ? (s->instrument == 4 ? 1.0005f : 1.0015f) : 1.0f);
     }
 }
 
@@ -263,7 +289,8 @@ void pluck_note_off(pluck_t *s, uint8_t note)
     note = (uint8_t)tn;
     for (v = 0; v < PLUCK_VOICES; v++) {
         pluck_voice_t *pv = &s->voice[v];
-        if (pv->active && pv->note == note)
+        if (pv->active && (pv->note == note ||
+                           (s->instrument == 4 && pv->note == note + 7)))
             pv->gate = 0;
     }
 }
@@ -294,8 +321,8 @@ void pluck_render(pluck_t *s, float *out, int n)
     float dry_mix, body_mix;
     if (!s || !out || n <= 0)
         return;
-    dry_mix = 1.0f - s->body;
-    body_mix = s->body;
+    if (s->instrument == 4) { dry_mix = 0.68f; body_mix = 0.32f; } /* v10 ChatGPT exact: dry/body 68/32 */
+    else { dry_mix = 1.0f - s->body; body_mix = s->body; }
     for (i = 0; i < n; i++) {
         float mix = 0.0f;
         for (v = 0; v < PLUCK_VOICES; v++) {
@@ -306,11 +333,11 @@ void pluck_render(pluck_t *s, float *out, int n)
                 continue;
             /* the pluck's attack: 5 ms up, so a stolen string never clicks */
             if (pv->gate && pv->env < 1.0f) {
-                pv->env += s->instrument == 0 ? 1.0f / 90.0f : 1.0f / 220.0f;
+                pv->env += s->instrument == 4 ? 1.0f / 55.0f : s->instrument == 0 ? 1.0f / 90.0f : 1.0f / 220.0f;
                 if (pv->env > 1.0f)
                     pv->env = 1.0f;
             } else if (!pv->gate) {
-                pv->env *= 0.999f;              /* release: ~100 ms to silence */
+                pv->env *= s->instrument == 4 ? (pv->accent ? 0.999f : 0.9945f) : 0.999f; /* v10 ChatGPT exact: accent release 0.999, plain palm chug 0.9945 */
                 if (pv->env < 0.0005f) {
                     pv->env = 0.0f;
                     pv->active = 0;
@@ -352,7 +379,7 @@ void pluck_render(pluck_t *s, float *out, int n)
              * Polish (2026-12-10): 0.6/0.4 instead of 0.5/0.5 — the harmonics
              * survive longer, so the note stays woody instead of going sine
              * after ~200 ms. */
-            lp = s->instrument == 0 ? 0.84f * ap + 0.16f * pv->ap_prev : 0.78f * ap + 0.22f * pv->ap_prev;  /* 0.2.36: highs live longer (was 0.6/0.4) */
+            lp = s->instrument == 4 ? 0.78f * ap + 0.22f * pv->ap_prev : /* v10 ChatGPT exact loop 0.78/0.22 */ s->instrument == 0 ? 0.84f * ap + 0.16f * pv->ap_prev : 0.78f * ap + 0.22f * pv->ap_prev;  /* 0.2.36: highs live longer (was 0.6/0.4) */
             pv->ap_prev = ap;
             y = lp * pv->g;
             pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);
@@ -372,6 +399,31 @@ void pluck_render(pluck_t *s, float *out, int n)
             pv->body_y1 = body;
             mix += (y * dry_mix + body * body_mix) * pv->env;
         }
-        out[i] = mix * s->volume;
+        if (s->instrument == 4) {
+            /* E-Guitar amp: BODY pot = drive (soft tracks seat it
+             * low = cleaner, aggressive high = distortion), a
+             * rational soft-clip waveshaper, then a one-pole
+             * cabinet lowpass so the fizz stays in the box. */
+            /* tight metal amp: input highpass (~100 Hz, palm
+             * chugs stay percussive, no mud into the clipper),
+             * asymmetric high-gain soft clip (even harmonics),
+             * cabinet that keeps presence (the old 0.35 pole
+             * sat at ~2.5 kHz and buried the guitar behind
+             * the 303 -- measured -13 dB in the mix). */
+            float drive = 1.6f + s->body * 10.0f;
+            float hp = 0.986f * (s->hp_y + mix - s->hp_x);
+            float pick = mix - s->hp_x; /* v4: pick/chug transient */
+            float x, ax;
+            s->hp_x = mix;
+            s->hp_y = hp;
+            x = (hp + 0.46f * pick) * drive; /* v10 ChatGPT exact: pick transient 0.46 */
+            ax = x < 0.0f ? -x : x;
+            /* v8: genuinely asymmetric knees (was odd-symmetric):
+             * even harmonics = amp, not organ; level matched. */
+            x = x / (1.0f + ax * (x >= 0.0f ? 0.72f : 1.00f));
+            s->cab_y += 0.62f * (x - s->cab_y);
+            out[i] = (s->cab_y + 0.28f * (x - s->cab_y)) * s->volume * 0.96f; /* presence shelf; v10 ChatGPT calibrated output (preset level = v8, mixer does the -9 dB) */
+        } else
+            out[i] = mix * s->volume;
     }
 }

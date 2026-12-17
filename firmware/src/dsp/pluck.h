@@ -24,7 +24,7 @@
 #define PLUCK_VOICES 2
 #define PLUCK_LINE 700
 #define PLUCK_SR 44100.0f
-#define PLUCK_INSTRUMENTS 4
+#define PLUCK_INSTRUMENTS 5  /* + E-Guitar (draft breakbeat) */
 
 enum { PLUCK_BODY, PLUCK_PICK, PLUCK_DAMP, PLUCK_SUSTAIN, PLUCK_VOLUME, PLUCK_NPARAMS };
 
@@ -39,13 +39,15 @@ typedef struct {
     float env;                      /* output level: ramps up on a pluck, down on release */
     float body_x1, body_x2, body_y1, body_y2;   /* body biquad state */
     float body_b0, body_b1, body_b2, body_a1, body_a2;   /* body biquad coefficients */
-    uint8_t note, active, gate;
+    uint8_t note, active, gate, accent;   /* accent: E-Guitar release length (fits padding) */
     uint32_t age;
 } pluck_voice_t;
 
 typedef struct {
     pluck_voice_t voice[PLUCK_VOICES];
     float body, pick, damp, sustain, volume;
+    float cab_y;                      /* E-Guitar cabinet lowpass state */
+    float hp_x, hp_y;                 /* E-Guitar amp input highpass (tight chug) */
     int instrument;
     uint32_t age, rng;
 } pluck_t;

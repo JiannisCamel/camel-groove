@@ -21,26 +21,25 @@ turn K2 80
 expect sound4.4.4 >68
 turn K2 -40
 shot home_mixer_filter.png
-# SYNTH 3 part: EDIT is the SYNTH page, white 1-8 the presets
+# SYNTH 3 part: EDIT is the SYNTH page, knob 1 the preset (v15: NOT white keys)
 turn ALGO 4
 expect part 4
 tap EDIT
 shot synth3_page.png
-tapkey w1
+turn K1 1
 expect s3preset 1
-said SYNTH 3 TECHNO PAD
-tapkey w6
+turn K1 5
 expect s3preset 6
 # knobs are remembered per preset: move CUTOFF on TECHNO BASS, leave, come back
-turn K1 -30
+turn K2 -30
 expect sound2.0.1 <64
-tapkey w0
+turn K1 -6
 expect s3preset 0
 expect sound2.0.1 64
-tapkey w6
+turn K1 6
 expect s3preset 6
 expect sound2.0.1 <64
-tapkey w0
+turn K1 -6
 # SEQ: the 64-step lane, notes on white keys, OCT+ for steps 17-32
 tap SEQ
 tapkey w0

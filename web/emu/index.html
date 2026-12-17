@@ -41,18 +41,9 @@ td { border-color:#34516c !important; }
 .sections button{flex:1 1 100px;max-width:150px;min-height:34px;border:1px solid #43e4ee88;border-radius:10px;background:linear-gradient(120deg,#0a2a3a,#1c1440);color:#dffaff;font:700 .85rem "Barlow Semi Condensed",sans-serif;cursor:pointer}
 .sections button small{display:block;font-weight:400;font-size:.68rem;color:#9fc6dd}
 .sections button:hover{border-color:#7df3ff;filter:brightness(1.25)}
-.jamcard,.presets{border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin-top:10px;color:#d7e6f5}
-.jamcard h2,.presets h2{margin:0 0 6px;font-size:1rem;color:#f1f8ff}
+.jamcard{border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin-top:10px;color:#d7e6f5}
+.jamcard h2{margin:0 0 6px;font-size:1rem;color:#f1f8ff}
 .jamcard ul{margin:0;padding-left:18px;line-height:1.45}
-.presets .cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.presets .cats button,.preset-card button{border:0;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;background:linear-gradient(120deg,#43e4ee,#43b8ff);color:#04121a}
-.presets .cats button[aria-pressed="true"]{background:linear-gradient(120deg,#ffb03a,#ff7a3a)}
-.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
-.preset-card{border:1px solid #43e4ee44;border-radius:10px;padding:8px;background:#08182799}
-.preset-card h3{margin:0 0 2px;font-size:.92rem;color:#fff}
-.preset-card p{margin:0 0 6px;font-size:.78rem;line-height:1.35;color:#c4d8ea}
-.preset-card .row{display:flex;gap:5px;flex-wrap:wrap}
-.preset-detail{margin-top:8px;border:1px solid #ffb03a66;border-radius:10px;padding:8px 12px;background:#1c144099;line-height:1.45}
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .compare>div{border:1px solid #43e4ee44;border-radius:10px;padding:8px;background:#08182799}
 details.more{margin-top:12px}
@@ -452,6 +443,7 @@ body.fs .bar #alert { display:none !important; }
   <div class="row">
     <button id="guided-techno" type="button">▶ Play techno</button>
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
+    <button id="guided-breakbeat" type="button">▶ Play breakbeat</button>
   </div>
   <p class="hint" id="guided-hint" aria-live="polite">First Play starts AUTO too: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops.</p>
 </section>
@@ -508,19 +500,13 @@ body.fs .bar #alert { display:none !important; }
  <ul>
   <li><strong>7th white key</strong> = new techno track · <strong>7ο άσπρο πλήκτρο</strong> = καινούργιο techno κομμάτι</li>
   <li><strong>8th white key</strong> = new techno rebetiko track · <strong>8ο άσπρο πλήκτρο</strong> = καινούργιο techno rebetiko κομμάτι</li>
+  <li><strong>9th white key</strong> = new breakbeat track (broken drums, Prodigy synth) · <strong>9ο άσπρο πλήκτρο</strong> = καινούργιο breakbeat κομμάτι (σπασμένα τύμπανα, Prodigy synth)</li>
+  <li><strong>White keys 10–16 + black keys 6–11</strong> = performance effects (hold = on, release = off, tap once = latch on, tap again = off) · <strong>Άσπρα 10–16 + μαύρα 6–11</strong> = εφέ (κράτα = ανοιχτό, άφησε = κλείνει, ένα πάτημα = κλειδώνει, πάτημα ξανά = κλείνει)</li>
   <li><strong>White keys 1–4</strong> = intro / build / drop / break · <strong>Άσπρα 1–4</strong> = οι ενότητες του κομματιού</li>
   <li><strong>5th white key</strong> = AUTO on/off, sections by itself · <strong>5ο άσπρο πλήκτρο</strong> = AUTO ανοιχτό/κλειστό, ενότητες μόνες τους</li>
   <li><strong>Black keys 1–5</strong> = open / close channels (808, 303A, SYNTH 1, SYNTH 2, SYNTH 3) · <strong>Μαύρα 1–5</strong> = ανοίγουν / κλείνουν τα κανάλια</li>
   <li><strong>HOME</strong> changes page — check the screen title each time · Το <strong>HOME</strong> αλλάζει σελίδα — κοίτα τον τίτλο της οθόνης κάθε φορά</li>
  </ul>
-</section>
-<section class="presets" aria-label="Preset browser">
- <h2>Presets · Ήχοι: κατηγορίες, αγαπημένα, σύγκριση</h2>
- <p style="margin:0 0 8px;line-height:1.4">Browse the sounds by category, mark favourites (saved in this browser), preview what each preset is and where you pick it on the device, and compare two side by side. This browser does not change the firmware or the sound — you choose the preset on the device page shown. · Δες τους ήχους ανά κατηγορία, σημείωσε αγαπημένα (αποθηκεύονται σε αυτόν τον browser), δες τι είναι κάθε preset και πού το διαλέγεις στη συσκευή, και σύγκρινε δύο δίπλα-δίπλα. Αυτή η λίστα δεν αλλάζει firmware ούτε ήχο.</p>
- <div class="cats" id="preset-cats"></div>
- <div class="preset-grid" id="preset-grid"></div>
- <div class="preset-detail" id="preset-detail" role="status">Pick a preset to see its preview. · Διάλεξε ένα preset για προεπισκόπηση.</div>
- <div class="compare" id="preset-compare"></div>
 </section>
 <details class="more"><summary>Περισσότερα · More — MIDI sync, 808 Generator, Screen reader, Mouse/Keyboard, Saving</summary>
 <section class="groove-tools" aria-label="MIDI sync output">
@@ -1664,10 +1650,10 @@ async function switchOnOnce() {
     // Song code link: ?seed=CG-T4821 (techno) or ?seed=CG-R4821
     // (techno rebetiko) remakes that exact track. Draft 0.2.57.
     const seedParam = new URLSearchParams(location.search).get("seed");
-    const seedMatch = seedParam && seedParam.toUpperCase().match(/^(?:CG-)?([TR])(\d{4})$/);
+    const seedMatch = seedParam && seedParam.toUpperCase().match(/^(?:CG-)?([TRB])(\d{4})$/);
     if (seedMatch)
       node.port.postMessage({ type: "songcode", code: Number(seedMatch[2]),
-                              genre: seedMatch[1] === "T" ? 1 : 2 });
+                              genre: seedMatch[1] === "T" ? 1 : seedMatch[1] === "B" ? 3 : 2 });
     if (needsDemo) {
       await firstVisitDemo();
       try { localStorage.setItem("camel-demo-version", String(DEMO_VERSION)); } catch (_) {}
@@ -1845,7 +1831,8 @@ async function guidedPlay(whiteIndex, label) {
 }
 $("guided-techno").addEventListener("click", () => guidedPlay(6, "Techno playing"));
 $("guided-rebetiko").addEventListener("click", () => guidedPlay(7, "Techno rebetiko playing · zeibekiko 9/8"));
-// ---- sections bar + preset browser (page only, no firmware change) ----
+$("guided-breakbeat").addEventListener("click", () => guidedPlay(8, "Breakbeat playing"));
+// ---- sections bar (page only, no firmware change) ----
 document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", async () => {
   if (!node) await switchOn();
   if (!node) return;
@@ -1853,45 +1840,7 @@ document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("c
   keyHeldBy.set("section", bit); syncKeys();
   setTimeout(() => { keyHeldBy.delete("section"); syncKeys(); }, 180);
 }));
-const PRESETS = [
- {cat:"Strings · Έγχορδα",name:"Bouzouki",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"Medium body, long decay. The rebetiko lead. · Μεσαίο σώμα, μακριά ουρά. Η φωνή του ρεμπέτικου."},
- {cat:"Strings · Έγχορδα",name:"Baglamas",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave up, bright and tight, short chop. · Μια οκτάβα πάνω, φωτεινός και σφιχτός."},
- {cat:"Strings · Έγχορδα",name:"Tzouras",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave up, sharper than bouzouki. · Μια οκτάβα πάνω, πιο κοφτερός."},
- {cat:"Strings · Έγχορδα",name:"Kithara",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave down, deep and long. Kompania default. · Μια οκτάβα κάτω, βαθιά. Προεπιλογή κομπανίας."},
- {cat:"SYNTH 3 Techno",name:"ACID LEAD",where:"SYNTH 3 page, preset knob",desc:"Bright acid lead line. · Φωτεινή acid γραμμή."},
- {cat:"SYNTH 3 Techno",name:"TECHNO PAD",where:"SYNTH 3 page, preset knob",desc:"Wide pad behind the groove. · Πλατύ pad πίσω από το groove."},
- {cat:"SYNTH 3 Techno",name:"TECHNO STAB",where:"SYNTH 3 page, preset knob",desc:"Short chord stabs. · Κοντά χτυπήματα συγχορδίας."},
- {cat:"SYNTH 3 Techno",name:"ACID LINE",where:"SYNTH 3 page, preset knob",desc:"Rolling acid line. · Κυλιόμενη acid γραμμή."},
- {cat:"SYNTH 3 Techno",name:"TECHNO PLUCK",where:"SYNTH 3 page, preset knob",desc:"Plucked electronic notes. · Ηλεκτρονικές νότες σαν τσίμπημα."},
- {cat:"SYNTH 3 Techno",name:"ROLLING BASS",where:"SYNTH 3 page, preset knob",desc:"Rolling techno bass. · Κυλιόμενο techno μπάσο."},
- {cat:"SYNTH 3 Techno",name:"TECHNO BASS",where:"SYNTH 3 page, preset knob",desc:"Solid techno bass. · Στέρεο techno μπάσο."},
- {cat:"SYNTH 3 Techno",name:"CHORD STAB",where:"SYNTH 3 page, preset knob",desc:"Chord stabs for drops. · Συγχορδίες για το drop."},
- {cat:"Bass · Μπάσο",name:"Analog Punch",where:"SYNTH 1 page, preset knob",desc:"Fresh-project bass: strong, clean and dry. · Το μπάσο εκκίνησης: δυνατό, καθαρό, στεγνό."},
- {cat:"Bass · Μπάσο",name:"Clean Basses 9–11",where:"SYNTH 1 page, preset knob",desc:"Three clean synthesized basses, no samples. · Τρία καθαρά συνθετικά μπάσα, χωρίς samples."},
- {cat:"Bass · Μπάσο",name:"FM Basses 1–8",where:"SYNTH 1 page, preset knob",desc:"The original FM bass bank. · Η αρχική τράπεζα FM μπάσων."},
-];
-let presetCat = "All · Όλα", compareSel = [];
-const favs = new Set(JSON.parse(localStorage.getItem("cg-preset-favs") || "[]"));
-const cats = ["All · Όλα", ...new Set(PRESETS.map((x) => x.cat)), "★ Favourites · Αγαπημένα"];
-function renderPresets() {
-  $("preset-cats").innerHTML = cats.map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === presetCat}">${c}</button>`).join("");
-  $("preset-cats").querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { presetCat = b.dataset.cat; renderPresets(); });
-  const list = PRESETS.filter((x) => presetCat === "All · Όλα" || x.cat === presetCat || (presetCat.startsWith("★") && favs.has(x.name)));
-  $("preset-grid").innerHTML = list.length ? list.map((x) => `<div class="preset-card"><h3>${favs.has(x.name) ? "★ " : ""}${x.name}</h3><p>${x.cat}<br>${x.desc}</p><div class="row"><button type="button" data-prev="${x.name}">Preview · Δες</button><button type="button" data-fav="${x.name}">${favs.has(x.name) ? "★" : "☆"} Favourite</button><button type="button" data-cmp="${x.name}">Compare · Σύγκρινε</button></div></div>`).join("")
-    : "<p>No favourites yet — tap ☆ Favourite on a preset. · Δεν έχεις αγαπημένα ακόμα.</p>";
-  const byName = (n) => PRESETS.find((x) => x.name === n);
-  $("preset-grid").querySelectorAll("[data-prev]").forEach((b) => b.onclick = () => { const x = byName(b.dataset.prev);
-    $("preset-detail").innerHTML = `<strong>${x.name}</strong> — ${x.cat}<br>${x.desc}<br>Pick it here: <strong>${x.where}</strong> · Διάλεξέ το εδώ: <strong>${x.where}</strong>`; });
-  $("preset-grid").querySelectorAll("[data-fav]").forEach((b) => b.onclick = () => { const n = b.dataset.fav;
-    favs.has(n) ? favs.delete(n) : favs.add(n); localStorage.setItem("cg-preset-favs", JSON.stringify([...favs])); renderPresets(); });
-  $("preset-grid").querySelectorAll("[data-cmp]").forEach((b) => b.onclick = () => { const n = b.dataset.cmp;
-    compareSel = compareSel.includes(n) ? compareSel.filter((y) => y !== n) : [...compareSel.slice(-1), n];
-    $("preset-compare").innerHTML = compareSel.map((n) => { const x = byName(n);
-      return `<div><strong>${x.name}</strong><br>${x.cat}<br>${x.desc}<br><em>${x.where}</em></div>`; }).join("")
-      || "<p>Tap Compare on two presets. · Πάτα Σύγκρινε σε δύο presets.</p>"; });
-}
-renderPresets();
-
+/* preset browser panel removed (Jiannis: presets live on the synthesizer itself) */
 
 // ---------------------------------------------------------------- record & download (WAV + MIDI, export.js)
 // One take captures both: the stereo output (tapped before the page's mute

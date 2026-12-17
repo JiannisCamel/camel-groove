@@ -60,7 +60,7 @@ expect part 4
 tap ARP
 tap OCT+
 tap EDIT
-tapkey w2
+turn K1 2
 expect s3preset 2
 shot 06_synth3.png
 # tempo 128, play and record 4 bars

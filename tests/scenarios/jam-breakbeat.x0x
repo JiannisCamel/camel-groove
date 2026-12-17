@@ -1,0 +1,65 @@
+# DRAFT BREAKBEAT: JAM white 9 = breakbeat genre, white 10-16 +
+# black 6-11 = PERFX effects (one-shots left JAM outside REC LOOP).
+# JAM FX, user choice: tap once = latch on, tap again = off;
+# hold long = momentary, release = off.
+wait 300
+listen
+expect view 0
+expect page 0
+# 9th white key: a whole breakbeat track, intro held, playing
+tapkey w8
+wait 500
+said BREAKBEAT
+expect playing 1
+expect jamauto 0
+expect jamsection 0
+expect tempo_ge 124
+expect tempo_le 139
+expect songgenre 3
+# white 10 = ECHO: long hold ON / release OFF (momentary)
+key w9 down
+wait 600
+said ECHO
+expect perf16 1
+key w9 up
+wait 400
+expect perf16 0
+# one tap latches on JAM: stays on after release, tap again off
+key w9 down
+wait 200
+key w9 up
+wait 400
+said LATCH ECHO
+expect perf16 1
+key w9 down
+wait 200
+said OFF ECHO
+key w9 up
+wait 400
+expect perf16 0
+# black 6 = PHASER effect, hold/latch
+key b5 down
+wait 600
+said PHASER
+expect perf16 4
+key b5 up
+wait 400
+expect perf16 0
+# white 16 = SUB effect, hold/latch
+key w15 down
+wait 600
+said SUB
+expect perf16 32768
+key w15 up
+wait 400
+expect perf16 0
+# black 11 = PITCH effect, hold/latch
+key b10 down
+wait 600
+said PITCH
+expect perf16 16384
+key b10 up
+wait 400
+expect perf16 0
+shot 30_jam_breakbeat.png
+tap PLAY

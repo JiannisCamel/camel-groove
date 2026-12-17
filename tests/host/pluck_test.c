@@ -95,6 +95,10 @@ int main(void)
                     want *= 2.0f;
                 if (inst == 3)
                     want *= 0.5f;
+                if (inst == 4 && f0 < want * 0.94f)
+                    want *= 0.5f;   /* E-Guitar power chord root+fifth:
+                                     * autocorrelation may lock to the
+                                     * subharmonic of the pair */
                 if (f0 < want * 0.94f || f0 > want * 1.06f) {
                     printf("pluck: inst %d note %d: pitch %.1f Hz, want %.1f Hz\n",
                            inst, note, f0, want);

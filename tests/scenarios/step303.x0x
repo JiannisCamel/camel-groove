@@ -16,10 +16,12 @@ expect gate0.0 1
 wait 600
 key w0 up
 expect gate0.0 1
-# a step that is on, held without an edit: it stays as it was
+# v20: a step that is on, pressed: toggles off at once, hold or tap
 key w0 down
 wait 600
 key w0 up
+expect gate0.0 0
+tapkey w0
 expect gate0.0 1
 tapkey w0
 expect gate0.0 0

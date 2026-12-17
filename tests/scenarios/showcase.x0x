@@ -47,9 +47,9 @@ turn ALGO 1
 tap ARP
 tap OCT+
 tap EDIT
-tapkey w2
+turn K1 2
 expect s3preset 2
-turn K1 15
+turn K2 15
 turn K3 10
 # ---- the sound is the factory mix (big beat: the master squeezing and pumping, tape delay on the
 # ---- 303s, the clap in the room); only the master filter is switched on (LP) for the sweep

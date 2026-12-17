@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Kompania accompaniment: a chop sounds, is damped short by the palm, the
  * strum spreads the strings, level 0 is silent, and nothing clips or goes
- * non-finite on either instrument. */
+ * non-finite on any instrument. Instrument 2 (E-Guitar, draft breakbeat)
+ * v16 = v14 sample 4 exactly: accents are strummed root+fifth+octave
+ * power chords that ring, plain notes palm-muted root chugs, one fixed
+ * amp (dens/damp pots do not bend it). */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -47,8 +50,10 @@ int main(void)
         /* audible, finite, no clip; the palm damps it well inside a second */
         assert(peak(buf, 44100) > 0.02f && peak(buf, 44100) < 1.0f);
         assert(rms(buf, 4410) > 0.005f);                    /* the first 100 ms speak */
-        assert(rms(buf + 22050, 22050) < rms(buf, 4410) * 0.05f);
-        assert(!kompania_active(&k));
+        if (instr < 2) {        /* acoustic palm; guitar accent rings (v14) */
+            assert(rms(buf + 22050, 22050) < rms(buf, 4410) * 0.05f);
+            assert(!kompania_active(&k));
+        }
     }
 
     /* The two instruments must not be confusable under the full mix: the
@@ -169,7 +174,9 @@ int main(void)
             {50, 53, 57}, {48, 52, 55}, {55, 58, 62}, {45, 49, 52}, {52, 56, 59}
         };
         int cap, up, c;
-        for (instr = 0; instr < KOMP_INSTRUMENTS; instr++)
+        /* acoustic instruments only: on the E-Guitar down/up are accent
+         * vs chug by design, deliberately unbalanced (checked below) */
+        for (instr = 0; instr < 2; instr++)
             for (cap = 1; cap <= 3; cap++) {
                 double energy[2] = {0.0, 0.0};
                 for (up = 0; up < 2; up++)
@@ -216,6 +223,78 @@ int main(void)
                k.voice[1].gate_left == 0);
     }
 
-    puts("kompania: chop, strum, palm damp, level, pots OK");
+    /* E-Guitar (instrument 2) v17 = v14 sample 4 with the ChatGPT
+     * v16 corrections (ap output, DI calibration, half-rate string):
+     * accent = strummed root+fifth+octave power chord that rings,
+     * plain = palm-muted root chug. Written note 50 folds to 38
+     * (D2, the script's low register) with fifth 45 and octave 50.
+     * The chug is dead by 150 ms, the accent still rings there. */
+    {
+        float acc_tail, chug_tail, acc_crest[2];
+        int i;
+        for (i = 0; i < 2; i++) {           /* 0 = chug, 1 = accent */
+            kompania_init(&k);
+            kompania_set(&k, KOMP_INSTR, 2);
+            assert(kompania_get(&k, KOMP_INSTR) == 2);
+            memset(buf, 0, sizeof buf);
+            kompania_guitar(&k, 50, i ? 0.95f : 0.72f, i);
+            assert(k.voice[0].active && k.voice[0].gate_left > 0);
+            assert(k.voice[0].note == 38);
+            if (i) {
+                assert(k.voice[1].active && k.voice[1].gate_left > 0);
+                assert(k.voice[1].note == 45);      /* the fifth */
+                assert(k.voice[2].active && k.voice[2].note == 50); /* octave */
+            } else {
+                assert(k.voice[1].gate_left == 0);  /* root only */
+                assert(k.voice[2].gate_left == 0);
+            }
+            kompania_render_add(&k, buf, 22050);
+            assert(peak(buf, 22050) > 0.1f && peak(buf, 22050) < 1.0f);
+            assert(rms(buf, 4410) > 0.02f);         /* speaks at once */
+            if (i)
+                acc_tail = rms(buf + 6615, 6615);   /* 150..300 ms */
+            else
+                chug_tail = rms(buf + 6615, 6615);
+        }
+        assert(chug_tail < acc_tail * 0.35f);       /* palm per note (v14 palm ring) */
+
+        /* v17 sample 4: dens/damp pots do NOT bend the guitar
+         * (one fixed amp, drive 10) -- same render at both pot ends */
+        for (i = 0; i < 2; i++) {
+            kompania_init(&k);
+            kompania_set(&k, KOMP_INSTR, 2);
+            kompania_set(&k, KOMP_DENS, i ? 127 : 0);
+            kompania_set(&k, KOMP_DAMP, i ? 127 : 0);
+            memset(buf, 0, sizeof buf);
+            kompania_guitar(&k, 50, 0.95f, 1);
+            kompania_render_add(&k, buf, 4410);
+            acc_crest[i] = rms(buf, 4410);
+        }
+        assert(acc_crest[1] == acc_crest[0]);
+
+        /* guard cap 1 sheds octave+fifth, never the root; the written
+         * note folds into the 34..45 guitar window (67 -> 43) */
+        kompania_init(&k);
+        kompania_set(&k, KOMP_INSTR, 2);
+        kompania_voice_cap(&k, 1);
+        kompania_guitar(&k, 67, 0.95f, 1);
+        assert(k.voice[0].note == 43 && k.voice[0].gate_left > 0);
+        assert(k.voice[1].gate_left == 0);
+
+        /* chop delegates: down = accent, up = chug; level 0 silent */
+        kompania_init(&k);
+        kompania_set(&k, KOMP_INSTR, 2);
+        kompania_chop(&k, chord, 0.9f, 0);
+        assert(k.voice[1].gate_left > 0);
+        kompania_chop(&k, chord, 0.9f, 1);
+        assert(k.voice[1].gate_left == 0);
+        kompania_set(&k, KOMP_LEVEL, 0);
+        memset(buf, 0, sizeof buf);
+        kompania_guitar(&k, 50, 0.95f, 1);
+        kompania_render_add(&k, buf, 22050);
+        assert(peak(buf, 22050) == 0.0f && !kompania_active(&k));
+    }
+
+    puts("kompania: chop, strum, palm damp, level, pots, e-guitar OK");
     return 0;
 }
