@@ -12,6 +12,9 @@ const ok = (cond, label) => { console.log(`${cond ? "ok  " : "FAIL"} ${label}`);
 const block = /const DEMO_VERSION[\s\S]*?\n}\n(?=const DEMO_STORE_B64|\/\/ One specific)/.exec(html)
   || /const DEMO_VERSION[\s\S]*?async function demoSeedDecision\(\) \{[\s\S]*?\n\}/.exec(html);
 if (!block) { console.log("FAIL demoSeedDecision block missing"); process.exit(1); }
+// demoSeedDecision/guidedProjectIsPersonal parse via the corrupt-storage guard
+const guard = /\/\/ --- corrupt-storage guard: begin[^\n]*\n([\s\S]*?)\/\/ --- corrupt-storage guard: end/.exec(html);
+if (!guard) { console.log("FAIL corrupt-storage guard block missing"); process.exit(1); }
 const ids = [0, 1, 2, 3, 5, 6];
 const canonHash = (raw) => crypto.createHash("sha256")
   .update(ids.map((id) => id + ":" + (raw[id] || "")).join("|")).digest("hex");
@@ -25,7 +28,7 @@ async function decide(rawText, search = "") {
     setItem: (k, v) => store.set(k, String(v)),
   };
   const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
-    `${block[0]}\nreturn demoSeedDecision;`);
+    `${guard[1]}\n${block[0]}\nreturn demoSeedDecision;`);
   return fn(localStorage, "x0x-emu-store", ids, { search, hostname: "camel-x0x.netlify.app" })();
 }
 
@@ -57,7 +60,7 @@ async function guidedPersonal(rawText, madeTrack = false) {
   const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
                          setItem: (k, v) => store.set(k, String(v)) };
   const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
-    `${block[0]}\n${gBlock[0].replace("let guidedMadeTrack = false;", `let guidedMadeTrack = ${madeTrack};`)}\nreturn guidedProjectIsPersonal;`);
+    `${guard[1]}\n${block[0]}\n${gBlock[0].replace("let guidedMadeTrack = false;", `let guidedMadeTrack = ${madeTrack};`)}\nreturn guidedProjectIsPersonal;`);
   return fn(localStorage, "x0x-emu-store", ids, { search: "", hostname: "camel-x0x.netlify.app" })();
 }
 ok(await guidedPersonal(null) === false, "guided: fresh browser proceeds");

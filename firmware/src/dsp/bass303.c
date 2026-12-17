@@ -689,7 +689,7 @@ static BASS303_PASS void run_control(bass303_t *b, bass303_cs_t *cs, float *ab, 
         n_inc = b->slew_y * (1.0f / fso);
         n_a = b->amp_y + amp_boost * b->env_y;
         fc = cutoff * fm_exp2f(scaler * (b->rc1_y - offset) + acc * b->rc2_y);   /* n1 = n2 = 1 */
-        fc = fm_clampf(fc, 200.0f, 20000.0f);
+        fc = fm_clampf(fc, 200.0f, lite ? 11000.0f : 20000.0f);  /* lite: no oversampling, keep the ladder stable (audit) */
         /* TeeBeeFilter::calculateCoefficientsApprox4, TB_303 branch only (the a1 polynomial
          * it computes first is overwritten there, so it is skipped) */
         fx = fc * (0.707106781f / fso);

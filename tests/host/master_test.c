@@ -161,6 +161,32 @@ int main(void)
         CHECK(pk < 0.9f, "limiter: a 60 Hz burst at 1.6, from its peak, comes out at %.2f (ceiling 0.8, soft above 0.89)", pk);
         CHECK(step < 0.5f, "limiter: the gain moves at most %.2f dB a sample", step);
     }
+    /* 7. idle bypass: settled comp + filter + limiter, +0 in -> +0 out, and
+     * only the counters/meter advance, exactly as the full chain would */
+    {
+        float l[128], r[128];
+        int nonzero = 0;
+        setup(95, 0, 60, 60);
+        master_set(&M, MST_MAKEUP, 64);
+        master_set(&M, MST_RATIO, 4);              /* comp on: g_lin starts at makeup */
+        master_set(&M, MST_MODE, 1);
+        master_set(&M, MST_LIMIT, 1);
+        M.gr_view = 0.5f;
+        for (i = 0; i < 128; i++)
+            l[i] = r[i] = 0.0f;
+        master_process_st(&M, l, r, 37, 0.7f);
+        for (i = 0; i < 37; i++)
+            nonzero |= l[i] != 0.0f || r[i] != 0.0f || signbit(l[i]) || signbit(r[i]);
+        CHECK(!nonzero && M.cr == 3 && M.la_pos == 37 && M.hold == MST_LA &&
+              M.vol_cur == 0.7f && M.gr_view == 0.5f * 0.93f,
+              "idle bypass: +0 out, cr/la_pos/hold/vol/meter advanced exactly");
+        /* a look-ahead tail is not idle: it must still play out */
+        M.la[0] = 0.25f;
+        for (i = 0; i < 128; i++)
+            l[i] = r[i] = 0.0f;
+        master_process_st(&M, l, r, 64, 0.7f);
+        CHECK(l[27] != 0.0f, "idle bypass: limiter tail still plays (%.4f)", l[27]);
+    }
     printf("master: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

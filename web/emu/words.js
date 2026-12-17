@@ -149,5 +149,5 @@ export function spoken(s, words = []) {
 // a words file, checked: { format: 1, words: [[screen, said], ...] }
 export function wordsOf(json) {
     if (!json || json.format !== 1 || !Array.isArray(json.words)) throw new Error('not a words file (format 1)');
-    return json.words.filter((w) => Array.isArray(w) && typeof w[0] === 'string' && typeof w[1] === 'string' && w[0]);
+    return json.words.slice(0, 4096).filter((w) => Array.isArray(w) && typeof w[0] === 'string' && typeof w[1] === 'string' && w[0] && w[0].length <= 256 && w[1].length <= 512);
 }

@@ -512,7 +512,7 @@ body.fs .record-panel { display: none; }
 // bundle: the visitor's own screen reader reads the screen (see the reader section).
 import { spoken, wordsOf } from "./words.js";
 import { startAudioVisual } from "./audio-visual.js";
-import { encodeProjectBackup, decodeProjectBackup, PROJECT_OBJECT_IDS } from "./project-transfer.js";
+import { encodeProjectBackup, decodeProjectBackup, PROJECT_OBJECT_IDS, MAX_PROJECT_BYTES } from "./project-transfer.js";
 import { MidiSync, MidiFanout } from "./midi-sync.js";
 import { RECORDER_WORKLET, encodeWav, buildMidi } from "./export.js";
 
@@ -534,7 +534,35 @@ const TRACK_ABBR = ["BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", 
 const SPOKEN = { "OCT-": "OCT minus", "OCT+": "OCT plus" };
 
 const $ = (id) => document.getElementById(id);
-const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch { return {}; } })();
+// --- corrupt-storage guard: begin (pure parsers; tests extract this block)
+// localStorage can hold anything (an older build, a half-written value, another
+// tool): every read is shape-checked and falls back to defaults, never throws,
+// and one corrupt value never takes the valid ones with it.
+function safePlainObject(text) {
+  try {
+    const v = JSON.parse(text || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch { return null; }
+}
+function safePrefs(text) {
+  const raw = safePlainObject(text), out = {};
+  if (!raw) return out;
+  if (typeof raw.shortcuts === "boolean") out.shortcuts = raw.shortcuts;
+  if (raw.rmode === "off" || raw.rmode === "sr" || raw.rmode === "voice") out.rmode = raw.rmode;
+  return out;
+}
+function safeMidiOutputs(text) {
+  let raw;
+  try { raw = JSON.parse(text || "[]"); } catch { return new Set(); }
+  if (!Array.isArray(raw)) return new Set();
+  return new Set(raw.filter((n) => typeof n === "string" && n && n.length <= 128).slice(0, 64));
+}
+function safeMidiOffset(text) {
+  const v = Number(text);
+  return Number.isFinite(v) ? Math.min(100, Math.max(-100, v)) : 0;
+}
+// --- corrupt-storage guard: end
+const prefs = (() => { try { return safePrefs(localStorage.getItem(PREFS_KEY)); } catch { return {}; } })();
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* private window */ } };
 
 const svg = $("panel");
@@ -747,7 +775,7 @@ const midiFanout = new MidiFanout();
 // ticked outputs are remembered by name, so the same synths come back
 // ticked next visit (ids can change between sessions; names do not)
 let midiTicked = new Set();
-try { midiTicked = new Set(JSON.parse(localStorage.getItem("camel-midi-outputs") || "[]")); } catch { /* private mode */ }
+try { midiTicked = safeMidiOutputs(localStorage.getItem("camel-midi-outputs")); } catch { /* private mode */ }
 function midiRemember() {
   try { localStorage.setItem("camel-midi-outputs", JSON.stringify([...midiTicked])); } catch { /* private mode */ }
 }
@@ -829,8 +857,8 @@ function midiOffsetShow() {
   try { localStorage.setItem("camel-midi-offset", String(v)); } catch { /* private mode */ }
 }
 try {
-  const saved = Number(localStorage.getItem("camel-midi-offset"));
-  if (Number.isFinite(saved) && saved !== 0) midiOffset.value = String(Math.min(100, Math.max(-100, saved)));
+  const saved = safeMidiOffset(localStorage.getItem("camel-midi-offset"));
+  if (saved !== 0) midiOffset.value = String(saved);
 } catch { /* private mode */ }
 midiOffset.addEventListener("input", midiOffsetShow);
 midiOffsetShow();
@@ -1110,7 +1138,7 @@ if (prefs.rmode === "voice") {
   prefs.rmode = "sr"; savePrefs();
   readerNote = "This page's voice is not included, so your own screen reader reads the screen instead. · Η φωνή αυτής της σελίδας δεν περιλαμβάνεται, οπότε διαβάζει την οθόνη ο δικός σου αναγνώστης οθόνης.";
 }
-if (prefs.rmode) { const r = document.querySelector(`input[name="rmode"][value="${prefs.rmode}"]`); if (r && !r.disabled) r.checked = true; }
+if (prefs.rmode === "off" || prefs.rmode === "sr") { const r = document.querySelector(`input[name="rmode"][value="${prefs.rmode}"]`); if (r && !r.disabled) r.checked = true; }
 let words = null, wordsReady = null, helloTimer = 0, saidAny = false, lastScreen = "", lastFlags = 0, liveFlip = false;
 // Guided Play checks the real page/state even when the reader choice is
 // Nobody: a short internal probe (HELLO + WHERE) captures the screen text
@@ -1123,7 +1151,11 @@ async function loadWords(link) {
   for (const url of [name && new URL(`../words/${name}`, location.href).href, link].filter(Boolean)) {
     try {
       const r = await fetch(url);
-      if (r.ok) return wordsOf(await r.json());
+      if (!r.ok) continue;
+      if (Number(r.headers.get("content-length")) > 262144) continue;   // real words files are ~6 KB
+      const text = await r.text();
+      if (text.length > 262144) continue;
+      return wordsOf(JSON.parse(text));
     } catch { /* the next */ }
   }
   return [];                                       // the screen's text, read as it is (the common rules only)
@@ -1222,13 +1254,71 @@ $("again").addEventListener("click", () => {
 readerOn();                                          // disabled buttons explain themselves from the start
 
 // ---------------------------------------------------------------- storage
-function loadStore() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"), out = {};
-    for (const [o, b64] of Object.entries(raw)) out[o] = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
-    return out;
-  } catch { return {}; }
+// --- corrupt-store guard: begin (tests extract this block; needs STORE_KEY,
+// PROJECT_OBJECT_IDS, localStorage, document.getElementById("alert"), atob/btoa)
+// Each saved project object is checked on its own (known id, canonical base64,
+// at most 3840 bytes -- the .x0b per-object cap): one corrupt object is reset
+// to factory (left out, so the firmware boots that part from its defaults)
+// and the other valid objects are kept. The visitor is told, bilingually,
+// which part was reset; nothing here rewrites localStorage, so the stored
+// bytes stay recoverable until the next ordinary SAVE.
+const STORE_OBJECT_NAMES = { 0: ["settings", "ρυθμίσεις"], 1: ["sound", "ήχος"],
+  2: ["patterns 1", "patterns 1"], 3: ["patterns 2", "patterns 2"],
+  5: ["song", "τραγούδι"], 6: ["knob motion", "κίνηση κουμπιών"] };
+let storeWarningShown = "";
+function encodeBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
 }
+function decodeBase64(value) { return Uint8Array.from(atob(value), (c) => c.charCodeAt(0)); }
+function parseStoreObject(value) {          // -> Uint8Array, or null when corrupt
+  if (typeof value !== "string" || value.length > 5120) return null;   // 3840 bytes in base64
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 === 1) return null;
+  let bytes;
+  try { bytes = decodeBase64(value); } catch { return null; }
+  if (bytes.length > 3840 || encodeBase64(bytes) !== value) return null;
+  return bytes;
+}
+function showStoreWarning(message) {
+  if (message === storeWarningShown) return;
+  storeWarningShown = message;
+  const alert = document.getElementById("alert");
+  if (alert) alert.textContent = message;
+}
+function loadStore() {
+  let rawText;
+  try { rawText = localStorage.getItem(STORE_KEY); } catch { return {}; }
+  if (rawText === null) return {};
+  const damaged = (en, el) => showStoreWarning(
+    `Warning: ${en} The rest of your saved project was kept. · Προειδοποίηση: ${el} Το υπόλοιπο αποθηκευμένο project σου κρατήθηκε.`);
+  if (rawText.length > 131072) {
+    damaged("the saved project in this browser is damaged (far too large) and could not be read, so the emulator starts from factory settings.",
+            "το αποθηκευμένο project σε αυτόν τον browser είναι κατεστραμμένο (πολύ μεγάλο) και δεν μπόρεσε να διαβαστεί, οπότε ο emulator ξεκινά από εργοστασιακές ρυθμίσεις.");
+    return {};
+  }
+  const raw = safePlainObject(rawText);
+  if (!raw) {
+    damaged("the saved project in this browser is damaged and could not be read, so the emulator starts from factory settings.",
+            "το αποθηκευμένο project σε αυτόν τον browser είναι κατεστραμμένο και δεν μπόρεσε να διαβαστεί, οπότε ο emulator ξεκινά από εργοστασιακές ρυθμίσεις.");
+    return {};
+  }
+  const out = {}, corrupt = [];
+  for (const id of PROJECT_OBJECT_IDS) {
+    if (!(id in raw)) continue;
+    const bytes = parseStoreObject(raw[id]);
+    if (bytes === null) corrupt.push(id);
+    else if (bytes.length) out[id] = bytes.buffer;
+  }
+  if (corrupt.length) {
+    const names = (lang) => corrupt.map((id) => STORE_OBJECT_NAMES[id][lang]).join(", ");
+    damaged(`part of the saved project in this browser was damaged (${names(0)}) and was reset to factory.`,
+            `μέρος του αποθηκευμένου project σε αυτόν τον browser ήταν κατεστραμμένο (${names(1)}) και επαναφέρθηκε εργοστασιακά.`);
+  }
+  return out;
+}
+// --- corrupt-store guard: end
 let saveStoreFailed = false;
 function saveStore(store) {
   try {
@@ -1244,13 +1334,6 @@ function saveStore(store) {
     }
   }
 }
-function encodeBase64(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
-function decodeBase64(value) { return Uint8Array.from(atob(value), (c) => c.charCodeAt(0)); }
 function transferStatus(message, error = false) {
   const p = $("project-transfer-status");
   p.textContent = message;
@@ -1277,10 +1360,12 @@ $("project-import").addEventListener("change", async (event) => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   try {
+    if (file.size > MAX_PROJECT_BYTES)
+      throw new Error(`This file is too large to be a CAMEL GROOVE backup (over ${MAX_PROJECT_BYTES} bytes). Choose the .x0b file the backup made. · Αυτό το αρχείο είναι πολύ μεγάλο για αντίγραφο CAMEL GROOVE (πάνω από ${MAX_PROJECT_BYTES} bytes). Διάλεξε το αρχείο .x0b που έφτιαξε το backup.`);
     const { flags, store } = decodeProjectBackup(await file.arrayBuffer());
     if (!confirm("Import this .x0b project into the browser? It replaces the saved project in this browser and reloads the emulator. Export a backup of the current project first if you want to keep it. · Εισαγωγή αυτού του project .x0b στον browser; Αντικαθιστά το αποθηκευμένο project σε αυτόν τον browser και ξαναφορτώνει τον emulator. Εξήγαγε πρώτα αντίγραφο του τωρινού project αν θέλεις να το κρατήσεις.")) return;
     let raw = {};
-    try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { raw = {}; }
+    try { raw = safePlainObject(localStorage.getItem(STORE_KEY)) || {}; } catch { raw = {}; }
     for (const id of PROJECT_OBJECT_IDS) delete raw[id];
     for (const [id, bytes] of Object.entries(store)) raw[id] = encodeBase64(bytes);
     localStorage.setItem(STORE_KEY, JSON.stringify(raw));
@@ -1319,7 +1404,7 @@ const DEMO_REPLACEABLE_HASHES = new Set([
   "ee1c9d6adcf78e2df9e1ca15211470e9e8bdcee62227c9cdfa45fc2b26bfde03", // demo pick 2/3
 ]);
 async function storeHash(raw) {
-  const canon = PROJECT_OBJECT_IDS.map((id) => id + ":" + (raw[id] || "")).join("|");
+  const canon = PROJECT_OBJECT_IDS.map((id) => id + ":" + (typeof raw[id] === "string" ? raw[id] : "")).join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -1327,9 +1412,9 @@ async function demoSeedDecision() {
   let rawText;
   try { rawText = localStorage.getItem(STORE_KEY); } catch (_) { return "keep"; }
   if (rawText === null) return "seed";
-  let raw;
-  try { raw = JSON.parse(rawText); } catch (_) { return "keep"; }
-  if (!raw || typeof raw !== "object") return "keep";
+  if (rawText.length > 131072) return "keep";
+  const raw = safePlainObject(rawText);
+  if (!raw) return "keep";
   let hash;
   try { hash = await storeHash(raw); } catch (_) { return "keep"; }
   if (hash === DEMO_CURRENT_HASH) {
@@ -1507,8 +1592,9 @@ async function guidedProjectIsPersonal() {
   try {
     const rawText = localStorage.getItem(STORE_KEY);
     if (rawText === null) return false;
-    const raw = JSON.parse(rawText);
-    if (!raw || typeof raw !== "object") return true;
+    if (rawText.length > 131072) return true;
+    const raw = safePlainObject(rawText);
+    if (!raw) return true;
     const hash = await storeHash(raw);
     return hash !== DEMO_CURRENT_HASH && !DEMO_REPLACEABLE_HASHES.has(hash);
   } catch (_) { return true; }

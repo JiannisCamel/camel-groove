@@ -43,7 +43,7 @@ key w7 down
 wait 200
 key w7 up
 tap SEL
-said TECHNO REBETIKO INTRO
+said PIRAEUS SABAH
 expect jamauto 0
 expect jamsection 0
 expect tempo_ge 110
@@ -52,7 +52,7 @@ expect tempo_le 140
 key w7 down
 wait 200
 key w7 up
-said TECHNO REBETIKO INTRO
+said ZEIBEKIKO DUB SABAH
 expect tempo_ge 110
 expect tempo_le 140
 # opposite direction again: white 7 asks, SEL generates ethnic

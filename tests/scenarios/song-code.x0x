@@ -13,7 +13,7 @@ release SEL
 said CODE READY CG-4821
 tapkey w6
 wait 300
-said CG-4821 TECHNO
+said TECHNO ACID
 snapproj
 # change the track, then reload the same code: identical again
 tapkey w6
@@ -26,7 +26,7 @@ tapkey w0
 release SEL
 tapkey w6
 wait 300
-said CG-4821 TECHNO
+said TECHNO ACID
 expect projsame 1
 # same digits as rebetiko (white 8), twice
 press SEL
@@ -37,7 +37,7 @@ tapkey w0
 release SEL
 tapkey w7
 wait 300
-said CG-4821
+said PIRAEUS HIJ
 snapproj
 press SEL
 tapkey w3
@@ -47,6 +47,6 @@ tapkey w0
 release SEL
 tapkey w7
 wait 300
-said CG-4821
+said PIRAEUS HIJ
 expect projsame 1
 shot song-code.png

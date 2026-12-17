@@ -147,7 +147,7 @@ int main(void)
          * each world inside its tempo/density table, canonical dromos */
         int wc[4] = {0,0,0,0}, dc[5] = {0,0,0,0,0}, k;
         static const uint8_t tlo[4] = {124,116,110,132}, thi[4] = {128,121,116,140};
-        static const uint8_t dlo[4] = {62,50,40,78}, dhi[4] = {70,60,50,88};
+        static const uint8_t dlo[4] = {62,46,40,80}, dhi[4] = {70,56,50,92};
         for (k = 0; k < 1000; k++) {
             auto_vary_t v;
             pattern_auto_vary(0x9E3779B9u * (uint32_t)(k + 1), 0, &v);
@@ -160,6 +160,8 @@ int main(void)
                       "world %d density %d", v.world, v.density);
             }
             if (v.dromos >= 6 && v.dromos <= 10) dc[v.dromos - 6]++;
+            CHECK(!(v.s3_preset == 1 && (v.dromos == 6 || v.dromos == 8 || v.dromos == 10)),
+                  "minor PAD over major-third dromos %d k=%d", v.dromos, k);
         }
         printf("worlds/1000: PIRAEUS %d SMYRNA %d DUB %d HASAPIKO %d; "
                "dromoi HIJ %d OUSAK %d RAST %d SABAH %d HIJKAR %d\n",

@@ -93,20 +93,25 @@ static void loop_set_phase(pattern_t *p, int phase)
  * weak steps keep the motif's passing notes, the B cell ends on the
  * root. Density chooses the motif's notes per 8 steps, so a lead at
  * density ~50 sounds ~50% with real pauses. */
-static const uint8_t motif_rhythm[6][4] = {
-    /* notes-per-8 templates, 4 variants each (bit = step in the cell) */
-    {0x51, 0x45, 0x49, 0x29},   /* 3 notes: 0,4,6 / 0,2,6 / 0,3,6 / 0,3,5 */
-    {0x55, 0x59, 0x65, 0x53},   /* 4 notes */
-    {0x5D, 0x75, 0x6D, 0x5B},   /* 5 notes */
-    {0x7D, 0xDD, 0xF5, 0x7B},   /* 6 notes */
-    {0xFD, 0xF7, 0xDF, 0xFE},   /* 7 notes (high density only) */
-    {0xFF, 0xFF, 0xFF, 0xFF},   /* 8 notes (density 100) */
+static const uint8_t motif_rhythm[6][8] = {
+    /* notes-per-8 templates, 8 variants each (bit = step in the cell).
+     * DRAFT variety (seeds.md sec.9 D): 4 -> 8 variants; the sparse
+     * rows were the duplicate-theme bottleneck. Original 4 first. */
+    {0x51, 0x45, 0x49, 0x29, 0x15, 0x61, 0x89, 0x23},   /* 3 notes */
+    {0x55, 0x59, 0x65, 0x53, 0x35, 0x95, 0x69, 0x4B},   /* 4 notes */
+    {0x5D, 0x75, 0x6D, 0x5B, 0x3D, 0x6B, 0xD5, 0xB5},   /* 5 notes */
+    {0x7D, 0xDD, 0xF5, 0x7B, 0x77, 0x6F, 0x5F, 0xDB},   /* 6 notes */
+    {0xFD, 0xF7, 0xDF, 0xFE, 0xFB, 0xEF, 0xBF, 0x7F},   /* 7 notes: every missing step */
+    {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF},   /* 8 notes (density 100) */
 };
 void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
                               uint8_t density, uint8_t complexity,
                               uint8_t octave_range, uint32_t seed)
 {
-    uint32_t r = seed;
+    /* DRAFT variety (seeds.md sec.9 C): hash-mix the seed -- raw xorshift
+     * low bits correlate the motif with the root/world draws made from
+     * the same seed. Stored gen.seed stays the caller's seed. */
+    uint32_t r = seed * 2654435761u;
     int i, len, cell, ncells, ndeg = 0, per8, tmpl;
     int deg[12], motif_deg[8], motif_pos[8], nmotif = 0, dcur, dlo, dhi, droot;
     uint16_t mask;
@@ -114,6 +119,7 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
      * Hijaz: i {0,4,7} - bII {1,5,8} - i - V {7,11,14}. */
     static const int8_t prog_hijaz[4][4] = {
         {0, 0, 4, 7}, {1, 1, 5, 8}, {0, 0, 4, 7}, {7, 7, 0, 7}};  /* V cell: melody stays in Hijaz (root/5th over the dominant; the kompania's V has the major 3rd) */
+    r ^= r >> 16;
     if (!part) return;
     if (root > 11) root = 0;
     if (scale > 10) scale = 0;
@@ -141,7 +147,7 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
     if (per8 < 3) per8 = 3;
     if (per8 > 6 && density < 88) per8 = 6;
     if (per8 > 8) per8 = 8;
-    tmpl = motif_rhythm[per8 - 3][melodic_rng(&r) & 3u];
+    tmpl = motif_rhythm[per8 - 3][melodic_rng(&r) & 7u];
     if (complexity > 70 && (melodic_rng(&r) & 1u))
         tmpl = (tmpl & 0x55) | ((tmpl << 1) & 0xAA);  /* syncopated variant */
     for (i = 0; i < 8; i++)
@@ -170,6 +176,18 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
             else mv = (rv & 0x100u) ? 3 : -3;                    /* rare leap */
             if (complexity < 30 && mv > 2) mv = 2;
             if (complexity < 30 && mv < -2) mv = -2;
+            /* DRAFT dromoi phrasing: each dromos leans on its own
+             * characteristic degrees (index into the scale), so OUSAK
+             * speaks differently from PHRY though the notes match.
+             * HIJ b2/maj3, OUSAK min3/5th, RAST maj3/6th,
+             * SABAH min3/b4, HIJKAR b2/maj7. Pull only when near. */
+            if (scale >= 6 && scale <= 10 && (rv % 100u) < 38u) {
+                static const int8_t ch[5][2] = {{1,2},{2,4},{2,5},{2,3},{1,6}};
+                int t1 = droot + ch[scale - 6][0], t2 = droot + ch[scale - 6][1];
+                int tgt = (dcur + mv - t1 < t2 - dcur - mv) ? t1 : t2;
+                if (tgt - (dcur + mv) >= -2 && tgt - (dcur + mv) <= 2)
+                    mv = tgt - dcur;
+            }
             /* gravity: far from centre, walk back */
             if (dcur > droot + ndeg / 2 && mv > 0) mv = -mv;
             if (dcur < droot - ndeg / 2 && mv < 0) mv = -mv;
@@ -189,8 +207,15 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
             const int8_t *pr = prog_hijaz[cell % 4];
             chord[0] = pr[1]; chord[1] = pr[2]; chord[2] = pr[3];
         } else {
+            /* progression per dromos, not one shape for all:
+             * OUSAK i-iv-i-v, RAST I-IV-I-v, SABAH i-III-i-v,
+             * HIJKAR i-bII-i-V; others keep i-ii-i-V */
+            static const uint8_t prog_all[5][4] = {
+                {0,1,0,4},{0,3,0,4},{0,3,0,4},{0,2,0,4},{0,1,0,4}};
             static const uint8_t prog_deg[4] = {0, 1, 0, 4};
-            int k = prog_deg[cell % 4] % ndeg;
+            int k = (scale >= 6 && scale <= 10
+                         ? prog_all[scale - 6][cell % 4]
+                         : prog_deg[cell % 4]) % ndeg;
             chord[0] = deg[k];
             chord[1] = deg[(k + 2) % ndeg];
             chord[2] = deg[(k + 4) % ndeg];
@@ -207,6 +232,12 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
             if (!is_b && cell > 0 && j == nmotif - 1 &&
                 (melodic_rng(&r) % 100u) < 30u)
                 d += (r & 0x40u) ? 1 : -1;
+            /* A-A-B (18 steps): the second A answers, not photocopies --
+             * one middle note steps a degree aside (measured AA
+             * identical 84% in OUSAK/RAST before this) */
+            if (cell == 1 && j == nmotif / 2 && nmotif > 3 &&
+                (melodic_rng(&r) % 100u) < 45u)
+                d += (r & 0x40u) ? 1 : -1;
             if (cell == 2 && j > 0 && j < nmotif - 1 &&
                 (melodic_rng(&r) % 100u) < 45u)
                 d += (r & 0x40u) ? 1 : -1;
@@ -215,8 +246,12 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
                 continue;               /* B cell breathes before home */
             if (is_b && j == nmotif - 1)
                 d = droot;                      /* cadence: home on the root */
-            else if (is_b && j == nmotif - 2 && nmotif > 2)
-                d = droot + 1;                  /* the degree above, falling home */
+            else if (is_b && j == nmotif - 2 && nmotif > 2) {
+                /* approach home the dromos way: HIJ/OUSAK from b2,
+                 * RAST from 2, SABAH from min3, HIJKAR from maj7 below */
+                static const int8_t appr[5] = {1, 1, 1, 1, -1};
+                d = droot + (scale >= 6 && scale <= 10 ? appr[scale - 6] : 1);
+            }
             semi = deg[((d % ndeg) + ndeg) % ndeg] + 12 * (d / ndeg);
             if (motif_pos[j] == 0 && !(is_b && j >= nmotif - 2)) {  /* cell head = chord tone; mid-cell keeps the stepwise motif */
                 /* strong step: snap to the nearest chord tone (harmony
@@ -244,11 +279,21 @@ void pattern_generate_melodic(bpart_t *part, uint8_t root, uint8_t scale,
                 part->step[pos].flags |= BS_SLIDE;
         }
     }
-    /* the phrase's last step always lands home, whatever the template */
+    /* the phrase's last step always lands home, whatever the template.
+     * DRAFT A-A-B: in the 18-step zeibekiko phrase the B is the last
+     * two steps -- approach note in the dromos' own voice, then home
+     * -- so the ending is smooth by construction (was smooth only
+     * 67%: the B cell's approach note fell past step 18). */
     if (len >= 8) {
-        part->step[len - 1].note = (uint8_t)(48 + root +
-            12 * (octave_range > 1 ? 1 : 0));
+        int home = 48 + root + 12 * (octave_range > 1 ? 1 : 0);
+        part->step[len - 1].note = (uint8_t)home;
         part->step[len - 1].flags = G_NOTE | BS_ACCENT;
+        if (len == 18 && scale >= 6 && scale <= 10) {
+            static const int8_t appr_semi[5] = {1, 1, 2, 2, -1};
+            part->step[len - 2].note =
+                (uint8_t)(home + appr_semi[scale - 6]);
+            part->step[len - 2].flags = G_NOTE;
+        }
     }
 }
 
@@ -555,6 +600,15 @@ static const chord_t HIJAZ_CHORDS[5] = {
     {10, 14, 17},                   /* bVII */
 };
 
+/* DRAFT: a chord table per dromos (generic scale triads gave odd
+ * Sabah ii / Hijazkar V with a wrong fifth). Order = progression
+ * candidates: tonic, colour, subdominant-ish, dominant, extra. */
+static const chord_t DROMOS_CHORDS[4][5] = {
+    {{0,3,7},{5,8,12},{3,7,10},{7,10,14},{10,14,17}},   /* OUSAK */
+    {{0,4,7},{5,9,12},{2,5,9},{7,10,14},{9,12,16}},     /* RAST */
+    {{0,3,7},{3,7,10},{5,8,12},{7,10,14},{8,12,15}},    /* SABAH */
+    {{0,4,7},{1,5,8},{5,8,12},{7,11,14},{11,14,17}},    /* HIJKAR */
+};
 static int rebetiko_chords(const pattern_t *p, chord_t out[5])
 {
     uint8_t scale = tb_to_melodic_scale(p->bass[2].gen.scale);
@@ -562,6 +616,11 @@ static int rebetiko_chords(const pattern_t *p, chord_t out[5])
     if (scale == 6) {
         for (i = 0; i < 5; i++)
             out[n++] = HIJAZ_CHORDS[i];
+        return n;
+    }
+    if (scale >= 7 && scale <= 10) {
+        for (i = 0; i < 5; i++)
+            out[n++] = DROMOS_CHORDS[scale - 7][i];
         return n;
     }
     {
@@ -610,8 +669,32 @@ void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uin
                  * the melody (generated over the same progression) agrees,
                  * this prior keeps bass/kompania on the progression even
                  * where the phrase rests */
+                /* candidate order above: 0 tonic, 1 colour, 3 dominant */
                 static const int8_t prog_cand[4] = {0, 1, 0, 3};
-                if (nc == 5 && c == prog_cand[g])
+                uint8_t mscale = tb_to_melodic_scale(p->bass[2].gen.scale);
+                if (nc == 5 && mscale >= 7 && mscale <= 10) {
+                    /* DRAFT harmony per dromos: Hijaz above stays exactly
+                     * as approved; the other four get their own route
+                     * (prior only -- melody agreement below can still
+                     * overrule it, so no route is forced):
+                     *   OUSAK  i - iv - III - v   (lyrical minor lift)
+                     *   RAST   I - ii - IV - v    (bright, open)
+                     *   SABAH  i - VI - iv - v    (dramatic fall)
+                     *   HIJKAR i - bII - vii - V  (leading-tone pull)
+                     * Primary +5, secondary +3, last group also keeps the
+                     * dominant lean below; secondary there is each
+                     * dromos's extra chord (VII/vi/VI/vii). */
+                    static const int8_t route[4][4][2] = {
+                        {{0,0},{1,2},{2,0},{3,4}},   /* OUSAK */
+                        {{0,0},{2,1},{1,4},{3,4}},   /* RAST */
+                        {{0,0},{4,1},{2,1},{3,4}},   /* SABAH */
+                        {{0,0},{1,2},{4,1},{3,4}},   /* HIJKAR */
+                    };
+                    if (c == route[mscale - 7][g][0])
+                        score += 5;
+                    else if (g > 0 && c == route[mscale - 7][g][1])
+                        score += 3;
+                } else if (nc == 5 && c == prog_cand[g])
                     score += 7;
             }
             if (g == 3 && c == 3)
@@ -765,7 +848,7 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
             int octs = 2;
             if (dens < 30) dens = 30;
             if (dens > 100) dens = 100;
-            dens = 40 + (dens - 30) * 12 / 70;  /* 40-52% */
+            dens = 34 + (dens - 30) * 30 / 70;  /* 34-64%: world density is audible now (was compressed 40-52) */
             pattern_generate_melodic(mel, root, tb_to_melodic_scale(scale),
                                      (uint8_t)dens, (uint8_t)cplx, (uint8_t)octs, r);
         }
@@ -986,7 +1069,11 @@ static void rebetiko_answer(pattern_t *p)
                 if (mode == 1 && i >= 8)
                     n += n <= 72 ? 12 : -12;
             }
-            dst->note = (uint8_t)(n < 36 ? 36 : n > 96 ? 96 : n);
+            while (n < 36) n += 12;   /* fold by octaves, never clamp:
+                                       * clamp changed the pitch class
+                                       * (79 out-of-dromos melody notes) */
+            while (n > 96) n -= 12;
+            dst->note = (uint8_t)n;
             dst->flags = (uint8_t)((dst->flags & ~3u) | G_NOTE);
         } else if (mode == 3) {
             dst->flags = (uint8_t)((dst->flags & ~3u) | G_REST);
@@ -1201,10 +1288,21 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             {10, 8, 5, 4, 0, 12},  {8, 7, -1, 5, 0, 0},
             {12, 10, 7, 8, 0, -1}, {5, 4, 7, 8, 0, 7},
             {10, -1, 10, 7, 0, 0}, {7, 8, 10, 8, 0, -1}};
+        /* DRAFT: cadences in each dromos' own voice (approach note
+         * before home differs: HIJ 4/1, OUSAK 3/1, RAST 4/2,
+         * SABAH 4/3, HIJKAR 11/1) */
+        static const int8_t cad_drom[5][4][6] = {
+            {{12,10,8,4,0,-1},{8,7,5,1,0,0},{12,8,5,4,0,7},{10,8,7,1,0,-1}},
+            {{12,10,8,3,0,-1},{7,8,5,3,0,0},{10,8,7,1,0,7},{8,5,3,1,0,-1}},
+            {{12,10,9,4,0,-1},{9,7,5,2,0,0},{12,9,7,4,0,7},{10,9,5,2,0,-1}},
+            {{12,10,8,4,0,-1},{8,7,4,3,0,0},{10,8,7,4,0,7},{7,4,3,2,0,-1}},
+            {{12,11,8,4,0,-1},{8,7,5,1,0,0},{12,10,8,11,0,7},{11,-1,8,4,0,-1}}};
         static const uint8_t call_at[4] = {6, 8, 9, 10};
         static const int8_t call_deg[4] = {7, 8, 5, 10};
         uint32_t d = reb_draw(p, 43);
-        const int8_t *cad = cad_tab[d & 7u];
+        int mscale = tb_to_melodic_scale(mel->gen.scale);
+        const int8_t *cad = (mscale >= 6 && mscale <= 10)
+            ? cad_drom[mscale - 6][d & 3u] : cad_tab[d & 7u];
         int frag = (int)((d >> 3) & 3u);
         int frag_len = 2 + (int)((d >> 5) % 3u);
         int call = call_at[(d >> 7) & 3u];
@@ -2303,7 +2401,7 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r)
                              roll < 85 ? TEC_ENERGY : TEC_ETHNIC);
     }
     o->tempo = (uint8_t)(o->style == TEC_DUB ? vary_range(&r, 118, 124) :
-                         o->style == TEC_ENERGY ? vary_range(&r, 132, 140) :
+                         o->style == TEC_ENERGY ? vary_range(&r, 130, 136) :  /* cap: never psy-adjacent */
                          o->style == TEC_ETHNIC ? vary_range(&r, 124, 130) :
                                                   vary_range(&r, 126, 132));
     o->swing = (uint8_t)vary_range(&r, 0, 4);   /* 0.2.41 techno grid */
@@ -2414,7 +2512,11 @@ uint8_t pattern_world_dromos(int world)
 }
 void pattern_world_apply(auto_vary_t *v, int world, uint32_t seed)
 {
-    uint32_t r = seed ^ 0x574F524Cu; /* "WORL": separate stream, cast draws untouched */
+    /* "WORL": separate stream, cast draws untouched. DRAFT variety
+     * (seeds.md sec.9 B): hash-mixed -- raw xorshift low bits made
+     * SMYRNA tempo even-only (116/118/120, never 117/119/121). */
+    uint32_t r = (seed ^ 0x574F524Cu) * 2654435761u;
+    r ^= r >> 16;
     if (!v) return;
     if (world < 0) world = 0;
     if (world >= NWORLD) world = NWORLD - 1;
@@ -2423,24 +2525,33 @@ void pattern_world_apply(auto_vary_t *v, int world, uint32_t seed)
     case 0: /* PIRAEUS: today's approved seating, named */
         v->tempo = (uint8_t)vary_range(&r, 124, 128);
         v->density = (uint8_t)vary_range(&r, 62, 70);
+        if (v->swing > 10) v->swing = 10;       /* straight, driving */
         break;
-    case 1: /* SMYRNA: brighter, sparser, pad behind, kompania lighter */
+    case 1: /* SMYRNA: brighter, sparser, pluck behind (PAD is a minor
+               stack: it rubs Rast's major third), kompania lighter */
         v->tempo = (uint8_t)vary_range(&r, 116, 121);
-        v->density = (uint8_t)vary_range(&r, 50, 60);
-        v->s3_preset = 1;                       /* TECHNO PAD */
+        v->density = (uint8_t)vary_range(&r, 46, 56);
+        v->s3_preset = 4;                       /* TECHNO PLUCK */
+        v->swing = (uint8_t)vary_range(&r, 6, 16);
+        v->komp[3] = (uint8_t)vary_range(&r, 70, 95);   /* ringing damp */
         if (v->komp[0] > 58) v->komp[0] = 58;
         break;
     case 2: /* ZEIBEKIKO DUB: slow, sparse, deep bass */
         v->tempo = (uint8_t)vary_range(&r, 110, 116);
         v->density = (uint8_t)vary_range(&r, 40, 50);
         v->s1_preset = 1;                       /* Pure Sub */
-        v->s3_preset = 1;
+        v->s3_preset = 1;                       /* PAD ok: Ousak minor */
+        v->swing = (uint8_t)vary_range(&r, 10, 24);   /* dub lean */
+        v->kit[1] = (uint8_t)vary_range(&r, 90, 120); /* long kick */
+        v->kit[7] = (uint8_t)vary_range(&r, 90, 122); /* long snare tail */
         if (v->komp[0] > 52) v->komp[0] = 52;
         if (v->komp[2] > 36) v->komp[2] = 36;   /* sparse chops */
         break;
     default: /* HASAPIKO ACID: fast, dense, 303 pots forward (caps kept) */
         v->tempo = (uint8_t)vary_range(&r, 132, 140);
-        v->density = (uint8_t)vary_range(&r, 78, 88);
+        v->density = (uint8_t)vary_range(&r, 80, 92);
+        v->swing = 0;                           /* hasapiko push: straight */
+        v->kit[16] = (uint8_t)vary_range(&r, 104, 122); /* kit accent up */
         if (v->p303[1] < 44) v->p303[1] = 44;   /* reso, within reb cap 56 */
         if (v->p303[2] < 40) v->p303[2] = 40;   /* envmod, within cap 52 */
         if (v->komp[2] < 44) v->komp[2] = 44;   /* busy chops */
@@ -2533,10 +2644,20 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
          * same kind). Separate hash stream: every cast draw above
          * stays bit-identical; only tempo/density/world seating and
          * the dromos change. Dromos 6..10 = HIJ/OUSAK/RAST/SABAH/HIJKAR. */
-        uint32_t wr = seed ^ 0xD20A05u;
-        int world = (int)(vary_rng(&wr) % NWORLD);
+        /* DRAFT variety (seeds.md sec.9 B): hash-mixed -- the raw
+         * stream's low bits locked root<->world (12/48 cells only:
+         * E/Bb always DUB, Eb/B always HASAPIKO, C always PIRAEUS). */
+        uint32_t wr = (seed ^ 0xD20A05u) * 2654435761u;
+        int world;
+        wr ^= wr >> 16;
+        world = (int)(vary_rng(&wr) % NWORLD);
         o->dromos = (uint8_t)(6 + vary_rng(&wr) % 5u);
         pattern_world_apply(o, world, seed);
+        /* minor PAD stack rubs major-third dromoi (HIJ/RAST/HIJKAR):
+         * swap to TECHNO PLUCK there; OUSAK/SABAH keep the pad */
+        if (o->s3_preset == 1 &&
+            (o->dromos == 6 || o->dromos == 8 || o->dromos == 10))
+            o->s3_preset = 4;
     }
     {   /* DRAFT QUALITY: rebetiko strings FX shaping per song --
          * reverb/delay sends drawn around the praised seating

@@ -375,8 +375,49 @@ void oneshot_set_key(oneshot_t *s, int root_midi, int scale)
 int oneshot_last(const oneshot_t *s) { return s->last; }
 uint32_t oneshot_triggers(const oneshot_t *s) { return s->triggers; }
 
-/* Overload guard: cap sounding one-shots; excess oldest voices choke
- * fast (~8 ms) instead of ringing out, new hits steal past the cap. */
+/* Steal/choke victim score (draft): lower = sacrifice first. Loudness
+ * proxy level*env*atk; kick/bass-class hits (CH_BASS: SUBDUB, KICKFIL,
+ * ACID, ETHBASS) are the groove's floor, so they are protected x4;
+ * an already-choked voice goes first; a hit younger than ~50 ms is
+ * protected so a fresh accent is not stolen by the next 16th. Age is
+ * only a tie-break. Inactive voices are never victims: stealing one
+ * would let sounding voices exceed the guard cap. */
+static float os_victim_score(const oneshot_t *s, const os_voice_t *v)
+{
+    float score = v->level * (0.15f + v->env) * (0.25f + 0.75f * v->atk);
+    if (v->choke_group == CH_BASS)
+        score *= 4.0f;
+    if (v->choked)
+        score *= 0.2f;
+    else if (v->t < 2205u)
+        score += 2.0f;
+    score -= (float)(s->age - v->age) * 1e-6f;
+    return score;
+}
+static os_voice_t *os_victim(oneshot_t *s, int skip_choked_fast)
+{
+    os_voice_t *v = 0;
+    float best = 0.0f;
+    int i;
+    for (i = 0; i < OS_VOICES; i++) {
+        os_voice_t *o = &s->voice[i];
+        float score;
+        if (!o->active)
+            continue;
+        if (skip_choked_fast && o->choked && o->env_k <= 0.997f)
+            continue;                     /* already fading out fast */
+        score = os_victim_score(s, o);
+        if (!v || score < best) {
+            v = o;
+            best = score;
+        }
+    }
+    return v;
+}
+
+/* Overload guard: cap sounding one-shots; excess least-important
+ * voices choke fast instead of ringing out, new hits steal past
+ * the cap (active voices only, see os_victim_score). */
 void oneshot_voice_cap(oneshot_t *s, int max_voices)
 {
     int i, sounding = 0;
@@ -389,11 +430,7 @@ void oneshot_voice_cap(oneshot_t *s, int max_voices)
         if (s->voice[i].active)
             sounding++;
     while (sounding > max_voices) {
-        os_voice_t *v = 0;
-        for (i = 0; i < OS_VOICES; i++)
-            if (s->voice[i].active && !s->voice[i].choked &&
-                s->voice[i].env_k > 0.997f && (!v || s->voice[i].age < v->age))
-                v = &s->voice[i];
+        os_voice_t *v = os_victim(s, 1);
         if (!v)
             break;
         v->choked = 1;
@@ -455,12 +492,14 @@ __attribute__((noinline)) static void os_fire(oneshot_t *s, int sound, int semi,
             for (i = 0; i < OS_VOICES; i++)
                 if (!s->voice[i].active) { v = &s->voice[i]; break; }
     }
-    if (!v) {                       /* steal the oldest (also past the guard cap) */
+    if (!v)                         /* steal past the guard cap: least
+                                     * important ACTIVE voice only -- an
+                                     * inactive slot's old age must not
+                                     * win, or sounding voices pass the cap */
+        v = os_victim(s, 0);
+    if (!v)                         /* no active voice at all (cap >= 1
+                                     * makes this unreachable in practice) */
         v = &s->voice[0];
-        for (i = 1; i < OS_VOICES; i++)
-            if (s->voice[i].age < v->age)
-                v = &s->voice[i];
-    }
     /* choke group: a new bass/hat hit palms the previous one down */
     if (p->choke != CH_NONE)
         for (i = 0; i < OS_VOICES; i++) {
@@ -471,10 +510,10 @@ __attribute__((noinline)) static void os_fire(oneshot_t *s, int sound, int semi,
                     o->gate_left = 512u;
             }
         }
-    /* steal fade: the old voice's last sample rings down over ~3 ms */
+    /* steal fade: the old voice tail rings down over ~6 ms, squared curve */
     v->fade_l = v->active ? v->last_l : 0.0f;
     v->fade_r = v->active ? v->last_r : 0.0f;
-    v->fade_n = v->active ? 128 : 0;
+    v->fade_n = v->active ? 256 : 0;
     {
         uint16_t mask = os_mask(s);
         int off = os_snap(p->semi + semi, mask);
@@ -1010,8 +1049,8 @@ __attribute__((noinline)) void oneshot_render_add(oneshot_t *s, float *dry_l, fl
             v->last_r = x * v->pan_r;
             l += v->last_l;
             r += v->last_r;
-            if (v->fade_n) {                        /* the stolen tail, ~3 ms */
-                float g = (float)v->fade_n * (1.0f / 128.0f);
+            if (v->fade_n) {                        /* the stolen tail, ~6 ms */
+                float g = (float)v->fade_n * (1.0f / 256.0f); g *= g;
                 l += v->fade_l * g;
                 r += v->fade_r * g;
                 v->fade_n--;

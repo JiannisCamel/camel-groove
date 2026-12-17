@@ -37,7 +37,7 @@ expect jamauto 0
 expect jamsection 0
 expect tempo_ge 110
 expect tempo_le 140
-said TECHNO REBETIKO INTRO
+said ZEIBEKIKO DUB SABAH
 tap OCT+
 expect jamsection 0
 expect jamauto 0

@@ -3,6 +3,8 @@
 export const PROJECT_OBJECT_IDS = [0, 1, 2, 3, 5, 6];
 const MAGIC = [0x58, 0x30, 0x58, 0x42]; // X0XB
 const VERSION = 1, HEAD = 16, RECORD = 8, MAX_OBJECT = 3840;
+// the largest valid .x0b: header + 6 records of at most 3840 bytes + final CRC
+export const MAX_PROJECT_BYTES = HEAD + PROJECT_OBJECT_IDS.length * (RECORD + MAX_OBJECT) + 4; // 23108
 
 export function crc32(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -49,6 +51,8 @@ export function encodeProjectBackup(store, flags = 0) {
 
 export function decodeProjectBackup(input) {
   const image = bytesOf(input), view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+  if (image.length > MAX_PROJECT_BYTES)
+    throw new Error(`This file is too large to be a CAMEL GROOVE backup (over ${MAX_PROJECT_BYTES} bytes).`);
   const min = HEAD + PROJECT_OBJECT_IDS.length * RECORD + 4;
   if (image.length < min) throw new Error("This file is too short to be a CAMEL GROOVE backup.");
   if (MAGIC.some((b, i) => image[i] !== b)) throw new Error("This is not a CAMEL GROOVE .x0b backup.");

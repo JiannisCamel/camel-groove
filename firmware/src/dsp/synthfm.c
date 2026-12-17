@@ -123,7 +123,10 @@ void synthfm_note_on(synthfm_t *s, uint8_t note, uint8_t velocity)
     int i, pick=0; uint32_t oldest=0xffffffffu;
     if (!s) return;
     if (!velocity) { synthfm_note_off(s,note); return; }
-    for (i=0;i<SYNTHFM_VOICES;i++) { synthfm_voice_t *v=&s->voice[i]; if (v->active && v->note==note) { pick=i; oldest=0; break; } if (!v->active) { pick=i; oldest=0; break; } if (v->age<oldest) { oldest=v->age; pick=i; } }
+    /* two passes: same note first (no duplicate from an earlier free
+     * slot), then free, then oldest active */
+    for (i=0;i<SYNTHFM_VOICES;i++) if (s->voice[i].active && s->voice[i].note==note) { pick=i; oldest=0; break; }
+    if (oldest) for (i=0;i<SYNTHFM_VOICES;i++) { synthfm_voice_t *v=&s->voice[i]; if (!v->active) { pick=i; break; } if (v->age<oldest) { oldest=v->age; pick=i; } }
     { synthfm_voice_t *v=&s->voice[pick]; v->note=note; v->freq=hz(note); v->velocity=norm(velocity); v->env=0.0f; v->gate=v->active=1; v->stage=1; v->last_mod=0.0f; if (s->bass_mode) { v->carrier_phase=0.0f; v->lp=0.0f; } v->age=++s->age; }
 }
 void synthfm_note_off(synthfm_t *s, uint8_t note) { int i; if(!s)return; for(i=0;i<SYNTHFM_VOICES;i++) if(s->voice[i].active && s->voice[i].note==note) s->voice[i].gate=0; }

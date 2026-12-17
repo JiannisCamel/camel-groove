@@ -42,6 +42,7 @@ typedef struct {
     float level, damp;
     uint8_t dens;                   /* chop density pot (the engine reads it) */
     uint8_t voice_cap;              /* overload guard: strings per chop (0.2.26) */
+    uint8_t last_up;                /* last chop's strum direction (guard palm) */
     int instrument;                 /* 0 = Kithara, 1 = Baglamas */
     uint32_t rng;
 } kompania_t;

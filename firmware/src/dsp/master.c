@@ -185,8 +185,82 @@ static float gr_of(const master_t *m, float lv)
     return m->slope * over * over / (2.0f * m->knee);
 }
 
+/* Idle bypass: only at an exact fixed point of every stage, with +0 input.
+ * Then the full chain would emit +0 and leave every state value unchanged
+ * except the counters/meter advanced below, so skipping it is bit-identical
+ * (including the first non-silent block afterwards). Any tail in the
+ * compressor, filter or limiter look-ahead, a moving cutoff/volume, or a
+ * gain still recovering keeps the full chain running. */
+static int master_idle_bypass(master_t *m, const float *xl, const float *xr, int n, float volume)
+{
+    int i;
+    if (!(volume > -1e30f && volume < 1e30f))
+        return 0;
+    if (xr && m->vol_cur >= 0.0f && m->vol_cur != volume)
+        return 0;                                   /* volume still gliding */
+    if (m->comp_on) {
+        if (m->ms != 0.0f || m->want != 0.0f || m->gr != 0.0f ||
+            m->pump != 0.0f || m->pump_tgt != 0.0f ||
+            m->g_lin != m->makeup || m->g_step != 0.0f ||
+            !(m->a_det >= 0.0f && m->a_det <= 1.0f) ||
+            !(m->a_att >= 0.0f && m->a_att <= 1.0f) ||
+            !(m->a_rel >= 0.0f && m->a_rel <= 1.0f) ||
+            !(m->makeup > -1e30f && m->makeup < 1e30f) ||
+            !(m->mix > -1e30f && m->mix < 1e30f))
+            return 0;
+    }
+    if (m->pot[MST_MODE]) {
+        if (m->g != m->g_t || m->ic1 != 0.0f || m->ic2 != 0.0f ||
+            (xr && (m->ic1r != 0.0f || m->ic2r != 0.0f)) ||
+            !(m->g > -1e30f && m->g < 1e30f) ||
+            !(m->k > -1e30f && m->k < 1e30f) ||
+            !(m->a1 > -1e30f && m->a1 < 1e30f))
+            return 0;
+    }
+    if (m->pot[MST_LIMIT]) {
+        if (m->env != 0.0f || m->gain != 1.0f || m->inv_env != 0.0f)
+            return 0;
+        for (i = 0; i < MST_LA; i++) {              /* no look-ahead tail */
+            fm_bits_t b;
+            b.f = m->la[i];
+            if (b.i)
+                return 0;
+            if (xr) {
+                b.f = m->la_r[i];
+                if (b.i)
+                    return 0;
+            }
+        }
+    }
+    for (i = 0; i < n; i++) {                       /* +0 only: -0 would keep its sign */
+        fm_bits_t b;
+        b.f = xl[i];
+        if (b.i)
+            return 0;
+        if (xr) {
+            b.f = xr[i];
+            if (b.i)
+                return 0;
+        }
+    }
+    if (n > 0) {
+        if (m->comp_on)
+            m->cr = (uint8_t)((m->cr + MST_CR - (n & (MST_CR - 1))) & (MST_CR - 1));
+        if (m->pot[MST_LIMIT]) {
+            m->la_pos = (m->la_pos + n) % MST_LA;
+            m->hold = MST_LA;                       /* a == env == 0 re-arms it every sample */
+        }
+    }
+    if (xr)
+        m->vol_cur = volume;
+    m->gr_view = 0.0f > m->gr_view ? 0.0f : m->gr_view * 0.93f;
+    return 1;
+}
+
 void master_process(master_t *m, float *x, int n, float volume)
 {
+    if (master_idle_bypass(m, x, 0, n, volume))
+        return;
     int i, mode = m->pot[MST_MODE];
     float k = m->k, grmax = 0.0f;
     for (i = 0; i < n; i++) {
@@ -289,6 +363,8 @@ static inline float soft_ceiling(float s)
 void master_process_st(master_t *m, float *xl, float *xr, int n, float volume)
 {
     int i, mode = m->pot[MST_MODE];
+    if (master_idle_bypass(m, xl, xr, n, volume))
+        return;
     float k = m->k, grmax = 0.0f, vc = m->vol_cur < 0.0f ? volume : m->vol_cur;
     for (i = 0; i < n; i++) {
         float s = xl[i], sr = xr[i];

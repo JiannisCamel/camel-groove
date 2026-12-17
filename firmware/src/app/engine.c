@@ -417,9 +417,14 @@ void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under
  *      (pf_guard_held_at: musical priority, heavy effects shed first).
  *   L3 (avg >90% or a block >97%): one-shots ->1, kompania ->1 string,
  *      PERF16 budget tightened to a filter + echo class of stack.
- * Upgrades are immediate; downgrades step down one level after a calm
- * stretch well under the level's threshold (L2/L1: 3 s under 65%, as
- * before; L3: 2 s under 84% avg / 90% block), so it cannot flap.
+ * Upgrades are immediate; downgrades always step down one level at a
+ * time after a calm stretch (L3->L2: 2 s under 84% avg / 90% block;
+ * L2->L1: 3 s under 65% avg and block; L1->L0: 3 s under 70% avg).
+ * Full calm does not jump L3/L2 straight to L0: a short break before a
+ * dense drop would otherwise restore every voice and the full 303,
+ * then shed them again on the first overloaded block. Stepping down
+ * keeps the audible L2 protection through that return; sustained calm
+ * still reaches L0 (about 8 s from L3, 6 s from L2).
  * engine_guard_active() keeps its old meaning (L2+, the audible step,
  * GUARD on the PERF screen); engine_guard_level() shows L1 too.
  * Off during the PERF test, which measures the full cost. The platform
@@ -463,15 +468,15 @@ void engine_load(uint32_t pct, uint32_t frames)
             eng_guard_count++;            /* the audible step, as counted before */
         guard_level = (uint8_t)want;
         guard_calm = 0;
-    } else if (guard_level > 0 && pct < GUARD_OFF && guard_avg_q8 < GUARD_OFF * 256u) {
-        /* full calm: 3 s well under, every level lets go at once */
-        if ((guard_calm += frames) >= GUARD_CALM_FRAMES) {
-            guard_level = 0;
-            guard_calm = 0;
-        }
     } else if (guard_level == 3 && pct < 90u && guard_avg_q8 < 84u * 256u) {
+        /* one step at a time, even in full calm (see above) */
         if ((guard_calm += frames) >= GUARD_L3_CALM_FRAMES) {
             guard_level = 2;
+            guard_calm = 0;
+        }
+    } else if (guard_level == 2 && pct < GUARD_OFF && guard_avg_q8 < GUARD_OFF * 256u) {
+        if ((guard_calm += frames) >= GUARD_CALM_FRAMES) {
+            guard_level = 1;
             guard_calm = 0;
         }
     } else if (guard_level == 1 && guard_avg_q8 < 70u * 256u) {
@@ -1286,10 +1291,18 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
          * master limiter ran before this stage, so stacked effects could
          * push past it into the hard clamp. A knee at 0.89 (the limiter's
          * own) bending to ~1.05; untouched when nothing is held. */
-        if (held || perf16.sub_env > 0.001f) {
+        {   /* ceiling while held OR while any release tail still sounds */
+            int tail = held || perf16.sub_env > 0.001f ||
+                       perf16.fl_mix > 0.001f || perf16.low_amt > 0.001f ||
+                       perf16.high_amt > 0.001f || perf16.band_amt > 0.001f;
+            int kk;
+            for (kk = 0; kk < 16 && !tail; kk++)
+                if (perf16.amt[kk] > 0.001f) tail = 1;
+            if (tail) {
             float al = l < 0.0f ? -l : l, ar = r < 0.0f ? -r : r;
             if (al > 0.89f) { float x = (al - 0.89f) * 6.25f; l = (l < 0.0f ? -1.0f : 1.0f) * (0.89f + 0.16f * x / (1.0f + x)); }
             if (ar > 0.89f) { float x = (ar - 0.89f) * 6.25f; r = (r < 0.0f ? -1.0f : 1.0f) * (0.89f + 0.16f * x / (1.0f + x)); }
+            }
         }
         out_l[i] = l;
         out_r[i] = r;

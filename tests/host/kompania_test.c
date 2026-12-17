@@ -85,6 +85,9 @@ int main(void)
     kompania_chop(&k, chord, 0.95f, 1);
     kompania_render_add(&k, buf, 4410);
     assert(peak(buf, 200) > 0.001f);
+    /* the accent follows the strum but tapered (0.94 on the fifth):
+     * the opening speaks at once, yet the fill-in still rises above
+     * it -- a full 1.0 fifth failed this acoustic check */
     assert(rms(buf + 1000, 3410) > rms(buf, 200));
 
     /* level 0: silent, and a chop does not even start */
@@ -153,6 +156,65 @@ int main(void)
     memset(buf, 0, sizeof buf);
     kompania_render_add(&k, buf, 44100);
     assert(rms(buf, 44100) < 0.0005f);
+
+
+    /* down/up balance at the same velocity: the tapered up accent
+     * must not make the offbeat chop louder or much quieter than the
+     * down chop, at any guard cap, on either instrument. Energy is
+     * averaged over five chords (480 ms RMS each) so one excitation
+     * noise draw cannot decide it. The baglamas cap-1 fifth alone
+     * is inherently lighter than its root, hence the wider floor. */
+    {
+        static const uint8_t chords[5][3] = {
+            {50, 53, 57}, {48, 52, 55}, {55, 58, 62}, {45, 49, 52}, {52, 56, 59}
+        };
+        int cap, up, c;
+        for (instr = 0; instr < KOMP_INSTRUMENTS; instr++)
+            for (cap = 1; cap <= 3; cap++) {
+                double energy[2] = {0.0, 0.0};
+                for (up = 0; up < 2; up++)
+                    for (c = 0; c < 5; c++) {
+                        float r;
+                        kompania_init(&k);
+                        kompania_set(&k, KOMP_INSTR, (uint8_t)instr);
+                        kompania_voice_cap(&k, cap);
+                        memset(buf, 0, sizeof buf);
+                        kompania_chop(&k, chords[c], 0.82f, up);
+                        kompania_render_add(&k, buf, 21168);
+                        r = rms(buf, 21168);
+                        energy[up] += (double)r * r;
+                    }
+                {
+                    double ratio = sqrt(energy[1] / energy[0]);
+                    assert(ratio < 1.08);
+                    assert(ratio > (cap == 3 ? 0.92 : cap == 2 ? 0.88 : 0.75));
+                }
+            }
+    }
+
+    /* guard caps keep the strings the strum direction accents:
+     * down cap1 root / cap2 root+third, up cap1 fifth / cap2 fifth+third */
+    {
+        static const int want[2][3][3] = {   /* [up][cap][voice] gate>0 */
+            {{1,0,0},{1,1,0},{1,1,1}},
+            {{0,0,1},{0,1,1},{1,1,1}},
+        };
+        int up, cap, v;
+        for (up = 0; up < 2; up++)
+            for (cap = 1; cap <= 3; cap++) {
+                kompania_init(&k);
+                kompania_voice_cap(&k, cap);
+                kompania_chop(&k, chord, 0.95f, up);
+                for (v = 0; v < KOMP_VOICES; v++)
+                    assert((k.voice[v].gate_left > 0) == want[up][cap-1][v]);
+            }
+        /* guard stepping down mid-ring palms by the last direction */
+        kompania_init(&k);
+        kompania_chop(&k, chord, 0.95f, 1);          /* up: fifth leads */
+        kompania_voice_cap(&k, 1);
+        assert(k.voice[2].gate_left > 0 && k.voice[0].gate_left == 0 &&
+               k.voice[1].gate_left == 0);
+    }
 
     puts("kompania: chop, strum, palm damp, level, pots OK");
     return 0;

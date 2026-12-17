@@ -54,8 +54,13 @@ class X0X extends AudioWorkletProcessor {
         /* 0.2.43: guard the object range -- web_store() returns 0
            outside it and writing there corrupts the wasm heap */
         if (!Number.isInteger(o) || o < 0 || o >= nobj) continue;
-        const b = new Uint8Array(bytes).subarray(0, max);
-        new Uint8Array(this.mem.buffer, this.ex.web_store(o), b.length).set(b);
+        // only real buffers: new Uint8Array(number) would allocate that many bytes
+        if (!(bytes instanceof ArrayBuffer) && !ArrayBuffer.isView(bytes)) continue;
+        const b = new Uint8Array(bytes.buffer || bytes, bytes.byteOffset || 0,
+                                 Math.min(bytes.byteLength, max));
+        const ptr = this.ex.web_store(o);
+        if (!ptr) continue;
+        new Uint8Array(this.mem.buffer, ptr, b.length).set(b);
         this.ex.web_store_set_len(o, b.length);
       }
       this.sentWrites = this.ex.web_store_writes();
@@ -80,7 +85,7 @@ class X0X extends AudioWorkletProcessor {
     } else if (m.type === "master") {
       this.ex.web_master(m.value | 0);
     } else if (m.type === "sysex") {               // a reader's SysEx, the bytes between F0 and F7
-      const b = (m.bytes || []).slice(0, 64);
+      const b = (Array.isArray(m.bytes) || ArrayBuffer.isView(m.bytes) ? m.bytes : []).slice(0, 64);
       new Uint8Array(this.mem.buffer, this.ex.web_sysex_in(), b.length).set(b);
       this.ex.web_sysex(b.length);
     }
@@ -112,7 +117,7 @@ class X0X extends AudioWorkletProcessor {
       transfer.push(msg.fb.buffer);
     }
     if (ex.web_midi_count) {                          // MIDI export capture
-      const n = ex.web_midi_count();
+      const n = Math.min(ex.web_midi_count(), 8192);  // the ring's size, whatever the count says
       if (n > 0) {
         const head = ex.web_midi_head(), base = ex.web_midi_buf();
         const view = new DataView(this.mem.buffer);
@@ -131,8 +136,9 @@ class X0X extends AudioWorkletProcessor {
       this.sentWrites = writes;
       msg.store = {};
       for (let o = 0; o < ex.web_nobj(); o++) {
-        const n = ex.web_store_len(o);
-        if (n >= 0) msg.store[o] = new Uint8Array(this.mem.buffer, ex.web_store(o), n).slice();
+        const n = ex.web_store_len(o), ptr = ex.web_store(o);
+        if (ptr && n >= 0 && n <= ex.web_store_max())
+          msg.store[o] = new Uint8Array(this.mem.buffer, ptr, n).slice();
       }
     }
     this.port.postMessage(msg, transfer);
@@ -141,7 +147,7 @@ class X0X extends AudioWorkletProcessor {
   process(inputs, outputs) {
     if (!this.ex) return true;
     const out = outputs[0];
-    const n = out[0].length;
+    const n = Math.min(out[0].length, 1024);   // web_render's out_l/out_r size
     const t0 = clock();
     this.ex.web_render(n);
     this.busy += clock() - t0;

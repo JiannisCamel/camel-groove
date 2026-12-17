@@ -137,6 +137,7 @@ const PB = (() => {
   const OK_ADDR = 0xC0000000, ASK_ADDR = 0xC1000000, FAIL_ADDR = 0xCF000000;
   const MAGIC = [0x58, 0x30, 0x58, 0x42], VERSION = 1, NOBJ = 6, HEAD = 16, REC = 8, PAYLOAD_MAX = 3840, MAXDATA = 512;   // "X0XB"
   const OBJ_IDS = [0, 1, 2, 3, 5, 6];       // OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION (not OBJ_PANEL)
+  const MAX_IMAGE = HEAD + NOBJ * (REC + PAYLOAD_MAX) + 4;   // 23108: the largest valid .x0b
   const PLAYING = 10, DECLINED = 11;
   const CAMEL_ID = "FM-1_302";                                     // Camel Groove's own identity from 0.2.45
   const LEGACY_CAMEL_ID = /^FM-1_9000[12]\d\d$/;                  // Camel Groove 0.1/0.2.x, before FM-1_302
@@ -225,6 +226,8 @@ const PB = (() => {
   // a backup file checked whole -> {flags, objs: [{obj, data}]}; throws (code "file") with what is wrong in plain words
   function parse(image) {
     const bad = (m) => fail("file", m);
+    if (!image || typeof image.length !== "number") throw bad("This file is not a CAMEL GROOVE backup.");
+    if (image.length > MAX_IMAGE) throw bad(`This file is too large to be a CAMEL GROOVE backup (over ${MAX_IMAGE.toLocaleString("en")} bytes).`);
     if (image.length >= 4 && [0x50, 0x4C, 0x59, 0x42].every((b, i) => image[i] === b)) throw bad("This is a Polly backup, not a CAMEL GROOVE one.");
     if (image.length < HEAD + NOBJ * REC + 4) throw bad("This file is too short to be a CAMEL GROOVE backup.");
     if (MAGIC.some((b, i) => image[i] !== b)) throw bad("This file is not a CAMEL GROOVE backup.");
@@ -326,6 +329,10 @@ const PB = (() => {
       if (f.cmd === BU_REQ && f.body.length >= 4) {
         first = false;
         if (u32(f.body, 0) !== got.length) throw fail("lost", "A piece of the backup went missing on the way. Press Back up again.");
+        // a valid backup is at most MAX_IMAGE bytes, in non-empty pieces: a device
+        // streaming more (or empty pieces forever) is broken, not a bigger project
+        if (f.body.length <= 4 || got.length + (f.body.length - 4) > MAX_IMAGE)
+          throw fail("lost", "The backup arrived damaged (too much data). Press Back up again.");
         for (let i = 4; i < f.body.length; i++) got.push(f.body[i]);
         onProgress(got.length);
       } else if (f.cmd === BU_END && f.body.length >= 10) {
@@ -372,7 +379,7 @@ const PB = (() => {
     }
   }
 
-  return { HS_QUERY, HS_FULL, RS_REQ, BU_REQ, BU_END, OK_ADDR, ASK_ADDR, FAIL_ADDR, MAGIC, VERSION, NOBJ, PLAYING, DECLINED, CAMEL_ID, LEGACY_CAMEL_ID, isCamelGroove, DELAY, ERRORS,
+  return { HS_QUERY, HS_FULL, RS_REQ, BU_REQ, BU_END, OK_ADDR, ASK_ADDR, FAIL_ADDR, MAGIC, VERSION, NOBJ, MAX_IMAGE, PLAYING, DECLINED, CAMEL_ID, LEGACY_CAMEL_ID, isCamelGroove, DELAY, ERRORS,
            pack7, unpack7, crc32, frame, parseFrame, response, parseRequest, parseIdentity, parse, summary, find, backup, restore };
 })();
 // --- backup protocol: end
@@ -475,6 +482,8 @@ $("file").addEventListener("change", async (e) => {
   info.hidden = true;
   if (f) {
     try {
+      if (f.size > PB.MAX_IMAGE)
+        throw new Error(`This file is too large to be a CAMEL GROOVE backup (over ${PB.MAX_IMAGE.toLocaleString("en")} bytes). Choose the .x0b file the backup made.`);
       const image = new Uint8Array(await f.arrayBuffer());
       const { flags, objs } = PB.parse(image);
       picked = { image, name: f.name };

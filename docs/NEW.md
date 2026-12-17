@@ -2,8 +2,9 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.58-beta is the production release**
-(16 December 2026); **0.2.57-beta was the previous production release**
+The newest version first. **0.2.59-beta is the production release**
+(17 December 2026); **0.2.58-beta was the previous production release**
+(16 December 2026); **0.2.57-beta was an earlier production release**
 (16 December 2026); **0.2.55-beta was an earlier production release**
 (16 December 2026), 0.2.54-beta was the previous production release
 (16 December 2026), 0.2.53-beta was the previous production release
@@ -12,7 +13,44 @@ The newest version first. **0.2.58-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.58-beta · 16 December 2026 (production release)
+## 0.2.59-beta · 17 December 2026 (production release)
+
+- **More variety in every generated track.** Worlds and dromoi really
+  change from track to track (no root is locked to one world any
+  more), melody themes repeat far less, and each dromos — HIJ, OUSAK,
+  RAST, SABAH, HIJKAR — phrases, harmonises and cadences in its own
+  voice; OUSAK no longer speaks like PHRY. Worlds differ more in
+  density, swing, kit and kompania. The zeibekiko phrase ending now
+  approaches the root smoothly with each dromos's own note.
+  **Note: a song code CG-xxxx from 0.2.58 now makes a different
+  track.** Within 0.2.59 the same code still remakes exactly the
+  same world, dromos and track — including a world you chose
+  yourself, whose code now remakes that world.
+- **The banner shows the kind again.** When you generate, the blue
+  banner shows TECHNO ACID / DUB / ENERGY / ETHNIC, or the world and
+  dromos for techno rebetiko (for example `SMYRNA HIJKAR`), and stays
+  about 2.6 seconds so you can read it. The song code stays in the
+  footer below.
+- **Protective fixes.** FX Fold/Crush drive is applied once with a
+  clamp and a DC blocker (it could explode before); the 303 lite
+  mode under CPU overload is clamped stable; the PERF ceiling covers
+  release tails; the installer reports stock-firmware success only
+  for a real V15/V16 identity. The minor SYNTH 3 PAD no longer plays
+  over major-third dromoi (Hijaz/Rast/Hijazkar). ENERGY tempo is
+  capped at 136 BPM.
+- **CPU guard, smoother.** The guard now steps down one level at a
+  time instead of jumping straight back to full voices, so a short
+  break no longer brings everything back for one block before the
+  drop cuts it again. Kompania keeps the right strings for the strum
+  direction when voices are limited, one-shots never exceed their
+  voice limit (kick/bass hits are protected when voices are stolen),
+  and the master chain idles bit-identically in silence.
+- **Emulator page safety.** Imported `.x0b` files are size-checked
+  before they are read, one corrupted part of a saved project no
+  longer loses the other five (it resets that part with a warning),
+  and a Content-Security-Policy runs in report-only mode.
+
+## 0.2.58-beta · 16 December 2026 (previous production release)
 
 - **Worlds and a random dromos.** The 8th white key on JAM (techno
   rebetiko) no longer makes Hijaz every time: each press draws a

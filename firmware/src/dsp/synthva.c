@@ -95,12 +95,16 @@ void synthva_note_on(synthva_t *s, uint8_t note, uint8_t velocity)
 {
     int i, pick=0; uint32_t oldest=0xffffffffu;
     if (!s || velocity==0) { if(s) synthva_note_off(s,note); return; }
-    for (i=0;i<SYNTHVA_VOICES;i++) {
-        synthva_voice_t *v=&s->voice[i];
-        if (v->active && v->note==note) { pick=i; oldest=0; break; }
-        if (!v->active) { pick=i; oldest=0; break; }
-        if (v->age < oldest) { oldest=v->age; pick=i; }
-    }
+    /* two passes: same note first (an inactive slot earlier in the
+     * array must not duplicate a sounding note), then free, then oldest */
+    for (i=0;i<SYNTHVA_VOICES;i++)
+        if (s->voice[i].active && s->voice[i].note==note) { pick=i; oldest=0; break; }
+    if (oldest)
+        for (i=0;i<SYNTHVA_VOICES;i++) {
+            synthva_voice_t *v=&s->voice[i];
+            if (!v->active) { pick=i; break; }
+            if (v->age < oldest) { oldest=v->age; pick=i; }
+        }
     { synthva_voice_t *v=&s->voice[pick]; v->note=note; v->freq=note_hz(note); v->velocity=norm(velocity); v->env=0.0f; v->gate=1; v->active=1; v->env_stage=1; v->age=++s->age; }
 }
 void synthva_note_off(synthva_t *s, uint8_t note)

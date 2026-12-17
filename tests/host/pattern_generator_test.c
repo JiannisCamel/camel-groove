@@ -226,6 +226,37 @@ int main(void)
     }
     puts("techno-rebetiko generator: zeibekiko groove, hijaz, 303/Synth3 layers, determinism, mutate OK");
 
+    /* DRAFT harmony routes per dromos (Hijaz untouched): over 2000 seeds
+     * each non-Hijaz dromos must actually travel its own route in the
+     * middle groups, not the old common colour->tonic shape. Root
+     * pitch classes relative to the tonic (root 2 here). */
+    {
+        /* expected middle-group roots: OUSAK g2 iv(5)/g3 III(3),
+         * RAST g2 ii(2)/g3 IV(5), SABAH g2 VI(8)/g3 III(3),
+         * HIJKAR g2 bII(1)/g3 vii(11) */
+        static const uint8_t want[4][2] = {{5,3},{2,5},{8,3},{1,11}};
+        unsigned sc;
+        for (sc = 7; sc <= 10; sc++) {
+            unsigned seed, hit[2] = {0, 0};
+            for (seed = 0; seed < 2000; seed++) {
+                pattern_t q;
+                uint8_t notes[3], pc;
+                memset(&q, 0, sizeof q);
+                q.bass[2].gen.density = 70;
+                pattern_generate_rebetiko(&q, 2, (uint8_t)sc,
+                                          seed * 2654435761u + 12345u, NULL, 0);
+                pattern_rebetiko_chord(&q, 1, notes, &pc);
+                if ((pc + 10) % 12 == want[sc - 7][0]) hit[0]++;
+                pattern_rebetiko_chord(&q, 2, notes, &pc);
+                if ((pc + 10) % 12 == want[sc - 7][1]) hit[1]++;
+            }
+            assert(hit[0] > 300);       /* route is travelled, not forced */
+            assert(hit[1] > 300);
+            assert(hit[0] < 1900 && hit[1] < 1900);
+        }
+        puts("dromos harmony routes: OUSAK/RAST/SABAH/HIJKAR distinct OK");
+    }
+
     /* Sections + techno AUTO material (0.2.17). */
     {
         pattern_t p, q;

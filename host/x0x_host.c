@@ -1087,6 +1087,8 @@ static int expect(const char *what, const char *val)
         got = memcmp(cur_pat()->bass[b].step, line_snap[b].step, sizeof line_snap[b].step) != 0;
     } else if (!strcmp(what, "guard"))               /* the overload guard: 1 engaged */
         got = engine_guard_active();
+    else if (!strcmp(what, "guardlevel"))          /* graded guard level 0..3 */
+        got = engine_guard_level();
     else if (!strcmp(what, "guardcount"))
         got = (int)eng_guard_count;
     else if (!strcmp(what, "patptr"))              /* 1: the sequencer plays the project's patterns */

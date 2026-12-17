@@ -341,6 +341,43 @@ int main(void)
                 sounding++;
         CHECK(sounding <= 1, "guard cap left %d unchoked voices", sounding);
     }
+    /* guard caps 1-4: sounding never exceeds the cap (steal takes an
+     * ACTIVE voice even when inactive slots have older age), and
+     * kick/bass-class hits are protected over chord/arp hits */
+    {
+        int cap, v, active_n;
+        for (cap = 1; cap <= 4; cap++) {
+            oneshot_init(&s);
+            oneshot_voice_cap(&s, cap);
+            for (i = 0; i < 8; i++) {
+                oneshot_key(&s, (i * 5) % 16, 1, 0, 5512, 0, 0, -1);
+                render(&s, 3000);
+                active_n = 0;
+                for (v = 0; v < OS_VOICES; v++)
+                    if (s.voice[v].active) active_n++;
+                CHECK(active_n <= cap, "cap %d sounding %d", cap, active_n);
+                oneshot_key(&s, (i * 5) % 16, 0, 0, 5512, 0, 0, -1);
+            }
+        }
+        /* bass protection: 1 bass + 3 chord voices, cap 1 keeps bass */
+        oneshot_init(&s);
+        for (v = 0; v < 4; v++) {
+            s.voice[v].active = 1;
+            s.voice[v].sound = (uint8_t)(v == 0 ? 1 : 4);  /* KICKFIL, STAB */
+            s.voice[v].choke_group = (uint8_t)(v == 0 ? 1 : 0);
+            s.voice[v].level = 0.44f;
+            s.voice[v].env = 0.5f;
+            s.voice[v].atk = 1.0f;
+            s.voice[v].t = 10000;
+            s.voice[v].age = (uint32_t)(v + 1);
+            s.voice[v].env_k = 0.999f;
+        }
+        s.age = 10;
+        oneshot_voice_cap(&s, 1);
+        CHECK(!s.voice[0].choked, "guard choked the kick/bass voice");
+        CHECK(s.voice[1].choked && s.voice[2].choked && s.voice[3].choked,
+              "guard kept a chord voice over kick/bass");
+    }
     /* swung grid: OCTARP hits every step, odd steps late by the swing */
     {
         int step = 6000, swing = 900, at[4], n = 0, t;

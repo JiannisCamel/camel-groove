@@ -107,18 +107,35 @@ void synth3_note_on(synth3_t *s, int note, int accent, int slide)
         for (i = 0; i < SYNTH3_VOICES; i++)
             if (s->voice[i].active && s->voice[i].stage != 5)
                 sounding++;
-        for (i = 0; i < SYNTH3_VOICES; i++) {
-            synth3_voice_t *v = &s->voice[i];
-            if (v->active && v->note == note) { pick = i; break; }
-            if (!v->active && sounding < s->voice_cap) { pick = i; break; }
-            if (v->active && v->age < oldest) { oldest = v->age; pick = i; }
-        }
-        if (pick < 0) {                   /* all slots free but cap is 0-ish: take 0 */
-            pick = 0;
-            for (i = 1; i < SYNTH3_VOICES; i++)
-                if (s->voice[i].age < s->voice[pick].age)
+        /* same note first (an earlier free slot must not duplicate it),
+         * then a free slot under the cap, then steal: a voice already
+         * in fast guard release (stage 5) before the oldest sounding.
+         * Inactive slots are never steal victims past the cap. */
+        for (i = 0; i < SYNTH3_VOICES && pick < 0; i++)
+            if (s->voice[i].active && s->voice[i].note == note)
+                pick = i;
+        if (pick < 0 && sounding < s->voice_cap)
+            for (i = 0; i < SYNTH3_VOICES && pick < 0; i++)
+                if (!s->voice[i].active)
                     pick = i;
-        }
+        if (pick < 0)
+            for (i = 0; i < SYNTH3_VOICES; i++) {
+                synth3_voice_t *v = &s->voice[i];
+                if (v->active && v->stage == 5 && v->age < oldest) {
+                    oldest = v->age;
+                    pick = i;
+                }
+            }
+        if (pick < 0)
+            for (i = 0; i < SYNTH3_VOICES; i++) {
+                synth3_voice_t *v = &s->voice[i];
+                if (v->active && v->age < oldest) {
+                    oldest = v->age;
+                    pick = i;
+                }
+            }
+        if (pick < 0)
+            pick = 0;                     /* no active voice at all */
     }
     {
         synth3_voice_t *v = &s->voice[pick];

@@ -22,8 +22,9 @@ press SEL
 tapkey w0
 release SEL
 said CODE CG-0001
-# white 8 random world+dromos: message carries a code
+# white 8 random world+dromos: banner names world + dromos
+# (the CG code stays in the footer, 0.2.59 draft)
 tapkey w7
 wait 300
-said CG-
+said PIRAEUS HIJ
 shot worlds.png

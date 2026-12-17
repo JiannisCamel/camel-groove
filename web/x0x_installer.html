@@ -246,6 +246,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
   try {
     const r = await fetch(meta.pkg);
     if (!r.ok) throw new Error(`${meta.pkg}: HTTP ${r.status}`);
+    if (Number(r.headers.get("content-length")) > 2 * 1024 * 1024) throw new Error(`${meta.pkg}: too large`);
     const pkg = new Uint8Array(await r.arrayBuffer());
     if (productOf(pkg) !== meta.product) { sayK("badpkg"); return; }
     image = logicalImage(pkg);
@@ -267,6 +268,7 @@ $("stockfile").addEventListener("change", async (e) => {
   $("stockgo").disabled = true;
   const f = e.target.files && e.target.files[0];
   if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { sayK("stockbad"); return; }   // V15/V16 are ~0.6 MB; never read a huge file whole
   try {
     const raw = new Uint8Array(await f.arrayBuffer());
     const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -309,7 +311,7 @@ async function run(img, product, isStock) {
       if (!isStock && window.camelGrooveCount) window.camelGrooveCount(`install-success-${meta.version}`);
     }
   } catch (e) {
-    if (isStock && e && e.code === "mismatch") { $("bar").value = 100; sayK("stockdone"); }   /* stock names itself its own way */
+    if (isStock && e && e.code === "mismatch" && /^FM-1_0(15|16)/.test(e.detail || "")) { $("bar").value = 100; sayK("stockdone"); }   /* stock V15/V16 identity only; any other mismatch is a failure */
     else if (isStock && e && e.code === "stopped" && e.step === 1) sayK("stockhead");          /* the other version's head */
     else if (e && e.code && TEXT[lang][e.code]) sayK(e.code, e.detail || "");
     else sayK("error", e && e.message);

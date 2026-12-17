@@ -809,10 +809,16 @@ void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *
     fx_room(f, rev, out, discard, n);
     fx_delay(f, dly, out, 0, n);
 
-    if (f->dist_mode >= 1) {
-        const float k = f->drive;
-        for (int i = 0; i < n; ++i)
-            out[i] = d9_shape(&f->shape, out[i] * k, f->crush_st) * 0.7f;
+    if (f->dist_mode >= 1) {   /* d9_shape applies drive itself: no extra *k
+                                  (audit 0.2.58: Fold/Crush exploded) */
+        for (int i = 0; i < n; ++i) {
+            float v = d9_shape(&f->shape, out[i], f->crush_st) * 0.7f;
+            out[i] = v > 1.2f ? 1.2f : v < -1.2f ? -1.2f : v;
+        }
+        for (int i = 0; i < n; ++i) {   /* ~7 Hz DC blocker, distortion only */
+            f->dc_l += 0.001f * (out[i] - f->dc_l);
+            out[i] -= f->dc_l;
+        }
     }
     if (f->comp > 0.001f) {
         const float thr = f->c_thr, slope = f->c_slope, makeup = f->c_makeup;
@@ -855,11 +861,18 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
     }
     fx_room(f, rev, out_l, out_r, n);
     fx_delay(f, dly, out_l, out_r, n);
-    if (f->dist_mode >= 1) {
-        const float k = f->drive;
+    if (f->dist_mode >= 1) {   /* drive once, inside d9_shape; hard clamp */
         for (int i = 0; i < n; ++i) {
-            out_l[i] = d9_shape(&f->shape, out_l[i] * k, f->crush_st) * 0.7f;
-            out_r[i] = d9_shape(&f->shape, out_r[i] * k, f->crush_str) * 0.7f;
+            float vl = d9_shape(&f->shape, out_l[i], f->crush_st) * 0.7f;
+            float vr = d9_shape(&f->shape, out_r[i], f->crush_str) * 0.7f;
+            out_l[i] = vl > 1.2f ? 1.2f : vl < -1.2f ? -1.2f : vl;
+            out_r[i] = vr > 1.2f ? 1.2f : vr < -1.2f ? -1.2f : vr;
+        }
+        for (int i = 0; i < n; ++i) {
+            f->dc_l += 0.001f * (out_l[i] - f->dc_l);
+            f->dc_r += 0.001f * (out_r[i] - f->dc_r);
+            out_l[i] -= f->dc_l;
+            out_r[i] -= f->dc_r;
         }
     }
     if (f->comp > 0.001f) {

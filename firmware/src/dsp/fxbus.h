@@ -123,6 +123,7 @@ struct fxbus {
     int32_t dist_mode;
     d9_shape_t shape;
     float crush_st[2], crush_str[2];
+    float dc_l, dc_r;                 /* DC blocker state (distortion DC, audit) */
     float comp_env_db, comp_det, c_thr, c_slope, c_makeup, c_drel, c_atk, c_rel;
     uint8_t pots[FX_NPARAMS];
     fx_room_t room;                   /* the reverb's lines and state */

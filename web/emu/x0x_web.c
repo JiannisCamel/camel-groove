@@ -64,13 +64,27 @@ __attribute__((used, visibility("default"))) uint32_t web_said_len(void) { retur
 __attribute__((used, visibility("default"))) void web_said_clear(void) { said_n = 0; }
 __attribute__((used, visibility("default"))) uint8_t *web_sysex_in(void) { return sx_in; }
 __attribute__((used, visibility("default"))) void web_sysex(uint32_t n) { ann_frame(sx_in, n > sizeof sx_in ? sizeof sx_in : n, now_ms); }
-__attribute__((used, visibility("default"))) void web_buttons(uint32_t m) { held_btn = m; }
-__attribute__((used, visibility("default"))) void web_song_code(int code, int genre) { ui_song_code(code, genre); }
-__attribute__((used, visibility("default"))) void web_keys(uint32_t m) { set_keys(m); }  /* 0.2.43: key timing/edges, not just the mask */
+__attribute__((used, visibility("default"))) void web_buttons(uint32_t m) { held_btn = m & ((1u << NB) - 1u); }
+__attribute__((used, visibility("default"))) void web_song_code(int code, int genre)
+{
+    if (code < 0 || code > 9999 || (genre != 1 && genre != 2))
+        return;                     /* ui_song_code checks again; never trust the page */
+    ui_song_code(code, genre);
+}
+__attribute__((used, visibility("default"))) void web_keys(uint32_t m) { set_keys(m & ((1u << NKEYS) - 1u)); }  /* 0.2.43: key timing/edges, not just the mask */
 __attribute__((used, visibility("default"))) void web_enc(int role, int32_t n)
 {
-    if (role >= 0 && role < NE)
-        enc_acc[role] += n;
+    if (role < 0 || role >= NE)
+        return;
+    if (n > 1024)
+        n = 1024;
+    else if (n < -1024)
+        n = -1024;
+    enc_acc[role] += n;             /* bounded input, bounded sum: no int32 overflow */
+    if (enc_acc[role] > 100000)
+        enc_acc[role] = 100000;
+    else if (enc_acc[role] < -100000)
+        enc_acc[role] = -100000;
 }
 __attribute__((used, visibility("default"))) void web_master(uint32_t v) { master = v > 4096u ? 4096u : v; }
 __attribute__((used, visibility("default"))) uint32_t web_lit_buttons(void) { return lit_btn; }
@@ -96,7 +110,7 @@ __attribute__((used, visibility("default"))) void web_midi_set(int on)
         seq.send_notes = (uint8_t)web_midi_prev_notes;
         web_midi_prev_notes = -1;
     }
-    web_midi_on = on;
+    web_midi_on = on ? 1 : 0;
 }
 __attribute__((used, visibility("default"))) uint64_t *web_midi_buf(void) { return web_midi_ring; }
 __attribute__((used, visibility("default"))) uint32_t web_midi_count(void) { return web_midi_w - web_midi_r; }
@@ -104,7 +118,9 @@ __attribute__((used, visibility("default"))) uint32_t web_midi_head(void) { retu
 __attribute__((used, visibility("default"))) void web_midi_clear(void) { web_midi_r = web_midi_w; }
 __attribute__((used, visibility("default"))) uint32_t web_cpu(void) { return cpu_pct; }
 
-/* saved objects: the page keeps them (localStorage) and gives them back before boot */
+/* saved objects: the page keeps them (localStorage) and gives them back before boot.
+ * Object ids are range-checked and lengths clamped to PLAT_STORE_MAX (3840) here,
+ * so a corrupt page value can never write past store[obj] or set a wild length. */
 __attribute__((used, visibility("default"))) uint8_t *web_store(uint32_t obj) { return obj < OBJ_NOBJ ? store[obj] : 0; }
 __attribute__((used, visibility("default"))) int web_store_len(uint32_t obj) { return obj < OBJ_NOBJ ? store_len[obj] : -1; }
 __attribute__((used, visibility("default"))) void web_store_set_len(uint32_t obj, int n)

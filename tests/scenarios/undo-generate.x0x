@@ -16,13 +16,13 @@ tapkey w0
 release SEL
 tapkey w6
 wait 200
-said CG-4821 TECHNO
+said TECHNO ACID
 expect tempo 127
 expect undon 1
 expect undoused >0
 expect undoused <4096
 snapproj
-# CG-1234 techno at once (tempo 139): no quiet moment between them
+# CG-1234 techno at once (tempo 132): no quiet moment between them
 press SEL
 tapkey w0
 tapkey w1
@@ -31,8 +31,8 @@ tapkey w3
 release SEL
 tapkey w6
 wait 200
-said CG-1234 TECHNO
-expect tempo 139
+said TECHNO ENERGY
+expect tempo 132
 expect undon 2
 # HOME + REC: the previous track back, whole
 press HOME
@@ -48,7 +48,7 @@ press HOME
 tap PLAY
 release HOME
 said REDO CG-1234
-expect tempo 139
+expect tempo 132
 # undo again, then a rebetiko track over it (white 8 asks, SEL yes),
 # and undo that: the techno track returns from its intro
 press HOME

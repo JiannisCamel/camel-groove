@@ -18,7 +18,7 @@ tapkey w0
 release SEL
 tapkey w6
 wait 200
-said CG-4821 TECHNO
+said TECHNO ACID
 snapline 0
 snapdrum
 expect genroot0 11

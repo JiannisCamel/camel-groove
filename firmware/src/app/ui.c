@@ -359,6 +359,15 @@ static void say_as(const char *a, const char *b, uint32_t flags)
     ann_say(a, b, flags);                         /* and to a screen reader (announce.c) */
 }
 static void say(const char *a, const char *b) { say_as(a, b, ANN_NOW); }
+/* generation banner (user, 2026-12-17): the STYLE (TECHNO ACID/DUB...,
+ * world + dromos), not the song code -- the code sits in the footer
+ * anyway -- and it stays up long enough to read */
+static char gen_banner[40] X0X_POOL;
+static void say_long(const char *a)
+{
+    say(a, 0);
+    ui.msg_until = plat_ms() + 2600u;
+}
 /* something did not happen: a screen reader says it whole (what follows does not cut it off) */
 static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP); }
 
@@ -3805,8 +3814,24 @@ static void rebetiko_generate(int auto_mode)
         /* AUTO draws its code first: the track is the code's, so
          * typing CG-xxxx + white 8 (or ?seed=CG-Rxxxx) remakes it.
          * Seed notes override the root, so a seeded song has no code. */
-        if (code < 0)
+        if (code < 0) {
             code = song_code_draw();
+            if (world_next) {
+                /* forced world: search forward for a code whose own
+                 * random draw IS this world + its canonical dromos,
+                 * so the shown CG-xxxx remakes exactly this track
+                 * (audit: 951/1000 codes gave another world) */
+                int tries;
+                for (tries = 0; tries < 10000; tries++) {
+                    auto_vary_t tv;
+                    pattern_auto_vary(song_seed((uint16_t)code, 2), 0, &tv);
+                    if (tv.world == world_next - 1 &&
+                        tv.dromos == pattern_world_dromos(world_next - 1))
+                        break;
+                    code = (code + 1) % 10000;
+                }
+            }
+        }
         seed = song_seed((uint16_t)code, 2);
         song_code = (uint16_t)code;
         song_genre = 2;
@@ -3855,10 +3880,9 @@ static void rebetiko_generate(int auto_mode)
             return;
         }
         if (song_genre == 2) {
-            char t[40];
-            put_code(put_s(put_s(put_s(put_s(t, WORLD_NAMES[v.world]), " "),
-                        TB3PO_SCALE_NAMES[scale]), " "), song_code);
-            say(t, 0);
+            put_s(put_s(put_s(gen_banner, WORLD_NAMES[v.world]), " "),
+                  TB3PO_SCALE_NAMES[scale]);
+            say_long(gen_banner);
             return;
         }
     } else {
@@ -3895,7 +3919,9 @@ static void jam_intro_start(const char *what)
         seq.song_start = 0;
         seq_start(&seq);
     }
-    say(what, 0);
+    if (gen_banner[0]) { say_long(gen_banner); gen_banner[0] = 0; }
+    else
+        say_long(what);
 }
 
 /* JAM white 7: a whole ethnic-techno track in this pattern -- 808
@@ -3923,20 +3949,16 @@ static void techno_generate(void)
     auto_apply_vary(&v, 1);
     lock_restore(p, 1);
     gen_end(1);
-    jam_intro_start(v.style == 1 ? "TECHNO DUB INTRO" :
-                    v.style == 2 ? "TECHNO ENERGY INTRO" :
-                    v.style == 3 ? "TECHNO ETHNIC INTRO" : "TECHNO ACID INTRO");
+    put_s(gen_banner, v.style == 1 ? "TECHNO DUB" :
+          v.style == 2 ? "TECHNO ENERGY" :
+          v.style == 3 ? "TECHNO ETHNIC" : "TECHNO ACID");
+    jam_intro_start(gen_banner);
     if (lock_applied) {
         char t[24];
         put_s(put_s(put_s(t, "LOCK "), PART_N[lock_part - 1]), ": NEW TRACK");
-        say(t, 0);
+        say_long(t);
     } else if (lock_dropped)
-        say("LOCK OFF: NEW GENRE", 0);
-    else {
-        char t[24];
-        put_s(put_code(t, song_code), " TECHNO");
-        say(t, 0);
-    }
+        say_long("LOCK OFF: NEW GENRE");
 }
 /* load a song code (JAM SEL+digits then white 7/8, or the emulator's
  * ?seed=CG-T4821): the same track, drawn again from the code alone */
