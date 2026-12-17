@@ -453,7 +453,7 @@ body.fs .bar #alert { display:none !important; }
     <button id="guided-techno" type="button">▶ Play techno</button>
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
   </div>
-  <p class="hint" id="guided-hint" aria-live="polite">Then, on the device below: white key 2 = build, white key 3 = drop, white key 4 = break. PLAY stops.</p>
+  <p class="hint" id="guided-hint" aria-live="polite">First Play starts AUTO too: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops.</p>
 </section>
 
 
@@ -509,6 +509,7 @@ body.fs .bar #alert { display:none !important; }
   <li><strong>7th white key</strong> = new techno track · <strong>7ο άσπρο πλήκτρο</strong> = καινούργιο techno κομμάτι</li>
   <li><strong>8th white key</strong> = new techno rebetiko track · <strong>8ο άσπρο πλήκτρο</strong> = καινούργιο techno rebetiko κομμάτι</li>
   <li><strong>White keys 1–4</strong> = intro / build / drop / break · <strong>Άσπρα 1–4</strong> = οι ενότητες του κομματιού</li>
+  <li><strong>5th white key</strong> = AUTO on/off, sections by itself · <strong>5ο άσπρο πλήκτρο</strong> = AUTO ανοιχτό/κλειστό, ενότητες μόνες τους</li>
   <li><strong>Black keys 1–5</strong> = open / close channels (808, 303A, SYNTH 1, SYNTH 2, SYNTH 3) · <strong>Μαύρα 1–5</strong> = ανοίγουν / κλείνουν τα κανάλια</li>
   <li><strong>HOME</strong> changes page — check the screen title each time · Το <strong>HOME</strong> αλλάζει σελίδα — κοίτα τον τίτλο της οθόνης κάθε φορά</li>
  </ul>
@@ -1699,6 +1700,7 @@ $("go").addEventListener("click", switchOn);
 // firmware prompt so nothing is cleared.
 let guidedBusy = false;
 let guidedMadeTrack = false;
+let guidedAutoDone = false;   // AUTO only on the first guided Play of this page
 async function guidedProjectIsPersonal() {
   if (guidedMadeTrack) return false;
   try {
@@ -1786,8 +1788,28 @@ async function guidedPlay(whiteIndex, label) {
       hint("I pressed the generate key on the JAM page, but I could not confirm a track is playing. Look at the screen below: if it asks a question, answer it there, or press PLAY. · Πάτησα το πλήκτρο δημιουργίας στη σελίδα JAM, αλλά δεν μπόρεσα να επιβεβαιώσω ότι παίζει κομμάτι. Κοίτα την οθόνη παρακάτω: αν ρωτάει κάτι, απάντησε εκεί, ή πάτα PLAY.");
       return;
     }
+    // Emulator-only convenience (Jiannis, 2026-12-17): the FIRST
+    // guided Play on this page also switches AUTO on, exactly as if
+    // the visitor pressed the 5th white key on the JAM page, so the
+    // first track walks intro -> build -> drop -> break by itself
+    // instead of holding the intro. Later guided Plays only generate:
+    // the new track holds its intro until the player calls a section
+    // (white 1-4) or AUTO (white 5) by hand, like the device.
+    // Generation always restarts at the intro with AUTO off
+    // (seq_jam_restart_intro(..., 0)), so this one tap turns AUTO on,
+    // never off. The firmware and the real FM-1 are untouched: on the
+    // device, AUTO still starts only when the player presses white 5.
+    const firstPlay = !guidedAutoDone;
+    if (firstPlay) {
+      await tapKey(WHITE_K[4]);
+      guidedAutoDone = true;
+      await wait(350);
+      screen = await probeScreen();
+    }
     guidedMadeTrack = true;
-    hint(label + " — white key 2 = build, white key 3 = drop, white key 4 = break, white key 1 = intro. PLAY stops. Press the big button again for a new track. · 2ο άσπρο = build, 3ο = drop, 4ο = break, 1ο = intro. Το PLAY σταματάει. Πάτα ξανά το μεγάλο κουμπί για καινούργιο κομμάτι.");
+    hint(firstPlay
+      ? label + " — AUTO on: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops. Press the big button again for a new track. · AUTO ανοιχτό: intro, μετά build, drop και break μόνο του. Το 5ο άσπρο σταματάει το AUTO· τα άσπρα 1–4 παίρνουν το χέρι. Το PLAY σταματάει. Πάτα ξανά το μεγάλο κουμπί για καινούργιο κομμάτι."
+      : label + " — holding the intro: white key 2 = build, white key 3 = drop, white key 4 = break, white key 5 = AUTO. PLAY stops. · Κρατάει το intro: 2ο άσπρο = build, 3ο = drop, 4ο = break, 5ο = AUTO. Το PLAY σταματάει.");
   } finally {
     if (readerProbe && rmode() === "off") {
       sendReader(R_BYE);                // Nobody stays Nobody after the check
