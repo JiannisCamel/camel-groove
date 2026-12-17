@@ -43,7 +43,10 @@ SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
 PRODUCTION_VERSION = "0.2.61-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
-             "project-transfer.js", "midi-sync.js", "export.js", "fm1-blue.webp", "x0x.wasm")  # allowlist: build/emu junk stays out
+             "project-transfer.js", "midi-sync.js", "export.js", "fm1-blue.webp", "x0x.wasm",
+             # PWA (home-screen app): manifest, service worker and icons
+             "manifest.webmanifest", "sw.js", "apple-touch-icon.png",
+             "icon-192.png", "icon-512.png", "icon-maskable-512.png")  # allowlist: build/emu junk stays out
 PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
 GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # Private, anonymous statistics for Jiannis only (no public counter): pageviews on the
@@ -1057,7 +1060,7 @@ small { color:var(--muted); }
             # Phase 1 CSP (checks-0.2.59/csp-security.md), REPORT-ONLY first: violations
             # show in the browser console, nothing is blocked yet. Flip the header name
             # to Content-Security-Policy only after a clean draft click-through.
-            "  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://gc.zgo.at; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://camelgroove.goatcounter.com; media-src 'self'; connect-src 'self' https://camelgroove.goatcounter.com https://camel-x0x.netlify.app; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests\n"
+            "  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://gc.zgo.at; worker-src 'self' blob:; manifest-src 'self'; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://camelgroove.goatcounter.com; media-src 'self'; connect-src 'self' https://camelgroove.goatcounter.com https://camel-x0x.netlify.app; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests\n"
             "/words/*\n  Access-Control-Allow-Origin: *\n", encoding="utf-8")
         (stage / ".nojekyll").write_text("")
         (stage / SITE_MARKER).write_text(SITE_MARKER_CONTENT, encoding="utf-8")

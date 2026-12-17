@@ -51,8 +51,15 @@ details.more>summary{cursor:pointer;font:700 1rem "Barlow Semi Condensed",sans-s
 @media(max-width:700px){.compare{grid-template-columns:1fr}.sections{margin-inline:8px}}
 </style>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Emulator · CAMEL GROOVE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#080d18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camel Groove">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Play CAMEL GROOVE, the five-part groovebox firmware for the M-VAVE FM-1, in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -436,6 +443,37 @@ body.fs .bar #alert { display:none !important; }
   <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
   <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav>
 </header>
+
+<div id="pwa-hint" hidden style="border:1px solid #43e4ee66;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin:0 0 10px;color:#d7e6f5">
+  <strong>Βάλ' το σαν app στο iPhone · Add it as an app:</strong>
+  πάτα το κουμπί <strong>Κοινή χρήση</strong> (το τετράγωνο με το βέλος προς τα πάνω),
+  μετά <strong>«Προσθήκη στην αφετηρία»</strong>, μετά <strong>«Προσθήκη»</strong>.
+  Θα μπει εικονίδιο Camel Groove στην οθόνη σου και θα ανοίγει ολόκληρη οθόνη, σαν app.
+  <button id="pwa-hint-close" type="button" style="margin-left:8px;border:1px solid #43e4ee88;border-radius:8px;background:transparent;color:#7df3ff;padding:2px 10px;cursor:pointer">OK</button>
+</div>
+<script>
+(function () {
+  // PWA: register the emulator service worker (scope /emu/ only).
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+  // iPhone/iPad Safari, not yet installed: show the Add-to-Home-Screen hint.
+  var standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var hint = document.getElementById('pwa-hint');
+  if (ios && !standalone && hint && !localStorage.getItem('cg-pwa-hint-off')) {
+    hint.hidden = false;
+    document.getElementById('pwa-hint-close').addEventListener('click', function () {
+      hint.hidden = true;
+      try { localStorage.setItem('cg-pwa-hint-off', '1'); } catch (e) {}
+    });
+  }
+})();
+</script>
 
 <section class="guided" aria-label="Guided first play">
   <h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>
