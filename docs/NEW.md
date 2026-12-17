@@ -2,8 +2,9 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.59-beta is the production release**
-(17 December 2026); **0.2.58-beta was the previous production release**
+The newest version first. **0.2.60-beta is the production release**
+(17 December 2026); **0.2.59-beta was the previous production release**
+(17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
 (16 December 2026); **0.2.55-beta was an earlier production release**
 (16 December 2026), 0.2.54-beta was the previous production release
@@ -12,6 +13,32 @@ The newest version first. **0.2.59-beta is the production release**
 (16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.60-beta · 17 December 2026 (production release)
+
+- **HASAPIKO ACID plays true hasapiko 2/4.** The world no longer
+  rides the zeibekiko 9/8: drums, melody phrase, bass, kompania
+  chops and section cadences run in 16 steps (two 2/4 bars), dum
+  on every beat, tek on beat 2, tek-a lift on the offbeats. The
+  other worlds stay zeibekiko 9/8.
+- **All 12 roots.** Both generators now draw every root, including
+  C#, F# and Ab (before: 9 of 12, with D/G/A doubled).
+- **Sharper bouzouki.** The synthesized bouzouki is brighter and
+  more live-sounding: more pick, less filtering, faster attack —
+  less piano/laterna, more like a player in the room. The other
+  string instruments are unchanged.
+- **Song codes page and press kit on the site.** The homepage now
+  has Play and Song-code buttons up top; [codes/](../codes/) lists
+  ready CG-xxxx codes you can play in the emulator or type on the
+  device, and [press/](../press/) collects copy-ready text,
+  posters, videos and images for anyone writing about Camel Groove.
+- **Easier emulator page.** "Start here" over the Play buttons,
+  tappable INTRO/BUILD/DROP/BREAK/AUTO, a plain-words JAM card,
+  preset categories/favourites/compare, secondary panels folded
+  into "More", and fullscreen now snaps exactly to the synthesizer
+  with Mute/Exit always visible.
+- **Note: song codes CG-xxxx from 0.2.59 make a different track**
+  in 0.2.60. Within 0.2.60 the same code remakes the same track.
 
 ## 0.2.59-beta · 17 December 2026 (production release)
 

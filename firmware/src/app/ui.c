@@ -1817,7 +1817,8 @@ static void lock_capture(int genre)
     else
         lock_lane.bass = p->bass[part - PART_303A];
     lock_seed = p->bass[2].gen.seed;
-    lock_loop = p->drum[0].rsv[1];
+    lock_loop = (uint8_t)(p->drum[0].rsv[1] |
+                          (pattern_is_hasapiko(p) ? 0x80u : 0u));
     lock_swing = p->swing;
     lock_sound_copy(part, 0);
     lock_active = 1;
@@ -1838,7 +1839,9 @@ static void lock_restore(pattern_t *p, int genre)
         /* the groove derives from the melody seed: the old seed
          * back, and the new melody plays over the same groove */
         p->bass[2].gen.seed = lock_seed;
-        p->drum[0].rsv[1] = lock_loop;
+        p->drum[0].rsv[1] = (uint8_t)(lock_loop & 0x7Fu);
+        if (lock_loop & 0x80u) p->drum[0].rsv[0] |= 4u;
+        else p->drum[0].rsv[0] &= (uint8_t)~4u;
         p->swing = lock_swing;
     } else if (genre == 2) {             /* the Synth 2 melody: theme + answer back,
                                             the new seed stays, so drums/bass redraw */
@@ -1847,6 +1850,8 @@ static void lock_restore(pattern_t *p, int genre)
             p->bass[2].step[i] = lock_lane.bass.step[i];
         p->bass[2].gen = lock_lane.bass.gen;
         p->bass[2].gen.seed = seed;
+        if (lock_loop & 0x80u) p->drum[0].rsv[0] |= 4u;  /* locked melody keeps its 2/4 */
+        else p->drum[0].rsv[0] &= (uint8_t)~4u;
     } else if (part == PART_808) {
         p->drum[0] = lock_lane.drum;
         p->swing = lock_swing;
@@ -2883,8 +2888,9 @@ static int kompania_status(void)
         return KOMP_ST_LEVEL0;
     if (part_muted(PART_SYNTH2))
         return KOMP_ST_MUTED;
-    if (!(mel->komp & 1u) || mel->bass[2].len != 18)
-        return (drums->komp & 1u) && drums->bass[2].len == 18 &&
+    if (!(mel->komp & 1u) || (mel->bass[2].len != 18 && mel->bass[2].len != 16))
+        return (drums->komp & 1u) &&
+               (drums->bass[2].len == 18 || drums->bass[2].len == 16) &&
                seq.ppat[PART_808] != seq.ppat[PART_SYNTH2]
                    ? KOMP_ST_OTHER_PATTERN : KOMP_ST_NOT_REBETIKO;
     return seq.playing ? KOMP_ST_ON : KOMP_ST_READY;
@@ -3860,9 +3866,9 @@ static void rebetiko_generate(int auto_mode)
             scale = lock_lane.bass.gen.scale;   /* a locked melody keeps its dromos */
         mel->gen.density = v.density;     /* world density (was fixed 62) */
         lroot = lock_root();
-        pattern_generate_rebetiko(p, ui.reb_nseed ? mel->gen.root
+        pattern_generate_rebetiko_world(p, ui.reb_nseed ? mel->gen.root
                                                   : lroot >= 0 ? (uint8_t)lroot : v.root,
-                                  scale, seed, seed_notes, ui.reb_nseed);
+                                  scale, seed, seed_notes, ui.reb_nseed, v.world);
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
@@ -3897,8 +3903,9 @@ static void rebetiko_generate(int auto_mode)
          * sound are unchanged. */
         if (empty)   /* the first song: the strings lead (a set cast is respected after) */
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
-        pattern_generate_rebetiko(p, mel->gen.root, scale, seed,
-                                  seed_notes, ui.reb_nseed);
+        pattern_generate_rebetiko_world(p, mel->gen.root, scale, seed,
+                                  seed_notes, ui.reb_nseed,
+                                  pattern_is_hasapiko(p) ? 3 : -1);
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
         ui.reb_nseed = 0;

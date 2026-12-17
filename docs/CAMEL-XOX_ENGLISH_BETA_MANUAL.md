@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.59-beta (production release)
+**Version:** 0.2.60-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -351,7 +351,7 @@ The approximately 25% figure describes internal algorithm behaviour; it is not a
 
 REBETIKO writes a complete song by itself, or continues from notes you play. Since 0.2.19 it is **techno rebetiko**, not plain rebetiko: the rebetiko melody, kompania and bouzouki play over a techno groove, the sounds intermingled, while the zeibekiko feel stays. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` once and check the title (**808 GROOVE**), press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
-- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out.
+- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, dum on every beat, tek on beat 2, tek-a lift on the offbeats; melody, bass and kompania follow the 2/4. The other worlds stay zeibekiko 9/8.
 - **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 8th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
 - **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, rolling with breathing gaps (group starts only in the INTRO/ENDING) and following the harmony — each group's chord root, the fifth at the tail/push (step 17); **techno layers:** 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 - **OCT+:** new song. If the pattern has notes and is not already a techno-rebetiko song (for example an techno track), `OCT+` asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. With an empty pattern, or on a techno-rebetiko song, `OCT+` writes a new song immediately.
@@ -494,7 +494,7 @@ same code remakes the same world, dromos and track. The worlds are
 seatings of tempo, density, kompania and instruments: **PIRAEUS**
 124–128 BPM, **SMYRNA** 116–121 BPM and sparser, **ZEIBEKIKO DUB**
 110–116 BPM, slow and sparse, **HASAPIKO ACID** 132–140 BPM, dense
-with the 303 in front (the drums stay zeibekiko 9/8). To choose the
+with the 303 in front (true hasapiko 2/4 drums since 0.2.60, a 16-step phrase — melody, bass and kompania follow the 2/4). To choose the
 world yourself:
 
 1. Press `HOME` once. Check the title: **JAM**.

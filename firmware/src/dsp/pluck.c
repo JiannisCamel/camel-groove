@@ -23,7 +23,7 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
      * at the same level, so the string reads clearer, less sine-like.
      * Only t60 / body_fc / body_q are read from here; pick / damp are the
      * pots' defaults below (kept in sync). */
-    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.52f, 0.41f},
+    {"Bouzouki", 0, 420.0f, 1.3f, 2.3f, 0.60f, 0.33f},   /* draft: sharper/live, less filtered */
     /* Tzouras: a smaller bouzouki, an octave up, shorter and brighter. */
     {"Tzouras", 12, 760.0f, 1.8f, 1.6f, 0.79f, 0.46f},   /* 0.2.36: smaller box, higher resonance */
     /* Baglamas: the smallest, highest and brightest, the shortest ring.
@@ -35,7 +35,7 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
-    {63, 66, 52, 95, 90},    /* Bouzouki 0.2.55: cleaner string (was 55/84/40/95/92) */
+    {54, 76, 42, 95, 100},    /* Bouzouki draft: less body filter, more pick, highs live, level kept */
     {50, 100, 58, 80, 110},        /* Tzouras */
     {56, 86, 78, 70, 93},          /* Baglamas 0.2.55: cleaner string (was 48/104/66/70/96) */
     {45, 76, 36, 108, 90},         /* Kithara */
@@ -165,7 +165,7 @@ void pluck_init(pluck_t *s)
 static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
 {
     float f = pluck_line_hz(v->note) * detune;
-    float len_f = clamp_len(PLUCK_SR / f - 0.22f), prev = 0.0f, blend = s->pick;  /* -0.22: loop-LP delay compensation, was flat to -15c high */
+    float len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 ? 0.16f : 0.22f)), prev = 0.0f, blend = s->pick;  /* -0.22: loop-LP delay compensation, was flat to -15c high */
     int ni = (int)len_f, i;
     if (ni < 8)
         ni = 8;
@@ -187,7 +187,7 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
          * over every harmonic, so the fundamental comes out ~16% of the noise.
          * The burst puts the string's body under the pick (a real plucked
          * string's fundamental is strong); the noise still gives the attack. */
-        x += 0.15f * fm_sinf(burst_step * (float)i);  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
+        x += (s->instrument == 0 ? 0.10f : 0.15f) * fm_sinf(burst_step * (float)i);  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
         prev = e;
         /* 0.2.25: a little excitation headroom (0.90) + softer pick and
          * volume 84; solo peak was 0.66-0.74, RMS 0.20-0.29. */
@@ -240,7 +240,7 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
             pluck_voice_t *pv = &s->voice[v];
             float f = pluck_line_hz(note) *
                       (v ? 1.0015f : 1.0f);
-            pv->target_len_f = clamp_len(PLUCK_SR / f - 0.22f);
+            pv->target_len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 ? 0.16f : 0.22f));
             pv->note = note;
         }
         return;
@@ -306,7 +306,7 @@ void pluck_render(pluck_t *s, float *out, int n)
                 continue;
             /* the pluck's attack: 5 ms up, so a stolen string never clicks */
             if (pv->gate && pv->env < 1.0f) {
-                pv->env += 1.0f / 220.0f;
+                pv->env += s->instrument == 0 ? 1.0f / 90.0f : 1.0f / 220.0f;
                 if (pv->env > 1.0f)
                     pv->env = 1.0f;
             } else if (!pv->gate) {
@@ -352,7 +352,7 @@ void pluck_render(pluck_t *s, float *out, int n)
              * Polish (2026-12-10): 0.6/0.4 instead of 0.5/0.5 — the harmonics
              * survive longer, so the note stays woody instead of going sine
              * after ~200 ms. */
-            lp = 0.78f * ap + 0.22f * pv->ap_prev;  /* 0.2.36: highs live longer (was 0.6/0.4) */
+            lp = s->instrument == 0 ? 0.84f * ap + 0.16f * pv->ap_prev : 0.78f * ap + 0.22f * pv->ap_prev;  /* 0.2.36: highs live longer (was 0.6/0.4) */
             pv->ap_prev = ap;
             y = lp * pv->g;
             pv->line[pv->pos] = (int16_t)(fm_clampf(y, -1.0f, 1.0f) * 32767.0f);

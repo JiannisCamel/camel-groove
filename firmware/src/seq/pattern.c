@@ -83,6 +83,24 @@ static void loop_set_phase(pattern_t *p, int phase)
                                   ((unsigned)(phase & 3) << 2));
 }
 
+/* DRAFT HASAPIKO (Jiannis 2026-12-17, idea 4): the HASAPIKO ACID
+ * world plays true hasapiko 2/4 -- a 16-sixteenth phrase (two 2/4
+ * bars) instead of the zeibekiko 18. The stored THEME/ANSWER keep
+ * their 18-step slots (steps 19-36 / 37-54) so the edit store, lock
+ * and project format do not move; only the playing window, drums,
+ * bass, kompania chops and cadences shrink to 16. Flag: drum[0]
+ * rsv[0] bit 2 (ethnic style lives in bits 0-1). */
+#define REB_HASAPIKO 4u
+int pattern_is_hasapiko(const pattern_t *p)
+{
+    return p && (p->komp & KOMP_REBETIKO) &&
+           (p->drum[0].rsv[0] & REB_HASAPIKO) != 0;
+}
+static int reb_len(const pattern_t *p)
+{
+    return pattern_is_hasapiko(p) ? 16 : 18;
+}
+
 /* 0.2.36 phrase generator (clean-room, general arranging principles only:
  * harmony first, one small motif repeated, variation only at phrase
  * boundaries, a cadence home). The old generator picked every note
@@ -551,6 +569,66 @@ void pattern_generate_zeibekiko_drums(dpart_t *p, uint32_t seed)
         sm_set(p->accent, i);
 }
 
+/* HASAPIKO drums (draft): true 2/4, two bars of 8 sixteenths.
+ * Dum on each beat (kick 0/4/8/12, techno floor), tek on beat 2
+ * (snare/clap 4/12), the hasapiko tek-a lift on the offbeats
+ * (rim/cowbell 6/14, ghost 7/15 sometimes), hats every 16th,
+ * open hats on the offbeats, a small tom turn into the repeat.
+ * No zeibekiko push at step 16 -- the phrase is 16 steps. */
+void pattern_generate_hasapiko_drums(dpart_t *p, uint32_t seed)
+{
+    uint32_t r = seed;
+    int i, row;
+    if (!p)
+        return;
+    p->len = 16;
+    p->rate = RATE_16;
+    for (row = 0; row < NDRUM; row++)
+        p->hit[row][0] = 0;             /* word 1 holds the edit store */
+    for (i = 0; i < 16; i += 4)
+        sm_set(p->hit[D8_BD], i);       /* dum: every beat */
+    sm_set(p->hit[D8_SD], 4);           /* tek: beat 2 of each 2/4 bar */
+    sm_set(p->hit[D8_SD], 12);
+    sm_set(p->hit[D8_CP], 4);
+    sm_set(p->hit[D8_CP], 12);
+    for (i = 0; i < 16; i++)
+        sm_set(p->hit[D8_CH], i);
+    sm_set(p->hit[D8_OH], 2);
+    sm_set(p->hit[D8_OH], 6);
+    sm_set(p->hit[D8_OH], 10);
+    sm_set(p->hit[D8_OH], 14);
+    sm_set(p->hit[D8_RS], 0);           /* bar-head accent */
+    sm_set(p->hit[D8_CB], 6);           /* tek-a lift */
+    sm_set(p->hit[D8_CB], 14);
+    sm_set(p->hit[D8_LT], 14);
+    sm_set(p->hit[D8_HT], 15);
+    if ((drum_rng(&r) % 100u) < 40u)
+        sm_set(p->hit[D8_BD], 7);       /* push into bar 2 */
+    if ((drum_rng(&r) % 100u) < 35u)
+        sm_set(p->hit[D8_BD], 10);
+    if ((drum_rng(&r) % 100u) < 35u)
+        sm_set(p->hit[D8_RS], 7);       /* ghost tek */
+    if ((drum_rng(&r) % 100u) < 30u)
+        sm_set(p->hit[D8_RS], 15);
+    if ((drum_rng(&r) % 100u) < 30u)
+        sm_set(p->hit[D8_CB], 2);
+    if ((drum_rng(&r) % 100u) < 25u) {  /* clap-led second bar */
+        p->hit[D8_SD][0] &= ~(1u << 12);
+        sm_set(p->hit[D8_CP], 14);
+    }
+    if ((drum_rng(&r) % 100u) < 20u)
+        sm_set(p->hit[D8_CY], 0);
+    if ((drum_rng(&r) % 100u) < 30u) {  /* sparser hats, one bar */
+        int g = (int)(drum_rng(&r) & 1u) * 8, h;
+        for (h = g + 1; h < g + 8; h += 2)
+            p->hit[D8_CH][h >> 5] &= ~(1u << (h & 31));
+    }
+    for (i = 0; i < NSW; ++i)
+        p->accent[i] = 0;
+    for (i = 0; i < 16; i += 4)
+        sm_set(p->accent, i);
+}
+
 /* Bouzouki tremolo: a note followed by two rests is re-plucked, so a held note
  * keeps ringing instead of dying. The generator's density leaves few rests,
  * so this only touches the long notes. */
@@ -659,7 +737,7 @@ void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uin
     nc = rebetiko_chords(p, cand);
     /* all four groups in order, so the repeat bonus has a previous chord */
     for (g = 0; g <= group; g++) {
-        int from = g * 4, to = g == 3 ? 18 : from + 4, c, s, best = -1000;
+        int from = g * 4, to = g == 3 ? reb_len(p) : from + 4, c, s, best = -1000;
         chosen = prev;
         for (c = 0; c < nc; c++) {
             int score = 0, first = 1;
@@ -754,7 +832,7 @@ static void rebetiko_bass_line(pattern_t *p, uint32_t *r, int rewrite)
     for (g = 0; g < 4; g++)
         pattern_rebetiko_chord(p, g, notes, &pc[g]);
     if (rewrite) {
-        bas->len = 18;
+        bas->len = (uint8_t)reb_len(p);
         bas->rate = RATE_16;
         bas->dir = DIR_FWD;
         bas->transpose = 24;
@@ -766,15 +844,20 @@ static void rebetiko_bass_line(pattern_t *p, uint32_t *r, int rewrite)
          * 16th bass under the song, the chord root of each zeibekiko
          * group, accents on the group starts -- the floor drives at
          * techno pace while the harmony and the bouzouki follow it */
-        for (i = 0; i < 18; i++) {
+        for (i = 0; i < reb_len(p); i++) {
             g = i >= 12 ? 3 : i / 4;
             bas->step[i].note = (uint8_t)(36 + pc[g]);
             bas->step[i].flags = (uint8_t)(G_NOTE | (!(i & 3) ? BS_ACCENT : 0));
         }
         bas->step[14].note = (uint8_t)(36 + pc[3] + 7 > 50 ? 36 + pc[3] - 5 : 36 + pc[3] + 7);
         bas->step[14].flags = G_NOTE;
-        bas->step[16].note = (uint8_t)(36 + pc[0] + 7 > 50 ? 36 + pc[0] - 5 : 36 + pc[0] + 7);
-        bas->step[16].flags = G_NOTE;
+        if (reb_len(p) == 18) {         /* zeibekiko push; hasapiko lands home at 15 */
+            bas->step[16].note = (uint8_t)(36 + pc[0] + 7 > 50 ? 36 + pc[0] - 5 : 36 + pc[0] + 7);
+            bas->step[16].flags = G_NOTE;
+        } else {
+            bas->step[15].note = (uint8_t)(36 + pc[0]);
+            bas->step[15].flags = G_NOTE;
+        }
         if (r && (melodic_rng(r) % 100u) < 40u) {   /* an octave pop, sometimes */
             bas->step[6].note = (uint8_t)(48 + pc[1]);
             bas->step[6].flags = G_NOTE;
@@ -783,6 +866,8 @@ static void rebetiko_bass_line(pattern_t *p, uint32_t *r, int rewrite)
         static const uint8_t at[6] = {0, 4, 8, 12, 14, 16};
         for (i = 0; i < 6; i++) {
             int s = at[i];
+            if (s >= reb_len(p))
+                continue;
             if (bstep_gate(&bas->step[s]) != G_NOTE)
                 continue;
             if (s <= 12)
@@ -799,6 +884,11 @@ static void rebetiko_answer(pattern_t *p);
 static void edit_init(pattern_t *p);   /* per-section edit store, below */
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed)
+{
+    pattern_generate_rebetiko_world(p, root, scale, seed, seed_notes, n_seed, -1);
+}
+void pattern_generate_rebetiko_world(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
+                                     const uint8_t *seed_notes, int n_seed, int world)
 {
     uint32_t r = seed;
     int i;
@@ -822,14 +912,21 @@ void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32
     }
     for (i = 0; i < NSEQ_BASS; i++)
         p->bass[i].gen.mutate_bars = 0;  /* 0.2.43: a new song, no auto-mutate left over */
-    /* Drums: zeibekiko. */
-    pattern_generate_zeibekiko_drums(&p->drum[0], r);
+    /* Drums: zeibekiko 9/8, or true hasapiko 2/4 in that world. */
+    p->komp = KOMP_REBETIKO | KOMP_ARRANGE;
+    if (world == 3) {
+        p->drum[0].rsv[0] |= REB_HASAPIKO;
+        pattern_generate_hasapiko_drums(&p->drum[0], r);
+    } else {
+        p->drum[0].rsv[0] &= (uint8_t)~REB_HASAPIKO;
+        pattern_generate_zeibekiko_drums(&p->drum[0], r);
+    }
     p->drum[0].rsv[1] = loop_draw_code(r);   /* long loop, phase 0 */
     p->komp = KOMP_REBETIKO | KOMP_ARRANGE;   /* a rebetiko song, with sections (below) */
     /* Melody: Hijaz on the Synth 2 lane (bass[2]). */
     {
         bpart_t *mel = &p->bass[2];
-        mel->len = 18;
+        mel->len = (uint8_t)reb_len(p);
         mel->rate = RATE_16;
         mel->dir = DIR_FWD;
         mel->transpose = 24;
@@ -970,7 +1067,7 @@ void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed)
             mel->step[i].note = note > 127 ? 127 : note;
         }
     }
-    pattern_mutate_drums(&p->drum[0], seed, 18);
+    pattern_mutate_drums(&p->drum[0], seed, (uint8_t)reb_len(p));
     rebetiko_tremolo(&p->bass[2], &r);
     rebetiko_bass_line(p, &r, 0);       /* the bass follows the mutated harmony */
     p->komp |= 1u;
@@ -1079,6 +1176,24 @@ static void rebetiko_answer(pattern_t *p)
             dst->flags = (uint8_t)((dst->flags & ~3u) | G_REST);
         }
     }
+    if (reb_len(p) == 16) {             /* hasapiko: cadence 12-15, home on 15 */
+        for (i = 0; i < 4; i++) {
+            bstep_t *dst = &mel->step[48 + i];
+            int deg = cd[i + 2];
+            if (deg < 0) {
+                dst->note = (uint8_t)base;
+                dst->flags = G_REST;
+            } else {
+                dst->note = (uint8_t)snap_scale(base + deg, root, mask);
+                dst->flags = (uint8_t)(G_NOTE | (i == 2 ? BS_ACCENT : 0));
+            }
+        }
+        mel->step[51].note = (uint8_t)base;     /* always home, last 2/4 step */
+        mel->step[51].flags = G_NOTE | BS_ACCENT;
+        mel->step[52].flags = G_REST;
+        mel->step[53].flags = G_REST;
+        return;
+    }
     for (i = 0; i < 6; i++) {
         bstep_t *dst = &mel->step[48 + i];
         if (cd[i] < 0) {
@@ -1108,8 +1223,8 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
     int root = p->bass[2].gen.root % 12, g, i;
     for (g = 0; g < 4; g++)
         pattern_rebetiko_chord(p, g, notes, &pc[g]);
-    a->len = 18; a->rate = RATE_16; a->dir = DIR_FWD; a->transpose = 24;
-    s3->len = 18; s3->rate = RATE_16; s3->dir = DIR_FWD; s3->transpose = 24;
+    a->len = (uint8_t)reb_len(p); a->rate = RATE_16; a->dir = DIR_FWD; a->transpose = 24;
+    s3->len = (uint8_t)reb_len(p); s3->rate = RATE_16; s3->dir = DIR_FWD; s3->transpose = 24;
     for (i = 0; i < NSTEPS; i++) {
         a->step[i].note = (uint8_t)(48 + root);
         a->step[i].flags = G_REST;
@@ -1123,10 +1238,11 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
         static const uint8_t push_at[4] = {17, 15, 14, 17};
         uint32_t d = reb_draw(p, 32);
         int s = stab_at[d & 3u];
+        if (s >= reb_len(p)) s = 12;    /* hasapiko ending stab inside 2/4 */
         s3->step[s].note = (uint8_t)(60 + root);
         s3->step[s].flags = G_NOTE | BS_ACCENT;
         if (d & 4u) {                   /* some endings answer twice */
-            int s2 = s == 16 ? 12 : 16;
+            int s2 = s == 16 ? 12 : reb_len(p) == 16 ? 14 : 16;
             s3->step[s2].note = (uint8_t)(60 + pc[3]);
             if (s3->step[s2].note > 71)
                 s3->step[s2].note = (uint8_t)(s3->step[s2].note - 12);
@@ -1134,6 +1250,7 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
         }
         if (d & 8u) {                   /* some endings keep a 303 push */
             int sp = push_at[(d >> 4) & 3u];
+            if (sp >= reb_len(p)) sp = 15;
             a->step[sp].note = (uint8_t)(48 + root);
             a->step[sp].flags = G_NOTE;
         }
@@ -1141,6 +1258,7 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
     }
     for (i = 0; i < 5; i++) {
         int s = at[i];
+        if (s >= reb_len(p)) s = 15;    /* hasapiko push home */
         g = s >= 12 ? 3 : s / 4;
         if (section != SEC_INTRO || s == 10) {
             a->step[s].note = (uint8_t)(48 + pc[g]);
@@ -1154,7 +1272,7 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
         if (section != SEC_INTRO && (reb_draw(p, 33) & 1u))
             want--;                     /* some songs answer sparser */
         int got = 0, s;
-        for (s = 2; s < 18 && got < want; s++) {  /* pauses, wherever they fall */
+        for (s = 2; s < reb_len(p) && got < want; s++) {  /* pauses, wherever they fall */
             if (bstep_gate(&p->bass[2].step[s]) == G_NOTE)
                 continue;
             g = s >= 12 ? 3 : s / 4;
@@ -1166,8 +1284,9 @@ static void rebetiko_techno_layers(pattern_t *p, int section)
         }
     }
     if (section == SEC_THEME || section == SEC_ANSWER) {
-        a->step[17].note = (uint8_t)(48 + root);
-        a->step[17].flags = G_NOTE;            /* the push back to the top */
+        int push = reb_len(p) - 1;
+        a->step[push].note = (uint8_t)(48 + root);
+        a->step[push].flags = G_NOTE;          /* the push back to the top */
     }
 }
 
@@ -1181,12 +1300,12 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
     base = 60 + root;
     if (base > 66)
         base -= 12;
-    mel->len = 18;
+    mel->len = (uint8_t)reb_len(p);    /* 18 zeibekiko, 16 hasapiko 2/4 */
     mel->rate = RATE_16;
     mel->dir = DIR_FWD;
     if (section == SEC_THEME || section == SEC_ANSWER) {
         int from = section == SEC_THEME ? 18 : 36;
-        for (i = 0; i < 18; i++)
+        for (i = 0; i < reb_len(p); i++)
             mel->step[i] = mel->step[from + i];
         if (section == SEC_THEME) {
             /* DRAFT TURNS: the build's last group turns differently
@@ -1196,36 +1315,37 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
              * short cadence replacing the tail */
             int mode = (int)(reb_draw(p, 41) % 6u);
             if (mode == 1) {
-                for (i = 13; i < 17; i += 2)
+                for (i = 13; i < reb_len(p) - 1; i += 2)
                     mel->step[i].flags = G_REST;
-                mel->step[17].note = (uint8_t)snap_scale(base + 7, root, mask);
-                mel->step[17].flags = G_NOTE;
+                mel->step[reb_len(p) - 1].note = (uint8_t)snap_scale(base + 7, root, mask);
+                mel->step[reb_len(p) - 1].flags = G_NOTE;
             } else if (mode == 2) {
-                for (i = 12; i < 17; i += 2)
+                for (i = 12; i + 1 < reb_len(p); i += 2)
                     if (bstep_gate(&mel->step[i]) == G_NOTE &&
                         bstep_gate(&mel->step[i + 1]) == G_REST) {
                         mel->step[i + 1] = mel->step[i];
                         mel->step[i + 1].flags = G_NOTE;
                     }
             } else if (mode == 3) {
-                for (i = 12; i < 18; i++)
+                for (i = 12; i < reb_len(p); i++)
                     if (bstep_gate(&mel->step[i]) == G_NOTE)
                         mel->step[i].note = (uint8_t)(
                             mel->step[i].note >= 60 ? mel->step[i].note - 12
                                                     : mel->step[i].note + 12);
             } else if (mode == 4) {
-                for (i = 12; i < 17; i++)
+                for (i = 12; i < reb_len(p) - 1; i++)
                     if (bstep_gate(&mel->step[i]) == G_NOTE)
                         mel->step[i].note = (uint8_t)snap_scale(
                             mel->step[i].note + 2, root, mask);
-                mel->step[17].note = (uint8_t)base;
-                mel->step[17].flags = G_NOTE | BS_ACCENT;
+                mel->step[reb_len(p) - 1].note = (uint8_t)base;
+                mel->step[reb_len(p) - 1].flags = G_NOTE | BS_ACCENT;
             } else if (mode == 5) {
                 static const int8_t tail[4] = {8, 7, 5, 0};
+                int at = reb_len(p) - 4;
                 for (i = 0; i < 4; i++) {
-                    mel->step[14 + i].note =
+                    mel->step[at + i].note =
                         (uint8_t)snap_scale(base + tail[i], root, mask);
-                    mel->step[14 + i].flags =
+                    mel->step[at + i].flags =
                         (uint8_t)(G_NOTE | (i == 3 ? BS_ACCENT : 0));
                 }
             }
@@ -1248,7 +1368,7 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
         int fold = (int)((d >> 6) % 5u);       /* 4 = no fold */
         const int8_t *pu = push[(d >> 9) % 6u];
         const uint8_t *pa = push_at[(d >> 12) % 6u];
-        for (i = 0; i < 18; i++) {
+        for (i = 0; i < reb_len(p); i++) {
             mel->step[i].note = (uint8_t)base;
             mel->step[i].flags = G_REST;
         }
@@ -1270,11 +1390,12 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             }
         }
         for (i = 0; i < 3; i++) {
+            int at = pa[i] >= reb_len(p) ? reb_len(p) - 1 : pa[i];
             if (pu[i] < 0)
                 continue;
-            mel->step[pa[i]].note =
+            mel->step[at].note =
                 (uint8_t)snap_scale(base + pu[i], root, mask);
-            mel->step[pa[i]].flags = G_NOTE;
+            mel->step[at].flags = G_NOTE;
         }
     } else {                                   /* ENDING: home, a new way */
         /* DRAFT TURNS: no fixed ending any more. The opening fragment
@@ -1307,7 +1428,7 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
         int frag_len = 2 + (int)((d >> 5) % 3u);
         int call = call_at[(d >> 7) & 3u];
         int echo = (int)((d >> 9) % 3u);       /* 0 none, 1 +1, 2 +2 */
-        for (i = 0; i < 18; i++) {
+        for (i = 0; i < reb_len(p); i++) {
             mel->step[i].note = (uint8_t)base;
             mel->step[i].flags = G_REST;
         }
@@ -1335,21 +1456,28 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             mel->step[call + echo].flags = G_NOTE;
         }
         if ((d >> 16) & 1u) {                   /* a breath before the cadence */
-            mel->step[11].note =
+            int at = reb_len(p) - 7;
+            mel->step[at].note =
                 (uint8_t)snap_scale(base + 7, root, mask);
-            mel->step[11].flags = G_NOTE;
+            mel->step[at].flags = G_NOTE;
         }
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < 6; i++) {               /* cadence ends the phrase */
+            int at = reb_len(p) - 6 + i;
             if (cad[i] < 0)
                 continue;                       /* rest inside the turn */
-            mel->step[12 + i].note =
+            mel->step[at].note =
                 (uint8_t)snap_scale(base + cad[i], root, mask);
-            mel->step[12 + i].flags =
+            mel->step[at].flags =
                 (uint8_t)(G_NOTE | (i == 4 ? BS_ACCENT : 0));
         }
+        mel->step[reb_len(p) - 2].note = (uint8_t)base;  /* home, accented */
+        mel->step[reb_len(p) - 2].flags = G_NOTE | BS_ACCENT;
     }
-    /* drums: the zeibekiko groove, thinned or filled per section */
-    pattern_generate_zeibekiko_drums(dr, r);
+    /* drums: zeibekiko 9/8 or hasapiko 2/4, thinned/filled per section */
+    if (pattern_is_hasapiko(p))
+        pattern_generate_hasapiko_drums(dr, r);
+    else
+        pattern_generate_zeibekiko_drums(dr, r);
     if (section == SEC_INTRO) {
         /* 0.2.36: INTRO is sparse in both modes -- kick on the group
          * heads 0/12 and the push, 8th hats, no backbeat/toms/colour;
@@ -1357,11 +1485,12 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
          * ethnic INTRO-BUILD-DROP-BREAK). */
         int row;
         for (row = 0; row < NDRUM; row++)
-            drum_clear_row(dr, row, 0, 18);
+            drum_clear_row(dr, row, 0, reb_len(p));
         sm_set(dr->hit[D8_BD], 0);
         sm_set(dr->hit[D8_BD], 12);
-        sm_set(dr->hit[D8_BD], 16);
-        for (i = 0; i < 18; i += 2)
+        if (reb_len(p) == 18)
+            sm_set(dr->hit[D8_BD], 16);         /* zeibekiko push */
+        for (i = 0; i < reb_len(p); i += 2)
             sm_set(dr->hit[D8_CH], i);
         sm_set(dr->hit[D8_RS], 0);
         /* sparse, but not identical every press: colour varies by seed */
@@ -1383,28 +1512,31 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
         uint32_t d = reb_draw(p, 44);
         int row;
         for (row = 0; row < NDRUM; row++)
-            drum_clear_row(dr, row, 0, 18);
+            drum_clear_row(dr, row, 0, reb_len(p));
         sm_set(dr->hit[D8_BD], 0);
         sm_set(dr->hit[D8_BD], kick_at[d & 3u]);
-        if (d & 4u)
+        if ((d & 4u) && reb_len(p) == 18)
             sm_set(dr->hit[D8_BD], 16);
         if (d & 8u)
             sm_set(dr->hit[D8_RS], 14);
-        sm_set(dr->hit[D8_SD], (d & 16u) ? 15 : 16);
-        if ((d & 96u) != 96u)
-            sm_set(dr->hit[D8_OH], oh_at[(d >> 7) & 3u]);
-        for (i = (int)((d >> 9) & 1u); i < 18; i += (d & 1024u) ? 3 : 2)
+        sm_set(dr->hit[D8_SD], reb_len(p) == 16 ? 14 : (d & 16u) ? 15 : 16);
+        if ((d & 96u) != 96u) {
+            int oh = oh_at[(d >> 7) & 3u];
+            sm_set(dr->hit[D8_OH], oh >= reb_len(p) ? 15 : oh);
+        }
+        for (i = (int)((d >> 9) & 1u); i < reb_len(p); i += (d & 1024u) ? 3 : 2)
             sm_set(dr->hit[D8_CH], i);
         if (d & 2048u)
             sm_set(dr->hit[D8_CB], 9);
     }
     if (fill) {                                /* the last bar's push into the next */
-        sm_set(dr->hit[D8_SD], 14);
-        sm_set(dr->hit[D8_SD], 15);
-        sm_set(dr->hit[D8_LT], 14);
-        sm_set(dr->hit[D8_MT], 15);
-        sm_set(dr->hit[D8_HT], 16);
-        sm_set(dr->hit[D8_BD], 17);
+        int last = reb_len(p) - 1;
+        sm_set(dr->hit[D8_SD], last - 3);
+        sm_set(dr->hit[D8_SD], last - 2);
+        sm_set(dr->hit[D8_LT], last - 3);
+        sm_set(dr->hit[D8_MT], last - 2);
+        sm_set(dr->hit[D8_HT], last - 1);
+        sm_set(dr->hit[D8_BD], last);
     }
     /* bass follows the section's harmony (the window melody just written) */
     {
@@ -1419,16 +1551,16 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             int mid = mid_at[d & 3u];
             if (section == SEC_ENDING && (d & 4u))
                 mid = -1;
-            for (i = 0; i < 18; i++)
-                if (i != 0 && i != mid && i != 16)
+            for (i = 0; i < reb_len(p); i++)
+                if (i != 0 && i != mid && i != reb_len(p) - 2)
                     p->bass[1].step[i].flags = G_REST;
             if (section == SEC_ENDING)
-                p->bass[1].step[16].note = (uint8_t)(36 + root);
+                p->bass[1].step[reb_len(p) - 2].note = (uint8_t)(36 + root);
         } else if (section == SEC_THEME) {
             /* THEME (build): 8th bass + the push; the rolling 16ths
              * are the ANSWER's (drop) drive, prepared not constant */
-            for (i = 1; i < 18; i += 2)
-                if (i != 17)
+            for (i = 1; i < reb_len(p); i += 2)
+                if (i != reb_len(p) - 1)
                     p->bass[1].step[i].flags = G_REST;
         }
     }
@@ -1730,26 +1862,27 @@ static void loop_phase_overlay(pattern_t *p, int section, int phase)
                 p->bass[2].step[13] = p->bass[2].step[12];  /* tremolo */
                 p->bass[2].step[13].flags = G_NOTE;
             }
-            for (i = 0; i < 18; i++)
+            for (i = 0; i < reb_len(p); i++)
                 if (bstep_gate(&p->bass[3].step[i]) == G_NOTE)
                     p->bass[3].step[i].flags |= BS_ACCENT;
         } else if (phase == 2) {
             sm_set(dr->hit[D8_RS], 11);
             sm_set(dr->hit[D8_CB], 15);
-            for (i = 12; i < 18; i++)
+            for (i = 12; i < reb_len(p); i++)
                 if (bstep_gate(&p->bass[2].step[i]) == G_NOTE)
                     p->bass[2].step[i].note = (uint8_t)(
                         p->bass[2].step[i].note <= 83
                             ? p->bass[2].step[i].note + 12
                             : p->bass[2].step[i].note - 12);
         } else if (!sparse) {          /* 0.2.43: no fill in INTRO/ENDING */
-            sm_set(dr->hit[D8_SD], 14);
-            sm_set(dr->hit[D8_SD], 15);
-            sm_set(dr->hit[D8_LT], 14);
-            sm_set(dr->hit[D8_MT], 15);
-            sm_set(dr->hit[D8_HT], 16);
-            sm_set(dr->hit[D8_BD], 17);
-            for (i = 16; i < 18; i++)
+            int last = reb_len(p) - 1;
+            sm_set(dr->hit[D8_SD], last - 3);
+            sm_set(dr->hit[D8_SD], last - 2);
+            sm_set(dr->hit[D8_LT], last - 3);
+            sm_set(dr->hit[D8_MT], last - 2);
+            sm_set(dr->hit[D8_HT], last - 1);
+            sm_set(dr->hit[D8_BD], last);
+            for (i = last - 1; i < reb_len(p); i++)
                 if (bstep_gate(&p->bass[2].step[i]) == G_NOTE)
                     p->bass[2].step[i].flags |= BS_ACCENT;
         }
@@ -1813,7 +1946,7 @@ static void edit_capture(pattern_t *p)
         for (lane = 0; lane <= 5 && nd < EDIT_MAX; lane++) {
         int nsteps = techno ? (lane == 2 || lane == 0 || lane == 5 ? 16
                                : pattern_loop_bars(p) == 1 ? 16 : 32)
-                            : 18;
+                            : reb_len(p);
         if (step < nsteps) {
             int val = -1;
             if (lane == 0) {
@@ -2561,7 +2694,7 @@ void pattern_world_apply(auto_vary_t *v, int world, uint32_t seed)
 
 void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
 {
-    static const uint8_t roots[12] = {2, 7, 9, 4, 5, 0, 11, 2, 7, 9, 3, 10};
+    static const uint8_t roots[12] = {2, 7, 9, 4, 5, 0, 11, 1, 6, 8, 3, 10}; /* DRAFT: all 12 roots (C#/F#/Ab added, duplicates out) */
     /* AUTO balance (0.2.25): the cast is deliberately smooth. The master
      * never clipped (measured peak ~0.40, 0% clip); what sounded harsh
      * was individual parts jumping out -- FM-bell basses, metallic/rave

@@ -1725,20 +1725,23 @@ static void kompania_step(int p)
     if ((seq.mute | seq.vmute) & (1u << (MUTE_BASS0 + 2)))
         return;
     pat = &seq.pat[seq.ppat[TRK_BASS0 + 2]];
-    if (!(pat->komp & 1u) || pat->bass[2].len != 18)
+    if (!(pat->komp & 1u) || (pat->bass[2].len != 18 && pat->bass[2].len != 16))
         return;
     /* 0.2.36 section roles, same flow as ethnic: INTRO sparse chops
-     * (0/12), THEME builds, ANSWER full, ENDING only the cadence */
+     * (0/12), THEME builds, ANSWER full, ENDING only the cadence.
+     * DRAFT HASAPIKO 2/4 (16 steps): down chops on every beat
+     * 0/4/8/12, up tek-a chops on 2/6/10/14 by Chop Dens below. */
     if (pat->komp & KOMP_ARRANGE) {
         int sec = pat->rsv[0] & 3;
-        if (sec == 0 && p != 0 && p != 12 && p != 16)
+        int last = pat->bass[2].len - 2;
+        if (sec == 0 && p != 0 && p != 12 && p != last)
             return;
-        if (sec == 3 && p != 0 && p != 16)
+        if (sec == 3 && p != 0 && p != last)
             return;
     }
     if (p == 0 || p == 4 || p == 8 || p == 12)
         vel = 0.82f;                                /* group starts, under the lead */
-    else if (p == 16)
+    else if (p == 16 && pat->bass[2].len == 18)
         vel = 0.78f;                                /* the last group's push */
     else {
         /* Chop Dens, graduated: extra chops join one at a time as the knob
@@ -2242,7 +2245,7 @@ static void drain(void)
              * playing or stopped. */
             const pattern_t *pat = &seq.pat[seq.ppat[TRK_BASS0 + 2]];
             uint8_t notes[KOMP_VOICES];
-            if (pat->bass[2].len == 18)
+            if (pat->bass[2].len == 18 || pat->bass[2].len == 16)
                 pattern_rebetiko_chord(pat, 0, notes, 0);
             else { notes[0] = 50; notes[1] = 54; notes[2] = 57; }
             kompania_chop(&komp, notes, 0.9f, 0);

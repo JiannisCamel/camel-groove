@@ -111,6 +111,14 @@ void pattern_mutate_drums(dpart_t *part, uint32_t seed, uint8_t amount);
  * user plays 1-2 notes, the generator continues from them. The same seed
  * notes always continue the same way. */
 void pattern_generate_zeibekiko_drums(dpart_t *part, uint32_t seed);
+/* DRAFT HASAPIKO: true 2/4 drums (16 sixteenths = two 2/4 bars),
+ * not zeibekiko 9/8. pattern_is_hasapiko reads the flag stored in
+ * drum[0].rsv[0] bit 2 (ethnic style uses bits 0-1 only). */
+void pattern_generate_hasapiko_drums(dpart_t *part, uint32_t seed);
+int pattern_is_hasapiko(const pattern_t *p);
+void pattern_generate_rebetiko_world(pattern_t *p, uint8_t root, uint8_t scale,
+                                     uint32_t seed, const uint8_t *seed_notes,
+                                     int n_seed, int world);
 void pattern_generate_rebetiko(pattern_t *p, uint8_t root, uint8_t scale, uint32_t seed,
                                const uint8_t *seed_notes, int n_seed);
 void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed);

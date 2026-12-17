@@ -9,6 +9,8 @@
                               and the package's metadata inlined; Chrome or Edge, Web MIDI)
   mirror/index.html           the FM-1 screen mirrored large on the computer (web/mirror/)
   backup/index.html           the project to a file and back (web/backup/index.html; Chrome or Edge, Web MIDI)
+  codes/index.html            song codes CG-xxxx: ready codes to play, own-code opener, device steps (web/codes/)
+  press/index.html, press/assets/  press kit: copy-paste text, posters, videos, images (web/press/)
   manual/index.html          the CAMEL GROOVE user guide (tools/manual_html.py, from docs/CAMEL-XOX_USER_GUIDE.md)
   new/index.html, img/new/    what's new in each version (the same, from docs/NEW.md)
   firmware/x0x-VERSION.fwsc   the package the installer writes; also the download
@@ -39,7 +41,7 @@ SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
-PRODUCTION_VERSION = "0.2.59-beta"  # the production release; anything else built here is a draft preview
+PRODUCTION_VERSION = "0.2.60-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              "project-transfer.js", "midi-sync.js", "export.js", "fm1-blue.webp", "x0x.wasm")  # allowlist: build/emu junk stays out
 PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
@@ -542,6 +544,41 @@ a { color:var(--cyan); }
 }
 </style>
 
+
+<style>
+/* draft variant: compact hero + two actions */
+.hero{min-height:270px;padding:clamp(18px,2.2vw,32px);margin-bottom:18px}
+h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
+.tagline{margin-bottom:16px;font-size:clamp(1.1rem,1.7vw,1.45rem)}
+.hero-visual{min-height:225px}
+.hero-image{height:clamp(215px,26vw,335px)}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.hero-actions a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:1.02rem;padding:12px 20px;border-radius:999px;border:1px solid #7df3ff;color:#06202b;background:linear-gradient(120deg,#43e4ee,#7df3ff);box-shadow:0 0 22px #43d9e866;transition:transform .15s,box-shadow .15s}
+.hero-actions a.codes-btn{color:#fff6e8;border-color:#ffb35c;background:linear-gradient(120deg,#c2660a,#f08a1d);box-shadow:0 0 22px #f0a04355}
+.hero-actions a:hover,.hero-actions a:focus-visible{transform:translateY(-2px);box-shadow:0 0 34px #43d9e8aa;outline:none}
+.hero-actions a.codes-btn:hover{box-shadow:0 0 34px #f0a043aa}
+.press-small{margin:-4px 0 16px;font-size:.95rem;color:#aebbd0}
+.press-small a{color:#ffb84d;font-weight:700}
+@media(max-width:760px){.hero{padding:58px 16px 18px;gap:4px}.hero-visual{min-height:175px}.hero-image{height:clamp(175px,48vw,260px)}.hero-actions{justify-content:center}.hero-actions a{flex:1 1 100%;justify-content:center;padding:13px 16px}}
+/* draft v3: measured smaller hero actions + engine pills (Jiannis, mobile) */
+.hero-actions{gap:8px;margin:0 0 14px}
+.hero-actions a{font-size:.92rem;padding:9px 16px;box-shadow:0 0 16px #43d9e855}
+.hero-actions a.codes-btn{box-shadow:0 0 16px #f0a04344}
+.parts{gap:7px}
+.parts span{font-size:.85rem;padding:6px 11px}
+@media(max-width:760px){
+ .hero-actions{gap:7px;margin:0 0 12px}
+ .hero-actions a{flex:0 1 min(86%,310px);justify-content:center;font-size:.9rem;padding:8px 14px}
+ .parts{gap:6px}
+ .parts span{font-size:.79rem;padding:5px 10px;letter-spacing:.02em}
+}
+
+/* draft v4: visible press-kit banner under manuals */
+.ways > a.press-banner{border-color:#f0a04388;background:linear-gradient(125deg,#2b2118f5,#1d1a2ff5 60%,#251d3bf5)}
+.ways > a.press-banner:before{background:linear-gradient(#ffb35c,#f08a1d,#ff4dff)}
+.ways > a.press-banner strong{color:#ffb35c;text-shadow:0 0 10px #ff8c00cc,0 0 24px #f0a04399}
+.ways > a.press-banner:hover{border-color:#ffb35c;box-shadow:0 16px 34px #0006,0 0 20px #f0a04333}
+</style>
 </head>
 <body>
 <main>
@@ -555,6 +592,7 @@ a { color:var(--cyan); }
 <p class="kicker">JIANNISCAMEL PRESENTS</p>
 <h1>CAMEL GROOVE</h1>
 <p class="tagline"><span class="lang-en">Techno meets rebetiko. One compact groovebox.</span><span class="lang-el">Το techno συναντά το ρεμπέτικο. Ένα μικρό groovebox.</span></p>
+<div class="hero-actions"><a href="emu/"><span class="lang-en">▶ Play in the emulator</span><span class="lang-el">▶ Παίξε στον emulator</span></a><a class="codes-btn" href="codes/"><span class="lang-en">Song codes CG</span><span class="lang-el">Κωδικοί κομματιών CG</span></a></div>
 <div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM/PLUCK</span><span>SYNTH 3</span><span class="rebetiko">TECHNO REBETIKO</span></div>
 </div>
 <div class="hero-visual"><img class="hero-image" src="img/fm1-blue-hero.webp" alt="M-VAVE FM-1 synthesizer in transparent blue case running CAMEL GROOVE"><a class="version-badge" href="install/" aria-label="CAMEL GROOVE __VERSION__ — Install / Εγκατάσταση">CAMEL GROOVE __VERSION____DRAFT_TAG__</a></div>
@@ -581,12 +619,15 @@ a { color:var(--cyan); }
   <div class="card"><strong><a href="install/"><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 7v24m0 0-9-9m9 9 9-9M9 41h30"/></svg></span><span class="lang-en">Install v__VERSION____DRAFT_TAG__</span><span class="lang-el">Εγκατάσταση v__VERSION____DRAFT_TAG__</span></a> <a class="new" href="new/"><span class="lang-en">What's new?</span><span class="lang-el">Τι άλλαξε;</span></a></strong><span class="lang-en">Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span><span class="lang-el">Σύνδεσε το FM-1 με USB και εγκατάστησε από Chrome ή Edge. Δεν χρειάζεται να εγκαταστήσεις τίποτα στον υπολογιστή σου.</span></div>
   <div class="card donate"><strong><span style="color:#ffd24d"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="20" width="32" height="8"/><path d="M12 28v13h24V28M24 20v21M24 20c-6 0-9-2.5-9-6 0-3 2.5-5 5-4 3 1 4 6 4 10zm0 0c6 0 9-2.5 9-6 0-3-2.5-5-5-4-3 1-4 6-4 10z"/></svg></span><span class="lang-en">Support Camel Groove</span><span class="lang-el">Στήριξε το Camel Groove</span></strong><span class="lang-en">Camel Groove is free and open source, made with love. If it makes you smile, you can leave a small tip — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο και ανοιχτού κώδικα, φτιαγμένο με αγάπη. Αν σε κάνει να χαμογελάς, μπορείς να αφήσεις ένα μικρό φιλοδώρημα — ευχαριστώ.</span><span class="donate-links"><a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a><a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a></span></div>
   <a href="manual/"><strong><span style="color:#39ff8e"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 13c-4-3.5-9-5-16-5v29c7 0 12 1.5 16 5 4-3.5 9-5 16-5V8c-7 0-12 1.5-16 5zm0 0v29"/></svg></span><span class="lang-en">User manuals · English / Ελληνικά</span><span class="lang-el">Οδηγοί χρήσης · English / Ελληνικά</span></strong><span class="lang-en">Choose the English or Greek beta manual, or open the current general user guide.</span><span class="lang-el">Διάλεξε τον αγγλικό ή τον ελληνικό οδηγό beta, ή άνοιξε τον τρέχοντα γενικό οδηγό χρήσης.</span></a>
+  <a class="press-banner" href="press/"><strong><span style="color:#ffb35c"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12h26v28H13a6 6 0 0 1-6-6z"/><path d="M7 34a6 6 0 0 1 6 6"/><path d="M33 18h6a2 2 0 0 1 2 2v14a6 6 0 0 1-6 6h-2"/><path d="M12 18h7M12 24h16M12 30h10"/><rect x="21" y="15" width="6" height="9" rx="3"/><path d="M19 21a5 5 0 0 0 10 0M24 26v4"/></svg></span><span class="lang-en">Press kit — writing about Camel Groove?</span><span class="lang-el">Press kit — γράφεις για το Camel Groove;</span></strong><span class="lang-en">Ready text, posters, videos and images for articles, videos and posts — copy, download, publish.</span><span class="lang-el">Έτοιμο κείμενο, αφίσες, βίντεο και εικόνες για άρθρα, βίντεο και αναρτήσεις — αντίγραψε, κατέβασε, δημοσίευσε.</span></a>
   <a href="backup/"><strong><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h19l7 7v29H12z"/><path d="M17 6v11h16V6M17 42V28h16v14"/></svg></span><span class="lang-en">Back up your project</span><span class="lang-el">Κράτα αντίγραφο του project σου</span></strong><span class="lang-en">Save your project to a file and load it back later. You can keep as many as you like.</span><span class="lang-el">Αποθήκευσε το project σου σε αρχείο και φόρτωσέ το ξανά αργότερα. Κράτα όσα θέλεις.</span></a>
+  <a href="codes/"><strong><span style="color:#43e4ee"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="14" width="36" height="20" rx="4"/><path d="M13 24h.01M20 24h.01M27 24h.01M34 24h.01" stroke-width="5"/></svg></span><span class="lang-en">Song codes CG-xxxx</span><span class="lang-el">Κωδικοί κομματιών CG-xxxx</span></strong><span class="lang-en">Same code, same track. Play ready techno and techno rebetiko codes in the emulator, and share your own.</span><span class="lang-el">Ίδιος κωδικός, ίδιο κομμάτι. Παίξε έτοιμους κωδικούς techno και techno rebetiko στον emulator, και μοιράσου τους δικούς σου.</span></a>
   <a href="licenses/"><strong><span style="color:#c49aff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h20v38H14z"/><path d="M19 14h10M19 21h10M19 28h6"/><circle cx="31" cy="36" r="5"/><path d="M29 40l-1.5 5L31 43l3.5 2L33 40"/></svg></span><span class="lang-en">Licenses &amp; credits</span><span class="lang-el">Άδειες &amp; αναφορές</span></strong><span class="lang-en">Open-source licenses, font notices and third-party attributions.</span><span class="lang-el">Άδειες ανοιχτού κώδικα, σημειώσεις γραμματοσειρών και αναφορές τρίτων.</span></a>
   <a href="firmware/__PKG__" download data-camel-download="__VERSION__"><strong><span style="color:#39ff8e"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6v22m0 0-8-8m8 8 8-8"/><path d="M8 34v6a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2v-6"/></svg></span><span class="lang-en">Download CAMEL GROOVE __PKG__</span><span class="lang-el">Κατέβασε το CAMEL GROOVE __PKG__</span></strong><span class="lang-en">For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span><span class="lang-el">Για εγκατάσταση από γραμμή εντολών: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   __SOURCE_CARD__
   <div class="card community"><strong><span style="color:#ff4dff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="17" r="6"/><path d="M6 41c0-6 5-10 11-10s11 4 11 10"/><circle cx="34" cy="19" r="5"/><path d="M33 31c5 0 9 3.5 9 9"/></svg></span><span class="lang-en">Community &amp; feedback</span><span class="lang-el">Κοινότητα &amp; σχόλια</span></strong><span class="lang-en">Found a bug, or have an idea? <a href="https://github.com/JiannisCamel/camel-groove/issues">Open an issue on GitHub</a> — or browse the <a href="https://github.com/JiannisCamel/camel-groove">production source code</a> (the repository carries the __PRODUCTION_VERSION__ production source, GPL-3.0-only). Greek or English, both welcome.</span><span class="lang-el">Βρήκες λάθος ή έχεις ιδέα; <a href="https://github.com/JiannisCamel/camel-groove/issues">Άνοιξε ένα issue στο GitHub</a> — ή δες τον <a href="https://github.com/JiannisCamel/camel-groove">πηγαίο κώδικα της production έκδοσης</a> (το αποθετήριο έχει τον πηγαίο κώδικα της __PRODUCTION_VERSION__, GPL-3.0-only). Ελληνικά ή αγγλικά, και τα δύο ευπρόσδεκτα.</span></div>
 </nav>
+<p class="press-small"><span class="lang-en">Writing about Camel Groove?</span><span class="lang-el">Γράφεις για το Camel Groove;</span> <a href="press/">Press kit</a> <span class="lang-en">— ready text, posters, videos and images.</span><span class="lang-el">— έτοιμο κείμενο, αφίσες, βίντεο και εικόνες.</span></p>
 <section class="screens-panel" aria-label="Screens / Οθόνες">
 <h2><span class="lang-en">Inside Camel Groove</span><span class="lang-el">Μέσα στο Camel Groove</span></h2>
 <div class="screens">
@@ -602,7 +643,8 @@ a { color:var(--cyan); }
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
-<li><b class="ver">0.2.59</b> <span class="lang-en">— production release: more variety in every generated track — worlds and dromoi really change from track to track, and each dromos (HIJ, OUSAK, RAST, SABAH, HIJKAR) now phrases, harmonises and cadences in its own voice. When you generate, the blue banner shows the kind again — TECHNO ACID / DUB / ENERGY / ETHNIC, or the world and dromos (e.g. SMYRNA HIJKAR) — and stays long enough to read; the song code stays below. Protective fixes: FX distortion can no longer explode, the 303 stays stable under CPU overload, the CPU guard steps down smoothly one level at a time, kompania keeps the right strings when the guard limits voices, and one-shots never exceed their voice limit. Note: song codes CG-xxxx from 0.2.58 now make a different track — the same code still remakes the same track within 0.2.59.</span><span class="lang-el">— production release: περισσότερη ποικιλία σε κάθε φτιαγμένο κομμάτι — κόσμοι και δρόμοι αλλάζουν πραγματικά από κομμάτι σε κομμάτι, και κάθε δρόμος (HIJ, OUSAK, RAST, SABAH, HIJKAR) φράζει, αρμονίζει και καταλήγει με δική του φωνή. Όταν φτιάχνεις κομμάτι, το μπλε banner δείχνει ξανά το είδος — TECHNO ACID / DUB / ENERGY / ETHNIC, ή τον κόσμο και τον δρόμο (π.χ. SMYRNA HIJKAR) — και μένει για να προλάβεις να το διαβάσεις· ο κωδικός μένει κάτω. Προστατευτικές διορθώσεις: το FX distortion δεν μπορεί πια να ξεφύγει, η 303 μένει σταθερή σε υπερφόρτωση CPU, το CPU guard κατεβαίνει ομαλά ένα-ένα επίπεδο, η kompania κρατά τις σωστές χορδές όταν το guard περιορίζει τις φωνές, και τα one-shots δεν ξεπερνούν ποτέ το όριο φωνών τους. Σημείωση: οι κωδικοί CG-xxxx της 0.2.58 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.59.</span></li>
+<li><b class="ver">0.2.60</b> <span class="lang-en">— production release: HASAPIKO ACID now plays true hasapiko 2/4 (16 steps, dum/tek) instead of zeibekiko 9/8; the other worlds stay zeibekiko. Both generators draw all 12 roots. The synthesized bouzouki is sharper and more live-sounding. New on the site: a song-codes page with ready CG-xxxx codes to play, a press kit, and an easier emulator page (Start here, tappable INTRO/BUILD/DROP/BREAK/AUTO, preset categories/favourites/compare, fullscreen snaps exactly to the synthesizer). Note: song codes CG-xxxx from 0.2.59 now make a different track — the same code still remakes the same track within 0.2.60.</span><span class="lang-el">— production release: το HASAPIKO ACID παίζει τώρα αληθινό χασάπικο 2/4 (16 βήματα, dum/tek) αντί για ζεϊμπέκικο 9/8· οι άλλοι κόσμοι μένουν ζεϊμπέκικο. Και οι δύο generators τραβούν και τις 12 ρίζες. Το συνθετικό μπουζούκι είναι πιο οξύ και πιο live. Καινούρια στο site: σελίδα κωδικών με έτοιμους κωδικούς CG-xxxx για να παίξεις, press kit, και ευκολότερη σελίδα emulator («Ξεκίνα εδώ», πατήσιμα INTRO/BUILD/DROP/BREAK/AUTO, κατηγορίες/αγαπημένα/σύγκριση presets, fullscreen ακριβώς στο synthesizer). Σημείωση: οι κωδικοί CG-xxxx της 0.2.59 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.60.</span></li>
+<li><b class="ver">0.2.59</b> <span class="lang-en">— previous production release: more variety in every generated track — worlds and dromoi really change from track to track, and each dromos (HIJ, OUSAK, RAST, SABAH, HIJKAR) now phrases, harmonises and cadences in its own voice. When you generate, the blue banner shows the kind again — TECHNO ACID / DUB / ENERGY / ETHNIC, or the world and dromos (e.g. SMYRNA HIJKAR) — and stays long enough to read; the song code stays below. Protective fixes: FX distortion can no longer explode, the 303 stays stable under CPU overload, the CPU guard steps down smoothly one level at a time, kompania keeps the right strings when the guard limits voices, and one-shots never exceed their voice limit. Note: song codes CG-xxxx from 0.2.58 now make a different track — the same code still remakes the same track within 0.2.59.</span><span class="lang-el">— προηγούμενη production release: περισσότερη ποικιλία σε κάθε φτιαγμένο κομμάτι — κόσμοι και δρόμοι αλλάζουν πραγματικά από κομμάτι σε κομμάτι, και κάθε δρόμος (HIJ, OUSAK, RAST, SABAH, HIJKAR) φράζει, αρμονίζει και καταλήγει με δική του φωνή. Όταν φτιάχνεις κομμάτι, το μπλε banner δείχνει ξανά το είδος — TECHNO ACID / DUB / ENERGY / ETHNIC, ή τον κόσμο και τον δρόμο (π.χ. SMYRNA HIJKAR) — και μένει για να προλάβεις να το διαβάσεις· ο κωδικός μένει κάτω. Προστατευτικές διορθώσεις: το FX distortion δεν μπορεί πια να ξεφύγει, η 303 μένει σταθερή σε υπερφόρτωση CPU, το CPU guard κατεβαίνει ομαλά ένα-ένα επίπεδο, η kompania κρατά τις σωστές χορδές όταν το guard περιορίζει τις φωνές, και τα one-shots δεν ξεπερνούν ποτέ το όριο φωνών τους. Σημείωση: οι κωδικοί CG-xxxx της 0.2.58 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.59.</span></li>
 <li><b class="ver">0.2.58</b> <span class="lang-en">— previous production release: worlds for techno rebetiko — the 8th white key now draws a random world (PIRAEUS, SMYRNA, ZEIBEKIKO DUB, HASAPIKO ACID) and a random dromos (HIJ, OUSAK, RAST, SABAH, HIJKAR), not Hijaz every time; hold SEL and hold white key 1–4 to choose the world yourself. Both generators seat their instruments and levels better, Synth 2 draws its preset together with filter/envelope/FX shaping so the same preset sounds different every track, intro/build/drop/break turnarounds change from track to track, and one-shots now play at the same level as the track, not louder. Same song code, same world, dromos and track.</span><span class="lang-el">— προηγούμενη production release: κόσμοι για techno rebetiko — το 8ο άσπρο πλήκτρο τραβάει τώρα τυχαίο κόσμο (PIRAEUS, SMYRNA, ZEIBEKIKO DUB, HASAPIKO ACID) και τυχαίο δρόμο (HIJ, OUSAK, RAST, SABAH, HIJKAR), όχι Hijaz κάθε φορά· κράτα SEL και κράτα άσπρο πλήκτρο 1–4 για να διαλέξεις εσύ τον κόσμο. Και οι δύο generators κάθονται καλύτερα σε όργανα και εντάσεις, το Synth 2 τραβάει το preset μαζί με φίλτρα/envelope/FX shaping ώστε το ίδιο preset να ακούγεται αλλιώς κάθε κομμάτι, τα γυρίσματα intro/build/drop/break αλλάζουν από κομμάτι σε κομμάτι, και τα one-shots παίζουν τώρα στην ίδια ένταση με το κομμάτι, όχι πιο δυνατά. Ίδιος κωδικός, ίδιος κόσμος, δρόμος και κομμάτι.</span></li>
 <li><b class="ver">0.2.57</b> <span class="lang-en">— previous production release: dromoi scale tables (OUSAK, RAST, SABAH, HIJKAR after HIJ on the REBETIKO page SCALE knob; AUTO still Hijaz), song code CG-xxxx on JAM (same code, same track), undo a generation (HOME+REC back, HOME+PLAY forward), lock a part (SEL+black 1–5), guided emulator with big Play techno / Play techno rebetiko buttons plus WAV/MIDI export, <a href="cheat-sheet.pdf">one-page cheat sheet</a>, homepage cards one per row on phones. Default sound unchanged.</span><span class="lang-el">— προηγούμενη production release: δρόμοι (OUSAK, RAST, SABAH, HIJKAR μετά το HIJ στο κουμπί SCALE της σελίδας REBETIKO· το AUTO μένει Hijaz), κωδικός κομματιού CG-xxxx στη JAM (ίδιος κωδικός, ίδιο κομμάτι), undo generation (HOME+REC πίσω, HOME+PLAY μπροστά), κλείδωμα μέρους (SEL+μαύρο 1–5), guided emulator με μεγάλα κουμπιά Play techno / Play techno rebetiko και export WAV/MIDI, <a href="cheat-sheet.pdf">cheat sheet μίας σελίδας</a>, κάρτες αρχικής μία ανά σειρά στο κινητό. Ο βασικός ήχος ίδιος.</span></li>
 <li><b class="ver">0.2.56</b> <span class="lang-en">— previous production release: per-pattern closed drum tracks now follow the pattern during SONG playback too (the bars still decide the channels), and the installer asks for an explicit backup confirmation before flashing. Sound and projects unchanged.</span><span class="lang-el">— προηγούμενη production release: τα κλειστά drum tracks κάθε pattern ακολουθούν τώρα το pattern και στην αναπαραγωγή SONG (τα bars αποφασίζουν ακόμα τα κανάλια), και ο installer ζητά ρητή επιβεβαίωση backup πριν το flash. Ήχος και projects ίδια.</span></li>
@@ -713,7 +755,7 @@ def main(pkg, version, out):
     out.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".camel-xox-pages-stage-", dir=BUILD_ROOT))
     try:
-        for d in ("install", "manual", "firmware", "mirror", "backup", "new", "licenses"):
+        for d in ("install", "manual", "firmware", "mirror", "backup", "new", "licenses", "codes", "press"):
             (stage / d).mkdir(parents=True)
         shutil.copy(pkg, stage / "firmware" / name)
         # the installer
@@ -734,6 +776,19 @@ def main(pkg, version, out):
         shutil.copy(SRC / "web" / "mirror" / "index.html", stage / "mirror" / "index.html")
         # the backup page (self-contained)
         shutil.copy(SRC / "web" / "backup" / "index.html", stage / "backup" / "index.html")
+        # song codes and press kit (self-contained pages; the press assets are
+        # binary posters/videos beside the page, kept out of the repo snapshot,
+        # so a missing assets directory aborts instead of shipping a broken page)
+        for page in ("codes", "press"):
+            src_page = SRC / "web" / page / "index.html"
+            if not src_page.is_file():
+                raise SystemExit(f"web/{page}/index.html missing: the homepage links to {page}/")
+            shutil.copy(src_page, stage / page / "index.html")
+        press_assets = SRC / "web" / "press" / "assets"
+        if not press_assets.is_dir() or not any(press_assets.iterdir()):
+            raise SystemExit("web/press/assets missing or empty: the press kit posters/videos "
+                             "live there (binary, outside the repo snapshot)")
+        shutil.copytree(press_assets, stage / "press" / "assets", ignore=_ignore_junk)
         # bilingual beta manuals and the preserved current user guide
         manual_root = stage / "manual"
         for subdir in ("en", "el", "current"):
@@ -971,7 +1026,9 @@ small { color:var(--muted); }
                 (stage / "manual" / "current" / "index.html", "Current user guide · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/current/"),
                 (stage / "licenses" / "index.html", "Third-party notices · CAMEL GROOVE", "https://camel-x0x.netlify.app/licenses/"),
                 (stage / "backup" / "index.html", "Back up · CAMEL GROOVE", "https://camel-x0x.netlify.app/backup/"),
-                (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-x0x.netlify.app/new/")):
+                (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-x0x.netlify.app/new/"),
+                (stage / "codes" / "index.html", "Song codes CG-xxxx · CAMEL GROOVE", "https://camel-x0x.netlify.app/codes/"),
+                (stage / "press" / "index.html", "Press Kit · CAMEL GROOVE", "https://camel-x0x.netlify.app/press/")):
             if og_path.is_file():
                 add_og_file(og_path, og_title, og_url)
         cheat = SRC / "docs" / "cheat-sheet.pdf"
@@ -982,7 +1039,7 @@ small { color:var(--muted); }
         sitemap_urls = ("", "emu/", "install/", "manual/", "manual/en/", "manual/el/",
                         "manual/current/", "manual/en/CAMEL-GROOVE_English_Beta_User_Guide.pdf",
                         "manual/el/CAMEL-GROOVE_Greek_Beta_User_Guide.pdf", "cheat-sheet.pdf",
-                        "new/", "licenses/", "mirror/", "backup/")
+                        "new/", "licenses/", "mirror/", "backup/", "codes/", "press/")
         (stage / "sitemap.xml").write_text(
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +

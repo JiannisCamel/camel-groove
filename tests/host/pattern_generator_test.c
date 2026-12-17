@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "seq/pattern.h"
+#include "dsp/drum808.h"
 
 static const uint16_t scales[7] = {
     0x0AB5u, 0x05ADu, 0x06ADu, 0x05ABu, 0x04A9u, 0x0295u, 0x05B3u
@@ -675,6 +676,64 @@ int main(void)
         assert(root == 9 && scale == 0);
         pattern_follow_key(NULL, NULL, &root, &scale);
         assert(root == 9 && scale == 0);
+    }
+
+    /* DRAFT HASAPIKO 2/4 + all 12 roots (Jiannis 2026-12-17). */
+    {
+        pattern_t p;
+        int sec, row, i, seed;
+        for (seed = 0; seed < 200; seed++) {
+            memset(&p, 0, sizeof p);
+            p.bass[2].gen.density = 80;
+            pattern_generate_rebetiko_world(&p, (uint8_t)(seed % 12), 9,
+                                            0xABC00000u + (uint32_t)seed * 2654435761u,
+                                            NULL, 0, 3);
+            assert(pattern_is_hasapiko(&p));
+            for (sec = 0; sec < 4; sec++) {
+                pattern_apply_section(&p, sec, sec == 2);
+                assert(p.drum[0].len == 16);
+                assert(p.bass[0].len == 16 && p.bass[1].len == 16);
+                assert(p.bass[2].len == 16 && p.bass[3].len == 16);
+                for (row = 0; row < NDRUM; row++)
+                    for (i = 16; i < 32; i++)
+                        assert(!sm_get(p.drum[0].hit[row], i));
+                if (sec == SEC_ANSWER || sec == SEC_THEME) {
+                    /* dum every beat, tek beat 2 of each 2/4 bar */
+                    assert(sm_get(p.drum[0].hit[D8_BD], 0));
+                    assert(sm_get(p.drum[0].hit[D8_BD], 8));
+                    assert(sm_get(p.drum[0].hit[D8_SD], 4) ||
+                           sm_get(p.drum[0].hit[D8_CP], 4));
+                    assert(sm_get(p.drum[0].hit[D8_SD], 12) ||
+                           sm_get(p.drum[0].hit[D8_CP], 12));
+                }
+                if (sec == SEC_ANSWER)  /* cadence home on last step */
+                    assert(bstep_gate(&p.bass[2].step[15]) == G_NOTE &&
+                           p.bass[2].step[15].note % 12 == seed % 12);
+                if (sec == SEC_ENDING)
+                    assert(bstep_gate(&p.bass[2].step[14]) == G_NOTE &&
+                           p.bass[2].step[14].note % 12 == seed % 12);
+            }
+        }
+        /* zeibekiko worlds stay 18 */
+        memset(&p, 0, sizeof p);
+        p.bass[2].gen.density = 80;
+        pattern_generate_rebetiko_world(&p, 2, 6, 0x12345678u, NULL, 0, 0);
+        assert(!pattern_is_hasapiko(&p) && p.bass[2].len == 18);
+        /* all 12 roots, both generators */
+        {
+            int seen[2][12] = {{0}};
+            int tech, r;
+            for (tech = 0; tech < 2; tech++)
+                for (seed = 0; seed < 10000; seed++) {
+                    auto_vary_t v;
+                    pattern_auto_vary((uint32_t)seed * 2246822519u + 7u, tech, &v);
+                    seen[tech][v.root % 12]++;
+                }
+            for (tech = 0; tech < 2; tech++)
+                for (r = 0; r < 12; r++)
+                    assert(seen[tech][r] > 400);
+        }
+        puts("hasapiko 2/4 + all 12 roots OK");
     }
     puts("one-shot follow key: techno/rebetiko/manual/empty OK");
     return 0;

@@ -35,6 +35,29 @@ th { color:#eafaff; background:#123348 !important; }
 td { border-color:#34516c !important; }
 :focus-visible { outline:2px solid var(--cx-cyan) !important; outline-offset:3px; }
 @media(max-width:700px) { body { background-attachment:scroll !important; } }
+
+.start-here{font-size:1.05rem!important;color:#7df3ff}
+.sections{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 7px}
+.sections button{flex:1 1 100px;max-width:150px;min-height:34px;border:1px solid #43e4ee88;border-radius:10px;background:linear-gradient(120deg,#0a2a3a,#1c1440);color:#dffaff;font:700 .85rem "Barlow Semi Condensed",sans-serif;cursor:pointer}
+.sections button small{display:block;font-weight:400;font-size:.68rem;color:#9fc6dd}
+.sections button:hover{border-color:#7df3ff;filter:brightness(1.25)}
+.jamcard,.presets{border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin-top:10px;color:#d7e6f5}
+.jamcard h2,.presets h2{margin:0 0 6px;font-size:1rem;color:#f1f8ff}
+.jamcard ul{margin:0;padding-left:18px;line-height:1.45}
+.presets .cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.presets .cats button,.preset-card button{border:0;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;background:linear-gradient(120deg,#43e4ee,#43b8ff);color:#04121a}
+.presets .cats button[aria-pressed="true"]{background:linear-gradient(120deg,#ffb03a,#ff7a3a)}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.preset-card{border:1px solid #43e4ee44;border-radius:10px;padding:8px;background:#08182799}
+.preset-card h3{margin:0 0 2px;font-size:.92rem;color:#fff}
+.preset-card p{margin:0 0 6px;font-size:.78rem;line-height:1.35;color:#c4d8ea}
+.preset-card .row{display:flex;gap:5px;flex-wrap:wrap}
+.preset-detail{margin-top:8px;border:1px solid #ffb03a66;border-radius:10px;padding:8px 12px;background:#1c144099;line-height:1.45}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.compare>div{border:1px solid #43e4ee44;border-radius:10px;padding:8px;background:#08182799}
+details.more{margin-top:12px}
+details.more>summary{cursor:pointer;font:700 1rem "Barlow Semi Condensed",sans-serif;color:#7df3ff;padding:10px 14px;border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3a,#1c1440)}
+@media(max-width:700px){.compare{grid-template-columns:1fr}.sections{margin-inline:8px}}
 </style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -346,6 +369,42 @@ body.fs .record-panel { display: none; }
   .guided button.reb { flex-basis: 185px; max-width: 185px; }
   .record-panel button.wav, .record-panel button.midi { flex-basis: 140px; max-width: 140px; }
 }
+/* Fullscreen snap (Jiannis, draft v5): the synthesizer ALONE, snapped to
+   the screen, no banners above or below it, and the Exit button always
+   visible. The old rule hid a fixed list of panels, so the newer draft
+   sections (sections bar, JAM card, presets, More) leaked into
+   fullscreen and pushed the instrument off its snap. Hide EVERYTHING in
+   main except the device and its button bar, whatever is added later. */
+body.fs { padding:0 !important; margin:0; overflow:hidden !important; background:#05070a; }
+body.fs main { position:fixed; inset:0; width:100vw; height:100dvh;
+  max-width:none; margin:0; padding:0; display:grid; place-items:center; }
+body.fs main > :not(.devicebox):not(.bar) { display:none !important; }
+body.fs .devicebox { width:100vw; height:100dvh; display:grid; place-items:center; overflow:hidden; }
+body.fs .device { width:min(100vw, calc(100dvh * 1.5625)); height:auto; aspect-ratio:1000/640; margin:0; }
+body.fs .bar { position:fixed; left:auto; right:max(8px, env(safe-area-inset-right));
+  bottom:max(8px, env(safe-area-inset-bottom)); z-index:50; margin:0;
+  padding:6px; gap:.45rem; justify-content:flex-end; pointer-events:none;
+  background:rgba(10,11,13,.55); border:1px solid #43e4ee55; border-radius:12px;
+  box-shadow:0 8px 24px #000a; transform:none; }
+body.fs .bar:hover { transform:none; }
+body.fs .bar button { pointer-events:auto; min-height:42px; padding:.45em .9em;
+  font-size:.92rem; opacity:1; visibility:visible; }
+body.fs .bar #status, body.fs .bar .cpu, body.fs .bar #reset,
+body.fs .bar #alert { display:none !important; }
+@media (pointer: coarse) and (max-width: 1024px), (any-pointer: coarse) and (max-width: 1024px) {
+  /* entry button reachable with the device at the top of the screen:
+     the bar sticks to the bottom of the viewport while scrolling */
+  .bar { position:sticky; bottom:8px; z-index:20; }
+  body.fs .device { width:100vw; height:100dvh; aspect-ratio:auto; }
+}
+@media (pointer: coarse) and (max-width: 1024px) and (orientation: landscape),
+       (any-pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
+  /* sideways (even before fullscreen): no banners above the instrument,
+     so it snaps to the screen at once; tools below stay scroll-reachable */
+  .guided, .sections, .record-panel { display:none !important; }
+  .bar { position:fixed; left:auto; right:max(8px, env(safe-area-inset-right));
+    bottom:max(8px, env(safe-area-inset-bottom)); z-index:50; margin:0; }
+}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CAMEL GROOVE">
@@ -371,7 +430,7 @@ body.fs .record-panel { display: none; }
 </header>
 
 <section class="guided" aria-label="Guided first play">
-  <h2>First time here? Just press one</h2>
+  <h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>
   <p>Camel Groove makes the whole track by itself.</p>
   <div class="row">
     <button id="guided-techno" type="button">▶ Play techno</button>
@@ -380,6 +439,14 @@ body.fs .record-panel { display: none; }
   <p class="hint" id="guided-hint" aria-live="polite">Then, on the device below: white key 2 = build, white key 3 = drop, white key 4 = break. PLAY stops.</p>
 </section>
 
+
+<nav class="sections" aria-label="Song sections · Ενότητες κομματιού">
+ <button type="button" data-section="0">1 · INTRO<small>αρχή · beginning</small></button>
+ <button type="button" data-section="1">2 · BUILD<small>χτίζει · building</small></button>
+ <button type="button" data-section="2">3 · DROP<small>κορύφωση · full energy</small></button>
+ <button type="button" data-section="3">4 · BREAK<small>ανάσα · breathing</small></button>
+ <button type="button" data-section="4">5 · AUTO<small>μόνο του · by itself</small></button>
+</nav>
 <section class="record-panel" aria-label="Record and download WAV and MIDI">
   <h2>● Record and Download</h2>
   <div class="row">
@@ -411,6 +478,26 @@ body.fs .record-panel { display: none; }
   <button id="reset" type="button" title="Forget the saved patterns and sound, and start again from the factory settings · Ξέχνα τα αποθηκευμένα patterns και τον ήχο, και ξεκίνα ξανά από τις εργοστασιακές ρυθμίσεις">Factory reset · Εργοστασιακή επαναφορά</button>
 </div>
 
+
+<section class="jamcard" aria-label="JAM page help">
+ <h2>JAM page · Η σελίδα JAM, με απλά λόγια</h2>
+ <ul>
+  <li><strong>7th white key</strong> = new techno track · <strong>7ο άσπρο πλήκτρο</strong> = καινούργιο techno κομμάτι</li>
+  <li><strong>8th white key</strong> = new techno rebetiko track · <strong>8ο άσπρο πλήκτρο</strong> = καινούργιο techno rebetiko κομμάτι</li>
+  <li><strong>White keys 1–4</strong> = intro / build / drop / break · <strong>Άσπρα 1–4</strong> = οι ενότητες του κομματιού</li>
+  <li><strong>Black keys 1–5</strong> = open / close channels (808, 303A, SYNTH 1, SYNTH 2, SYNTH 3) · <strong>Μαύρα 1–5</strong> = ανοίγουν / κλείνουν τα κανάλια</li>
+  <li><strong>HOME</strong> changes page — check the screen title each time · Το <strong>HOME</strong> αλλάζει σελίδα — κοίτα τον τίτλο της οθόνης κάθε φορά</li>
+ </ul>
+</section>
+<section class="presets" aria-label="Preset browser">
+ <h2>Presets · Ήχοι: κατηγορίες, αγαπημένα, σύγκριση</h2>
+ <p style="margin:0 0 8px;line-height:1.4">Browse the sounds by category, mark favourites (saved in this browser), preview what each preset is and where you pick it on the device, and compare two side by side. This browser does not change the firmware or the sound — you choose the preset on the device page shown. · Δες τους ήχους ανά κατηγορία, σημείωσε αγαπημένα (αποθηκεύονται σε αυτόν τον browser), δες τι είναι κάθε preset και πού το διαλέγεις στη συσκευή, και σύγκρινε δύο δίπλα-δίπλα. Αυτή η λίστα δεν αλλάζει firmware ούτε ήχο.</p>
+ <div class="cats" id="preset-cats"></div>
+ <div class="preset-grid" id="preset-grid"></div>
+ <div class="preset-detail" id="preset-detail" role="status">Pick a preset to see its preview. · Διάλεξε ένα preset για προεπισκόπηση.</div>
+ <div class="compare" id="preset-compare"></div>
+</section>
+<details class="more"><summary>Περισσότερα · More — MIDI sync, 808 Generator, Screen reader, Mouse/Keyboard, Saving</summary>
 <section class="groove-tools" aria-label="MIDI sync output">
   <strong>MIDI sync · Συγχρονισμός MIDI</strong>
   <button id="midi-enable" type="button">Enable MIDI · Ενεργοποίηση MIDI</button>
@@ -504,6 +591,7 @@ body.fs .record-panel { display: none; }
     <p id="project-transfer-status" class="now" role="status" aria-live="polite">Projects can move between this browser and the FM-1 through the USB backup page. · Τα projects μεταφέρονται ανάμεσα σε αυτόν τον browser και το FM-1 από τη σελίδα USB backup.</p>
   </div>
 </section>
+</details>
 </main>
 
 <script type="module">
@@ -1688,6 +1776,53 @@ async function guidedPlay(whiteIndex, label) {
 }
 $("guided-techno").addEventListener("click", () => guidedPlay(6, "Techno playing"));
 $("guided-rebetiko").addEventListener("click", () => guidedPlay(7, "Techno rebetiko playing · zeibekiko 9/8"));
+// ---- sections bar + preset browser (page only, no firmware change) ----
+document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", async () => {
+  if (!node) await switchOn();
+  if (!node) return;
+  const bit = WHITE_K[Number(b.dataset.section)];
+  keyHeldBy.set("section", bit); syncKeys();
+  setTimeout(() => { keyHeldBy.delete("section"); syncKeys(); }, 180);
+}));
+const PRESETS = [
+ {cat:"Strings · Έγχορδα",name:"Bouzouki",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"Medium body, long decay. The rebetiko lead. · Μεσαίο σώμα, μακριά ουρά. Η φωνή του ρεμπέτικου."},
+ {cat:"Strings · Έγχορδα",name:"Baglamas",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave up, bright and tight, short chop. · Μια οκτάβα πάνω, φωτεινός και σφιχτός."},
+ {cat:"Strings · Έγχορδα",name:"Tzouras",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave up, sharper than bouzouki. · Μια οκτάβα πάνω, πιο κοφτερός."},
+ {cat:"Strings · Έγχορδα",name:"Kithara",where:"SYNTH 2 → PLUCK, Instrument knob",desc:"One octave down, deep and long. Kompania default. · Μια οκτάβα κάτω, βαθιά. Προεπιλογή κομπανίας."},
+ {cat:"SYNTH 3 Techno",name:"ACID LEAD",where:"SYNTH 3 page, preset knob",desc:"Bright acid lead line. · Φωτεινή acid γραμμή."},
+ {cat:"SYNTH 3 Techno",name:"TECHNO PAD",where:"SYNTH 3 page, preset knob",desc:"Wide pad behind the groove. · Πλατύ pad πίσω από το groove."},
+ {cat:"SYNTH 3 Techno",name:"TECHNO STAB",where:"SYNTH 3 page, preset knob",desc:"Short chord stabs. · Κοντά χτυπήματα συγχορδίας."},
+ {cat:"SYNTH 3 Techno",name:"ACID LINE",where:"SYNTH 3 page, preset knob",desc:"Rolling acid line. · Κυλιόμενη acid γραμμή."},
+ {cat:"SYNTH 3 Techno",name:"TECHNO PLUCK",where:"SYNTH 3 page, preset knob",desc:"Plucked electronic notes. · Ηλεκτρονικές νότες σαν τσίμπημα."},
+ {cat:"SYNTH 3 Techno",name:"ROLLING BASS",where:"SYNTH 3 page, preset knob",desc:"Rolling techno bass. · Κυλιόμενο techno μπάσο."},
+ {cat:"SYNTH 3 Techno",name:"TECHNO BASS",where:"SYNTH 3 page, preset knob",desc:"Solid techno bass. · Στέρεο techno μπάσο."},
+ {cat:"SYNTH 3 Techno",name:"CHORD STAB",where:"SYNTH 3 page, preset knob",desc:"Chord stabs for drops. · Συγχορδίες για το drop."},
+ {cat:"Bass · Μπάσο",name:"Analog Punch",where:"SYNTH 1 page, preset knob",desc:"Fresh-project bass: strong, clean and dry. · Το μπάσο εκκίνησης: δυνατό, καθαρό, στεγνό."},
+ {cat:"Bass · Μπάσο",name:"Clean Basses 9–11",where:"SYNTH 1 page, preset knob",desc:"Three clean synthesized basses, no samples. · Τρία καθαρά συνθετικά μπάσα, χωρίς samples."},
+ {cat:"Bass · Μπάσο",name:"FM Basses 1–8",where:"SYNTH 1 page, preset knob",desc:"The original FM bass bank. · Η αρχική τράπεζα FM μπάσων."},
+];
+let presetCat = "All · Όλα", compareSel = [];
+const favs = new Set(JSON.parse(localStorage.getItem("cg-preset-favs") || "[]"));
+const cats = ["All · Όλα", ...new Set(PRESETS.map((x) => x.cat)), "★ Favourites · Αγαπημένα"];
+function renderPresets() {
+  $("preset-cats").innerHTML = cats.map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === presetCat}">${c}</button>`).join("");
+  $("preset-cats").querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { presetCat = b.dataset.cat; renderPresets(); });
+  const list = PRESETS.filter((x) => presetCat === "All · Όλα" || x.cat === presetCat || (presetCat.startsWith("★") && favs.has(x.name)));
+  $("preset-grid").innerHTML = list.length ? list.map((x) => `<div class="preset-card"><h3>${favs.has(x.name) ? "★ " : ""}${x.name}</h3><p>${x.cat}<br>${x.desc}</p><div class="row"><button type="button" data-prev="${x.name}">Preview · Δες</button><button type="button" data-fav="${x.name}">${favs.has(x.name) ? "★" : "☆"} Favourite</button><button type="button" data-cmp="${x.name}">Compare · Σύγκρινε</button></div></div>`).join("")
+    : "<p>No favourites yet — tap ☆ Favourite on a preset. · Δεν έχεις αγαπημένα ακόμα.</p>";
+  const byName = (n) => PRESETS.find((x) => x.name === n);
+  $("preset-grid").querySelectorAll("[data-prev]").forEach((b) => b.onclick = () => { const x = byName(b.dataset.prev);
+    $("preset-detail").innerHTML = `<strong>${x.name}</strong> — ${x.cat}<br>${x.desc}<br>Pick it here: <strong>${x.where}</strong> · Διάλεξέ το εδώ: <strong>${x.where}</strong>`; });
+  $("preset-grid").querySelectorAll("[data-fav]").forEach((b) => b.onclick = () => { const n = b.dataset.fav;
+    favs.has(n) ? favs.delete(n) : favs.add(n); localStorage.setItem("cg-preset-favs", JSON.stringify([...favs])); renderPresets(); });
+  $("preset-grid").querySelectorAll("[data-cmp]").forEach((b) => b.onclick = () => { const n = b.dataset.cmp;
+    compareSel = compareSel.includes(n) ? compareSel.filter((y) => y !== n) : [...compareSel.slice(-1), n];
+    $("preset-compare").innerHTML = compareSel.map((n) => { const x = byName(n);
+      return `<div><strong>${x.name}</strong><br>${x.cat}<br>${x.desc}<br><em>${x.where}</em></div>`; }).join("")
+      || "<p>Tap Compare on two presets. · Πάτα Σύγκρινε σε δύο presets.</p>"; });
+}
+renderPresets();
+
 
 // ---------------------------------------------------------------- record & download (WAV + MIDI, export.js)
 // One take captures both: the stereo output (tapped before the page's mute
@@ -1818,6 +1953,12 @@ function fsLabel() {
 // brings it back into view so no finger-scroll is needed after rotation or
 // entering/leaving fullscreen. Fine-pointer (desktop) layout never moves.
 function snapToDevice() {
+  if (fsElement()) {
+    // fullscreen: the instrument alone is fixed to the viewport (CSS);
+    // pin the scroll to the top so nothing can sit above/below it
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+    return;
+  }
   if (!window.matchMedia("(pointer: coarse)").matches) return;
   requestAnimationFrame(() => {
     document.querySelector(".devicebox").scrollIntoView({ block: "start" });
