@@ -37,6 +37,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lang_switch import apply_lang_switch  # EN/ΕΛ σηματάκι on every page
+
 SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
@@ -1035,6 +1038,14 @@ small { color:var(--muted); }
                 (stage / "press" / "index.html", "Press Kit · CAMEL GROOVE", "https://camel-x0x.netlify.app/press/")):
             if og_path.is_file():
                 add_og_file(og_path, og_title, og_url)
+        # EN/ΕΛ language switch on every page (Jiannis 2026-12-18): English
+        # only by default, σηματάκι at the top shows Greek only. Applied
+        # last, after analytics/og, so the switch script runs after them.
+        for html_path in sorted(stage.rglob("*.html")):
+            rel = html_path.relative_to(stage).as_posix()
+            html_path.write_text(
+                apply_lang_switch(html_path.read_text(encoding="utf-8"), rel),
+                encoding="utf-8")
         cheat = SRC / "docs" / "cheat-sheet.pdf"
         if not cheat.is_file() or not cheat.read_bytes().startswith(b"%PDF"):
             raise SystemExit("docs/cheat-sheet.pdf missing or not a PDF: the manual "
