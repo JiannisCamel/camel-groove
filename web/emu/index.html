@@ -975,7 +975,7 @@ try {
 } catch { /* private mode */ }
 midiOffset.addEventListener("input", midiOffsetShow);
 midiOffsetShow();
-let litButtons = 0;
+let litButtons = 0, litKeys = 0, playLitAt = 0;   // LED masks from the worklet; PLAY blinks, so remember when it last lit
 function syncButtons() {
   let m = latched;
   for (const b of btnHeldBy.values()) m |= 1 << b;
@@ -1226,6 +1226,8 @@ function drawScreen(fb) {
 }
 function drawLights(b, k, d = 0) {
   litButtons = b;
+  litKeys = k;
+  if (b & (1 << BTN.PLAY)) playLitAt = performance.now();
   for (const x of Object.values(buttons)) {
     x.g.classList.toggle("lit", !!(b & (1 << x.bit)));
     setState(x, b & (1 << x.bit) ? 2 : 0, !!(latched & (1 << x.bit)));
@@ -1763,15 +1765,18 @@ async function guidedPlay(whiteIndex, label) {
       return;
     }
     const personal = await guidedProjectIsPersonal();
+    hint("Making your track... \u00b7 \u03a6\u03c4\u03b9\u03ac\u03c7\u03bd\u03c9 \u03c4\u03bf \u03ba\u03bf\u03bc\u03bc\u03ac\u03c4\u03b9 \u03c3\u03bf\u03c5...");
+    const genAt = performance.now();
     await tapKey(WHITE_K[whiteIndex]);
     // Poll the device: the CLEARS prompt and the playing state can both
     // take a moment to settle. Only say "playing" when the device agrees
     // (PLAY light lit, or the new track's song code on the JAM screen).
     let playing = false, answered = false;
-    for (let i = 0; i < 12 && !playing; i++) {
-      await wait(450);
+    for (let i = 0; i < 20 && !playing; i++) {
+      await wait(300);
       screen = await probeScreen();
-      if (!answered && (screen.includes("CLEARS THIS PATTERN") || lastScreen.includes("CLEARS THIS PATTERN"))) {
+      const prompt = screen.includes("CLEARS THIS PATTERN") || lastScreen.includes("CLEARS THIS PATTERN");
+      if (!answered && prompt) {
         answered = true;
         const ok = !personal || confirm("Make a new track? It replaces the current pattern in your saved browser project. Cancel keeps your pattern untouched.\n\nΝα φτιαχτεί καινούργιο κομμάτι; Αντικαθιστά το τωρινό pattern στο αποθηκευμένο project σου. Με Άκυρο το pattern σου μένει όπως είναι.");
         if (!ok) {
@@ -1782,7 +1787,13 @@ async function guidedPlay(whiteIndex, label) {
         await tapBtn(BTN.SEL);
         continue;
       }
-      playing = !!(litButtons & (1 << BTN.PLAY)) || /CG-\d{4}/.test(screen);
+      // While the CLEARS question is still on screen the firmware ignores
+      // white keys (ui.c key_event returns on O_ASK), so never call this
+      // "playing" from a stale PLAY light / old song code and tap AUTO
+      // into the question -- that tap is lost and the intro holds
+      // (Jiannis, 2026-12-17). Wait for the question to clear first.
+      if (prompt) continue;
+      playing = playLitAt > genAt || /CG-\d{4}/.test(screen);
     }
     if (!playing) {
       hint("I pressed the generate key on the JAM page, but I could not confirm a track is playing. Look at the screen below: if it asks a question, answer it there, or press PLAY. · Πάτησα το πλήκτρο δημιουργίας στη σελίδα JAM, αλλά δεν μπόρεσα να επιβεβαιώσω ότι παίζει κομμάτι. Κοίτα την οθόνη παρακάτω: αν ρωτάει κάτι, απάντησε εκεί, ή πάτα PLAY.");
@@ -1800,14 +1811,26 @@ async function guidedPlay(whiteIndex, label) {
     // never off. The firmware and the real FM-1 are untouched: on the
     // device, AUTO still starts only when the player presses white 5.
     const firstPlay = !guidedAutoDone;
+    let autoOn = false;
     if (firstPlay) {
-      await tapKey(WHITE_K[4]);
-      guidedAutoDone = true;
-      await wait(350);
-      screen = await probeScreen();
+      // Do not trust the tap: the white-5 LED is the firmware's own AUTO
+      // state (bright only while AUTO is on, on the JAM page). Tap, then
+      // check the LED; tap again only while it is still dark, so a retry
+      // can never switch a working AUTO back off.
+      for (let attempt = 0; attempt < 3 && !autoOn; attempt++) {
+        if (litKeys & (1 << WHITE_K[4])) { autoOn = true; break; }
+        await tapKey(WHITE_K[4]);
+        for (let i = 0; i < 15 && !autoOn; i++) {
+          await wait(100);
+          autoOn = !!(litKeys & (1 << WHITE_K[4]));
+        }
+      }
+      if (autoOn) guidedAutoDone = true;
     }
     guidedMadeTrack = true;
-    hint(firstPlay
+    hint(firstPlay && !autoOn
+      ? label + " \u2014 AUTO did not switch on by itself; press white key 5 for AUTO, or white keys 1\u20134 for the sections. PLAY stops. \u00b7 \u03a4\u03bf AUTO \u03b4\u03b5\u03bd \u03ac\u03bd\u03bf\u03b9\u03be\u03b5 \u03bc\u03cc\u03bd\u03bf \u03c4\u03bf\u03c5\u00b7 \u03c0\u03ac\u03c4\u03b1 \u03c4\u03bf 5\u03bf \u03ac\u03c3\u03c0\u03c1\u03bf \u03b3\u03b9\u03b1 AUTO, \u03ae \u03c4\u03b1 \u03ac\u03c3\u03c0\u03c1\u03b1 1\u20134 \u03b3\u03b9\u03b1 \u03c4\u03b9\u03c2 \u03b5\u03bd\u03cc\u03c4\u03b7\u03c4\u03b5\u03c2. \u03a4\u03bf PLAY \u03c3\u03c4\u03b1\u03bc\u03b1\u03c4\u03ac\u03b5\u03b9."
+      : firstPlay
       ? label + " — AUTO on: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops. Press the big button again for a new track. · AUTO ανοιχτό: intro, μετά build, drop και break μόνο του. Το 5ο άσπρο σταματάει το AUTO· τα άσπρα 1–4 παίρνουν το χέρι. Το PLAY σταματάει. Πάτα ξανά το μεγάλο κουμπί για καινούργιο κομμάτι."
       : label + " — holding the intro: white key 2 = build, white key 3 = drop, white key 4 = break, white key 5 = AUTO. PLAY stops. · Κρατάει το intro: 2ο άσπρο = build, 3ο = drop, 4ο = break, 5ο = AUTO. Το PLAY σταματάει.");
   } finally {
