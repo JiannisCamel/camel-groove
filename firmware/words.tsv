@@ -1,7 +1,7 @@
 # CAMEL GROOVE's words for the screen reader (fm1-reader): the screen's text <TAB> what to say. "#" a number, "*" a
 # word left out. tools/gen_words.py makes web/words/<id>.json (published with the site) and the link the
 # FM-1 sends. Change a line and a new file is made: keep the old ones (devices in the wild point at them).
-# url: https://camel-x0x.netlify.app/words/
+# url: https://camel-groove.netlify.app/words/
 BD	bass drum
 SD	snare
 LT	low tom

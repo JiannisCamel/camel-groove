@@ -15,6 +15,13 @@ The newest version first. **0.2.61-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
+## Site address · 18 December 2026
+
+- The site moved to **https://camel-groove.netlify.app/**. The old
+  address camel-x0x.netlify.app redirects every page to the same page
+  at the new address, so existing links keep working. The firmware is
+  unchanged (0.2.61-beta).
+
 ## 0.2.61-beta · 18 December 2026 (production release)
 
 - **BREAKBEAT, a third generator on the 9th white key.** On the JAM
@@ -1492,7 +1499,7 @@ the rename and the fixes below; nothing was replaced, and upgrading from 0.2-bet
 patterns and settings.
 
 - Renamed: CAMEL-XOX is now **CAMEL GROOVE** — on the site, in the manuals, in the emulator and on
-  the FM-1 itself (boot logo and ABOUT screen). The site address stays camel-x0x.netlify.app.
+  the FM-1 itself (boot logo and ABOUT screen). The site address stayed camel-x0x.netlify.app at the time; since 18 December 2026 it is camel-groove.netlify.app, and the old address redirects there.
 - Own boot logo: the FM-1 now shows the user's JC monogram at startup, with CAMEL GROOVE
   underneath. The boot screen exists only on the device; the emulator starts straight into the
   groovebox.

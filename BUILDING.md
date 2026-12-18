@@ -220,5 +220,7 @@ no junk in the site). No WeasyPrint means no bundle: the manual selector
 links the PDFs, so they are not optional. Before a release, update the landing status line in
 `tools/make_pages.py` (draft preview vs production) to match what is true. It does **not** push to GitHub Pages, change a Git remote, or deploy to Netlify. The
 `netlify deploy` command without `--prod` creates a draft deploy/preview; do not use `--prod`
-until the preview has been reviewed and explicitly approved. Keep the existing `camel-x0x`
-production deployment untouched during preparation.
+until the preview has been reviewed and explicitly approved. Keep the existing `camel-groove`
+production deployment untouched during preparation. (The old
+`camel-x0x` site is only a 301 redirect to camel-groove.netlify.app;
+never deploy the site there.)

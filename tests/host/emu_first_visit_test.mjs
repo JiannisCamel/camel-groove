@@ -29,7 +29,7 @@ async function decide(rawText, search = "") {
   };
   const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
     `${guard[1]}\n${block[0]}\nreturn demoSeedDecision;`);
-  return fn(localStorage, "x0x-emu-store", ids, { search, hostname: "camel-x0x.netlify.app" })();
+  return fn(localStorage, "x0x-emu-store", ids, { search, hostname: "camel-groove.netlify.app" })();
 }
 
 ok(await decide(null) === "seed", "fresh browser gets demo");
@@ -61,7 +61,7 @@ async function guidedPersonal(rawText, madeTrack = false) {
                          setItem: (k, v) => store.set(k, String(v)) };
   const fn = new Function("localStorage", "STORE_KEY", "PROJECT_OBJECT_IDS", "location",
     `${guard[1]}\n${block[0]}\n${gBlock[0].replace("let guidedMadeTrack = false;", `let guidedMadeTrack = ${madeTrack};`)}\nreturn guidedProjectIsPersonal;`);
-  return fn(localStorage, "x0x-emu-store", ids, { search: "", hostname: "camel-x0x.netlify.app" })();
+  return fn(localStorage, "x0x-emu-store", ids, { search: "", hostname: "camel-groove.netlify.app" })();
 }
 ok(await guidedPersonal(null) === false, "guided: fresh browser proceeds");
 ok(await guidedPersonal(JSON.stringify(getConst("DEMO_STORE_B64"))) === false,

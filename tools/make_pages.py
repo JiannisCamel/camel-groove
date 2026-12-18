@@ -50,7 +50,7 @@ EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              # PWA (home-screen app): manifest, service worker and icons
              "manifest.webmanifest", "sw.js", "apple-touch-icon.png",
              "icon-192.png", "icon-512.png", "icon-maskable-512.png")  # allowlist: build/emu junk stays out
-PRODUCTION_HOSTNAME = "camel-x0x.netlify.app"
+PRODUCTION_HOSTNAME = "camel-groove.netlify.app"
 GOATCOUNTER_ENDPOINT = "https://camelgroove.goatcounter.com/count"
 # Private, anonymous statistics for Jiannis only (no public counter): pageviews on the
 # homepage/installer/emulator/manuals, plus download/install events. GoatCounter uses
@@ -126,7 +126,7 @@ ANALYTICS_SNIPPET = """<script>
 # first page image -- the transparent JC logo on white. Point every page at the
 # opaque 1200x630 synthesizer card instead. Absolute production URL on purpose:
 # drafts share the same preview image once live.
-OG_IMAGE_URL = "https://camel-x0x.netlify.app/img/card.png"
+OG_IMAGE_URL = "https://camel-groove.netlify.app/img/card.png"
 OG_DESCRIPTION = ("CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox "
                   "firmware for the M-VAVE FM-1. Techno meets rebetiko.")
 
@@ -989,7 +989,7 @@ small { color:var(--muted); }
                                         .replace("__PKG__", name).replace("__SOURCE_CARD__", source_card)
                                         .replace("__PRODUCTION_VERSION__", html.escape(PRODUCTION_VERSION))
                                         .replace("__ANALYTICS__", ANALYTICS_SNIPPET)
-                                        .replace("__OG_META__", og_meta("CAMEL GROOVE by JiannisCamel · FM-1 Groovebox", "https://camel-x0x.netlify.app/").rstrip()),
+                                        .replace("__OG_META__", og_meta("CAMEL GROOVE by JiannisCamel · FM-1 Groovebox", "https://camel-groove.netlify.app/").rstrip()),
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
         shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")
@@ -1024,18 +1024,18 @@ small { color:var(--muted); }
             '<h1>The screen reader has moved</h1>\n<p>It is now at <a href="https://charlesvestal.github.io/fm1-reader/">'
             'charlesvestal.github.io/fm1-reader</a>.</p>\n</main>\n</body>\n</html>\n', encoding="utf-8")
         for og_path, og_title, og_url in (
-                (stage / "install" / "index.html", "Install · CAMEL GROOVE", "https://camel-x0x.netlify.app/install/"),
-                (stage / "emu" / "index.html", "Emulator · CAMEL GROOVE", "https://camel-x0x.netlify.app/emu/"),
-                (stage / "manual" / "index.html", "User manuals · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/"),
-                (stage / "manual" / "en" / "index.html", "User manual · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/en/"),
-                (stage / "manual" / "el" / "index.html", "Οδηγός χρήσης · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/el/"),
-                (stage / "mirror" / "index.html", "Your FM-1 screen on your computer · CAMEL GROOVE", "https://camel-x0x.netlify.app/mirror/"),
-                (stage / "manual" / "current" / "index.html", "Current user guide · CAMEL GROOVE", "https://camel-x0x.netlify.app/manual/current/"),
-                (stage / "licenses" / "index.html", "Third-party notices · CAMEL GROOVE", "https://camel-x0x.netlify.app/licenses/"),
-                (stage / "backup" / "index.html", "Back up · CAMEL GROOVE", "https://camel-x0x.netlify.app/backup/"),
-                (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-x0x.netlify.app/new/"),
-                (stage / "codes" / "index.html", "Song codes CG-xxxx · CAMEL GROOVE", "https://camel-x0x.netlify.app/codes/"),
-                (stage / "press" / "index.html", "Press Kit · CAMEL GROOVE", "https://camel-x0x.netlify.app/press/")):
+                (stage / "install" / "index.html", "Install · CAMEL GROOVE", "https://camel-groove.netlify.app/install/"),
+                (stage / "emu" / "index.html", "Emulator · CAMEL GROOVE", "https://camel-groove.netlify.app/emu/"),
+                (stage / "manual" / "index.html", "User manuals · CAMEL GROOVE", "https://camel-groove.netlify.app/manual/"),
+                (stage / "manual" / "en" / "index.html", "User manual · CAMEL GROOVE", "https://camel-groove.netlify.app/manual/en/"),
+                (stage / "manual" / "el" / "index.html", "Οδηγός χρήσης · CAMEL GROOVE", "https://camel-groove.netlify.app/manual/el/"),
+                (stage / "mirror" / "index.html", "Your FM-1 screen on your computer · CAMEL GROOVE", "https://camel-groove.netlify.app/mirror/"),
+                (stage / "manual" / "current" / "index.html", "Current user guide · CAMEL GROOVE", "https://camel-groove.netlify.app/manual/current/"),
+                (stage / "licenses" / "index.html", "Third-party notices · CAMEL GROOVE", "https://camel-groove.netlify.app/licenses/"),
+                (stage / "backup" / "index.html", "Back up · CAMEL GROOVE", "https://camel-groove.netlify.app/backup/"),
+                (stage / "new" / "index.html", "What's new · CAMEL GROOVE", "https://camel-groove.netlify.app/new/"),
+                (stage / "codes" / "index.html", "Song codes CG-xxxx · CAMEL GROOVE", "https://camel-groove.netlify.app/codes/"),
+                (stage / "press" / "index.html", "Press Kit · CAMEL GROOVE", "https://camel-groove.netlify.app/press/")):
             if og_path.is_file():
                 add_og_file(og_path, og_title, og_url)
         # EN/ΕΛ language switch on every page (Jiannis 2026-12-18): English
@@ -1071,7 +1071,7 @@ small { color:var(--muted); }
             # Phase 1 CSP (checks-0.2.59/csp-security.md), REPORT-ONLY first: violations
             # show in the browser console, nothing is blocked yet. Flip the header name
             # to Content-Security-Policy only after a clean draft click-through.
-            "  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://gc.zgo.at; worker-src 'self' blob:; manifest-src 'self'; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://camelgroove.goatcounter.com; media-src 'self'; connect-src 'self' https://camelgroove.goatcounter.com https://camel-x0x.netlify.app; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests\n"
+            "  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://gc.zgo.at; worker-src 'self' blob:; manifest-src 'self'; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://camelgroove.goatcounter.com; media-src 'self'; connect-src 'self' https://camelgroove.goatcounter.com https://camel-groove.netlify.app; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests\n"
             "/words/*\n  Access-Control-Allow-Origin: *\n", encoding="utf-8")
         (stage / ".nojekyll").write_text("")
         (stage / SITE_MARKER).write_text(SITE_MARKER_CONTENT, encoding="utf-8")
