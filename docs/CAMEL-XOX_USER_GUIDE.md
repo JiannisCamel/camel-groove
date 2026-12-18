@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.62-beta (production release)
+**Version:** 0.2.61-beta (production release)
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -14,7 +14,7 @@ CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 | 303 A | Acid bassline | The original TB-303-style voice and TB-3PO melodic generator; since 0.2.21 new projects start it sweet and round (Soft drive, tamed resonance), saved projects keep their own settings |
 | Synth 1 | Dedicated bass synthesizer | Eleven bass-focused factory patches and its own sequencer lane |
 | Synth 2 | Independent synthesizer | Selectable Virtual Analog (VA), FM or PLUCK (synthesized strings) engine, separate preset and voice state |
-| SYNTH 3 | Preset synthesizer | 9 presets (ACID LEAD … CHORD STAB, plus E-GUITAR electric guitar since 0.2.62) on knob 1 (`PRESET`) since 0.2.61 — the white keys are the steps — 64-step lane, CUTOFF/RESO/ENV on knobs 2–4, MOD/LEVEL in the `SEL` list |
+| SYNTH 3 | Preset synthesizer | 8 techno presets (ACID LEAD … CHORD STAB) on knob 1 (`PRESET`) since 0.2.61 — the white keys are the steps — 64-step lane, CUTOFF/RESO/ENV on knobs 2–4, MOD/LEVEL in the `SEL` list |
 
 The 909 is not an active instrument in CAMEL GROOVE, and since 0.2.19 there is no BREAK part or loop/sample player. The 808 is the active drum machine and the bar/swing clock source.
 
@@ -194,7 +194,8 @@ notes and is not already techno or breakbeat): **broken drums, not
 four-on-the-floor** (syncopated kick around a backbeat snare,
 driving hats, ghost snares/toms/clap colour on the harder tracks),
 the 303 line, a syncopated Synth 1 bass following the broken kick,
-a **synthesized electric guitar on SYNTH 3** (new in 0.2.62, preset `E-GUITAR`, its own seeded melody changing per track/bar/section, Edit CUTOFF/RESO/ENV/MOD/LEVEL shape its amp, centre 64 as designed) and the **Prodigy-style synth voice on Synth 2**, seated **about 9 dB lower by mixer level only** (Synth 2
+SYNTH 3 stab answers and the **Prodigy-style synth voice on
+Synth 2**, seated **about 9 dB lower by mixer level only** (Synth 2
 mixer 49 aggressive, 61 soft) with its riff and character
 unchanged, so every instrument is heard beside it. Each press draws
 **aggressive** about 60% of the time (132–139 BPM, banner
@@ -209,7 +210,8 @@ afterwards change the Prodigy voice freely with Synth 2's knob 2
 once. The **white keys 10–16 and black keys 6–11 on JAM are
 tap/hold effects** (one tap latches; white 10 ECHO, 11 DUB, 12 DRIVE, 13 CRUSH,
 14 LOW, 15 HIGH, 16 SUB; black 6 PHASER, 7 FLANGE, 8 CHORUS,
-9 TREMOLO, 10 PAN, 11 PITCH): **tap once to latch on, tap again to switch off, or hold = on, release = off**; leaving JAM switches them off. Since 0.2.62 the white function key 1–9 you pressed last stays brightly lit until you press another (the other eight dim; a waiting section blinks); black 1–5 still
+9 TREMOLO, 10 PAN, 11 PITCH): **hold = on, release = off**, no
+latch on JAM, and leaving JAM switches them off; black 1–5 still
 open/close the channels. Song codes cover all three generators:
 hold `SEL`, press the four digits on the white keys (1st white key
 is 1, 10th is 0), let go of `SEL`, then press the **7th white key
@@ -307,7 +309,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.62-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.61-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

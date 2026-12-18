@@ -62,6 +62,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // The firmware WASM is network first: a new release must play at
+  // once, never the previous version from cache (2026-12-18:
+  // a new visit still played the old version). Cache is
+  // only the offline fallback.
+  if (url.pathname.endsWith('/x0x.wasm')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   // Static shell files: cache first, refresh in the background.
   event.respondWith(
     caches.match(req).then((hit) => {

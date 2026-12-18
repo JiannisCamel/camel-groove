@@ -44,7 +44,7 @@ SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
-PRODUCTION_VERSION = "0.2.62-beta"  # the production release; anything else built here is a draft preview
+PRODUCTION_VERSION = "0.2.61-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              "project-transfer.js", "midi-sync.js", "export.js", "fm1-blue.webp", "x0x.wasm",
              # PWA (home-screen app): manifest, service worker and icons
@@ -302,17 +302,6 @@ body.el .lang-en { display:none !important; }
 .lang-switch { display:flex; justify-content:flex-end; gap:6px; margin:0 0 14px; }
 .lang-switch button { font:700 .9rem "Barlow",sans-serif; color:var(--muted); background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
 .lang-switch button[aria-pressed="true"] { color:#06202b; background:var(--cyan); border-color:var(--cyan); }
-/* star rating top row (0.2.62): small letters left of EN/EL, no banner; backend netlify/functions/rate.mjs */
-/* star rating: small letters only, in the EN/EL row above the hero */
-.rating-top { display:inline-flex; align-items:center; gap:8px; margin-right:12px; color:#ffd24d; font-weight:700; font-size:.92rem; }
-.rating-stars { display:inline-flex; gap:1px; }
-.lang-switch .rating-stars button { background:none; border:0; border-radius:0; padding:1px; font-size:1.4rem; line-height:1; color:#8496b0; cursor:pointer; transition:transform .12s,color .12s,text-shadow .12s; }
-.lang-switch .rating-stars button:hover,.lang-switch .rating-stars button:focus-visible { transform:scale(1.2); outline:none; }
-.lang-switch .rating-stars button.on { color:#ffd24d; text-shadow:0 0 10px #ffb300cc; }
-.rating-avg { color:#e8eef7; font-size:.9rem; font-weight:600; white-space:nowrap; }
-.rating-avg b { color:#ffd24d; }
-@media(max-width:640px){ .rating-label{display:none} .rating-top{gap:5px;margin-right:6px} .lang-switch .rating-stars button{font-size:1.55rem;padding:2px 1px} .rating-avg{font-size:.82rem} }
-
 /* top 2x2 grid under the hero: Emulator | MIDI sync / Listen | screen */
 .top-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:stretch; margin:0 0 16px; }
 .top-col { display:grid; grid-template-rows:1fr 1fr; gap:12px; min-width:0; }
@@ -600,7 +589,6 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <body>
 <main>
 <div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
-<span class="rating-top" aria-label="Rate Camel Groove / Βαθμολόγησε το Camel Groove"><span class="rating-label"><span class="lang-en">Rate</span><span class="lang-el">Βαθμολόγησε</span></span><span class="rating-stars" role="radiogroup" aria-label="Stars / Αστέρια"><button type="button" data-stars="1" aria-label="1 star">★</button><button type="button" data-stars="2" aria-label="2 stars">★</button><button type="button" data-stars="3" aria-label="3 stars">★</button><button type="button" data-stars="4" aria-label="4 stars">★</button><button type="button" data-stars="5" aria-label="5 stars">★</button></span><span class="rating-avg" id="rating-avg" aria-live="polite"></span></span>
 <button type="button" id="lang-en" aria-pressed="true">EN</button>
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
 </div>
@@ -661,8 +649,7 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
-<li><b class="ver">0.2.62</b> <span class="lang-en">— production release: an electric guitar joins BREAKBEAT. The SYNTH 3 lane now plays a synthesized electric guitar (new E-GUITAR preset, knob 1 position 9) with its own seeded melody that changes per track, bar and section, seated under the drums, bass, 303 and Prodigy-style synth so every instrument is heard; its Edit knobs CUTOFF / RESO / ENV (and MOD / LEVEL) shape the guitar amp, centre 64 is the sound as designed. On the JAM page the function key you pressed last (INTRO / BUILD / DROP / BREAK / AUTO / FILL / TECHNO / REBETIKO / BREAKBEAT) stays brightly lit until you press another — the effects beside them are unchanged. Breakbeat song codes CG-Bxxxx now remake the track with the guitar.</span><span class="lang-el">— production release: ηλεκτρική κιθάρα μπαίνει στο BREAKBEAT. Η λωρίδα SYNTH 3 παίζει τώρα συνθετική ηλεκτρική κιθάρα (νέο preset E-GUITAR, θέση 9 στο knob 1) με δική της μελωδία που αλλάζει ανά κομμάτι, μέτρο και ενότητα, καθισμένη κάτω από τύμπανα, μπάσο, 303 και το synth σε στυλ Prodigy ώστε να ακούγονται όλα τα όργανα· τα knobs CUTOFF / RESO / ENV (και MOD / LEVEL) στη σελίδα Edit διαμορφώνουν τον ενισχυτή της κιθάρας, κέντρο 64 είναι ο ήχος όπως σχεδιάστηκε. Στη σελίδα JAM το πλήκτρο λειτουργίας που πάτησες τελευταίο (INTRO / BUILD / DROP / BREAK / AUTO / FILL / TECHNO / REBETIKO / BREAKBEAT) μένει δυνατά αναμμένο μέχρι να πατήσεις άλλο — τα εφέ δίπλα τους αμετάβλητα. Οι κωδικοί CG-Bxxxx ξαναφτιάχνουν τώρα το κομμάτι με την κιθάρα.</span></li>
-<li><b class="ver">0.2.61</b> <span class="lang-en">— previous production release: a third genre, BREAKBEAT, on the JAM page's 9th white key (7th techno, 8th techno rebetiko) — breakbeat/industrial with broken drums, no four-on-the-floor, a Prodigy-style synth and 303 attack; each press draws an aggressive or a softer track, so it is not always fast and hard. Breakbeat tracks carry CG-Bxxxx song codes (same code, same track; ready codes on the song-codes page). On JAM the white keys 10–16 and black keys 6–11 are now tap/hold performance effects — hold a key and the effect plays, let go and it stops; tap once to latch it on, tap again to switch it off. SYNTH 3 presets sit on knob 1 of the SYNTH page, so the white keys are steps again, and preset/filter changes are heard at once in the pattern.</span><span class="lang-el">— προηγούμενη production release: τρίτο είδος, BREAKBEAT, στο 9ο άσπρο πλήκτρο της σελίδας JAM (7ο techno, 8ο techno rebetiko) — breakbeat/industrial με σπασμένα τύμπανα, χωρίς four-on-the-floor, synth σε στυλ Prodigy και επίθεση 303· κάθε πάτημα τραβάει επιθετικό ή πιο απαλό κομμάτι, όχι πάντα γρήγορο και σκληρό. Τα breakbeat κομμάτια έχουν κωδικούς CG-Bxxxx (ίδιος κωδικός, ίδιο κομμάτι· έτοιμοι κωδικοί στη σελίδα κωδικών). Στη JAM τα άσπρα πλήκτρα 10–16 και τα μαύρα 6–11 είναι τώρα εφέ performance με πάτημα ή κράτημα — κράτα το πλήκτρο και το εφέ παίζει, άσ' το και σταματά· ένα πάτημα το κλειδώνει ανοιχτό, πάτημα ξανά το κλείνει, ή κράτα το όσο θέλεις. Τα presets του SYNTH 3 είναι στο knob 1 της σελίδας SYNTH, ώστε τα άσπρα πλήκτρα να είναι ξανά βήματα, και οι αλλαγές preset/φίλτρου ακούγονται αμέσως στο pattern.</span></li>
+<li><b class="ver">0.2.61</b> <span class="lang-en">— production release: a third genre, BREAKBEAT, on the JAM page's 9th white key (7th techno, 8th techno rebetiko) — breakbeat/industrial with broken drums, no four-on-the-floor, a Prodigy-style synth and 303 attack; each press draws an aggressive or a softer track, so it is not always fast and hard. Breakbeat tracks carry CG-Bxxxx song codes (same code, same track; ready codes on the song-codes page). On JAM the white keys 10–16 and black keys 6–11 are now tap/hold performance effects — hold a key and the effect plays, let go and it stops; tap once to latch it on, tap again to switch it off. SYNTH 3 presets sit on knob 1 of the SYNTH page, so the white keys are steps again, and preset/filter changes are heard at once in the pattern.</span><span class="lang-el">— production release: τρίτο είδος, BREAKBEAT, στο 9ο άσπρο πλήκτρο της σελίδας JAM (7ο techno, 8ο techno rebetiko) — breakbeat/industrial με σπασμένα τύμπανα, χωρίς four-on-the-floor, synth σε στυλ Prodigy και επίθεση 303· κάθε πάτημα τραβάει επιθετικό ή πιο απαλό κομμάτι, όχι πάντα γρήγορο και σκληρό. Τα breakbeat κομμάτια έχουν κωδικούς CG-Bxxxx (ίδιος κωδικός, ίδιο κομμάτι· έτοιμοι κωδικοί στη σελίδα κωδικών). Στη JAM τα άσπρα πλήκτρα 10–16 και τα μαύρα 6–11 είναι τώρα εφέ performance με πάτημα ή κράτημα — κράτα το πλήκτρο και το εφέ παίζει, άσ' το και σταματά· ένα πάτημα το κλειδώνει ανοιχτό, πάτημα ξανά το κλείνει, ή κράτα το όσο θέλεις. Τα presets του SYNTH 3 είναι στο knob 1 της σελίδας SYNTH, ώστε τα άσπρα πλήκτρα να είναι ξανά βήματα, και οι αλλαγές preset/φίλτρου ακούγονται αμέσως στο pattern.</span></li>
 <li><b class="ver">0.2.60</b> <span class="lang-en">— previous production release: HASAPIKO ACID now plays true hasapiko 2/4 (16 steps, dum/tek) instead of zeibekiko 9/8; the other worlds stay zeibekiko. Both generators draw all 12 roots. The synthesized bouzouki is sharper and more live-sounding. New on the site: a song-codes page with ready CG-xxxx codes to play, a press kit, and an easier emulator page (Start here, tappable INTRO/BUILD/DROP/BREAK/AUTO, preset categories/favourites/compare, fullscreen snaps exactly to the synthesizer). Note: song codes CG-xxxx from 0.2.59 now make a different track — the same code still remakes the same track within 0.2.60.</span><span class="lang-el">— προηγούμενη production release: το HASAPIKO ACID παίζει τώρα αληθινό χασάπικο 2/4 (16 βήματα, dum/tek) αντί για ζεϊμπέκικο 9/8· οι άλλοι κόσμοι μένουν ζεϊμπέκικο. Και οι δύο generators τραβούν και τις 12 ρίζες. Το συνθετικό μπουζούκι είναι πιο οξύ και πιο live. Καινούρια στο site: σελίδα κωδικών με έτοιμους κωδικούς CG-xxxx για να παίξεις, press kit, και ευκολότερη σελίδα emulator («Ξεκίνα εδώ», πατήσιμα INTRO/BUILD/DROP/BREAK/AUTO, κατηγορίες/αγαπημένα/σύγκριση presets, fullscreen ακριβώς στο synthesizer). Σημείωση: οι κωδικοί CG-xxxx της 0.2.59 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.60.</span></li>
 <li><b class="ver">0.2.59</b> <span class="lang-en">— previous production release: more variety in every generated track — worlds and dromoi really change from track to track, and each dromos (HIJ, OUSAK, RAST, SABAH, HIJKAR) now phrases, harmonises and cadences in its own voice. When you generate, the blue banner shows the kind again — TECHNO ACID / DUB / ENERGY / ETHNIC, or the world and dromos (e.g. SMYRNA HIJKAR) — and stays long enough to read; the song code stays below. Protective fixes: FX distortion can no longer explode, the 303 stays stable under CPU overload, the CPU guard steps down smoothly one level at a time, kompania keeps the right strings when the guard limits voices, and one-shots never exceed their voice limit. Note: song codes CG-xxxx from 0.2.58 now make a different track — the same code still remakes the same track within 0.2.59.</span><span class="lang-el">— προηγούμενη production release: περισσότερη ποικιλία σε κάθε φτιαγμένο κομμάτι — κόσμοι και δρόμοι αλλάζουν πραγματικά από κομμάτι σε κομμάτι, και κάθε δρόμος (HIJ, OUSAK, RAST, SABAH, HIJKAR) φράζει, αρμονίζει και καταλήγει με δική του φωνή. Όταν φτιάχνεις κομμάτι, το μπλε banner δείχνει ξανά το είδος — TECHNO ACID / DUB / ENERGY / ETHNIC, ή τον κόσμο και τον δρόμο (π.χ. SMYRNA HIJKAR) — και μένει για να προλάβεις να το διαβάσεις· ο κωδικός μένει κάτω. Προστατευτικές διορθώσεις: το FX distortion δεν μπορεί πια να ξεφύγει, η 303 μένει σταθερή σε υπερφόρτωση CPU, το CPU guard κατεβαίνει ομαλά ένα-ένα επίπεδο, η kompania κρατά τις σωστές χορδές όταν το guard περιορίζει τις φωνές, και τα one-shots δεν ξεπερνούν ποτέ το όριο φωνών τους. Σημείωση: οι κωδικοί CG-xxxx της 0.2.58 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.59.</span></li>
 <li><b class="ver">0.2.58</b> <span class="lang-en">— previous production release: worlds for techno rebetiko — the 8th white key now draws a random world (PIRAEUS, SMYRNA, ZEIBEKIKO DUB, HASAPIKO ACID) and a random dromos (HIJ, OUSAK, RAST, SABAH, HIJKAR), not Hijaz every time; hold SEL and hold white key 1–4 to choose the world yourself. Both generators seat their instruments and levels better, Synth 2 draws its preset together with filter/envelope/FX shaping so the same preset sounds different every track, intro/build/drop/break turnarounds change from track to track, and one-shots now play at the same level as the track, not louder. Same song code, same world, dromos and track.</span><span class="lang-el">— προηγούμενη production release: κόσμοι για techno rebetiko — το 8ο άσπρο πλήκτρο τραβάει τώρα τυχαίο κόσμο (PIRAEUS, SMYRNA, ZEIBEKIKO DUB, HASAPIKO ACID) και τυχαίο δρόμο (HIJ, OUSAK, RAST, SABAH, HIJKAR), όχι Hijaz κάθε φορά· κράτα SEL και κράτα άσπρο πλήκτρο 1–4 για να διαλέξεις εσύ τον κόσμο. Και οι δύο generators κάθονται καλύτερα σε όργανα και εντάσεις, το Synth 2 τραβάει το preset μαζί με φίλτρα/envelope/FX shaping ώστε το ίδιο preset να ακούγεται αλλιώς κάθε κομμάτι, τα γυρίσματα intro/build/drop/break αλλάζουν από κομμάτι σε κομμάτι, και τα one-shots παίζουν τώρα στην ίδια ένταση με το κομμάτι, όχι πιο δυνατά. Ίδιος κωδικός, ίδιος κόσμος, δρόμος και κομμάτι.</span></li>
@@ -698,54 +685,6 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <p class="small">© 2026 JiannisCamel — <a href="licenses/">CAMEL GROOVE</a> <span class="lang-en">is free software under GPL-3.0-only.</span><span class="lang-el">είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only.</span></p>
 </div>
 <div class="status status-footer">__STATUS__</div>
-<script>
-(function(){
-  var KEY="camel-groove-rating", TOK="camel-groove-rating-token";
-  var btns=[].slice.call(document.querySelectorAll(".rating-stars button"));
-  var avg=document.getElementById("rating-avg");
-  var mine=0; try{mine=parseInt(localStorage.getItem(KEY)||"0",10)||0;}catch(e){}
-  function token(){var t=null;try{t=localStorage.getItem(TOK);}catch(e){}
-    if(!t||!/^[a-f0-9]{32,64}$/.test(t)){var a=new Uint8Array(16);
-      (window.crypto||{}).getRandomValues?a=crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.random()*256|0;});
-      t=[].map.call(a,function(b){return("0"+b.toString(16)).slice(-2);}).join("");
-      try{localStorage.setItem(TOK,t);}catch(e){}}
-    return t;}
-  function paint(n){btns.forEach(function(b){var on=+b.dataset.stars<=n;
-    b.classList.toggle("on",on);b.setAttribute("aria-checked",+b.dataset.stars===mine?"true":"false");});}
-  var lastData=null;
-  function isEl(){var q=new URLSearchParams(location.search).get("lang");
-    if(q==="el"||q==="en")return q==="el";
-    try{var sv=localStorage.getItem("camel-groove-lang");if(sv)return sv==="el";}catch(e){}
-    return document.documentElement.lang==="el";}
-  function show(data,preview){ lastData=data;
-    if(data&&data.count>0){avg.innerHTML="<b>"+data.average.toFixed(1)+"</b>/5 · "+data.count;}
-    else avg.textContent="0 "+(isEl()?"ψήφοι":"votes");
-  }
-  function localData(){return mine?{average:mine,count:1}:{average:0,count:0};}
-  paint(mine); show(localData(),false);
-  ["lang-en","lang-el"].forEach(function(id){var b=document.getElementById(id);
-    if(b)b.addEventListener("click",function(){setTimeout(function(){show(lastData||localData(),false);},0);});});
-  fetch("/.netlify/functions/rate",{headers:{"Accept":"application/json"}})
-    .then(function(r){if(!r.ok)throw 0;return r.json();})
-    .then(function(d){show(d,false);})
-    .catch(function(){show(localData(),true);});
-  btns.forEach(function(b){
-    b.addEventListener("mouseenter",function(){paint(+b.dataset.stars);});
-    b.addEventListener("mouseleave",function(){paint(mine);});
-    b.addEventListener("focus",function(){paint(+b.dataset.stars);});
-    b.addEventListener("blur",function(){paint(mine);});
-    b.addEventListener("click",function(){
-      mine=+b.dataset.stars; paint(mine);
-      try{localStorage.setItem(KEY,String(mine));}catch(e){}
-      fetch("/.netlify/functions/rate",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({stars:mine,token:token()})})
-        .then(function(r){if(!r.ok)throw 0;return r.json();})
-        .then(function(d){show(d,false);})
-        .catch(function(){show(localData(),true);});
-    });
-  });
-})();
-</script>
 </main>
 <script>
 (function () {

@@ -19,8 +19,7 @@
 #include "../dsp/synthfm.h"                    /* Synth 1 bass bank and Synth 2 FM parameters */
 #include "../dsp/pluck.h"                      /* Synth 2 plucked strings */
 #include "../dsp/oneshot.h"                    /* one-shot performance sounds */
-#include "../dsp/synth3.h"
-#include "../dsp/guitar_arena.h"                     /* Synth 3 presets */
+#include "../dsp/synth3.h"                     /* Synth 3 presets */
 #include "undo.c"
 
 /* ================================================================ model === */
@@ -347,16 +346,6 @@ static uint32_t lock_seed X0X_POOL;    /* rebetiko 808: the melody seed the groo
 static uint8_t lock_loop X0X_POOL;     /* ... and the drum lane's loop-length code */
 static uint8_t lock_swing X0X_POOL;
 static char lock_txt[16] X0X_POOL;     /* footer: LOCK 303A */
-/* JAM selected function (Jiannis 2026-12-18): the last of the left-hand
- * white keys 1-9 the player pressed -- sections 1-4, AUTO 5, FILL 6,
- * TECHNO 7, REBETIKO 8, BREAKBEAT 9 -- stays brightly lit until another
- * of those keys is pressed; the other eight sit dim so a beginner can
- * see where he is. The FX keys beside them (white 10-16, black 6-11)
- * keep their own lights, untouched. Runtime only, never saved; the
- * pool is zero-initialised, so boot selects INTRO (white 1). Set only
- * when the press actually did its job -- a warning or a cancelled
- * CLEARS question changes nothing. */
-static uint8_t jam_sel X0X_POOL;
 static uint16_t pf_latched, pf_suppress;   /* latched effects; unlatched-but-still-held keys */
 static uint32_t pf_last_down_t, pf_last_up_t;
 static int8_t pf_last_key;
@@ -2064,10 +2053,8 @@ static void save_project(void) { save_project_say(0, 0); }
  * sound, 1 s to settle and 3 s measured each, and keeps the table; then it puts back the project's
  * patterns, sound, tempo, mutes, chain and song mode. The project itself is never written. */
 static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST CASE"};
-/* PERF-only patterns/sound overlay the guitar arena (guitar_arena.h):
- * the test borrows the arena first, so they hold no pool of their own */
-#define perf_bench ((pattern_t *)guitar_arena())
-#define perf_snd (*(sound_t *)(guitar_arena() + 3u * sizeof(pattern_t)))
+static pattern_t perf_bench[3] X0X_POOL;  /* PERF-only patterns live in the large pool, not the tight 96 KiB .bss. */
+static sound_t perf_snd X0X_POOL;   /* likewise: 1,152 B out of the tight .bss (RAM headroom) */
 
 static void perf_window(int force)
 {
@@ -2197,7 +2184,6 @@ static void perf_test_start(void)
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
     perf.bpm = seq.bpm;
-    guitar_arena_borrow();
     perf_build();
     if (seq.playing)
         seq_stop(&seq);
@@ -2716,7 +2702,7 @@ static uint32_t lock_marks(int t, int v, int base)
  * pattern follows the knob from that moment on. */
 static int synth_global_knob(pref_t r)
 {
-    return r.kind == R_ENG && ((r.a == T_S3 && r.c <= S3_LEVEL) ||
+    return r.kind == R_ENG && ((r.a == T_S3 && r.c <= S3_MOD) ||
         (r.a == T_303 && r.b == 2 && (r.c <= 4 ||
          r.c == SYNTHVA_NPARAMS || r.c == SYNTHVA_NPARAMS + 1)) ||
         (r.a == T_MIX && (r.b == PART_SYNTH2 || r.b == PART_SYNTH3) &&
@@ -2729,7 +2715,7 @@ static void synth_knob_clear_lanes(pref_t r)
     if (k >= 0)
         motion_clear(proj.arr.lane, k);
     if (r.a == T_S3 && r.c == S3_PRESET)
-        for (i = S3_CUTOFF; i <= S3_LEVEL; i++) {
+        for (i = S3_CUTOFF; i <= S3_MOD; i++) {
             k = motion_find(proj.arr.lane, seq.ppat[part], part, T_S3, 0, i);
             if (k >= 0)
                 motion_clear(proj.arr.lane, k);
@@ -2767,7 +2753,7 @@ static void turn_ref(pref_t r, int e, int knob)
      * where the lane is sparse/quiet. Preset/engine turns preview every
      * change; continuous filter turns are throttled. Nothing is locked:
      * the generator cast only seats a track when it is generated. */
-    if (r.kind == R_ENG && ((r.a == T_S3 && r.c <= S3_LEVEL) ||
+    if (r.kind == R_ENG && ((r.a == T_S3 && r.c <= S3_MOD) ||
         (r.a == T_303 && r.b == 2 && (r.c == SYNTHVA_NPARAMS ||
          r.c == SYNTHVA_NPARAMS + 1 || r.c <= 4)) ||
         (r.a == T_MIX && r.b == PART_SYNTH2 && r.c == MX_FILTER))) {
@@ -3057,9 +3043,7 @@ static void os_key_event(int down, int w, int bl);
  * white 1-4 call the sections live (they land at the next bar line), 5 is
  * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
  * track, 9 a whole breakbeat track (draft); black 1-5 open/close the
- * five channels, SEL + black 1-5 locks a part (LOCK PART). Of white
- * 1-9 the last function pressed stays brightly lit, the rest dim
- * (jam_sel, Jiannis 2026-12-18); the FX keys keep their own lights.
+ * five channels, SEL + black 1-5 locks a part (LOCK PART).
  * DRAFT JAM FX: the one-shots left JAM -- white 10-16 and the empty
  * black 6-11 are PERFX performance effects, user's choice
  * (Jiannis): tap once = latched on, tap again = off; or hold
@@ -3082,15 +3066,15 @@ static const char *sec_name(int section)
     return (cur_pat()->komp & KOMP_TECHNO) ? SEC_N_TEC[section & 3] : SEC_N_REB[section & 3];
 }
 static void rebetiko_align_parts(void);
-static int jam_section_call(int section)   /* 1 = called, 0 = refused (warned) */
+static void jam_section_call(int section)
 {
     if (seq.song_on) {
         warn("SONG MODE: SECTIONS OFF", 0);
-        return 0;
+        return;
     }
     if (!(cur_pat()->komp & KOMP_ARRANGE)) {
         warn("NO SONG YET: OCT+ OR 7/8", 0);
-        return 0;
+        return;
     }
     rebetiko_align_parts();                /* every part on the arrangement pattern */
     seq_jam_call(&seq, section);
@@ -3101,7 +3085,6 @@ static int jam_section_call(int section)   /* 1 = called, 0 = refused (warned) *
     else
         say("SECTION ", sec_name(section));
     mark_dirty();
-    return 1;
 }
 static void jam_intro_start(const char *what);
 static void world_tick(void)
@@ -3211,8 +3194,7 @@ static void jam_key(int k, int down, int w, int bl)
     }
     code_ready = 0; code_in_n = 0; code_in = 0;   /* any other key: typing forgotten */
     if (w < 4) {
-        if (jam_section_call(w))
-            jam_sel = (uint8_t)w;          /* the section key stays lit */
+        jam_section_call(w);
     } else if (w == 4) {                   /* AUTO on/off: it evolves, you can stop it */
         if (!(cur_pat()->komp & KOMP_ARRANGE)) {
             warn("NO SONG YET: OCT+ OR 7/8", 0);
@@ -3224,12 +3206,9 @@ static void jam_key(int k, int down, int w, int bl)
         }
         rebetiko_align_parts();
         seq_jam_auto(&seq, !seq_jam_auto_on(&seq));
-        jam_sel = 4;                       /* AUTO key stays lit (on or off:
-                                              it was the last function pressed) */
         say(seq_jam_auto_on(&seq) ? "AUTO ON" : "AUTO OFF", 0);
     } else if (w == 5) {                   /* white 6: the fill bar, next bar */
-        if (jam_section_call(seq_jam_section(&seq)))
-            jam_sel = 5;                   /* FILL key stays lit */
+        jam_section_call(seq_jam_section(&seq));
     } else if (w == 6) {                   /* white 7: a whole techno track */
         if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_TECHNO))
             ask(ACT_TECHNO, 0, "NEW TECHNO TRACK?", "CLEARS THIS PATTERN");
@@ -3828,7 +3807,6 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
             pref_set(PR(R_ENG, T_MIX, i, MX_PAN), pan_[i]);
             pref_set(PR(R_ENG, T_MIX, i, MX_REV), rev_[i]);
             pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly_[i]);
-            pref_set(PR(R_ENG, T_MIX, i, MX_FILTER), 64); /* C5: neutral DJ filter on generate, so the breakbeat guitar highpass never leaks into techno/rebetiko */
         }
         {   /* DRAFT QUALITY cast seating: the right level for the
              * instrument actually drawn, not one level for all --
@@ -3884,17 +3862,12 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
             /* v8: v4 levels exactly (303 104/112, bass 92,
              * Prodigy SYNTH 2 82/102, SYNTH 3 112). */
             pref_set(PR(R_ENG, T_MIX, PART_303A, MX_LEVEL), v->style == 4 ? 104 : 112);
-            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_PAN), 42); /* C5 separation: 303 further left, Prodigy stays centre untouched */
-            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_REV), 6);  /* C5: less wash (was techno table 14) */
-            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_DLY), 18); /* C5: less echo blur (was techno table 42) */
+            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_PAN), 52);
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH, MX_LEVEL), 92);
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_LEVEL), v->style == 4 ? 49 : 61); /* v10/v19: Prodigy -9 dB mixer only, as Jiannis set it */
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_PAN), 64);
-            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), v->style == 4 ? 27 : 30); /* Guitar balance draft (Jiannis 2026-12-18: much better, guitar still lower): mixer 33->27 agg / 36->30 soft (square law, about -3.5/-3.2 dB) seats it under 303/bass, near/just above Prodigy, not over the track. Sound/amp/string untouched, Prodigy 49/61 untouched. */
-            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_PAN), 76); /* balance: guitar a little right of the centred Prodigy (303 sits left at 42), so the two centre parts stop masking each other; timbre untouched */
-            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_FILTER), 64); /* Exact A 2A: neutral, no extra mixer highpass over the script amp */
-            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_REV), 8); /* balance: a touch of room so the lowered guitar sits in the track instead of dry in front; delay stays 0, notes stay clean */
-            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_DLY), 0);
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 127); /* v20: SYNTH 3 audible in breakbeat (was 112, stem -39.8 dB: preset/filter turns inaudible) */
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_PAN), 82);
             pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127);
         }
         if (v->s2_filt)
@@ -3990,9 +3963,6 @@ static void rebetiko_generate(int auto_mode)
     int32_t code = reb_code_set ? reb_code_next : -1;
     uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
     reb_code_set = 0;
-    if (auto_mode)
-        jam_sel = 7;                  /* REBETIKO white 8 stays lit (JAM press,
-                                         code, world hold; not OCT+ page) */
     /* one undo step (gen_begin/gen_end); LOCK PART only on the JAM
      * AUTO press, and seed notes win over a melody lock that once */
     gen_begin(2, auto_mode && !ui.reb_nseed);
@@ -4124,7 +4094,6 @@ static void techno_generate_genre(int genre)
     uint32_t seed = song_seed(code, genre);
     auto_vary_t v;
     tec_code_set = 0;
-    jam_sel = genre == 3 ? 8 : 6;     /* BREAKBEAT white 9 / TECHNO white 7 stays lit */
     gen_begin(genre, 1);              /* one undo step; LOCK PART captured */
     song_code = code;
     song_genre = (uint8_t)genre;
@@ -6523,20 +6492,17 @@ static void leds(void)
             } else {
             static const uint8_t jam_fx_white[7] = {0, 11, 9, 10, 4, 5, 15};
             static const uint8_t jam_fx_black[6] = {2, 6, 3, 12, 13, 14};
-            /* Jiannis 2026-12-18: of white 1-9 (sections/AUTO/
-             * FILL/genres) only the last function pressed stays
-             * brightly lit, until another of them is pressed; the
-             * other eight sit dim. A queued section blinks between
-             * bright and dim until it lands at the bar line, then
-             * stays bright. White 10-16 and black FX keys keep
-             * their own lights below, untouched. */
+            /* Jiannis 2026-12-17: white 1-9 lit (sections/AUTO/
+             * FILL/genres), white 10-16 and black FX keys dark
+             * unless their effect is active. Pending section
+             * blinks dim so the cue still reads. */
             for (i = 0; i < 9; i++) {
-                if ((int)i == jam_sel &&
-                    !(i < 4 && (int)i == pend && (int)i != cur && !blink))
-                    k |= 1u << WHITE_KEY[i];
-                else
+                if (i < 4 && (int)i == pend && (int)i != cur && !blink)
                     d |= 1u << WHITE_KEY[i];
+                else
+                    k |= 1u << WHITE_KEY[i];
             }
+            (void)cur;
             for (i = 0; i < 7; i++) {      /* white 10-16: FX, dark unless active */
                 int fx = jam_fx_white[i];
                 if (((seq.perf16 >> fx) & 1u) &&

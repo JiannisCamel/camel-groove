@@ -34,13 +34,10 @@ static const preset_t PRE[SYNTH3_PRESETS] = {
                       {2, .38f, 1.10f, 2, .05f, .0015f,.08f,.30f,.035f,500,1000,.05f,2.40f,.003f,0,0,0,       .46f,.28f,.16f,.10f,.64f},
     /* CHORD STAB: minor-safe electronic chord top, bright and short */
                       {8, .08f, 1.15f, 2, .16f, .002f,.30f,.10f,.16f, 1300,2400,.18f,1.70f,.002f,0,0,0,       .50f,.33f,.22f,.16f,.50f},
-    /* E-GUITAR (v11): values unused -- engine.c intercepts preset 8
-     * and plays the kompania electric guitar on this bus instead. */
-                      {8, .08f, 1.15f, 2, .16f, .002f,.30f,.10f,.16f, 1300,2400,.18f,1.70f,.002f,0,0,0,       .50f,.33f,.22f,.16f,.50f},
 };
 static const char *const NAMES[SYNTH3_PRESETS] = {
     "ACID LEAD", "TECHNO PAD", "TECHNO STAB", "ACID LINE", "TECHNO PLUCK",
-    "ROLLING BASS", "TECHNO BASS", "CHORD STAB", "E-GUITAR"
+    "ROLLING BASS", "TECHNO BASS", "CHORD STAB"
 };
 const char *synth3_preset_name(int p) { return p >= 0 && p < SYNTH3_PRESETS ? NAMES[p] : ""; }
 

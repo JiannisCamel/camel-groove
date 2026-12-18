@@ -1038,15 +1038,6 @@ static int expect(const char *what, const char *val)
         got = seq_jam_pending(&seq);
     else if (!strcmp(what, "jamauto"))         /* AUTO evolving the arrangement */
         got = seq_jam_auto_on(&seq);
-    else if (!strcmp(what, "jamled") || !strcmp(what, "jamdim")) {
-        /* JAM white 1-9 lights as a 9-bit mask (bit 0 = white 1):
-         * jamled = bright (the selected function), jamdim = dim */
-        int i;
-        got = 0;
-        for (i = 0; i < 9; i++)
-            if (((what[3] == 'l' ? lit_keys : dim_keys) >> WHITE_K[i]) & 1u)
-                got |= 1 << i;
-    }
     else if (!strcmp(what, "perf16"))          /* the 16 effects held/latched, FX16_* bits */
         got = seq.perf16;
     else if (!strcmp(what, "oneshots"))        /* one-shot hits fired since boot */

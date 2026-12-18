@@ -16,8 +16,6 @@
 #include "x0x.h"
 #include "../dsp/master.h"             /* MST_* (the sound's revisions) */
 #include "../dsp/synthva.h"            /* SYNTHVA_NPARAMS: Synth 2 engine/preset slots */
-#include "../dsp/guitar_arena.h"
-#define GUITAR_ARENA_OVERLAY 1
 #include "lz.c"
 
 project_t proj;
@@ -76,10 +74,10 @@ void project_defaults(void)
 /* how full the stream's room is, in % (GLO > ABOUT) */
 int project_mem_pct(void) { return (int)((packed_len * 100u + STREAM_CAP - 1u) / STREAM_CAP); }
 
-/* object payload: format word + body. Overlay: io_buf is the first
- * PLAT_STORE_MAX bytes of the guitar arena (guitar_arena.h); save/load
- * borrow the arena first, so no pool is held for it any more. */
-#define io_buf (guitar_arena())
+/* object payload: format word + body */
+/* in the pool since 0.2.19: the patterns grew by the Synth 3 lane (32 x
+ * 108 B in .bss) and BREAK's pool state paid for this buffer instead */
+static uint8_t io_buf[PLAT_STORE_MAX] X0X_POOL __attribute__((aligned(4)));
 
 /* what each object last held on the flash (a hash of its payload), so a save writes only the
  * objects that changed: an autosave usually erases one or two sectors, not six */
@@ -134,7 +132,7 @@ static int save_buf(uint32_t obj, uint32_t n)
 
 static int load_obj(uint32_t obj, void *dst, uint32_t len)
 {
-    int n = plat_store_load(obj, io_buf, PLAT_STORE_MAX);
+    int n = plat_store_load(obj, io_buf, sizeof io_buf);
     uint32_t i;
     if (n < 0 || (uint32_t)n != len + 4u || get32(io_buf) != PROJ_FORMAT)
         return -1;
@@ -149,7 +147,7 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
  * the front of dst, and the rest keeps what dst held (zeros: the new settings' defaults) */
 static int load_settings(settings_t *dst)
 {
-    int n = plat_store_load(OBJ_SET, io_buf, PLAT_STORE_MAX);
+    int n = plat_store_load(OBJ_SET, io_buf, sizeof io_buf);
     uint32_t i;
     if (n < 20 || (uint32_t)n > sizeof *dst + 4u || io_buf[0] != (uint8_t)PROJ_FORMAT || io_buf[1] || io_buf[2] || io_buf[3])
         return -1;
@@ -165,7 +163,7 @@ static int load_settings(settings_t *dst)
 static int save_obj(uint32_t obj, const void *src, uint32_t len)
 {
     uint32_t i;
-    if (len + 4u > PLAT_STORE_MAX)
+    if (len + 4u > sizeof io_buf)
         return -1;
     put32(io_buf, PROJ_FORMAT);
     for (i = 0; i < len; i++)
@@ -251,8 +249,8 @@ typedef struct {
 
 static int stream_obj_load(int k, uint32_t prev)      /* object k of the stream into io_buf, its copy per prev */
 {
-    return (prev >> k) & 1u ? plat_store_load_prev(STREAM_OBJ[k], io_buf, PLAT_STORE_MAX)
-                            : plat_store_load(STREAM_OBJ[k], io_buf, PLAT_STORE_MAX);
+    return (prev >> k) & 1u ? plat_store_load_prev(STREAM_OBJ[k], io_buf, sizeof io_buf)
+                            : plat_store_load(STREAM_OBJ[k], io_buf, sizeof io_buf);
 }
 
 static int st_get(void *ctx)
@@ -414,7 +412,7 @@ static int load_patterns1(void)
 {
     int h, i;
     for (h = 0; h < 2; h++) {
-        int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, PLAT_STORE_MAX);
+        int n = plat_store_load(h ? OBJ_PAT1 : OBJ_PAT0, io_buf, sizeof io_buf);
         if (n != (int)(8u * sizeof(pattern1_t) + 4u) || get32(io_buf) != PROJ_FORMAT)
             return -1;
         for (i = 0; i < 8; i++) {
@@ -664,7 +662,6 @@ static void sanitize_sound_settings(void)
 int project_load(void)
 {
     int bad = 0, i, sound_ok, n;
-    guitar_arena_borrow();
     settings_t set;
     project_defaults();
     packed_len = 0;
@@ -678,7 +675,7 @@ int project_load(void)
     sound_ok = load_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound) == 0;
     if (!sound_ok)
         bad = 1;
-    n = plat_store_load(OBJ_PAT0, io_buf, PLAT_STORE_MAX);
+    n = plat_store_load(OBJ_PAT0, io_buf, sizeof io_buf);
     if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
         if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
                                                        * copies, fewest first (the newest save that checks out) */
@@ -805,7 +802,6 @@ static int stream_fits(void)
 int project_save(void)
 {
     int p;
-    guitar_arena_borrow();
     for (p = 0; p < NPARTS; p++)
         proj.set.midi_ch[p] = (uint8_t)(seq.ch[p] == SEQ_CH_OFF ? 17 : seq.ch[p] + 1);
     proj.set.bpm_x10 = (uint16_t)(seq.bpm * 10.0f + 0.5f);
@@ -831,8 +827,4 @@ int project_save(void)
     return save_stream();
 }
 
-int project_save_settings(void)
-{
-    guitar_arena_borrow();
-    return save_obj(OBJ_SET, &proj.set, sizeof proj.set);
-}
+int project_save_settings(void) { return save_obj(OBJ_SET, &proj.set, sizeof proj.set); }
