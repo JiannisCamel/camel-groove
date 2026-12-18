@@ -155,6 +155,15 @@ a { color: var(--accent); }
 .groove-tools button:hover { border-color:var(--accent); }
 .groove-tools button:disabled { opacity:.5; cursor:wait; }
 .groove-tools small { color:var(--muted); flex-basis:100%; }
+
+.midi-check{margin-top:.6rem;padding:.7rem .8rem;border:1px solid #2dd4ee55;border-radius:12px;background:#06222b}
+.midi-check h3{margin:.1rem 0 .5rem;font-size:1rem}
+.midi-check ul{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.midi-check li{display:flex;gap:.5rem;align-items:baseline}
+.midi-check .dot{flex:0 0 auto;width:.7rem;height:.7rem;border-radius:50%;background:#8a8f98;position:relative;top:.05rem}
+.midi-check .ok .dot{background:#35d07f}.midi-check .bad .dot{background:#ff5a5a}.midi-check .wait .dot{background:#ffb03a}
+.midi-check ol{margin:.4rem 0 .2rem;padding-left:1.4rem;list-style:decimal}
+.midi-check .steps-title{margin:.6rem 0 0;font-weight:700}
 .midi-outputs { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; align-items:center; }
 .midi-outputs label { display:inline-flex; gap:.4rem; align-items:center; cursor:pointer; }
 #alert:empty { display: none; }
@@ -549,6 +558,19 @@ body.fs .bar #alert { display:none !important; }
     Αν το synth ακούγεται πίσω από το beat (αργά), γύρνα το slider προς το −. Αν ακούγεται μπροστά (νωρίς), γύρνα το προς το +. Κούνα το αργά όσο παίζει μέχρι να κάτσει το beat, και σημείωσε την τιμή.</small>
   <small id="midi-status" role="status">Sync your synths to the emulator: tick every synth you want, switch it on, then press PLAY. Nothing is sent until you do. Chrome or Edge.
     Συγχρόνισε τα synths σου με τον emulator: τίκαρε όσα synths θέλεις, άνοιξέ το και πάτα PLAY. Τίποτα δεν στέλνεται πριν το κάνεις. Chrome ή Edge.</small>
+  <div class="midi-check" id="midi-check" aria-live="polite">
+    <h3>MIDI sync check · Έλεγχος MIDI sync</h3>
+    <ul>
+      <li id="mc-browser" class="wait"><span class="dot"></span><span></span></li>
+      <li id="mc-device" class="wait"><span class="dot"></span><span></span></li>
+      <li id="mc-clock" class="wait"><span class="dot"></span><span></span></li>
+    </ul>
+    <p class="steps-title">Next steps · Επόμενα βήματα</p>
+    <ol id="mc-steps-en"></ol>
+    <ol id="mc-steps-el" lang="el"></ol>
+    <small>This check only shows what this page sends. It cannot know whether your synth received the clock. Device names stay in your browser and are not collected or stored. · Ο έλεγχος δείχνει μόνο τι στέλνει αυτή η σελίδα. Δεν μπορεί να ξέρει αν το synth σου έλαβε το clock. Τα ονόματα συσκευών μένουν στον browser σου και δεν συλλέγονται ούτε αποθηκεύονται.</small>
+  </div>
+
 </section>
 
 <section class="groove-tools" aria-label="808 groove generator mouse controls">
@@ -900,11 +922,68 @@ const midiFanout = new MidiFanout();
 // ticked outputs are remembered by name, so the same synths come back
 // ticked next visit (ids can change between sessions; names do not)
 let midiTicked = new Set();
-try { midiTicked = safeMidiOutputs(localStorage.getItem("camel-midi-outputs")); } catch { /* private mode */ }
+/* draft: ticked device names are not stored */
 function midiRemember() {
-  try { localStorage.setItem("camel-midi-outputs", JSON.stringify([...midiTicked])); } catch { /* private mode */ }
+  /* draft: no storage of device names */
 }
+
+// ---- MIDI sync check (draft): three plain indicators + next steps ----
+// Shows only what this page knows/sends; never claims the synth received it.
+let mcDenied = false;
+const MC_STEPS = {
+  unsupported: { en: ["Open this page in Chrome or Edge.", "Press \u201cEnable MIDI\u201d.", "Tick your synth, switch on \u201cSend clock + start/stop\u201d, then press PLAY."],
+                 el: ["Άνοιξε αυτή τη σελίδα σε Chrome ή Edge.", "Πάτα «Ενεργοποίηση MIDI».", "Τίκαρε το synth σου, άνοιξε το «Στείλε clock + start/stop» και πάτα PLAY."] },
+  denied: { en: ["Press \u201cEnable MIDI\u201d again.", "Allow MIDI access when the browser asks.", "Tick your synth, switch on \u201cSend clock + start/stop\u201d, then press PLAY."],
+            el: ["Πάτα ξανά «Ενεργοποίηση MIDI».", "Δώσε άδεια MIDI όταν τη ζητήσει ο browser.", "Τίκαρε το synth σου, άνοιξε το «Στείλε clock + start/stop» και πάτα PLAY."] },
+  notEnabled: { en: ["Press \u201cEnable MIDI\u201d.", "Allow MIDI access when the browser asks.", "Tick your synth, switch on \u201cSend clock + start/stop\u201d, then press PLAY."],
+                el: ["Πάτα «Ενεργοποίηση MIDI».", "Δώσε άδεια MIDI όταν τη ζητήσει ο browser.", "Τίκαρε το synth σου, άνοιξε το «Στείλε clock + start/stop» και πάτα PLAY."] },
+  noDevice: { en: ["Connect your synth to the computer with a USB cable.", "Switch the synth on.", "Wait a few seconds: it should appear under Outputs. Then tick it."],
+              el: ["Σύνδεσε το synth σου στον υπολογιστή με καλώδιο USB.", "Άνοιξε το synth.", "Περίμενε λίγα δευτερόλεπτα: θα εμφανιστεί στις Εξόδους. Μετά τίκαρέ το."] },
+  notSelected: { en: ["Tick your synth under Outputs.", "Switch on \u201cSend clock + start/stop\u201d.", "Press PLAY."],
+                 el: ["Τίκαρε το synth σου στις Εξόδους.", "Άνοιξε το «Στείλε clock + start/stop».", "Πάτα PLAY."] },
+  ready: { en: ["Switch on \u201cSend clock + start/stop\u201d if it is off.", "Press PLAY.", "Set your synth to external / MIDI clock so it follows."],
+           el: ["Άνοιξε το «Στείλε clock + start/stop» αν είναι κλειστό.", "Πάτα PLAY.", "Βάλε το synth σου σε external / MIDI clock για να ακολουθεί."] },
+  sending: { en: ["The page is sending clock now.", "If your synth does not follow, set it to external / MIDI clock.", "Press PLAY again to stop."],
+             el: ["Η σελίδα στέλνει clock τώρα.", "Αν το synth σου δεν ακολουθεί, βάλτο σε external / MIDI clock.", "Πάτα ξανά PLAY για σταμάτημα."] },
+};
+function mcSet(id, cls, en, el) {
+  const li = document.getElementById(id);
+  li.className = cls;
+  li.lastElementChild.textContent = en + " · " + el;
+}
+function midiCheckShow() {
+  const supported = !!navigator.requestMIDIAccess;
+  const visible = midiAccess ? midiAccess.outputs.size : 0;
+  const selected = midiFanout.size;
+  const sending = !!(midiSync.started && selected > 0);
+  mcSet("mc-browser", supported ? "ok" : "bad",
+    supported ? "Browser supports Web MIDI" : "Browser does not support Web MIDI",
+    supported ? "Ο browser υποστηρίζει Web MIDI" : "Ο browser δεν υποστηρίζει Web MIDI");
+  mcSet("mc-device", selected ? "ok" : visible || !midiAccess ? "wait" : "bad",
+    selected ? "Selected: " + midiFanout.names().join(", ")
+      : visible ? visible + " MIDI device(s) visible, none selected yet"
+      : midiAccess ? "No MIDI device visible" : "Device not checked yet: press Enable MIDI",
+    selected ? "Επιλεγμένη: " + midiFanout.names().join(", ")
+      : visible ? "Φαίνονται " + visible + " συσκευές MIDI, καμία επιλεγμένη ακόμα"
+      : midiAccess ? "Δεν φαίνεται συσκευή MIDI" : "Η συσκευή δεν ελέγχθηκε ακόμα: πάτα Ενεργοποίηση MIDI");
+  mcSet("mc-clock", sending ? "ok" : "wait",
+    sending ? "Page is sending clock + start" + (midiSync.bpm ? " · " + Math.round(midiSync.bpm) + " BPM" : "")
+            : "Page is not sending clock yet",
+    sending ? "Η σελίδα στέλνει clock + start" + (midiSync.bpm ? " · " + Math.round(midiSync.bpm) + " BPM" : "")
+            : "Η σελίδα δεν στέλνει ακόμα clock");
+  const key = !supported ? "unsupported" : mcDenied ? "denied" : !midiAccess ? "notEnabled"
+    : visible === 0 ? "noDevice" : selected === 0 ? "notSelected" : sending ? "sending" : "ready";
+  for (const lang of ["en", "el"]) {
+    const ol = document.getElementById("mc-steps-" + lang);
+    ol.innerHTML = "";
+    for (const step of MC_STEPS[key][lang]) {
+      const li = document.createElement("li"); li.textContent = step; ol.append(li);
+    }
+  }
+}
+
 function midiStatusShow(enabled, started, bpm) {
+  midiCheckShow();
   if (!midiAccess) return;
   const tempo = bpm ? ` · ${Math.round(bpm)} BPM` : "";
   const names = midiFanout.names().join(", ");
@@ -960,16 +1039,16 @@ function midiList() {
 }
 document.getElementById("midi-enable").addEventListener("click", async () => {
   if (!navigator.requestMIDIAccess) {
-    midiStatus.textContent = "This browser has no Web MIDI. Use Chrome or Edge for MIDI sync. · Αυτός ο browser δεν έχει Web MIDI. Χρησιμοποίησε Chrome ή Edge για συγχρονισμό MIDI.";
+    midiCheckShow(); midiStatus.textContent = "This browser has no Web MIDI. Use Chrome or Edge for MIDI sync. · Αυτός ο browser δεν έχει Web MIDI. Χρησιμοποίησε Chrome ή Edge για συγχρονισμό MIDI.";
     return;
   }
   try {
-    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false }); mcDenied = false;
     midiAccess.onstatechange = midiList;
     document.getElementById("midi-enable").disabled = true;
     midiList();
   } catch {
-    midiStatus.textContent = "MIDI was not allowed. Press \u201cEnable MIDI\u201d again and allow access. · Το MIDI δεν επιτράπηκε. Πάτα ξανά «Ενεργοποίηση MIDI» και δώσε άδεια.";
+    mcDenied = true; midiCheckShow(); midiStatus.textContent = "MIDI was not allowed. Press \u201cEnable MIDI\u201d again and allow access. · Το MIDI δεν επιτράπηκε. Πάτα ξανά «Ενεργοποίηση MIDI» και δώσε άδεια.";
   }
 });
 midiOn.addEventListener("change", midiApply);
@@ -987,6 +1066,7 @@ try {
 } catch { /* private mode */ }
 midiOffset.addEventListener("input", midiOffsetShow);
 midiOffsetShow();
+midiCheckShow();
 let litButtons = 0, litKeys = 0, playLitAt = 0;   // LED masks from the worklet; PLAY blinks, so remember when it last lit
 function syncButtons() {
   let m = latched;
