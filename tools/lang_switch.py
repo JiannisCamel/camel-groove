@@ -128,9 +128,6 @@ TRANSFORMS = {
         ('<h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>',
          '<h2 class="start-here"><span class="lang-en">Start here — first time? Just press one</span>'
          '<span class="lang-el">Ξεκίνα εδώ — πρώτη φορά; Πάτα ένα</span></h2>'),
-        ("<p>Camel Groove makes the whole track by itself.</p>",
-         '<p><span class="lang-en">Camel Groove makes the whole track by itself.</span>'
-         '<span class="lang-el">Το Camel Groove φτιάχνει όλο το κομμάτι μόνο του.</span></p>'),
         ('<button id="guided-techno" type="button">▶ Play techno</button>',
          '<button id="guided-techno" type="button"><span class="lang-en">▶ Play techno</span>'
          '<span class="lang-el">▶ Παίξε techno</span></button>'),
@@ -140,9 +137,6 @@ TRANSFORMS = {
         ('<button id="guided-breakbeat" type="button">▶ Play breakbeat</button>',
          '<button id="guided-breakbeat" type="button"><span class="lang-en">▶ Play breakbeat</span>'
          '<span class="lang-el">▶ Παίξε breakbeat</span></button>'),
-        ('<p class="hint" id="guided-hint" aria-live="polite">First Play starts AUTO too: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops.</p>',
-         '<p class="hint" id="guided-hint" aria-live="polite"><span class="lang-en">First Play starts AUTO too: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops.</span>'
-         '<span class="lang-el">Το πρώτο Play ανοίγει και το AUTO: intro, μετά build, drop και break μόνο του. Το 5ο άσπρο πλήκτρο σταματάει το AUTO· τα άσπρα 1–4 παίρνουν το χέρι. Το PLAY σταματάει.</span></p>'),
         ("<h2>● Record and Download</h2>",
          '<h2><span class="lang-en">● Record and Download</span><span class="lang-el">● Ηχογράφηση και κατέβασμα</span></h2>'),
         ('<button id="rec-toggle" type="button" aria-pressed="false">● Record</button>',
@@ -154,12 +148,6 @@ TRANSFORMS = {
         ('<button id="midi-download" class="midi" type="button" disabled>Download MIDI</button>',
          '<button id="midi-download" class="midi" type="button" disabled><span class="lang-en">Download MIDI</span>'
          '<span class="lang-el">Κατέβασε MIDI</span></button>'),
-        ('<small id="rec-status" role="status">Press Record, play your track (the Play buttons above, or PLAY on the device), press Stop, then download.\n'
-         '    WAV is exactly what you hear; MIDI is the notes, for your DAW. Up to 10 minutes.</small>',
-         '<small id="rec-status" role="status"><span class="lang-en">Press Record, play your track (the Play buttons above, or PLAY on the device), press Stop, then download.\n'
-         '    WAV is exactly what you hear; MIDI is the notes, for your DAW. Up to 10 minutes.</span>'
-         '<span class="lang-el">Πάτα Ηχογράφηση, παίξε το κομμάτι σου (τα κουμπιά Play παραπάνω, ή PLAY στη συσκευή), πάτα Στοπ, μετά κατέβασε.\n'
-         '    Το WAV είναι ακριβώς αυτό που ακούς· το MIDI είναι οι νότες, για το DAW σου. Έως 10 λεπτά.</span></small>'),
         ('<div class="start" id="start"><button id="go" type="button">Switch on · Άνοιξέ το</button></div>',
          '<div class="start" id="start"><button id="go" type="button"><span class="lang-en">Switch on</span>'
          '<span class="lang-el">Άνοιξέ το</span></button></div>'),

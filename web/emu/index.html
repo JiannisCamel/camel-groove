@@ -37,10 +37,6 @@ td { border-color:#34516c !important; }
 @media(max-width:700px) { body { background-attachment:scroll !important; } }
 
 .start-here{font-size:1.05rem!important;color:#7df3ff}
-.sections{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 7px}
-.sections button{flex:1 1 100px;max-width:150px;min-height:34px;border:1px solid #43e4ee88;border-radius:10px;background:linear-gradient(120deg,#0a2a3a,#1c1440);color:#dffaff;font:700 .85rem "Barlow Semi Condensed",sans-serif;cursor:pointer}
-.sections button small{display:block;font-weight:400;font-size:.68rem;color:#9fc6dd}
-.sections button:hover{border-color:#7df3ff;filter:brightness(1.25)}
 .jamcard{border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin-top:10px;color:#d7e6f5}
 .jamcard h2{margin:0 0 6px;font-size:1rem;color:#f1f8ff}
 .jamcard ul{margin:0;padding-left:18px;line-height:1.45}
@@ -48,7 +44,7 @@ td { border-color:#34516c !important; }
 .compare>div{border:1px solid #43e4ee44;border-radius:10px;padding:8px;background:#08182799}
 details.more{margin-top:12px}
 details.more>summary{cursor:pointer;font:700 1rem "Barlow Semi Condensed",sans-serif;color:#7df3ff;padding:10px 14px;border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3a,#1c1440)}
-@media(max-width:700px){.compare{grid-template-columns:1fr}.sections{margin-inline:8px}}
+@media(max-width:700px){.compare{grid-template-columns:1fr}}
 </style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -293,23 +289,23 @@ body.fs .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin
 }
 
 /* Guided first play (draft): two big buttons, hear it in seconds */
-.guided { margin: 0 0 6px; padding: 5px 10px; border-radius: 14px; text-align: center;
+.guided { margin: 0 0 4px; padding: 4px 8px; border-radius: 14px; text-align: center;
   background: linear-gradient(120deg,#0a2a3a,#1c1440); border: 1px solid #43e4ee66; }
-.guided h2 { margin: 0 0 1px; font-size: .95rem; line-height:1.15; }
-.guided p { margin: 0 0 4px; font-size:.84rem; line-height:1.2; }
+.guided h2 { margin: 0 0 3px; font-size: .95rem; line-height:1.15; }
 .guided .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .guided button { flex: 0 1 175px; max-width: 175px; height:20px; min-height:20px; padding: 0 8px; line-height:1; border-radius: 7px; cursor: pointer;
   font: 700 .82rem "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing: .03em; color: #04121a;
   background: linear-gradient(120deg,#43e4ee,#43b8ff); border: 0; box-shadow: 0 6px 24px #43e4ee44; }
 .guided button.reb { flex-basis: 205px; max-width: 205px; background: linear-gradient(120deg,#ffb03a,#ff7a3a); box-shadow: 0 6px 24px #ff9a3a44; }
 .guided button:disabled { opacity: .55; cursor: wait; }
-.guided .hint { margin: 4px 0 0; font-size: .8rem; line-height:1.2; }
+.guided .hint { margin: 3px 0 0; font-size: .8rem; line-height:1.2; }
+.guided .hint:empty { display: none; }
 body.fs .guided { display: none; }
 /* Record & download: right under the Play buttons, above the device,
    bright and impossible to miss (Jiannis could not find it below). */
-.record-panel { margin: 0 0 7px; padding: 5px 10px; border-radius: 14px; text-align: center;
+.record-panel { margin: 0 0 5px; padding: 4px 8px; border-radius: 14px; text-align: center;
   background: linear-gradient(120deg,#2a0a14,#1c1440); border: 1px solid #ff525288; }
-.record-panel h2 { margin: 0 0 4px; font-size: .92rem; line-height:1.15; color: #ffd9d9; }
+.record-panel h2 { margin: 0 0 3px; font-size: .92rem; line-height:1.15; color: #ffd9d9; }
 .record-panel .row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .record-panel button { flex: 0 1 125px; max-width: 125px; height:20px; min-height:20px; padding: 0 7px; line-height:1; border-radius: 7px; cursor: pointer;
   font: 700 .78rem "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing: .02em; color: #1a0408;
@@ -318,7 +314,8 @@ body.fs .guided { display: none; }
 .record-panel button.wav { background: linear-gradient(120deg,#43e4ee,#43b8ff); color: #04121a; box-shadow: 0 6px 24px #43e4ee44; }
 .record-panel button.midi { background: linear-gradient(120deg,#ffb03a,#ff7a3a); color: #1a0e04; box-shadow: 0 6px 24px #ff9a3a44; }
 .record-panel button:disabled { opacity: .68; cursor: default; box-shadow: none; }
-.record-panel small { display: block; margin: 4px auto 0; line-height:1.25; max-width: 98ch; color: #d7e6f5; font-size: .74rem; }
+.record-panel small { display: block; margin: 3px auto 0; line-height:1.25; max-width: 98ch; color: #d7e6f5; font-size: .74rem; }
+.record-panel small:empty { display: none; }
 #rec-toggle[aria-pressed="true"] { background: linear-gradient(120deg,#ff1744,#d50000); color: #fff; }
 body.fs .record-panel { display: none; }
 /* Below-device panels: same banner language as Play/Record above,
@@ -387,7 +384,7 @@ body.fs .record-panel { display: none; }
 /* Fullscreen snap (Jiannis, draft v5): the synthesizer ALONE, snapped to
    the screen, no banners above or below it, and the Exit button always
    visible. The old rule hid a fixed list of panels, so the newer draft
-   sections (sections bar, JAM card, presets, More) leaked into
+   sections (JAM card, presets, More) leaked into
    fullscreen and pushed the instrument off its snap. Hide EVERYTHING in
    main except the device and its button bar, whatever is added later. */
 body.fs { padding:0 !important; margin:0; overflow:hidden !important; background:#05070a; }
@@ -416,7 +413,7 @@ body.fs .bar #alert { display:none !important; }
        (any-pointer: coarse) and (max-width: 1024px) and (orientation: landscape) {
   /* sideways (even before fullscreen): no banners above the instrument,
      so it snaps to the screen at once; tools below stay scroll-reachable */
-  .guided, .sections, .record-panel { display:none !important; }
+  .guided, .record-panel { display:none !important; }
   .bar { position:fixed; left:auto; right:max(8px, env(safe-area-inset-right));
     bottom:max(8px, env(safe-area-inset-bottom)); z-index:50; margin:0; }
 }
@@ -477,23 +474,15 @@ body.fs .bar #alert { display:none !important; }
 
 <section class="guided" aria-label="Guided first play">
   <h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>
-  <p>Camel Groove makes the whole track by itself.</p>
   <div class="row">
     <button id="guided-techno" type="button">▶ Play techno</button>
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
     <button id="guided-breakbeat" type="button">▶ Play breakbeat</button>
   </div>
-  <p class="hint" id="guided-hint" aria-live="polite">First Play starts AUTO too: intro, then build, drop and break by itself. White key 5 stops AUTO; white keys 1–4 take over by hand. PLAY stops.</p>
+  <p class="hint" id="guided-hint" aria-live="polite"></p>
 </section>
 
 
-<nav class="sections" aria-label="Song sections · Ενότητες κομματιού">
- <button type="button" data-section="0">1 · INTRO<small>αρχή · beginning</small></button>
- <button type="button" data-section="1">2 · BUILD<small>χτίζει · building</small></button>
- <button type="button" data-section="2">3 · DROP<small>κορύφωση · full energy</small></button>
- <button type="button" data-section="3">4 · BREAK<small>ανάσα · breathing</small></button>
- <button type="button" data-section="4">5 · AUTO<small>μόνο του · by itself</small></button>
-</nav>
 <section class="record-panel" aria-label="Record and download WAV and MIDI">
   <h2>● Record and Download</h2>
   <div class="row">
@@ -501,8 +490,7 @@ body.fs .bar #alert { display:none !important; }
     <button id="wav-download" class="wav" type="button" disabled>Download WAV</button>
     <button id="midi-download" class="midi" type="button" disabled>Download MIDI</button>
   </div>
-  <small id="rec-status" role="status">Press Record, play your track (the Play buttons above, or PLAY on the device), press Stop, then download.
-    WAV is exactly what you hear; MIDI is the notes, for your DAW. Up to 10 minutes.</small>
+  <small id="rec-status" role="status"></small>
 </section>
 <p class="turn">Turn your phone sideways for bigger controls. · Γύρισε το τηλέφωνό σου στο πλάι για μεγαλύτερα χειριστήρια.</p>
 <div class="devicebox">
@@ -1870,14 +1858,6 @@ async function guidedPlay(whiteIndex, label) {
 $("guided-techno").addEventListener("click", () => guidedPlay(6, "Techno playing"));
 $("guided-rebetiko").addEventListener("click", () => guidedPlay(7, "Techno rebetiko playing · zeibekiko 9/8"));
 $("guided-breakbeat").addEventListener("click", () => guidedPlay(8, "Breakbeat playing"));
-// ---- sections bar (page only, no firmware change) ----
-document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", async () => {
-  if (!node) await switchOn();
-  if (!node) return;
-  const bit = WHITE_K[Number(b.dataset.section)];
-  keyHeldBy.set("section", bit); syncKeys();
-  setTimeout(() => { keyHeldBy.delete("section"); syncKeys(); }, 180);
-}));
 /* preset browser panel removed (Jiannis: presets live on the synthesizer itself) */
 
 // ---------------------------------------------------------------- record & download (WAV + MIDI, export.js)
