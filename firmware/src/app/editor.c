@@ -14,7 +14,7 @@
 #define ED_HDR2 0x4C
 enum { ED_INFO = 1, ED_SMP_BEGIN = 11, ED_SMP_WRITE, ED_SMP_END, ED_SMP_ERASE, ED_SMP_INFO, ED_SMP_READ, ED_PING = 25 };
 
-static uint8_t ed_out[288];
+static uint8_t ed_out[288] X0X_POOL; /* Guitar C RAM reclaim: editor scratch to pool */
 static uint32_t ed_n;
 
 static void ed_begin(uint32_t cmd)

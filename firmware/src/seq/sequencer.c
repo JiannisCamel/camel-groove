@@ -223,7 +223,7 @@ static void fire_bass(seq_t *s, int b, int p, uint32_t step_q8, uint32_t carry, 
         int slide = tr->sounding && prev_slide, played = 1;
         if (b < NBASS) played = o->bass_on(o->ctx, b, note, (st->flags & BS_ACCENT) != 0, slide);
         else if (b == 2) { if (o->synth2_on) played = o->synth2_on(o->ctx, note, (st->flags & BS_ACCENT) != 0, slide); }
-        else if (o->synth3_on) played = o->synth3_on(o->ctx, note, (st->flags & BS_ACCENT) != 0, slide);
+        else if (o->synth3_on) played = o->synth3_on(o->ctx, note, st->flags, slide); /* flags: accent + guitar velocity index */
         if (!played) {                     /* its chance said no: a rest, */
             bass_release(s, b, o);         /* and no MIDI note goes out */
             tr->held_note = 0;

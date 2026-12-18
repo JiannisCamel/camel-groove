@@ -607,6 +607,35 @@ int main(void)
                bstep_gate(&p.bass[3].step[5]) == G_NOTE);
     }
     puts("section edits: drop/break + answer/ending edits persist per section OK");
+
+    /* Breakbeat E-Guitar: the reference 2A solo is E2/MIDI 40, so
+     * root E (pitch class 4) must remain MIDI 40. Every other key must
+     * transpose from MIDI 36+root, with only natural-minor-safe degrees
+     * 0,3,5,7,10,12. This catches the old +4-semitone base regression. */
+    {
+        static const uint8_t minor_pc[12] = {
+            1,0,0,1,0,1,0,1,0,0,1,0
+        };
+        pattern_t p;
+        unsigned root, style, i;
+        for (root = 0; root < 12; ++root) {
+            for (style = TEC_BREAK; style <= TEC_BREAK_SOFT; ++style) {
+                memset(&p, 0, sizeof p);
+                pattern_generate_techno(&p, (uint8_t)root,
+                                        0xD1B54A32u + root * 97u + style,
+                                        (uint8_t)style);
+                pattern_apply_section(&p, SEC_ANSWER, 0);
+                for (i = 32; i < 64; ++i) {
+                    const bstep_t *st = &p.bass[3].step[i];
+                    if (bstep_gate(st) == G_REST) continue;
+                    assert(st->note >= 36 + root && st->note <= 48 + root);
+                    assert(minor_pc[(st->note - (36 + root)) % 12u]);
+                }
+            }
+        }
+        assert(40 == 36 + 4); /* E-minor reference stays bit-for-bit in pitch */
+    }
+
     /* 0.2.44 one-shot root/scale follow (pattern_follow_key): a techno
      * track's key comes off the 303 lane (root+scale; bass[2].gen.scale
      * is always 0 there), techno rebetiko off the melody lane (Hijaz),

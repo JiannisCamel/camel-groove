@@ -36,7 +36,13 @@ typedef struct {
     void *ctx;
 } lz_src_t;
 
+#ifdef GUITAR_ARENA_OVERLAY
+/* overlay: lz_head lives in the guitar arena after io_buf
+ * (guitar_arena.h); project.c borrows the arena before pack/unpack */
+#define lz_head ((uint16_t *)(guitar_arena() + 3840u))
+#else
 static uint16_t lz_head[1u << LZ_HBITS] X0X_POOL;
+#endif
 
 static uint32_t lz_hash(const uint8_t *p)
 {

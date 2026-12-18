@@ -509,7 +509,7 @@ static void guard_apply(void)
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
                                                {"PAN", 127, 64, 0}, {"FILTER", 127, 64, 0}};
 static const char *const S3_PRESET_NAMES[SYNTH3_PRESETS] = {
-    "ACID LEAD", "TECHNO PAD", "TECHNO STAB", "ACID LINE", "TECHNO PLUCK", "ROLLING BASS", "TECHNO BASS", "CHORD STAB"};
+    "ACID LEAD", "TECHNO PAD", "TECHNO STAB", "ACID LINE", "TECHNO PLUCK", "ROLLING BASS", "TECHNO BASS", "CHORD STAB", "E-GUITAR"};
 static const x0x_param_t S3_P[S3_NPARAMS] = {
     {"Preset", SYNTH3_PRESETS - 1, 0, S3_PRESET_NAMES}, {"CUTOFF", 127, 64, 0},
     {"RESO", 127, 64, 0}, {"ENV", 127, 64, 0}, {"MOD", 127, 64, 0}, {"LEVEL", 127, 114, 0}};
@@ -527,9 +527,9 @@ static const x0x_param_t PLUCK_P[PLUCK_NPARAMS] = {
     {"Sustain", 127, 95, 0}, {"Volume", 127, 92, 0}
 };
 /* the kompania's pots (Synth 2's 12..15, whatever engine Synth 2 runs) */
-static const char *const KOMP_INSTR_NAMES[] = {"Kithara", "Baglamas"};
+static const char *const KOMP_INSTR_NAMES[] = {"Kithara", "Baglamas", "E-Guitar"};
 static const x0x_param_t KOMP_P[KOMP_NPARAMS] = {
-    {"Komp Lev", 127, 80, 0}, {"Instrument", 1, 0, KOMP_INSTR_NAMES},
+    {"Komp Lev", 127, 80, 0}, {"Instrument", 2, 0, KOMP_INSTR_NAMES},
     /* on the E-Guitar: Chop Dens = amp drive, Komp Damp = palm mute */
     {"Chop Dens", 127, 48, 0}, {"Komp Damp", 127, 64, 0}
 };
@@ -714,7 +714,23 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
             else synthva_set(&camel2_va, i, (uint8_t)val);
         }
         break;
-    case T_S3: synth3_set(&camel3, i, val); break;
+    case T_S3:
+        synth3_set(&camel3, i, val);
+        /* E-GUITAR (preset 8) bypasses synth3_render, so its Edit
+         * knobs must reach the guitar amp or they are dead (Jiannis
+         * 2026-12-18: cutoff/reso/ENV did nothing). Centre/127 is
+         * the approved sound; see kompania_guitar_tone. */
+        kompania_guitar_tone(&komp, camel3.knob[0], camel3.knob[1],
+                             camel3.knob[2], camel3.knob[3],
+                             synth3_get(&camel3, S3_LEVEL));
+        if (i == S3_PRESET && val == 8) {
+            /* E-GUITAR: arm kompania guitar behind SYNTH 3 preset 8.
+             * Generator level kept; hand pick from silence gets 76. */
+            kompania_set(&komp, KOMP_INSTR, 2);
+            if (kompania_get(&komp, KOMP_LEVEL) == 0)
+                kompania_set(&komp, KOMP_LEVEL, 76);
+        }
+        break;
     case T_FX: fxbus_set(&fx, fx_param_at(v, i), val); break;
     case T_MIX:
         if (v < 0 || v >= NPARTS)
@@ -1698,13 +1714,48 @@ static int s_synth3_on(void *x, int note, int acc, int sl)
     (void)x;
     if (prob_skip(PART_SYNTH3, 0)) {
         synth3_all_off(&camel3);
+        if (camel3.preset == 8)
+            kompania_all_off(&komp);
         return 0;
+    }
+    if (camel3.preset == 8) {
+        /* Guitar C on SYNTH 3 bus, separate from Prodigy (SYNTH 2).
+         * Step flags: accent = root+fifth chord, slide = palm single,
+         * plain = open single. C3 (ChatGPT C2 audit): no canon -- one
+         * guitar performance, not two overlapping ones. The canon
+         * machinery in kompania.c stays, unused by this path. */
+        int mode = (acc == 1 || (acc & 0x04)) ? 2 : sl ? 1 : 0;
+        int32_t canon = 0;
+        /* 2A script phrase velocities, index in step flags bits 4-7 */
+        static const float gvel[7] = {0.82f,0.85f,0.88f,0.90f,0.92f,0.95f,1.0f};
+        int vi = (acc >> 4) & 7;
+        /* Breakbeat phrase is root-relative (MIDI 36+pitch-class) and
+         * reaches the octave at +12. Preserve that octave; the compact
+         * half-rate string line supports MIDI 36..59 without folding. */
+        while (note > 59) note -= 12;
+        while (note < 36) note += 12;
+        kompania_guitar(&komp, (uint8_t)note,
+                        acc > 1 ? gvel[vi < 7 ? vi : 3]
+                                : mode == 2 ? 0.90f : mode == 1 ? 0.88f : 0.92f,
+                        mode, canon);
+        return 1;
     }
     synth3_note_on(&camel3, note, acc, sl);
     return 1;
 }
-static void s_synth3_note_off(int note) { synth3_note_off(&camel3, note); }
-static void s_synth3_off(void *x) { (void)x; synth3_all_off(&camel3); }
+static void s_synth3_note_off(int note)
+{
+    if (camel3.preset != 8)
+        synth3_note_off(&camel3, note); /* guitar rings/palm gate rules */
+}
+static void s_synth3_off(void *x)
+{
+    (void)x;
+    synth3_all_off(&camel3);
+    /* Guitar C: sequencer rests/gate releases must not kill string
+     * tails or the canon queue; natural decay + stopped-render palm
+     * in render_sub end it. */
+}
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
@@ -2265,6 +2316,9 @@ static void drain(void)
                 if (camel2_engine == 2) pluck_note_on(&camel2_pluck, 57, 120, 0);
                 else if (camel2_engine) synthfm_note_on(&camel2_fm, 57, 120);
                 else synthva_note_on(&camel2_va, 57, 120);
+            } else if (camel3.preset == 8) {
+                kompania_guitar(&komp, 40, 0.90f, 2, 0); /* C4 preview chord matches sequencer velocity */
+                komp_preview = 44100;   /* let chord ring stopped */
             } else
                 synth3_note_on(&camel3, 60, 1, 0);
         }
@@ -2539,7 +2593,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         int lead_active = camel2_engine == 2 ? pluck_active(&camel2_pluck)
                         : camel2_engine ? synthfm_active(&camel2_fm)
                         : synthva_active(&camel2_va);
-        s2_idle = !lead_active && !kompania_active(&komp);
+        s2_idle = !lead_active && !(kompania_active(&komp) && camel3.preset != 8);
         if (!s2_idle) {
             if (lead_active) {
                 if (camel2_engine == 2) pluck_render(&camel2_pluck, synth2_buf, (int)n);
@@ -2549,7 +2603,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
                 for (i = 0; i < n; i++)
                     synth2_buf[i] = 0.0f;   /* kompania alone into the part */
         }
-        if (kompania_active(&komp)) {
+        if (kompania_active(&komp) && camel3.preset != 8) {
             if (!seq.playing && komp_preview <= 0)
                 kompania_all_off(&komp);    /* stopped: the palm comes down */
             if (komp_preview > 0)
@@ -2574,6 +2628,17 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
 #endif
         core2_job(arg);                                   /* one core (or the second failed): here */
     (void)pt;   /* the wait is not a stage: 808/SYNTH 3 time themselves in ticks */
+    if (kompania_active(&komp) && camel3.preset == 8) {
+        if (!seq.playing && komp_preview <= 0)
+            kompania_all_off(&komp);
+        if (komp_preview > 0)
+            komp_preview -= (int)n;
+        if (s3_silent_now)
+            for (i = 0; i < n; i++)
+                kbuf[i] = 0.0f;
+        kompania_render_add(&komp, kbuf, (int)n);
+        s3_silent_now = 0;
+    }
     {
         PROF_T(pmix);
     if (d808_was_active) {

@@ -2,8 +2,9 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.61-beta is the production release**
-(18 December 2026); **0.2.60-beta was the previous production release**
+The newest version first. **0.2.62-beta is the production release**
+(18 December 2026); **0.2.61-beta was the previous production release**
+(18 December 2026); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -15,7 +16,35 @@ The newest version first. **0.2.61-beta is the production release**
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.61-beta · 18 December 2026 (production release)
+## 0.2.62-beta · 18 December 2026 (production release)
+
+- **Electric guitar in BREAKBEAT.** A breakbeat track is now a band:
+  broken drums, bass, the 303 in front, the Prodigy-style synth on
+  SYNTH 2 (same sound, same notes, same mixer level as 0.2.61) and a
+  **synthesized electric guitar** on SYNTH 3 — strings, pick attack
+  and metallic bite, no samples. The guitar plays its own seeded
+  melody: it changes from track to track, bar to bar and section to
+  section (intro answers, build skeleton, full drop riff, break
+  answers, turnarounds), follows the track root and doubles the
+  Prodigy riff on its accents, and sits under the other instruments
+  so everything is heard. Aggressive and soft tracks both carry it.
+- **E-GUITAR preset on SYNTH 3.** Knob 1 position **9** is the new
+  `E-GUITAR` preset, so the guitar can be played and edited by hand
+  in any pattern. On its Edit page **CUTOFF / RESO / ENV** shape the
+  guitar amp's speaker filter (ENV sweeps it per note), **MOD** is
+  amp drive and **LEVEL** its level; centre 64 is the sound as
+  designed, and the breakbeat generator starts every track there.
+- **JAM: the last function key stays lit.** On the JAM page the
+  white key 1–9 you pressed last (INTRO / BUILD / DROP / BREAK /
+  AUTO / FILL / TECHNO / REBETIKO / BREAKBEAT) stays brightly lit
+  until you press another one; the other eight are dim, and a
+  section waiting for the next bar blinks until it lands. The
+  effects on white 10–16 and black 6–11 are unchanged.
+- **Song codes.** `CG-Bxxxx` codes now remake the breakbeat track
+  with the guitar, so a code from 0.2.61 makes a different (fuller)
+  track in 0.2.62. Techno and techno rebetiko are unchanged.
+
+## 0.2.61-beta · 18 December 2026 (previous production release)
 
 - **BREAKBEAT, a third generator on the 9th white key.** On the JAM
   page the 7th white key makes TECHNO, the 8th makes REBETIKO and

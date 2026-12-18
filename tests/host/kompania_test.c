@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Kompania accompaniment: a chop sounds, is damped short by the palm, the
- * strum spreads the strings, level 0 is silent, and nothing clips or goes
- * non-finite on any instrument. Instrument 2 (E-Guitar, draft breakbeat)
- * v16 = v14 sample 4 exactly: accents are strummed root+fifth+octave
- * power chords that ring, plain notes palm-muted root chugs, one fixed
- * amp (dens/damp pots do not bend it). */
+ * strum spreads the strings, level 0 is silent, and no instrument emits
+ * non-finite or unbounded output. Instrument 2 (E-Guitar, draft breakbeat)
+ * device 2A port: accents are strummed root+fifth power chords that
+ * ring, plain notes palm-muted root chugs, one fixed amp. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -48,7 +47,9 @@ int main(void)
         assert(kompania_active(&k));
         kompania_render_add(&k, buf, 44100);
         /* audible, finite, no clip; the palm damps it well inside a second */
-        assert(peak(buf, 44100) > 0.02f && peak(buf, 44100) < 1.0f);
+        /* Guitar is measured before the SYNTH 3 mixer seating (-level
+         * on the breakbeat bus); allow its internal amp headroom here. */
+        assert(peak(buf, 44100) > 0.02f && peak(buf, 44100) < 2.0f);
         assert(rms(buf, 4410) > 0.005f);                    /* the first 100 ms speak */
         if (instr < 2) {        /* acoustic palm; guitar accent rings (v14) */
             assert(rms(buf + 22050, 22050) < rms(buf, 4410) * 0.05f);
@@ -223,12 +224,10 @@ int main(void)
                k.voice[1].gate_left == 0);
     }
 
-    /* E-Guitar (instrument 2) v17 = v14 sample 4 with the ChatGPT
-     * v16 corrections (ap output, DI calibration, half-rate string):
-     * accent = strummed root+fifth+octave power chord that rings,
-     * plain = palm-muted root chug. Written note 50 folds to 38
-     * (D2, the script's low register) with fifth 45 and octave 50.
-     * The chug is dead by 150 ms, the accent still rings there. */
+    /* E-Guitar (instrument 2) full-rate common renderer (prototype
+     * 2026-12-18): accent = root+fifth power chord that rings,
+     * plain = palm-muted root chug. The chug is dead by 150 ms,
+     * the accent still rings there. Same code host/emulator/device. */
     {
         float acc_tail, chug_tail, acc_crest[2];
         int i;
@@ -237,64 +236,124 @@ int main(void)
             kompania_set(&k, KOMP_INSTR, 2);
             assert(kompania_get(&k, KOMP_INSTR) == 2);
             memset(buf, 0, sizeof buf);
-            kompania_guitar(&k, 50, i ? 0.95f : 0.72f, i);
-            assert(k.voice[0].active && k.voice[0].gate_left > 0);
-            assert(k.voice[0].note == 38);
-            if (i) {
-                assert(k.voice[1].active && k.voice[1].gate_left > 0);
-                assert(k.voice[1].note == 45);      /* the fifth */
-                assert(k.voice[2].active && k.voice[2].note == 50); /* octave */
-            } else {
-                assert(k.voice[1].gate_left == 0);  /* root only */
-                assert(k.voice[2].gate_left == 0);
-            }
+            kompania_guitar(&k, 50, i ? 0.95f : 0.72f, i ? 2 : 1, 0);
+            assert(kompania_active(&k));
             kompania_render_add(&k, buf, 22050);
-            assert(peak(buf, 22050) > 0.1f && peak(buf, 22050) < 1.0f);
+            assert(peak(buf, 22050) > 0.1f && peak(buf, 22050) < 2.0f);
             assert(rms(buf, 4410) > 0.02f);         /* speaks at once */
             if (i)
                 acc_tail = rms(buf + 6615, 6615);   /* 150..300 ms */
             else
                 chug_tail = rms(buf + 6615, 6615);
         }
-        assert(chug_tail < acc_tail * 0.35f);       /* palm per note (v14 palm ring) */
+        assert(chug_tail < acc_tail * 0.35f);       /* palm per note */
 
-        /* v17 sample 4: dens/damp pots do NOT bend the guitar
-         * (one fixed amp, drive 10) -- same render at both pot ends */
+        /* dens/damp pots do NOT bend the guitar (one fixed amp):
+         * same render at both pot ends */
         for (i = 0; i < 2; i++) {
             kompania_init(&k);
             kompania_set(&k, KOMP_INSTR, 2);
             kompania_set(&k, KOMP_DENS, i ? 127 : 0);
             kompania_set(&k, KOMP_DAMP, i ? 127 : 0);
             memset(buf, 0, sizeof buf);
-            kompania_guitar(&k, 50, 0.95f, 1);
+            kompania_guitar(&k, 50, 0.95f, 1, 0);
             kompania_render_add(&k, buf, 4410);
             acc_crest[i] = rms(buf, 4410);
         }
         assert(acc_crest[1] == acc_crest[0]);
 
-        /* guard cap 1 sheds octave+fifth, never the root; the written
-         * note folds into the 34..45 guitar window (67 -> 43) */
+        /* cap 1: a power chord retains its root (the fifth is not
+         * started, so it cannot steal/fade the root) and still speaks */
         kompania_init(&k);
         kompania_set(&k, KOMP_INSTR, 2);
         kompania_voice_cap(&k, 1);
-        kompania_guitar(&k, 67, 0.95f, 1);
-        assert(k.voice[0].note == 43 && k.voice[0].gate_left > 0);
-        assert(k.voice[1].gate_left == 0);
+        kompania_guitar(&k, 50, 0.95f, 2, 0);
+        assert(kompania_active(&k));
+        memset(buf, 0, sizeof buf);
+        kompania_render_add(&k, buf, 4410);
+        assert(rms(buf, 4410) > 0.02f);
+
+        /* low register root (MIDI 36, longest full-rate line) speaks */
+        kompania_init(&k);
+        kompania_set(&k, KOMP_INSTR, 2);
+        kompania_guitar(&k, 36, 0.9f, 2, 0);
+        memset(buf, 0, sizeof buf);
+        kompania_render_add(&k, buf, 22050);
+        assert(peak(buf, 22050) > 0.1f && peak(buf, 22050) < 2.0f);
+        assert(rms(buf, 4410) > 0.02f);
 
         /* chop delegates: down = accent, up = chug; level 0 silent */
         kompania_init(&k);
         kompania_set(&k, KOMP_INSTR, 2);
         kompania_chop(&k, chord, 0.9f, 0);
-        assert(k.voice[1].gate_left > 0);
+        assert(kompania_active(&k));
+        kompania_init(&k);
+        kompania_set(&k, KOMP_INSTR, 2);
         kompania_chop(&k, chord, 0.9f, 1);
-        assert(k.voice[1].gate_left == 0);
+        assert(kompania_active(&k));
         kompania_set(&k, KOMP_LEVEL, 0);
         memset(buf, 0, sizeof buf);
-        kompania_guitar(&k, 50, 0.95f, 1);
+        kompania_guitar(&k, 50, 0.95f, 1, 0);
         kompania_render_add(&k, buf, 22050);
         assert(peak(buf, 22050) == 0.0f && !kompania_active(&k));
     }
 
-    puts("kompania: chop, strum, palm damp, level, pots, e-guitar OK");
+    /* E-Guitar SYNTH 3 Edit knobs (2026-12-18, Jiannis: cutoff/reso/
+     * ENV were dead on the Edit page because preset 8 bypasses
+     * synth3_render): every knob must move the sound audibly, centre
+     * + LEVEL 127 is the approved seating. Fresh state per render,
+     * same chord; brightness = diff/rms. */
+    {
+        static float ref[22050];
+        float r_centre, r_lo, r_hi, d_centre, d_lo, d_hi;
+        int i;
+        #define TONE_RENDER(c, r, e, m, l) do { \
+            kompania_init(&k); \
+            kompania_set(&k, KOMP_INSTR, 2); \
+            kompania_guitar_tone(&k, c, r, e, m, l); \
+            memset(buf, 0, sizeof buf); \
+            kompania_guitar(&k, 40, 0.90f, 2, 0); \
+            kompania_render_add(&k, buf, 22050); \
+        } while (0)
+        TONE_RENDER(64, 64, 64, 64, 127);
+        memcpy(ref, buf, sizeof ref);
+        r_centre = rms(buf, 22050);
+        { double sd = 0; for (i = 1; i < 22050; i++) { double d = buf[i] - buf[i-1]; sd += d * d; } d_centre = (float)(sqrt(sd / 22049) / r_centre); }
+        assert(r_centre > 0.1f);
+        /* CUTOFF: closed is much darker/quieter, open brighter */
+        TONE_RENDER(0, 64, 64, 64, 127); r_lo = rms(buf, 22050);
+        { double sd = 0; for (i = 1; i < 22050; i++) { double d = buf[i] - buf[i-1]; sd += d * d; } d_lo = (float)(sqrt(sd / 22049) / r_lo); }
+        TONE_RENDER(127, 64, 64, 64, 127); r_hi = rms(buf, 22050);
+        { double sd = 0; for (i = 1; i < 22050; i++) { double d = buf[i] - buf[i-1]; sd += d * d; } d_hi = (float)(sqrt(sd / 22049) / r_hi); }
+        assert(r_lo < r_centre * 0.6f && d_lo < d_centre * 0.4f);
+        assert(d_hi > d_centre * 1.1f);
+        /* RESO: peak grows with the knob */
+        TONE_RENDER(64, 0, 64, 64, 127); r_lo = rms(buf, 22050);
+        TONE_RENDER(64, 127, 64, 64, 127); r_hi = rms(buf, 22050);
+        assert(r_lo < r_centre && r_hi > r_centre * 1.15f);
+        /* ENV: both directions move the attack away from centre */
+        TONE_RENDER(64, 64, 0, 64, 127);
+        assert(memcmp(buf, ref, sizeof ref) != 0);
+        assert(rms(buf, 4410) < rms(ref, 4410));
+        TONE_RENDER(64, 64, 127, 64, 127);
+        assert(memcmp(buf, ref, sizeof ref) != 0);
+        assert(rms(buf, 4410) > rms(ref, 4410));
+        /* MOD: drive -- cleaner/quieter down, hotter and more
+         * compressed (lower crest) up */
+        TONE_RENDER(64, 64, 64, 0, 127); r_lo = rms(buf, 22050);
+        assert(r_lo < r_centre * 0.65f);
+        assert(peak(buf, 22050) / r_lo > peak(ref, 22050) / r_centre);
+        TONE_RENDER(64, 64, 64, 127, 127); r_hi = rms(buf, 22050);
+        assert(peak(buf, 22050) / r_hi < peak(ref, 22050) / r_centre * 0.8f);
+        /* LEVEL: seats the guitar, 0 is silent */
+        TONE_RENDER(64, 64, 64, 64, 64);
+        assert(rms(buf, 22050) > r_centre * 0.45f &&
+               rms(buf, 22050) < r_centre * 0.55f);
+        TONE_RENDER(64, 64, 64, 64, 0);
+        assert(peak(buf, 22050) == 0.0f);
+        #undef TONE_RENDER
+    }
+
+    puts("kompania: chop, strum, palm damp, level, pots, e-guitar, tone knobs OK");
     return 0;
 }

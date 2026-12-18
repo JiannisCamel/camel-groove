@@ -13,7 +13,7 @@
 #pragma once
 #include <stdint.h>
 #define SYNTH3_VOICES 4
-#define SYNTH3_PRESETS 8
+#define SYNTH3_PRESETS 9   /* 8 = E-GUITAR (v11: guitar preset inside SYNTH 3, engine routes it to the kompania amp) */
 enum { S3_PRESET, S3_CUTOFF, S3_RESO, S3_ENV, S3_MOD, S3_LEVEL, S3_NPARAMS };
 typedef struct {
     float ph1, ph2, ph3, ph4, phfm, freq, tfreq, vel;

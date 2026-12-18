@@ -17,17 +17,16 @@
  * Instrument 2 (draft breakbeat) is a separate electric guitar on this
  * same path, NOT the Synth 2 lead: the lead keeps the loud Prodigy-style
  * synth riff Jiannis liked, and this voice adds the real guitar under it
- * (as Prodigy had both). Two strings only -- a root+fifth power chord on
- * accents, a palm-muted root chug on plain notes -- through an asymmetric
- * distortion amp + cabinet in kompania_render_add. It sounds an octave
- * above the written riff (preset transpose +12, root folded to the
- * 44..55 window first, so sounding root 56..67): clear of the bass and
- * the lead synth, and in tune on the 384-sample line, which cannot hold
- * the riff's lowest roots (44/45) at pitch. Pots for the guitar:
- * KOMP_LEVEL = level, KOMP_DENS = amp drive, KOMP_DAMP = palm mute.
- * The amp state reuses voice[2]'s body/envelope fields as scratch (the
- * guitar never sounds that string): RAM headroom is ~2 KiB with a 2 KiB
- * floor in tools/build.py, so the guitar adds no .bss at all. */
+ * (as Prodigy had both). v17: the v14 sample 4 he picked
+ * (checks/guitar_samples_v14.py, guitar-4-metal-tight-dark) with the
+ * ChatGPT v16 transfer corrections -- string output is the read (ap),
+ * not the loop feedback (y); DI gain proof-calibrated (0.668, not
+ * 0.55); string loop at half rate so the generated MIDI 36..59
+ * phrase fits inside the 384 line without octave folding.
+ * Accent = strummed root+fifth power chord, plain = palm root.
+ * KOMP_LEVEL seats it after the amp; dens/damp pots do not bend it
+ * (one fixed amp). DI/amp state reuses the body-coefficient fields +
+ * gtr_state[8]; body_x1/body_y1 carry the half-rate interp state. */
 #pragma once
 #include <stdint.h>
 
@@ -46,10 +45,20 @@ typedef struct {
     float g;                        /* loop gain (damping + sustain) */
     float env;                      /* output level: ramps up, damped down */
     float body_x1, body_x2, body_y1, body_y2;
-    float body_b0, body_b1, body_b2, body_a1, body_a2;
+    union {                         /* body coeffs; on the E-Guitar these
+                                     * 15 floats (3 voices) are DI/amp
+                                     * filter state scratch (v16) */
+        struct { float body_b0, body_b1, body_b2, body_a1, body_a2; };
+        float body_c[5];
+    };
     int32_t delay_left;             /* strum: samples until this string speaks */
     int32_t gate_left;              /* samples until the palm damps it */
-    uint8_t note, active;
+    uint32_t age;                   /* E-Guitar: samples since excitation (steal oldest) */
+    int32_t fade_left;              /* E-Guitar steal: 5 ms fade before reuse */
+    float fade_start, pending_vel;
+    uint8_t note, active, palm;     /* palm: E-Guitar palm-muted string */
+    uint8_t pending_note, pending_mode; /* mode 0 open, 1 palm, 2 chord string; 255 none */
+    int32_t pending_delay;
 } komp_voice_t;
 
 typedef struct {
@@ -60,6 +69,19 @@ typedef struct {
     uint8_t last_up;                /* last chop's strum direction (guard palm) */
     int instrument;                 /* 0 = Kithara, 1 = Baglamas, 2 = E-Guitar */
     uint32_t rng;
+    float gtr_state[8];             /* E-Guitar SYNTH 3 tone controls
+                                     * (2026-12-18): [0..3] CUTOFF/RESO/
+                                     * ENV/MOD knobs, [4] filter-env
+                                     * state, [5] log2 cutoff (gliding),
+                                     * [6] Q (gliding), [7] LEVEL gain.
+                                     * Reuses the old v16 amp scratch:
+                                     * no new RAM/pool. Centre 64/64/64/64
+                                     * and LEVEL 127 = approved sound. */
+    /* Guitar C canon: sequencer events repeat one bar later, exactly
+     * as the approved C render overlapped its 14-eighth phrase every
+     * 8 eighths. Small fixed queue, no allocation. */
+    struct { int32_t left; float vel; uint8_t note, mode; } canon[16];
+    uint8_t canon_head, canon_tail;
 } kompania_t;
 
 void kompania_init(kompania_t *s);
@@ -69,10 +91,19 @@ uint8_t kompania_get(const kompania_t *s, int param);
  * On the E-Guitar this delegates to kompania_guitar(notes[0], accent=!up),
  * so the rebetiko chop path and the knob preview stay safe on it. */
 void kompania_chop(kompania_t *s, const uint8_t notes[KOMP_VOICES], float velocity, int up);
-/* one electric-guitar note (instrument 2 only): accent = root+fifth power
- * chord left to ring, plain = palm-muted root chug. The palm gate, the
- * string ring and the pick are per note; KOMP_DAMP moves both gates. */
-void kompania_guitar(kompania_t *s, uint8_t note, float velocity, int accent);
+/* one electric-guitar event (instrument 2 only), Guitar C modes:
+ * 0 = open single, 1 = palm single, 2 = root+fifth power chord.
+ * canon_delay > 0 schedules one exact repeat that many samples later
+ * (sequencer breakbeat only; live/preview pass 0). */
+void kompania_guitar(kompania_t *s, uint8_t note, float velocity, int mode,
+                     int32_t canon_delay);
+/* SYNTH 3 Edit knobs for the E-Guitar (preset 8 routes here, so the
+ * synth3 filter never saw them and the knobs were dead): CUTOFF/RESO/
+ * ENV move the amp's speaker lowpass, MOD is amp drive, LEVEL seats
+ * the guitar. Centre (64,64,64,64) + LEVEL 127 keeps the approved
+ * balance/full-rate coefficients and gain exactly. */
+void kompania_guitar_tone(kompania_t *s, int cutoff, int reso, int env,
+                          int mod, int level);
 void kompania_all_off(kompania_t *s);
 int kompania_active(const kompania_t *s);
 void kompania_voice_cap(kompania_t *s, int max_voices);

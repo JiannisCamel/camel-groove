@@ -1,0 +1,96 @@
+# JAM selected-function lights (Jiannis 2026-12-18): of the left-hand
+# white keys 1-9 (sections/AUTO/FILL/TECHNO/REBETIKO/BREAKBEAT) only
+# the last function pressed stays brightly lit until another of them
+# is pressed; the other eight sit dim. The FX keys beside them
+# (white 10-16, black 6-11) and the channel keys keep their own
+# lights and never move the selection. A cancelled CLEARS question
+# changes nothing. jamled/jamdim are 9-bit masks, bit 0 = white 1.
+wait 300
+listen
+expect view 0
+expect page 0
+# boot: INTRO (white 1) bright, white 2-9 dim
+leds
+expect jamled 1
+expect jamdim 510
+# white 9: BREAKBEAT stays lit, the rest dim
+tapkey w8
+wait 500
+said BREAKBEAT
+expect playing 1
+expect jamled 256
+expect jamdim 255
+# white 2: BUILD queues, lands at the bar line, stays lit
+tapkey w1
+wait 3000
+expect jamsection 1
+expect jamled 2
+expect jamdim 509
+# FX beside them untouched: white 10 ECHO latch on/off moves nothing
+key w9 down
+wait 200
+key w9 up
+wait 400
+expect perf16 1
+expect jamled 2
+key w9 down
+wait 200
+key w9 up
+wait 400
+expect perf16 0
+expect jamled 2
+# black 1 channel close/open moves nothing
+tapkey b0
+expect mute 2047
+expect jamled 2
+tapkey b0
+expect mute 0
+expect jamled 2
+# white 5: AUTO on stays lit while sections advance by themselves
+tapkey w4
+expect jamauto 1
+expect jamled 16
+expect jamdim 495
+wait 4000
+expect jamled 16
+# white 5 again: AUTO off, still the last function pressed, stays lit
+tapkey w4
+expect jamauto 0
+expect jamled 16
+# white 6: FILL stays lit
+tapkey w5
+wait 3000
+expect jamled 32
+expect jamdim 479
+# white 8 on a techno pattern asks; HOME cancels: FILL still lit
+key w7 down
+wait 200
+key w7 up
+tap HOME
+said CANCELLED
+expect jamled 32
+# white 8 again, SEL generates: REBETIKO stays lit
+key w7 down
+wait 200
+key w7 up
+tap SEL
+wait 500
+expect jamled 128
+expect jamdim 383
+# white 7 on rebetiko asks; cancel keeps REBETIKO, SEL makes TECHNO lit
+key w6 down
+wait 200
+key w6 up
+tap HOME
+said CANCELLED
+expect jamled 128
+key w6 down
+wait 200
+key w6 up
+tap SEL
+wait 500
+said TECHNO
+expect jamled 64
+expect jamdim 447
+leds
+tap PLAY

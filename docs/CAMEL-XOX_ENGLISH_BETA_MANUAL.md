@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.61-beta (production release)
+**Version:** 0.2.62-beta (production release)
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -185,6 +185,7 @@ oscillators, a sine sub and FM into a resonant filter; no samples.
 | 6 | ROLLING BASS | sustained rolling bass |
 | 7 | TECHNO BASS | tight sub punch |
 | 8 | CHORD STAB | bright electronic chord stab |
+| 9 | E-GUITAR | synthesized electric guitar (new in 0.2.62): strings, pick attack, amp drive; CUTOFF/RESO/ENV shape the amp speaker filter, MOD is drive, LEVEL its level — centre 64 as designed |
 
 The knobs on the **SYNTH** page are **knob 1 `PRESET`**, **knob 2
 `CUTOFF`**, **knob 3 `RESO`** and **knob 4 `ENV`** (filter-envelope
@@ -469,8 +470,11 @@ AUTO on.
    around a backbeat snare, driving hats and, on the harder tracks,
    ghost snares, toms and clap/rim colour. Over them sit the 303
    line, a syncopated Synth 1 bass that follows the broken kick,
-   SYNTH 3 stab answers and the **Prodigy-style synth voice on
-   SYNTH 2**, seated **about 9 dB lower by mixer level only**
+   a **synthesized electric guitar on SYNTH 3** (new in 0.2.62,
+   preset `E-GUITAR`) playing its own seeded melody — it changes
+   per track, bar and section, follows the root and doubles the
+   Prodigy riff on its accents, seated under the other parts —
+   and the **Prodigy-style synth voice on SYNTH 2**, seated **about 9 dB lower by mixer level only**
    (SYNTH 2 mixer 49 on aggressive tracks, 61 on soft ones) — its
    riff and character are unchanged, only its level, so the drums,
    303, bass and SYNTH 3 are all heard beside it. Each press draws
@@ -524,7 +528,12 @@ page keeps hold + double-tap latch, section 10.) Leaving the JAM page switches t
 
 `SPRING`, `BAND` and `SHIMMER` stay on the FX `PERFX` page only.
 Black keys 1–5 still open and close the five channels (and
-`SEL` + black 1–5 still locks a part). One exception: while the
+`SEL` + black 1–5 still locks a part). **The last function key
+stays lit (0.2.62):** of the white keys 1–9 (INTRO / BUILD /
+DROP / BREAK / AUTO / FILL / TECHNO / REBETIKO / BREAKBEAT) the
+one you pressed last stays brightly lit until you press another;
+the other eight are dim, and a section waiting for the next bar
+blinks until it lands. The effects beside them are unchanged. One exception: while the
 REC LOOP is armed or recording, the white keys are the one-shots
 again so they can be recorded, black 6–8 throw the last sound and
 black 9–11 stay effects (section 10A).

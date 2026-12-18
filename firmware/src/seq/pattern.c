@@ -1720,16 +1720,39 @@ static void apply_techno(pattern_t *p, int section, int fill)
     /* Synth 3 (stored 32..63 like the 303/Synth 2): the techno synth line over
      * the groove -- sparse in INTRO, answering in BUILD, full in DROP,
      * offbeat stabs in BREAK */
-    for (i = 0; i < 32; i++) {
-        int keep3 = drop || build ? 1 :
-                    section == SEC_INTRO
-                        ? (((p->bass[0].gen.seed >> 16) & 1u) ? !(i & 15) : !(i & 7))
-                        : (i & 15) == 8;
-                    /* 0.2.42 intro: both stored pad hits (0 and 8),
-                     * was bar-head only -- SYNTH 3 was buried */
-        p->bass[3].step[i] = p->bass[3].step[32 + i];
-        if (!keep3)
-            p->bass[3].step[i].flags = G_REST;
+    {
+        /* Breakbeat guitar sections (Jiannis 2026-12-18: DROP and
+         * BREAK played the same thing, every track the same): the
+         * stored lane is now a seeded melody, and the sections pick
+         * DIFFERENT parts of it per track -- INTRO bar-head chord +
+         * one seeded answer in bar 2, BUILD the eighth skeleton,
+         * DROP the full melody + ghosts, BREAK two seeded sparse
+         * answers per bar at track-chosen places (never the fixed
+         * step-8 hit). Ordinary techno SYNTH 3 mask unchanged. */
+        int brk = p->drum[0].rsv[0] == TEC_BREAK ||
+                  p->drum[0].rsv[0] == TEC_BREAK_SOFT;
+        unsigned gh = (unsigned)(p->bass[3].gen.seed >> 9) ^
+                      (unsigned)p->bass[3].step[32 + 6].note * 2654435761u;
+        int intro_ans = 16 + (2 + (int)(gh % 5u)) * 2;
+        int brk_a0 = (int)(gh >> 3) & 3, brk_b0 = 4 + ((int)(gh >> 5) & 3);
+        int brk_a1 = (int)(gh >> 7) & 3, brk_b1 = 4 + ((int)(gh >> 9) & 3);
+        for (i = 0; i < 32; i++) {
+            int e = (i & 15) >> 1, bar = i >> 4;
+            int keep3 = brk ? (drop ? 1 :
+                               build ? !(i & 3) :
+                               section == SEC_INTRO ? (i == 0 || i == intro_ans) :
+                               !(i & 1) && (bar ? (e == brk_a1 || e == brk_b1)
+                                                : (e == brk_a0 || e == brk_b0)))
+                        : drop || build ? 1 :
+                        section == SEC_INTRO
+                            ? (((p->bass[0].gen.seed >> 16) & 1u) ? !(i & 15) : !(i & 7))
+                            : (i & 15) == 8;
+                        /* 0.2.42 intro: both stored pad hits (0 and 8),
+                         * was bar-head only -- SYNTH 3 was buried */
+            p->bass[3].step[i] = p->bass[3].step[32 + i];
+            if (!keep3)
+                p->bass[3].step[i].flags = G_REST;
+        }
     }
     /* short loop (drawn 1 bar): melodic lanes play 16 steps; 2/4-bar
      * loops play the full 32-step lines (4-bar turns around after two
@@ -1824,7 +1847,12 @@ static void loop_phase_overlay(pattern_t *p, int section, int phase)
             for (i = 24; i < 32; i++) {
                 if (bstep_gate(&p->bass[0].step[i]) == G_NOTE)
                     p->bass[0].step[i].flags |= BS_ACCENT;
-                if (bstep_gate(&p->bass[3].step[i]) == G_NOTE)
+                /* C3: accent = power chord on the guitar lane, so
+                 * the phase turn must not re-chord the thinned
+                 * breakbeat BUILD skeleton (DROP/BREAK unchanged) */
+                if (bstep_gate(&p->bass[3].step[i]) == G_NOTE &&
+                    !(dr->rsv[0] == TEC_BREAK ||
+                      dr->rsv[0] == TEC_BREAK_SOFT))
                     p->bass[3].step[i].flags |= BS_ACCENT;
             }
         } else if (phase == 2) {
@@ -1852,6 +1880,30 @@ static void loop_phase_overlay(pattern_t *p, int section, int phase)
                     p->bass[0].step[i].note <= 59)
                     p->bass[0].step[i].note =
                         (uint8_t)(p->bass[0].step[i].note + 12);
+        }
+        /* Breakbeat guitar loop turns (Jiannis 2026-12-18): the
+         * melody turns around differently on later passes instead
+         * of repeating identically. Intervals stay in the minor-safe
+         * set over the track root; Prodigy lane untouched here. */
+        if (dr->rsv[0] == TEC_BREAK || dr->rsv[0] == TEC_BREAK_SOFT) {
+            int gbase = 36 + (p->bass[3].gen.root % 12);
+            static const int8_t pturn[3][3] = {
+                {10, 12, 7}, {7, 10, 5}, {5, 7, 10}
+            };
+            const int8_t *pt = pturn[phase - 1];
+            if (bstep_gate(&p->bass[3].step[28]) == G_NOTE)
+                p->bass[3].step[28].note = (uint8_t)(gbase + pt[0]);
+            if (bstep_gate(&p->bass[3].step[30]) == G_NOTE)
+                p->bass[3].step[30].note = (uint8_t)(gbase + pt[1]);
+            if (phase == 3 && section == SEC_ANSWER) {
+                /* DROP fill into the loop: create the turn if sparse */
+                p->bass[3].step[26].note = (uint8_t)(gbase + pt[2]);
+                if (bstep_gate(&p->bass[3].step[26]) != G_NOTE)
+                    p->bass[3].step[26].flags = G_NOTE | (4 << 4);
+                p->bass[3].step[30].note = (uint8_t)(gbase + pt[1]);
+                if (bstep_gate(&p->bass[3].step[30]) != G_NOTE)
+                    p->bass[3].step[30].flags = G_NOTE | (5 << 4);
+            }
         }
     } else {
         if (phase == 1) {
@@ -2165,6 +2217,8 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
     dr = &p->drum[0];
     dr->rsv[0] = style;
     dr->rsv[1] = loop_draw_code(seed);   /* long loop, phase 0 */
+    if ((style == TEC_BREAK || style == TEC_BREAK_SOFT) && dr->rsv[1] < 2)
+        dr->rsv[1] = 2;                 /* Guitar C phrase needs 2 bars */
     dr->len = 16;
     dr->rate = RATE_16;
     for (row = 0; row < NDRUM; row++)
@@ -2572,15 +2626,114 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             (uint8_t)(36 + root + 7 > 50 ? 36 + root - 5 : 36 + root + 7);
         if (soft)
             p->bass[1].step[16 + 14].flags = G_NOTE;
-        /* SYNTH 3: syncopated stab answers, not bar-head pad */
-        for (i = 0; i < 32; i++) {
-            int step = i & 15;
-            int on = step == 0 || step == 6 || step == 10 ||
-                     (!soft && step == 14); /* v8: v4 stab answers restored */
-            p->bass[3].step[32 + i].note =
-                (uint8_t)(48 + root + (step == 10 ? 7 : 0));
-            p->bass[3].step[32 + i].flags =
-                on ? (uint8_t)(G_NOTE | (step == 0 || step == 10 ? BS_ACCENT : 0)) : (uint8_t)G_REST;
+        /* SYNTH 3 = electric guitar (C+ sound, kompania.c untouched):
+         * SEEDED MELODY, not one fixed phrase. Jiannis 2026-12-18:
+         * every generate played the same sequence and DROP/BREAK were
+         * the same thing. Now each track draws two different melodic
+         * shapes (bar 1 / bar 2) from its own RNG stream -- the main
+         * stream r and the Prodigy stream gr are NOT touched, so
+         * drums/303/bass/Prodigy stay bit-identical -- with seeded
+         * rests, palm ghost chugs, a bar-2 turnaround, and two
+         * accents per bar that DOUBLE the actual Prodigy (bass[2])
+         * pitch class, so the guitar plays WITH the Prodigy riff in
+         * its style instead of an unrelated line over it. Intervals
+         * are the minor-safe set {0,3,5,7,10,12} over the track root
+         * (gbase = 36+root, E minor = MIDI 40, the 2A reference).
+         * Accent = power chord, slide-into = palm, plain = open.
+         * Sections derive in apply_techno: INTRO chord + one seeded
+         * answer, BUILD skeleton of THIS melody, DROP full,
+         * BREAK seeded sparse answers (not the same hit every time). */
+        {
+            static const int8_t shape[8][8] = {
+                {0, 3, 5, 7, 10, 7, 5, 3},    /* arch */
+                {0, 0, 3, 5, 7, 7, 10, 12},   /* climb to octave */
+                {12, 10, 7, 5, 3, 5, 3, 0},   /* fall */
+                {0, 0, 7, 0, 10, 7, 3, 5},    /* Prodigy chug-answer */
+                {0, 7, 3, 10, 7, 5, 10, 7},   /* syncopated answer */
+                {0, 3, 0, 5, 3, 7, 5, 3},     /* minor riff */
+                {7, 10, 12, 10, 7, 10, 5, 7}, /* high answer */
+                {5, 7, 10, 12, 10, 7, 3, 0}   /* turnaround shape */
+            };
+            static const int8_t turn[4][2] = {
+                {10, 12}, {5, 3}, {7, 10}, {3, 0}
+            };
+            uint32_t mr = seed ^ 0x47545231u ^ (soft ? 0x51u : 0u);
+            int gbase = 36 + root;
+            int sh0 = (int)(drum_rng(&mr) & 7u);
+            int sh1 = (int)(drum_rng(&mr) & 7u);
+            int tn = (int)(drum_rng(&mr) & 3u);
+            int bar, e;
+            if (sh1 == sh0)
+                sh1 = (sh1 + 3) & 7;          /* bar 2 answers differently */
+            for (i = 0; i < 32; i++) {
+                p->bass[3].step[32 + i].note = (uint8_t)gbase;
+                p->bass[3].step[32 + i].flags = G_REST;
+            }
+            for (bar = 0; bar < 2; bar++) {
+                int sh = bar ? sh1 : sh0;
+                /* two Prodigy-double accents this bar (eighth grid) */
+                int dbl0 = 2 + (int)(drum_rng(&mr) & 3u);        /* eighths 2-5 */
+                int dbl1 = 5 + (int)(drum_rng(&mr) % 3u);        /* eighths 5-7 */
+                for (e = 0; e < 8; e++) {
+                    int step = bar * 16 + e * 2;
+                    int iv = shape[sh][e];
+                    int vel = 3 + (int)(drum_rng(&mr) % 3u);     /* 0.90-0.95 */
+                    int chord = 0, palm = 0;
+                    if (bar == 1 && e >= 6)
+                        iv = turn[tn][e - 6];                    /* turnaround */
+                    /* seeded rests: bar head always speaks */
+                    if (e && (drum_rng(&mr) % 100u) < (soft ? 30u : 16u))
+                        continue;
+                    /* double the Prodigy pitch class on the accents */
+                    if (e == dbl0 || e == dbl1) {
+                        int ps;
+                        for (ps = 0; ps < 16; ps++) {
+                            const bstep_t *pst =
+                                &p->bass[2].step[32 + bar * 16 + ps];
+                            int piv;
+                            if (bstep_gate(pst) != G_NOTE)
+                                continue;
+                            piv = ((int)pst->note - root) % 12;
+                            if (piv < 0) piv += 12;
+                            if (piv == 0 || piv == 3 || piv == 5 ||
+                                piv == 7 || piv == 10) {
+                                iv = piv + (e >= 5 && piv == 0 ? 12 : 0); /* stay within the octave */
+                                break;
+                            }
+                        }
+                    }
+                    if (e == 0)
+                        chord = 1;                               /* bar-head chord */
+                    else if ((drum_rng(&mr) % 100u) < (soft ? 10u : 18u))
+                        chord = 1;                               /* seeded chord stab */
+                    /* palm: root repeats and seeded chugs, only when the
+                     * previous eighth sounded (slide-into needs a held
+                     * string); marked by BS_SLIDE on that previous step */
+                    if (!chord && e && (iv == 0 ||
+                        (drum_rng(&mr) % 100u) < (soft ? 18u : 30u)) &&
+                        bstep_gate(&p->bass[3].step[32 + step - 2]) == G_NOTE)
+                        palm = 1;
+                    p->bass[3].step[32 + step].note = (uint8_t)(gbase + iv);
+                    p->bass[3].step[32 + step].flags =
+                        (uint8_t)(G_NOTE | (chord ? BS_ACCENT : 0) |
+                                  (vel << 4));
+                    if (palm)
+                        p->bass[3].step[32 + step - 2].flags |= BS_SLIDE;
+                    /* palm ghost chug on the 16th after this eighth */
+                    if (!soft && e < 7 &&
+                        (drum_rng(&mr) % 100u) < 26u) {
+                        p->bass[3].step[32 + step].flags |= BS_SLIDE;
+                        p->bass[3].step[32 + step + 1].note =
+                            (uint8_t)gbase;
+                        p->bass[3].step[32 + step + 1].flags =
+                            (uint8_t)(G_NOTE | (1 << 4));        /* vel 0.85 */
+                    }
+                }
+            }
+            /* closing chord: fifth, or root on soft -- seeded per track */
+            p->bass[3].step[32 + 28].note =
+                (uint8_t)(gbase + ((drum_rng(&mr) & 1u) ? 7 : 12));
+            p->bass[3].step[32 + 28].flags = G_NOTE | BS_ACCENT | (3 << 4);
         }
     }
     p->komp = KOMP_ARRANGE | KOMP_TECHNO;
@@ -2807,9 +2960,20 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
         if (o->p303[2] > (soft ? 34 : 44)) o->p303[2] = (uint8_t)(soft ? 34 : 44);
         if (o->p303[4] > (soft ? 34 : 44)) o->p303[4] = (uint8_t)(soft ? 34 : 44);
         o->p303[7] = (uint8_t)(soft ? 108 : 114);  /* v8: v4 303 level restored */
-        /* v8: NO separate guitar. The electric character lives
-         * inside the Synth 2 E-Guitar/Prodigy voice itself;
-         * kompania stays silent here (komp[0] = 0 above). */
+        /* Guitar C on SYNTH 3 (preset 8, kompania amp routed to
+         * SYNTH 3 bus). Prodigy Synth 2 untouched. Level 76/74
+         * seats after amp; sends dry in ui.c. */
+        o->s3_preset = 8;
+        /* E-Guitar Edit knobs centred: the approved guitar sound.
+         * The random draws above stay consumed, so every other
+         * cast draw and CG-B track is unchanged; Jiannis can turn
+         * CUTOFF/RESO/ENV/MOD from centre on the Edit page. */
+        o->s3_knob[0] = o->s3_knob[1] = 64;
+        o->s3_knob[2] = o->s3_knob[3] = 64;
+        o->komp[0] = (uint8_t)(soft ? 74 : 76);
+        o->komp[1] = 2;
+        o->komp[2] = 48;
+        o->komp[3] = 64;
         o->p303[9] = 1;                            /* Soft drive only */
         if (o->p303[8] > 14) o->p303[8] = 14;
         if (!soft) {
