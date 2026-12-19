@@ -602,10 +602,9 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
 </div>
 <section class="hero">
-<img class="brand-mark" src="img/jc-logo.png" alt="JC logo">
 <div class="hero-copy">
 <p class="kicker">JIANNISCAMEL PRESENTS</p>
-<h1>CAMEL GROOVE</h1>
+<h1><img src="img/camel-groove-logo.png" alt="Camel Groove" style="width:min(520px,100%);height:auto;display:block"></h1>
 <p class="tagline"><span class="lang-en">Techno meets rebetiko. One compact groovebox.</span><span class="lang-el">Το techno συναντά το ρεμπέτικο. Ένα μικρό groovebox.</span></p>
 <div class="hero-actions"><a href="emu/"><span class="lang-en">▶ Play in the emulator</span><span class="lang-el">▶ Παίξε στον emulator</span></a><a class="codes-btn" href="codes/"><span class="lang-en">Song codes CG</span><span class="lang-el">Κωδικοί κομματιών CG</span></a></div>
 <div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM/PLUCK</span><span>SYNTH 3</span><span class="rebetiko">TECHNO REBETIKO</span><span>BREAKBEAT</span></div>
@@ -1054,6 +1053,8 @@ small { color:var(--muted); }
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
         shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")
+        if (SRC / "assets" / "camel-groove-logo.png").exists():
+            shutil.copy2(SRC / "assets" / "camel-groove-logo.png", stage / "img" / "camel-groove-logo.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-blue-hero.webp", stage / "img" / "fm1-blue-hero.webp")
         shutil.copy2(SRC / "docs" / "img" / "card.png", stage / "img" / "card.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-panel.svg", stage / "img" / "fm1-panel.svg")

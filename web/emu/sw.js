@@ -3,7 +3,7 @@
 // Scope is /emu/ only: it caches the emulator shell so the installed
 // home-screen app opens fast and keeps working offline. Bump CACHE on
 // every emulator release so old shells are dropped on activate.
-const CACHE = 'camel-groove-emu-v1-__VERSION__';
+const CACHE = 'camel-groove-emu-v2-0.2.64-logo';
 const SHELL = [
   './',
   './index.html',

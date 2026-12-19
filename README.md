@@ -1,3 +1,5 @@
+<p align="center"><img src="https://camel-groove.netlify.app/img/camel-groove-logo-square.png" alt="Camel Groove logo" width="420"></p>
+
 # CAMEL GROOVE by JiannisCamel
 
 CAMEL GROOVE by JiannisCamel turns the M-VAVE FM-1 into a five-part groovebox: an **808 drum machine**,

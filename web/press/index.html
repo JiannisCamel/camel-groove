@@ -34,9 +34,23 @@ textarea{width:100%;min-height:150px;background:#0a1424;color:var(--ink);border:
 .hero{width:100%;border-radius:18px;border:1px solid var(--line)}
 .small{font-size:14px}
 </style>
+<style>
+/* EL/EN switch, same σηματάκι as homepage */
+.lang-el { display:none !important; }
+body.el .lang-el { display:revert !important; }
+body.el .lang-en { display:none !important; }
+.lang-switch { display:flex; justify-content:flex-end; gap:6px; margin:0 0 14px; }
+.lang-switch button { font:700 .9rem "Barlow",sans-serif; color:#b7c9dc; background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
+.lang-switch button[aria-pressed="true"] { color:#06202b; background:#43e4ee; border-color:#43e4ee; }
+</style>
 </head>
 <body>
 <main>
+<div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
+<button type="button" id="lang-en" aria-pressed="true">EN</button>
+<button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
+</div>
+
 <p class="kicker">Press Kit · 0.2.64-beta</p>
 <h1>CAMEL GROOVE</h1>
 <p><strong>Techno meets rebetiko — now with breakbeat.</strong> Free generative groovebox firmware for the M-VAVE FM-1, by JiannisCamel. Everything on this page may be used freely when writing about Camel Groove.</p>
@@ -44,22 +58,24 @@ textarea{width:100%;min-height:150px;background:#0a1424;color:var(--ink);border:
 
 <h2>What it is · Τι είναι</h2>
 <div class="card">
-<h3>English</h3>
-<p>Camel Groove is a free generative groovebox firmware for the M-VAVE FM-1. One press generates a complete track: clean electronic techno (acid, dub, energy, ethnic); techno rebetiko, where Greek rebetiko elements, zeibekiko 9/8 rhythm, the Hijaz and other dromoi, and synthesized bouzouki, baglamas, tzouras and guitar ride over a techno groove; or, new in 0.2.61, breakbeat/industrial — broken drums with no four-on-the-floor, a Prodigy-style synth and 303 attack, aggressive or softer from press to press, on the JAM page's 9th white key. Every sound is synthesized live by the machine itself, no samples and no recordings. Tracks are never the same twice, and any track can be recreated from its short song code, for example CG-T4821, CG-R4821 or CG-B4821 for breakbeat. A full browser emulator lets anyone play it without owning the device.</p>
-<h3>Ελληνικά</h3>
-<p>Το Camel Groove είναι δωρεάν firmware για το M-VAVE FM-1 που φτιάχνει μουσική μόνο του. Με ένα πάτημα γεννιέται ολόκληρο κομμάτι: καθαρό ηλεκτρονικό techno (acid, dub, energy, ethnic)· techno rebetiko, όπου ελληνικά ρεμπέτικα στοιχεία, ζεϊμπέκικο 9/8, χιτζάζ και άλλοι δρόμοι, και συνθετικό μπουζούκι, μπαγλαμάς, τζουράς και κιθάρα παίζουν πάνω σε techno ρυθμό· ή, καινούριο στην 0.2.61, breakbeat/industrial — σπασμένα τύμπανα χωρίς four-on-the-floor, synth σε στυλ Prodigy και επίθεση 303, επιθετικό ή πιο απαλό από πάτημα σε πάτημα, στο 9ο άσπρο πλήκτρο της σελίδας JAM. Όλοι οι ήχοι φτιάχνονται ζωντανά από την ίδια τη συσκευή, χωρίς δείγματα και χωρίς ηχογραφήσεις. Κανένα κομμάτι δεν είναι ίδιο με το προηγούμενο, και κάθε κομμάτι ξαναφτιάχνεται από τον σύντομο κωδικό του, π.χ. CG-T4821, CG-R4821 ή CG-B4821 για breakbeat. Στον emulator του browser παίζει ο καθένας, χωρίς να έχει τη συσκευή.</p>
+<h3 class="lang-en">English</h3>
+<p class="lang-en">Camel Groove is a free generative groovebox firmware for the M-VAVE FM-1. One press generates a complete track: clean electronic techno (acid, dub, energy, ethnic); techno rebetiko, where Greek rebetiko elements, zeibekiko 9/8 rhythm, the Hijaz and other dromoi, and synthesized bouzouki, baglamas, tzouras and guitar ride over a techno groove; or, new in 0.2.61, breakbeat/industrial — broken drums with no four-on-the-floor, a Prodigy-style synth and 303 attack, aggressive or softer from press to press, on the JAM page's 9th white key. Every sound is synthesized live by the machine itself, no samples and no recordings. Tracks are never the same twice, and any track can be recreated from its short song code, for example CG-T4821, CG-R4821 or CG-B4821 for breakbeat. A full browser emulator lets anyone play it without owning the device.</p>
+<h3 class="lang-el">Ελληνικά</h3>
+<p class="lang-el">Το Camel Groove είναι δωρεάν firmware για το M-VAVE FM-1 που φτιάχνει μουσική μόνο του. Με ένα πάτημα γεννιέται ολόκληρο κομμάτι: καθαρό ηλεκτρονικό techno (acid, dub, energy, ethnic)· techno rebetiko, όπου ελληνικά ρεμπέτικα στοιχεία, ζεϊμπέκικο 9/8, χιτζάζ και άλλοι δρόμοι, και συνθετικό μπουζούκι, μπαγλαμάς, τζουράς και κιθάρα παίζουν πάνω σε techno ρυθμό· ή, καινούριο στην 0.2.61, breakbeat/industrial — σπασμένα τύμπανα χωρίς four-on-the-floor, synth σε στυλ Prodigy και επίθεση 303, επιθετικό ή πιο απαλό από πάτημα σε πάτημα, στο 9ο άσπρο πλήκτρο της σελίδας JAM. Όλοι οι ήχοι φτιάχνονται ζωντανά από την ίδια τη συσκευή, χωρίς δείγματα και χωρίς ηχογραφήσεις. Κανένα κομμάτι δεν είναι ίδιο με το προηγούμενο, και κάθε κομμάτι ξαναφτιάχνεται από τον σύντομο κωδικό του, π.χ. CG-T4821, CG-R4821 ή CG-B4821 για breakbeat. Στον emulator του browser παίζει ο καθένας, χωρίς να έχει τη συσκευή.</p>
 </div>
 
 <h2>Copy-paste text · Κείμενο έτοιμο για αντιγραφή</h2>
-<h3>English, short</h3>
-<textarea id="en-short" readonly>Camel Groove 0.2.64-beta is out: free generative groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko, with breakbeat — and patterns now remember their own instruments: one press generates a complete techno, techno rebetiko or breakbeat track — zeibekiko 9/8 and synthesized bouzouki over a techno groove, or broken drums with a Prodigy-style synth on the JAM page's 9th white key. Every track different, recreatable from its song code (CG-B for breakbeat). Try it in your browser: https://camel-groove.netlify.app/emu/</textarea>
-<p><button class="btn" data-copy="en-short">Copy English text</button></p>
-<h3>Ελληνικά, σύντομο</h3>
-<textarea id="el-short" readonly>Το Camel Groove 0.2.64-beta είναι έξω: δωρεάν firmware για το M-VAVE FM-1 που φτιάχνει μουσική μόνο του. Techno meets rebetiko, με breakbeat — και τα patterns θυμούνται τώρα τα δικά τους όργανα: με ένα πάτημα γεννιέται ολόκληρο κομμάτι techno, techno rebetiko ή breakbeat — ζεϊμπέκικο 9/8 και συνθετικό μπουζούκι πάνω σε techno ρυθμό, ή σπασμένα τύμπανα με synth σε στυλ Prodigy στο 9ο άσπρο πλήκτρο της σελίδας JAM. Κάθε κομμάτι διαφορετικό, ξαναφτιάχνεται από τον κωδικό του (CG-B για breakbeat). Δοκίμασέ το στον browser: https://camel-groove.netlify.app/emu/</textarea>
-<p><button class="btn" data-copy="el-short">Αντιγραφή ελληνικού κειμένου</button></p>
+<h3 class="lang-en">English, short</h3>
+<textarea class="lang-en" id="en-short" readonly>Camel Groove 0.2.64-beta is out: free generative groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko, with breakbeat — and patterns now remember their own instruments: one press generates a complete techno, techno rebetiko or breakbeat track — zeibekiko 9/8 and synthesized bouzouki over a techno groove, or broken drums with a Prodigy-style synth on the JAM page's 9th white key. Every track different, recreatable from its song code (CG-B for breakbeat). Try it in your browser: https://camel-groove.netlify.app/emu/</textarea>
+<p class="lang-en"><button class="btn" data-copy="en-short">Copy English text</button></p>
+<h3 class="lang-el">Ελληνικά, σύντομο</h3>
+<textarea class="lang-el" id="el-short" readonly>Το Camel Groove 0.2.64-beta είναι έξω: δωρεάν firmware για το M-VAVE FM-1 που φτιάχνει μουσική μόνο του. Techno meets rebetiko, με breakbeat — και τα patterns θυμούνται τώρα τα δικά τους όργανα: με ένα πάτημα γεννιέται ολόκληρο κομμάτι techno, techno rebetiko ή breakbeat — ζεϊμπέκικο 9/8 και συνθετικό μπουζούκι πάνω σε techno ρυθμό, ή σπασμένα τύμπανα με synth σε στυλ Prodigy στο 9ο άσπρο πλήκτρο της σελίδας JAM. Κάθε κομμάτι διαφορετικό, ξαναφτιάχνεται από τον κωδικό του (CG-B για breakbeat). Δοκίμασέ το στον browser: https://camel-groove.netlify.app/emu/</textarea>
+<p class="lang-el"><button class="btn" data-copy="el-short">Αντιγραφή ελληνικού κειμένου</button></p>
 
 <h2>Images · Εικόνες</h2>
 <div class="grid">
+<figure><img src="assets/camel-groove-logo-transparent.png" alt="Camel Groove logo" style="background:#050a14;padding:18px"><figcaption><span>Camel Groove logo, transparent PNG</span><a href="assets/camel-groove-logo-transparent.png" download>Download</a></figcaption></figure>
+<figure><img src="assets/camel-groove-logo-square.png" alt="Camel Groove square logo"><figcaption><span>Camel Groove logo, square</span><a href="assets/camel-groove-logo-square.png" download>Download</a></figcaption></figure>
 <figure><img src="../img/card.png" alt="Camel Groove share card"><figcaption><span>Share card 1200×630</span><a href="../img/card.png" download>Download</a></figcaption></figure>
 <figure><img src="assets/camel-groove-stories-0.2.59.png" alt="Camel Groove story poster, blue"><figcaption><span>Story poster, blue 1080×1920</span><a href="assets/camel-groove-stories-0.2.59.png" download>Download</a></figcaption></figure>
 <figure><img src="assets/camel-groove-stories-0.2.59-v2.png" alt="Camel Groove story poster, orange"><figcaption><span>Story poster, orange 1080×1920</span><a href="assets/camel-groove-stories-0.2.59-v2.png" download>Download</a></figcaption></figure>
@@ -105,6 +121,137 @@ document.querySelectorAll('[data-copy]').forEach(function(b){
     setTimeout(function(){b.textContent=old;},1600);
   });
 });
+</script>
+<script>
+/* EL/EN language switch, same σηματάκι as the homepage.
+   Default English only; ΕΛ shows Greek only. Choice is remembered
+   in the same localStorage key as the homepage. */
+(function () {
+  var GREEK = /[\u0370-\u03FF]/;
+  function sideIsGreek(nodes) {
+    return nodes.some(function (n) { return GREEK.test(n.textContent || ""); });
+  }
+  function wrap(nodes, cls) {
+    var span = document.createElement("span");
+    span.className = cls;
+    nodes.forEach(function (n) { span.appendChild(n); });
+    return span;
+  }
+  /* Split an element whose children contain "EN · ΕΛ" (either order)
+     into lang-en / lang-el spans. */
+  function splitElement(el) {
+    if (!el || el.dataset.langSplit) return false;
+    if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return false;
+    if (el.querySelector && el.querySelector("input,select,textarea")) return false;
+    if (el.querySelector && el.querySelector(".lang-en,.lang-el")) return false;
+    var kids = Array.prototype.slice.call(el.childNodes);
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType !== 3) continue;
+      var seps = [], m, re = /\s·\s/g;
+      while ((m = re.exec(n.textContent))) seps.push([m.index, m[0].length]);
+      for (var s = 0; s < seps.length; s++) {
+      var idx = seps[s][0];
+      var before = kids.slice(0, i), after = kids.slice(i + 1);
+      var bTxt = n.textContent.slice(0, idx), aTxt = n.textContent.slice(idx + seps[s][1]);
+      if (bTxt) before.push(document.createTextNode(bTxt));
+      if (aTxt) after.unshift(document.createTextNode(aTxt));
+      if (sideIsGreek(before) === sideIsGreek(after)) continue;
+      var enNodes = sideIsGreek(before) ? after : before;
+      var elNodes = sideIsGreek(before) ? before : after;
+      el.textContent = "";
+      el.appendChild(wrap(enNodes, "lang-en"));
+      el.appendChild(wrap(elNodes, "lang-el"));
+      el.dataset.langSplit = "1";
+      return true;
+      }
+    }
+    return false;
+  }
+  function splitAttrs(el) {
+    ["title", "aria-label"].forEach(function (attr) {
+      var v = el.getAttribute && el.getAttribute(attr);
+      var sep = v && v.indexOf(" · ") >= 0 ? " · " : (v && v.indexOf(" / ") >= 0 ? " / " : null);
+      if (!v || !sep) return;
+      var parts = v.split(sep);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+      if (!en || !elx) return;
+      el.setAttribute("data-lang-en-" + attr, en);
+      el.setAttribute("data-lang-el-" + attr, elx);
+    });
+  }
+  function applyAttrs(lang) {
+    document.querySelectorAll("[data-lang-en-title],[data-lang-en-aria-label]").forEach(function (el) {
+      ["title", "aria-label"].forEach(function (attr) {
+        var v = el.getAttribute("data-lang-" + (lang === "el" ? "el-" : "en-") + attr);
+        if (v) el.setAttribute(attr, v);
+      });
+    });
+  }
+  function scan(root) {
+    var els = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll("*")) : [];
+    els.reverse().forEach(function (el) {
+      if (el.classList && el.classList.contains("lang-switch")) { splitAttrs(el); return; }
+      if (el.closest(".lang-switch")) return;
+      splitAttrs(el);
+      splitElement(el);
+    });
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("camel-groove-lang"); } catch (e) {}
+  var q = new URLSearchParams(location.search).get("lang");
+  var lang = (q === "el" || q === "en") ? q : (saved === "el" ? "el" : "en");
+  var origTitle = document.title;
+  function applyTitle(l) {
+    if (!GREEK.test(origTitle)) return;
+    var parts = origTitle.split(/ · | \/ /);
+    var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+    var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+    if (en && elx) document.title = l === "el" ? elx : en;
+  }
+  function set(l) {
+    lang = l;
+    applyTitle(l);
+    document.body.classList.toggle("el", l === "el");
+    document.documentElement.lang = l;
+    document.getElementById("lang-en").setAttribute("aria-pressed", l === "en");
+    document.getElementById("lang-el").setAttribute("aria-pressed", l === "el");
+    applyAttrs(l);
+    try { localStorage.setItem("camel-groove-lang", l); } catch (e) {}
+  }
+  document.getElementById("lang-en").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.enUrl; if(u){try{localStorage.setItem("camel-groove-lang","en");}catch(e){} location.href=u;} else set("en"); });
+  document.getElementById("lang-el").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.elUrl; if(u){try{localStorage.setItem("camel-groove-lang","el");}catch(e){} location.href=u;} else set("el"); });
+  scan(document.body);
+  set(lang);
+  /* Dynamic bilingual strings set by the page JS (status, hints):
+     split them the same way when they appear. */
+  var busy = false;
+  new MutationObserver(function (muts) {
+    if (busy) return;
+    busy = true;
+    try {
+      muts.forEach(function (m) {
+        var t = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+        if (t && t.closest && t.tagName !== "SCRIPT" && t.tagName !== "STYLE" && !t.closest(".lang-switch") && !t.closest("#device")) {
+          delete t.dataset.langSplit;
+          if (splitElement(t)) applyAttrs(lang);
+        }
+      });
+    } finally { busy = false; }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  /* confirm() dialogs are bilingual too: show only the chosen language */
+  var origConfirm = window.confirm.bind(window);
+  window.confirm = function (msg) {
+    if (typeof msg === "string" && GREEK.test(msg)) {
+      var parts = msg.split(/\n\n| · /);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" ");
+      if (en && elx) msg = lang === "el" ? elx : en;
+    }
+    return origConfirm(msg);
+  };
+})();
 </script>
 </body>
 </html>
