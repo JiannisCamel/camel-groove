@@ -191,6 +191,32 @@ static void os_follow_tick(void)
     if (root != os_follow_root || scale != os_follow_scale)
         os_cfg_push();
 }
+
+/* Old-project guard: a saved rebetiko pattern may carry Synth 2 PLUCK
+ * preset 4 (E-Guitar/Prodigy, approved for breakbeat). Play that pattern
+ * with factory Bouzouki without rewriting proj.sound, so switching back
+ * to breakbeat restores preset 4 exactly. */
+static int reb_preset_guard;
+static void reb_preset_guard_tick(void)
+{
+    int reb = (pat_of(PART_808)->komp & KOMP_REBETIKO) ||
+              (pat_of(PART_SYNTH2)->komp & KOMP_REBETIKO);
+    int bad = reb && proj.sound.v[T_303][2][SYNTHVA_NPARAMS] == 2 &&
+              proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1] == 4;
+    if (bad && !reb_preset_guard) {
+        sound_t snd = proj.sound;
+        int k;
+        snd.v[T_303][2][SYNTHVA_NPARAMS + 1] = 0;
+        for (k = 0; k < SYNTHVA_NPARAMS; k++)
+            snd.v[T_303][2][k] = (uint8_t)(k < PLUCK_NPARAMS ? pluck_preset_value(0, k) : 0);
+        engine_apply_sound(&snd);
+        reb_preset_guard = 1;
+    } else if (!bad && reb_preset_guard) {
+        engine_apply_sound(&proj.sound);
+        reb_preset_guard = 0;
+    }
+}
+
 static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_GEN; }
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
@@ -1820,8 +1846,9 @@ static void lock_capture(int genre)
     else
         lock_lane.bass = p->bass[part - PART_303A];
     lock_seed = p->bass[2].gen.seed;
-    lock_loop = (uint8_t)(p->drum[0].rsv[1] |
-                          (pattern_is_hasapiko(p) ? 0x80u : 0u));
+    lock_loop = (uint8_t)((p->drum[0].rsv[1] & 0x0Fu) |
+                          ((p->drum[0].rsv[0] & 7u) << 4) |
+                          (pattern_is_hasapiko(p) ? 0x80u : 0u)); /* DRAFT9 bits4-6: world+hasapiko */
     lock_swing = p->swing;
     lock_sound_copy(part, 0);
     lock_active = 1;
@@ -1842,9 +1869,9 @@ static void lock_restore(pattern_t *p, int genre)
         /* the groove derives from the melody seed: the old seed
          * back, and the new melody plays over the same groove */
         p->bass[2].gen.seed = lock_seed;
-        p->drum[0].rsv[1] = (uint8_t)(lock_loop & 0x7Fu);
-        if (lock_loop & 0x80u) p->drum[0].rsv[0] |= 4u;
-        else p->drum[0].rsv[0] &= (uint8_t)~4u;
+        p->drum[0].rsv[1] = (uint8_t)(lock_loop & 0x0Fu);
+        p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
+                                      ((lock_loop >> 4) & 7u)); /* DRAFT9 world bits */
         p->swing = lock_swing;
     } else if (genre == 2) {             /* the Synth 2 melody: theme + answer back,
                                             the new seed stays, so drums/bass redraw */
@@ -1853,8 +1880,8 @@ static void lock_restore(pattern_t *p, int genre)
             p->bass[2].step[i] = lock_lane.bass.step[i];
         p->bass[2].gen = lock_lane.bass.gen;
         p->bass[2].gen.seed = seed;
-        if (lock_loop & 0x80u) p->drum[0].rsv[0] |= 4u;  /* locked melody keeps its 2/4 */
-        else p->drum[0].rsv[0] &= (uint8_t)~4u;
+        p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
+                                      ((lock_loop >> 4) & 7u)); /* DRAFT9 locked melody keeps world+2/4 */
     } else if (part == PART_808) {
         p->drum[0] = lock_lane.drum;
         p->swing = lock_swing;
@@ -4055,7 +4082,7 @@ static void rebetiko_generate(int auto_mode)
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
         pattern_generate_rebetiko_world(p, mel->gen.root, scale, seed,
                                   seed_notes, ui.reb_nseed,
-                                  pattern_is_hasapiko(p) ? 3 : -1);
+                                  pattern_reb_world(p));  /* DRAFT9: SMYRNA/DUB survive manual regen */
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
         ui.reb_nseed = 0;
@@ -7131,6 +7158,7 @@ void ui_frame(void)
     world_tick();
     page_transition_cleanup();
     os_follow_tick();                 /* one-shots follow root/scale live */
+    reb_preset_guard_tick();
     undo_tick();
     autosave();
     perf_test_tick();
@@ -7191,7 +7219,9 @@ void app_restored(void)
     project_flash_changed();
     if (project_load() != 0)
         project_defaults();                      /* (as at power-on: a project that does not load whole) */
+    reb_preset_guard = 0;
     engine_apply_sound(&proj.sound);
+    reb_preset_guard_tick();
     /* As at power-on (main_fm1.c): a restored project is not trusted either. */
     proj.set.bpm_x10 = proj.set.bpm_x10 < 200 ? 200 : proj.set.bpm_x10 > 3000 ? 3000 : proj.set.bpm_x10;
     proj.set.accent_q7 = proj.set.accent_q7 > 127 ? 127 : proj.set.accent_q7;

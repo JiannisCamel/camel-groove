@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.61-beta is the production release**
+The newest version first. **0.2.63-beta** (0.2.62-beta was withdrawn; the number is skipped)
 (18 December 2026); **0.2.60-beta was the previous production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
@@ -21,6 +21,23 @@ everything in detail.
   address camel-x0x.netlify.app redirects every page to the same page
   at the new address, so existing links keep working. The firmware is
   unchanged (0.2.61-beta).
+
+## 0.2.63-beta · 19 December 2026
+
+- Cleaner synthesized bouzouki: almost dry while playing (delay send 0–6,
+  reverb 2–8), less tremolo re-pluck (12%), clearer pick; Stop now clears
+  the delay tail instead of repeating the last note.
+- More variety everywhere, same identity: techno-rebetiko worlds
+  (PIRAEUS / SMYRNA / ZEIBEKIKO DUB / HASAPIKO) each drum and accompany
+  differently, four rebetiko fill families, manual regeneration and LOCK
+  keep the world; breakbeat soft has many more drum/Synth 1 phrases;
+  techno Synth 1 / Synth 3 phrases vary per style. Electronic sounds were
+  widened only in techno and breakbeat, not in techno rebetiko.
+- Old saved rebetiko projects play Bouzouki instead of the breakbeat
+  preset; breakbeat keeps its Prodigy-style preset exactly. 303 unchanged.
+- Song codes CG-T/CG-R/CG-B make a different track than in 0.2.61
+  (same code, same track within 0.2.63).
+- Site: five-star rating on the home page and the emulator page.
 
 ## 0.2.61-beta · 18 December 2026 (production release)
 

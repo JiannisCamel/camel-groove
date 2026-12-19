@@ -223,12 +223,10 @@ int main(void)
                k.voice[1].gate_left == 0);
     }
 
-    /* E-Guitar (instrument 2) v17 = v14 sample 4 with the ChatGPT
-     * v16 corrections (ap output, DI calibration, half-rate string):
-     * accent = strummed root+fifth+octave power chord that rings,
-     * plain = palm-muted root chug. Written note 50 folds to 38
-     * (D2, the script's low register) with fifth 45 and octave 50.
-     * The chug is dead by 150 ms, the accent still rings there. */
+    /* E-Guitar (instrument 2), current approved implementation:
+     * accent = root+fifth, plain = palm-muted root chug, voice 2 silent.
+     * Written note 50 stays in the 44..55 position (sounding +12 via
+     * preset), fifth 57. The chug dies faster than the accent. */
     {
         float acc_tail, chug_tail, acc_crest[2];
         int i;
@@ -239,11 +237,11 @@ int main(void)
             memset(buf, 0, sizeof buf);
             kompania_guitar(&k, 50, i ? 0.95f : 0.72f, i);
             assert(k.voice[0].active && k.voice[0].gate_left > 0);
-            assert(k.voice[0].note == 38);
+            assert(k.voice[0].note == 50);
             if (i) {
                 assert(k.voice[1].active && k.voice[1].gate_left > 0);
-                assert(k.voice[1].note == 45);      /* the fifth */
-                assert(k.voice[2].active && k.voice[2].note == 50); /* octave */
+                assert(k.voice[1].note == 57);      /* the fifth */
+                assert(!k.voice[2].active && k.voice[2].gate_left == 0);
             } else {
                 assert(k.voice[1].gate_left == 0);  /* root only */
                 assert(k.voice[2].gate_left == 0);
@@ -258,8 +256,7 @@ int main(void)
         }
         assert(chug_tail < acc_tail * 0.35f);       /* palm per note (v14 palm ring) */
 
-        /* v17 sample 4: dens/damp pots do NOT bend the guitar
-         * (one fixed amp, drive 10) -- same render at both pot ends */
+        /* damp pot moves the guitar gate (dens does not bend it) */
         for (i = 0; i < 2; i++) {
             kompania_init(&k);
             kompania_set(&k, KOMP_INSTR, 2);
@@ -267,18 +264,17 @@ int main(void)
             kompania_set(&k, KOMP_DAMP, i ? 127 : 0);
             memset(buf, 0, sizeof buf);
             kompania_guitar(&k, 50, 0.95f, 1);
-            kompania_render_add(&k, buf, 4410);
-            acc_crest[i] = rms(buf, 4410);
+            acc_crest[i] = (float)k.voice[0].gate_left;
         }
-        assert(acc_crest[1] == acc_crest[0]);
+        assert(acc_crest[1] < acc_crest[0]);
 
-        /* guard cap 1 sheds octave+fifth, never the root; the written
-         * note folds into the 34..45 guitar window (67 -> 43) */
+        /* guard cap 1 sheds the fifth, never the root; the written
+         * note folds into the 44..55 guitar window (67 -> 55) */
         kompania_init(&k);
         kompania_set(&k, KOMP_INSTR, 2);
         kompania_voice_cap(&k, 1);
         kompania_guitar(&k, 67, 0.95f, 1);
-        assert(k.voice[0].note == 43 && k.voice[0].gate_left > 0);
+        assert(k.voice[0].note == 55 && k.voice[0].gate_left > 0);
         assert(k.voice[1].gate_left == 0);
 
         /* chop delegates: down = accent, up = chug; level 0 silent */

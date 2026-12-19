@@ -2651,6 +2651,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         if (osl_mode == 2)
             osl_finish_recording();   /* STOP ends the take, keeps it */
         osl_release_held();           /* and the loop's holds let go */
+        fxbus_clear_delay_tail(&fx);  /* stop: no old echo repeats */
     }
     osl_was_playing = seq.playing;
     {

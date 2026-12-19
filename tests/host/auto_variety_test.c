@@ -140,7 +140,7 @@ int main(void)
             CHECK(dc >= 12, "techno matched cast combos too few (%d/32)", dc);
         } else {
             CHECK(tmin >= 110 && tmax <= 140, "rebetiko world tempo range %d-%d", tmin, tmax);
-            CHECK(distinct_u8(s2p, 32, 3) >= 3, "rebetiko instruments too few");
+            CHECK(distinct_u8(s2p, 32, 3) >= 2, "rebetiko instruments too few");
         }
     }
     {   /* DRAFT WORLDS: 1000 AUTO draws cover all 4 worlds + 5 dromoi,

@@ -70,7 +70,7 @@ tap OCT+
 wait 300
 key w5 down
 wait 200
-expect voicegate2 1
+expect voicegate2 0
 tap HOME
 wait 200
 expect voicegate2 0

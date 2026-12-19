@@ -288,7 +288,7 @@ int main(void)
         assert(p.bass[2].step[0].note == 50 && p.bass[2].step[1].note == 54);
         /* fill adds the push, theme unchanged in storage */
         pattern_apply_section(&p, SEC_THEME, 1);
-        assert(sm_get(p.drum[0].hit[1], 14) && sm_get(p.drum[0].hit[0], 17));
+        assert(sm_get(p.drum[0].hit[0], 17)); /* draft8: fill family varies, push home stays */
         assert(p.bass[2].step[18].note == 50);
 
         /* Ethnic techno (0.2.38): the 0.2.26 acid-techno base --
@@ -735,6 +735,76 @@ int main(void)
         }
         puts("hasapiko 2/4 + all 12 roots OK");
     }
+
+    /* DRAFT9: world bits survive manual regen; old projects; fills;
+     * techno/breakbeat-soft phrase variety (100 seeds). */
+    {
+        pattern_t p; int w, seed, i, row, n;
+        uint32_t seen[128];
+        for (w = 0; w < 4; w++) {
+            memset(&p, 0, sizeof p); p.bass[2].gen.density = 80;
+            pattern_generate_rebetiko_world(&p, 2, 6, 0x11110000u + (uint32_t)w, NULL, 0, w);
+            assert(pattern_reb_world(&p) == w);
+            /* manual regen path (ui.c): feed the stored world back */
+            pattern_generate_rebetiko_world(&p, 2, 6, 0x22220000u + (uint32_t)w,
+                                            NULL, 0, pattern_reb_world(&p));
+            assert(pattern_reb_world(&p) == w);
+            assert(pattern_is_hasapiko(&p) == (w == 3));
+        }
+        memset(&p, 0, sizeof p); p.komp = KOMP_REBETIKO;   /* old project */
+        assert(pattern_reb_world(&p) == 0);
+        p.drum[0].rsv[0] = 4;                              /* old hasapiko */
+        assert(pattern_reb_world(&p) == 3 && pattern_is_hasapiko(&p));
+        p.komp = KOMP_TECHNO;
+        assert(pattern_reb_world(&p) == -1);
+        /* four rebetiko fill families actually appear */
+        n = 0;
+        for (seed = 0; seed < 64; seed++) {
+            uint32_t h = 2166136261u; int j, dup = 0;
+            memset(&p, 0, sizeof p); p.bass[2].gen.density = 80;
+            pattern_generate_rebetiko_world(&p, 2, 6, 0x33330000u + (uint32_t)seed * 2654435761u, NULL, 0, seed & 3);
+            pattern_apply_section(&p, SEC_THEME, 1);
+            for (row = 0; row < NDRUM; row++)
+                for (i = 0; i < 18; i++)
+                    h = (h ^ (uint32_t)sm_get(p.drum[0].hit[row], i)) * 16777619u;
+            for (j = 0; j < n; j++) if (seen[j] == h) dup = 1;
+            if (!dup) seen[n++] = h;
+        }
+        printf("draft9 rebetiko fill masks distinct=%d/64\n", n);
+        assert(n >= 8);
+        /* techno Synth1/Synth3 + breakbeat soft variety, 100 seeds */
+        {
+            int style;
+            for (style = 0; style < 6; style++) {
+                int n1 = 0, n3 = 0, nd = 0;
+                uint32_t s1[128], s3[128], sd[128];
+                for (seed = 0; seed < 100; seed++) {
+                    uint32_t h1 = 2166136261u, h3 = 2166136261u, hd = 2166136261u;
+                    int j, d1 = 0, d3 = 0, dd = 0;
+                    memset(&p, 0, sizeof p);
+                    pattern_generate_techno(&p, 2, 0x44440000u + (uint32_t)seed * 2246822519u, (uint8_t)style);
+                    for (i = 0; i < 16; i++)
+                        h1 = (h1 ^ (uint32_t)(bstep_gate(&p.bass[1].step[16+i]) == G_NOTE)) * 16777619u;
+                    for (i = 0; i < 32; i++)
+                        h3 = (h3 ^ (uint32_t)(bstep_gate(&p.bass[3].step[32+i]) == G_NOTE)) * 16777619u;
+                    for (row = 0; row < NDRUM; row++)
+                        for (i = 0; i < 16; i++)
+                            hd = (hd ^ (uint32_t)sm_get(p.drum[0].hit[row], 16+i)) * 16777619u;
+                    for (j = 0; j < n1; j++) if (s1[j] == h1) d1 = 1;
+                    for (j = 0; j < n3; j++) if (s3[j] == h3) d3 = 1;
+                    for (j = 0; j < nd; j++) if (sd[j] == hd) dd = 1;
+                    if (!d1) s1[n1++] = h1;
+                    if (!d3) s3[n3++] = h3;
+                    if (!dd) sd[nd++] = hd;
+                }
+                printf("draft9 style=%d S1=%d S3=%d drums=%d /100\n", style, n1, n3, nd);
+                if (style < 4) { assert(n1 >= 5); assert(n3 >= 5); }
+                if (style == 5) { assert(nd >= 40); assert(n1 >= 6); }
+            }
+        }
+        puts("draft9 world/fill/variety OK");
+    }
+
     puts("one-shot follow key: techno/rebetiko/manual/empty OK");
     return 0;
 }

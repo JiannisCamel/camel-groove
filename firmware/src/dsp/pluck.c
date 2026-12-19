@@ -40,7 +40,7 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
-    {54, 76, 42, 95, 100},    /* Bouzouki draft: less body filter, more pick, highs live, level kept */
+    {48, 82, 46, 88, 100},    /* Bouzouki draft: less body filter, more pick, highs live, level kept */
     {50, 100, 58, 80, 110},        /* Tzouras */
     {56, 86, 78, 70, 93},          /* Baglamas 0.2.55: cleaner string (was 48/104/66/70/96) */
     {45, 76, 36, 108, 90},         /* Kithara */
@@ -173,6 +173,14 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
 {
     float f = pluck_line_hz(v->note) * detune;
     float len_f = clamp_len(PLUCK_SR / f - (s->instrument == 0 || s->instrument == 4 ? 0.16f : 0.22f)), prev = 0.0f, blend = s->instrument == 4 ? s->pick * 0.62f : s->pick; /* v4: audible pick scrape, not synth swell */  /* -0.22: loop-LP delay compensation, was flat to -15c high */
+    /* draft5 human pick: acoustic courses only (never preset 4/Prodigy).
+     * Velocity brightens the plectrum, and each stroke varies +-6% so
+     * repeated notes do not machine-gun. No extra voice or RAM. */
+    if (s->instrument != 4) {
+        float human = 0.94f + 0.12f * (float)(rng_next(&s->rng) >> 24) * (1.0f / 255.0f);
+        blend *= (0.82f + 0.36f * vel) * human;
+        if (blend > 1.0f) blend = 1.0f;
+    }
     int ni = (int)len_f, i;
     if (ni < 8)
         ni = 8;
@@ -273,8 +281,18 @@ void pluck_note_on(pluck_t *s, uint8_t note, uint8_t velocity, int slide)
          * power chord, not chorus/organ). Other strings keep
          * the 1.0015 double-course detune. */
         pv->accent = (uint8_t)(velocity >= 110);
-        excite(s, pv, vel * (s->instrument == 4 && v ? 0.90f : 1.0f),
-               v ? (s->instrument == 4 ? 1.0005f : 1.0015f) : 1.0f);
+        {
+            /* draft5: second string of the course is never a perfect clone:
+             * 94-100% level, 1.0012-1.0018 detune. Preset 4 untouched. */
+            float course_vel = 1.0f, course_detune = 1.0015f;
+            if (s->instrument != 4 && v) {
+                uint32_t h = rng_next(&s->rng);
+                course_vel = 0.94f + 0.06f * (float)(h >> 24) * (1.0f / 255.0f);
+                course_detune = 1.0012f + 0.0006f * (float)((h >> 16) & 0xFFu) * (1.0f / 255.0f);
+            }
+            excite(s, pv, vel * (s->instrument == 4 && v ? 0.90f : course_vel),
+                   v ? (s->instrument == 4 ? 1.0005f : course_detune) : 1.0f);
+        }
     }
 }
 

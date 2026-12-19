@@ -148,6 +148,7 @@ void fxbus_set(fxbus_t *f, int i, int value)
 }
 
 void fxbus_set_freeze(fxbus_t *f, int on) { f->dl_freeze = (uint8_t)(on != 0); }
+void fxbus_clear_delay_tail(fxbus_t *f) { f->dl_clear_pos = 0; f->lp = 0; f->tape_hp = 0; }
 
 void fxbus_set_bpm(fxbus_t *f, float bpm)
 {
@@ -166,6 +167,7 @@ void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len)
         dly_buf[i] = 0;
     f->dbuf = dly_buf;
     f->dlen = dly_len;
+    f->dl_clear_pos = -1;
 
     f->rv_level = 0.8f;
     d9_biquad_set(&f->rv_hp, D9_HP, 150.0f, 0.7071f);
@@ -669,6 +671,12 @@ static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int 
     const float target = f->dl_time_ms * 0.001f * D9_SR;
     const int32_t len = f->dlen;
     const int tape = f->dl_type == 1;
+    if (f->dl_clear_pos >= 0 && f->dl_clear_pos < len) {
+        int32_t end = f->dl_clear_pos + 8192; if (end > len) end = len;
+        for (int32_t i = f->dl_clear_pos; i < end; i++) f->dbuf[i] = 0;
+        f->dl_clear_pos = end >= len ? -1 : end;
+        f->dl_quiet = len; f->lp = 0; return;
+    }
     if (f->dl_quiet >= len) {
         int any = 0;
         for (int i = 0; i < n; ++i)
