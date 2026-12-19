@@ -187,6 +187,59 @@ int main(void)
         CHECK(cnt[1] > 110 && cnt[1] < 170, "loop code 1 count %d", cnt[1]);
         CHECK(cnt[2] > 145 && cnt[2] < 215, "loop code 2 count %d", cnt[2]);
     }
+    {   /* DRAFT pattern-cast: forcing the pattern's stored style
+         * reproduces the exact cast generation drew (techno and
+         * breakbeat), and a forced breakbeat always seats the
+         * Prodigy preset 4 -- an old saved pattern can never recall
+         * the wrong genre's instruments. */
+        int k;
+        for (k = 0; k < 200; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+            auto_vary_t a, b;
+            pattern_auto_vary(seed, 1, &a);
+            pattern_auto_vary_style(seed, a.style, &b);
+            CHECK(a.s1_preset == b.s1_preset && a.s2_engine == b.s2_engine &&
+                  a.s2_preset == b.s2_preset && a.s3_preset == b.s3_preset &&
+                  !memcmp(a.kit, b.kit, sizeof a.kit) && a.style == b.style,
+                  "techno cast recall differs k=%d", k);
+            pattern_auto_vary_break(seed, &a);
+            pattern_auto_vary_style(seed, a.style, &b);
+            CHECK(a.s1_preset == b.s1_preset && a.s2_engine == b.s2_engine &&
+                  a.s2_preset == b.s2_preset && a.s3_preset == b.s3_preset &&
+                  !memcmp(a.kit, b.kit, sizeof a.kit) && a.style == b.style,
+                  "breakbeat cast recall differs k=%d", k);
+            pattern_auto_vary_style(seed, TEC_BREAK, &b);
+            CHECK(b.s2_engine == 2 && b.s2_preset == 4,
+                  "forced breakbeat cast not Prodigy k=%d", k);
+            pattern_auto_vary_style(seed, TEC_BREAK_SOFT, &b);
+            CHECK(b.s2_engine == 2 && b.s2_preset == 4,
+                  "forced soft breakbeat cast not Prodigy k=%d", k);
+        }
+        /* rebetiko recall: the stored world's cast is byte-identical
+         * to generation's, random and forced world alike. The old
+         * unconditional world re-apply seated the DUB minor PAD over
+         * generation's TECHNO PLUCK swap on major-third dromoi
+         * (1,475/10,000 codes): the sound changed on pattern return. */
+        for (k = 0; k < 1000; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+            auto_vary_t a, b;
+            int w;
+            pattern_auto_vary(seed, 0, &a);
+            pattern_auto_vary_world(seed, a.world, &b);
+            CHECK(!memcmp(&a, &b, sizeof a),
+                  "rebetiko cast recall differs k=%d world=%d s3 %d->%d",
+                  k, a.world, a.s3_preset, b.s3_preset);
+            for (w = 0; w < 4; w++) {
+                pattern_auto_vary(seed, 0, &a);
+                if (a.world != w)
+                    pattern_world_apply(&a, w, seed);
+                pattern_auto_vary_world(seed, w, &b);
+                CHECK(!memcmp(&a, &b, sizeof a),
+                      "forced-world cast recall differs k=%d w=%d", k, w);
+            }
+        }
+        printf("pattern-cast recall: exact cast, forced style/world OK\n");
+    }
     if (fails)
         printf("auto variety: %d FAILURES\n", fails);
     else

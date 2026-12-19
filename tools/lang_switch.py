@@ -222,10 +222,11 @@ def apply_lang_switch(page, rel):
         raise SystemExit(f"lang_switch: {rel}: no </head> to inject the style into")
     page = page.replace("</head>", style + "\n</head>", 1)
     greek_page = rel == "manual/el/index.html"  # the Greek manual itself
+    stars = '<span class="rating-top" aria-label="Rate Camel Groove / Βαθμολόγησε το Camel Groove"><span class="rating-label"><span class="lang-en">Rate</span><span class="lang-el">Βαθμολόγησε</span></span><span class="rating-stars" role="radiogroup" aria-label="Stars / Αστέρια"><button type="button" data-stars="1" role="radio" aria-checked="false" aria-label="1 star / 1 αστέρι" title="1/5">★</button><button type="button" data-stars="2" role="radio" aria-checked="false" aria-label="2 stars / 2 αστέρια" title="2/5">★</button><button type="button" data-stars="3" role="radio" aria-checked="false" aria-label="3 stars / 3 αστέρια" title="3/5">★</button><button type="button" data-stars="4" role="radio" aria-checked="false" aria-label="4 stars / 4 αστέρια" title="4/5">★</button><button type="button" data-stars="5" role="radio" aria-checked="false" aria-label="5 stars / 5 αστέρια" title="5/5">★</button></span><span class="rating-avg" id="rating-avg"></span></span>' if rel == "emu/index.html" else ""
     button = (
         '<div class="lang-switch" role="group" aria-label="Language / Γλώσσα"'
-        + BUTTON_ATTRS.get(rel, "") + ">\n"
-        '<button type="button" id="lang-en" aria-pressed="'
+        + BUTTON_ATTRS.get(rel, "") + ">\n" + stars
+        + '<button type="button" id="lang-en" aria-pressed="'
         + ("false" if greek_page else "true") + '">EN</button>\n'
         '<button type="button" id="lang-el" aria-pressed="'
         + ("true" if greek_page else "false") + '">ΕΛ</button>\n'

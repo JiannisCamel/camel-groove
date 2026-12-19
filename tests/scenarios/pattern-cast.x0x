@@ -1,0 +1,91 @@
+# DRAFT pattern-cast (Jiannis 2026-12-19): a saved pattern remembers its
+# genre's instruments. One global sound served all 32 patterns, so a
+# rebetiko pattern landed on after a breakbeat played bouzouki notes
+# with the Prodigy preset (and the reverse) unless the genre was
+# generated again. Now landing on an aligned generated pattern re-seats
+# its own cast from its stored seed; preset tweaks are the pattern's own.
+wait 300
+listen
+expect view 0
+expect page 0
+# P1: techno rebetiko CG-4821 (SEL + digits, 8th white key)
+press SEL
+tapkey w3
+tapkey w7
+tapkey w1
+tapkey w0
+release SEL
+tapkey w7
+wait 400
+expect pattern 1
+expect songgenre 2
+expect sound1.2.10 2
+expect sound1.2.11 <2
+tap PLAY
+wait 200
+# the player's own SYNTH 3 preset tweak on P1
+param 2 0 0 5
+wait 200
+expect s3preset 5
+# to P2 (empty) via MIXER white keys, back to JAM
+tap HOME
+expect page 1
+tapkey w1
+wait 200
+expect pattern 2
+tap HOME
+tap HOME
+tap HOME
+expect page 0
+# P2: breakbeat CG-B3333 (9th white key) -- Prodigy preset 4
+press SEL
+tapkey w2
+tapkey w2
+tapkey w2
+tapkey w2
+release SEL
+tapkey w8
+wait 400
+expect pattern 2
+expect songgenre 3
+expect sound1.2.10 2
+expect sound1.2.11 4
+tap PLAY
+wait 200
+# back to P1: bouzouki/tzouras return by themselves, tweak kept
+tap HOME
+tapkey w0
+wait 300
+expect pattern 1
+expect sound1.2.10 2
+expect sound1.2.11 <2
+expect s3preset 5
+# and P2 again: the Prodigy preset returns, no regeneration
+tapkey w1
+wait 300
+expect pattern 2
+expect sound1.2.11 4
+# save + reboot: NO recall at boot -- the saved sound (P2's Prodigy,
+# seated when saved) stays exactly as saved on P1 until the player
+# lands on another pattern; then each cast returns, tweak included
+tap SAVE
+wait 500
+reboot
+wait 400
+expect pattern 1
+expect sound1.2.11 4
+tap HOME
+tapkey w1
+wait 300
+expect pattern 2
+expect sound1.2.11 4
+expect dirty 0
+tapkey w0
+wait 300
+expect pattern 1
+expect sound1.2.11 <2
+expect s3preset 5
+# a recall is not an edit: browsing patterns must not mark dirty and
+# trigger the autosave over the saved project (Jiannis 2026-12-19)
+expect dirty 0
+shot 40_pattern_cast.png

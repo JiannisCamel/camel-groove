@@ -19,6 +19,8 @@
 #include "lz.c"
 
 project_t proj;
+uint8_t pat_cast_ovr[NPAT][4] X0X_POOL;   /* DRAFT pattern-cast overrides (x0x.h) */
+uint32_t pat_cast_seed[NPAT] X0X_POOL;    /* DRAFT pattern-cast recorded seeds (x0x.h) */
 
 #define PROJ_STREAM 2u                  /* the format word of the packed objects */
 static const uint8_t STREAM_OBJ[] = {OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION};
@@ -64,6 +66,10 @@ void project_defaults(void)
     proj.set.part_mute = 0;
     for (i = 0; i < NPAT; i++)
         proj.set.pat_mute[i] = 0;
+    for (i = 0; i < (int)sizeof pat_cast_ovr; i++)
+        ((uint8_t *)pat_cast_ovr)[i] = 0;
+    for (i = 0; i < NPAT; i++)
+        pat_cast_seed[i] = 0;
     engine_sound_defaults(&proj.sound);
     arrange_defaults();
     /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */
@@ -144,20 +150,50 @@ static int load_obj(uint32_t obj, void *dst, uint32_t len)
 }
 
 /* the settings may have grown since they were saved: a shorter payload of this format loads into
- * the front of dst, and the rest keeps what dst held (zeros: the new settings' defaults) */
+ * the front of dst, and the rest keeps what dst held (zeros: the new settings' defaults).
+ * DRAFT pattern-cast: after settings_t the object carries pat_cast_ovr
+ * and pat_cast_seed; an older payload without the tail (or with only
+ * the overrides, the first pattern-cast draft) loads with no recorded
+ * seeds, so its patterns are never re-derived. */
 static int load_settings(settings_t *dst)
 {
     int n = plat_store_load(OBJ_SET, io_buf, sizeof io_buf);
-    uint32_t i;
-    if (n < 20 || (uint32_t)n > sizeof *dst + 4u || io_buf[0] != (uint8_t)PROJ_FORMAT || io_buf[1] || io_buf[2] || io_buf[3])
+    uint32_t i, body;
+    if (n < 20 || (uint32_t)n > sizeof *dst + 4u + sizeof pat_cast_ovr + sizeof pat_cast_seed ||
+        io_buf[0] != (uint8_t)PROJ_FORMAT || io_buf[1] || io_buf[2] || io_buf[3])
         return -1;
-    for (i = 0; i + 4u < (uint32_t)n; i++)
+    body = (uint32_t)n - 4u;
+    if (body > sizeof *dst)
+        body = sizeof *dst;
+    for (i = 0; i < body; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
-    if ((uint32_t)n == sizeof *dst + 4u) {           /* exactly what a save of these settings writes */
+    for (i = 0; i < sizeof pat_cast_ovr; i++)
+        ((uint8_t *)pat_cast_ovr)[i] =
+            4u + sizeof *dst + i < (uint32_t)n ? io_buf[4u + sizeof *dst + i] : 0;
+    for (i = 0; i < sizeof pat_cast_seed; i++)
+        ((uint8_t *)pat_cast_seed)[i] =
+            4u + sizeof *dst + sizeof pat_cast_ovr + i < (uint32_t)n
+                ? io_buf[4u + sizeof *dst + sizeof pat_cast_ovr + i] : 0;
+    if ((uint32_t)n == sizeof *dst + 4u + sizeof pat_cast_ovr + sizeof pat_cast_seed) {
         stored_known[OBJ_SET] = 1;
         stored_hash[OBJ_SET] = hash_of(io_buf, (uint32_t)n);
     }
     return 0;
+}
+
+/* settings_t + the pattern-cast override/seed tail, one object */
+static int save_settings_obj(void)
+{
+    uint32_t i;
+    put32(io_buf, PROJ_FORMAT);
+    for (i = 0; i < sizeof proj.set; i++)
+        io_buf[4u + i] = ((const uint8_t *)&proj.set)[i];
+    for (i = 0; i < sizeof pat_cast_ovr; i++)
+        io_buf[4u + sizeof proj.set + i] = ((const uint8_t *)pat_cast_ovr)[i];
+    for (i = 0; i < sizeof pat_cast_seed; i++)
+        io_buf[4u + sizeof proj.set + sizeof pat_cast_ovr + i] =
+            ((const uint8_t *)pat_cast_seed)[i];
+    return save_buf(OBJ_SET, 4u + sizeof proj.set + sizeof pat_cast_ovr + sizeof pat_cast_seed);
 }
 
 static int save_obj(uint32_t obj, const void *src, uint32_t len)
@@ -820,11 +856,11 @@ int project_save(void)
         pattern_capture_edits(&proj.pat[p]);
     if (stream_fits())
         return -7;
-    if (save_obj(OBJ_SET, &proj.set, sizeof proj.set))
+    if (save_settings_obj())
         return -1;
     if (save_obj(OBJ_SOUND, &proj.sound, sizeof proj.sound))
         return -2;
     return save_stream();
 }
 
-int project_save_settings(void) { return save_obj(OBJ_SET, &proj.set, sizeof proj.set); }
+int project_save_settings(void) { return save_settings_obj(); }

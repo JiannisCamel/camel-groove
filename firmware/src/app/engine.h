@@ -45,6 +45,7 @@ extern seq_t seq;                      /* the sequencer (its pattern pointer is 
 uint8_t engine_host_synth1_param(int i);   /* host-test inspection only */
 uint8_t engine_host_synth2_pluck_param(int i);   /* host-test inspection only */
 int engine_host_voice_gate(int b);   /* host-test only: a voice of melodic lane b is gated on */
+int engine_host_komp_instrument(void);   /* host-test only: the kompania instrument the engine plays */
 /* host-test only: feed a sine through perf16_process with `held` effects
  * and count output zero crossings in the second half; *peak gets the peak */
 int engine_host_perf16_sine(float freq, unsigned held, float vol, float *peak);

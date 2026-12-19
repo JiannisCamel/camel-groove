@@ -195,20 +195,32 @@ static void os_follow_tick(void)
 /* Old-project guard: a saved rebetiko pattern may carry Synth 2 PLUCK
  * preset 4 (E-Guitar/Prodigy, approved for breakbeat). Play that pattern
  * with factory Bouzouki without rewriting proj.sound, so switching back
- * to breakbeat restores preset 4 exactly. */
+ * to breakbeat restores preset 4 exactly.
+ * The same leak in the kompania: pot 13 (its instrument) is Kithara 0 /
+ * Baglamas 1 in this firmware -- no cast, knob or CC writes more -- but
+ * a sound saved by the guitar drafts / 0.2.62 can carry 2, the E-Guitar
+ * kompania, and then the accompaniment behind the bouzouki is the
+ * Prodigy amp instead of the kithara (Jiannis 2026-12-19). Guard it the
+ * same way: play Kithara, proj.sound untouched, leaving rebetiko
+ * restores the saved sound exactly. */
 static int reb_preset_guard;
 static void reb_preset_guard_tick(void)
 {
     int reb = (pat_of(PART_808)->komp & KOMP_REBETIKO) ||
               (pat_of(PART_SYNTH2)->komp & KOMP_REBETIKO);
-    int bad = reb && proj.sound.v[T_303][2][SYNTHVA_NPARAMS] == 2 &&
-              proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1] == 4;
+    int bad_preset = reb && proj.sound.v[T_303][2][SYNTHVA_NPARAMS] == 2 &&
+                     proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1] == 4;
+    int bad = bad_preset || (reb && proj.sound.v[T_303][2][13] > 1);
     if (bad && !reb_preset_guard) {
         sound_t snd = proj.sound;
         int k;
-        snd.v[T_303][2][SYNTHVA_NPARAMS + 1] = 0;
-        for (k = 0; k < SYNTHVA_NPARAMS; k++)
-            snd.v[T_303][2][k] = (uint8_t)(k < PLUCK_NPARAMS ? pluck_preset_value(0, k) : 0);
+        if (bad_preset) {
+            snd.v[T_303][2][SYNTHVA_NPARAMS + 1] = 0;
+            for (k = 0; k < SYNTHVA_NPARAMS; k++)
+                snd.v[T_303][2][k] = (uint8_t)(k < PLUCK_NPARAMS ? pluck_preset_value(0, k) : 0);
+        }
+        if (snd.v[T_303][2][13] > 1)
+            snd.v[T_303][2][13] = 0;    /* Kithara, never the E-Guitar kompania */
         engine_apply_sound(&snd);
         reb_preset_guard = 1;
     } else if (!bad && reb_preset_guard) {
@@ -1732,6 +1744,10 @@ static void help_tick(uint32_t btn, uint32_t keys)
 #define UNDO_QUIET 400u
 #define UNDO_OFF __builtin_offsetof(project_t, sound)
 static undo_t undo X0X_POOL;
+static int8_t cast_pat X0X_POOL;           /* DRAFT pattern-cast: aligned pattern whose cast is seated; -1 none, -2 parts split */
+static uint8_t cast_applied[4] X0X_POOL;   /* s1, s2 engine, s2 preset, s3 preset as seated */
+static int cast_aligned(void);
+static void cast_note_applied(void);
 static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
 static uint8_t undo_lanes;             /* the last undo / redo touched the knob motion */
 static uint8_t undo_sound;             /* ... or the sound (re-applied whole, below) */
@@ -2036,6 +2052,8 @@ static void do_undo(int redo)
         ui.song_sel = song()->len;
     build_pages();
     mark_dirty();
+    cast_pat = (int8_t)cast_aligned();               /* pattern-cast: the undone sound is the seated one */
+    cast_note_applied();
     undo_user_edit = 0;                              /* the undo itself is not a new gesture */
     cc_snapshot();                                   /* a controller's rings: the values as they are now */
     if (gen_step && song_genre) {
@@ -2375,6 +2393,9 @@ static void run_action(int act, int arg)
             proj.set.pat_mute[seq.ppat[i]] &= (uint16_t)~(1u << i);
         }
         proj.set.pat_mute[seq.ppat[PART_808]] &= (uint16_t)((1u << NPARTS) - 1u);
+        for (i = 0; i < 4; i++)       /* pattern-cast overrides go with the pattern */
+            pat_cast_ovr[seq.ppat[PART_808]][i] = 0;
+        pat_cast_seed[seq.ppat[PART_808]] = 0;
         seq_apply_pat_mutes(&seq);
         mark_dirty();
         say("PATTERN CLEARED", 0);
@@ -2389,6 +2410,9 @@ static void run_action(int act, int arg)
             proj.pat[dst].komp = proj.pat[seq.ppat[PART_808]].komp;
             proj.pat[dst].rsv[0] = proj.pat[seq.ppat[PART_808]].rsv[0];
             proj.pat[dst].rsv[1] = proj.pat[seq.ppat[PART_808]].rsv[1];
+            for (i = 0; i < 4; i++)   /* pattern-cast overrides go with the copy */
+                pat_cast_ovr[dst][i] = pat_cast_ovr[seq.ppat[PART_808]][i];
+            pat_cast_seed[dst] = pat_cast_seed[seq.ppat[PART_808]];
             proj.set.pat_mute[dst] =          /* and its mixer: the channels as they play now */
                 (uint16_t)((seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);
             for (i = 0; i < NPARTS; i++)
@@ -2431,6 +2455,8 @@ static void run_action(int act, int arg)
         break;
     case ACT_RESET:
         project_defaults();
+        cast_pat = (int8_t)cast_aligned();
+        cast_note_applied();
         engine_apply_sound(&proj.sound);
             palette_set(proj.set.palette);
         mark_dirty();
@@ -3237,7 +3263,13 @@ static void jam_key(int k, int down, int w, int bl)
     } else if (w == 5) {                   /* white 6: the fill bar, next bar */
         jam_section_call(seq_jam_section(&seq));
     } else if (w == 6) {                   /* white 7: a whole techno track */
-        if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_TECHNO))
+        /* genre change asks first, consistently: techno and breakbeat
+         * share KOMP_TECHNO, so the style tells them apart -- a
+         * breakbeat pattern (style >= TEC_BREAK) is a different genre
+         * here, exactly like rebetiko (Jiannis 2026-12-19) */
+        if (pattern_used(cur_pat()) &&
+            (!(cur_pat()->komp & KOMP_TECHNO) ||
+             pattern_ethnic_style(cur_pat()) >= TEC_BREAK))
             ask(ACT_TECHNO, 0, "NEW TECHNO TRACK?", "CLEARS THIS PATTERN");
         else {
             techno_generate();
@@ -3252,7 +3284,9 @@ static void jam_key(int k, int down, int w, int bl)
             mark_dirty();
         }
     } else if (w == 8) {                   /* white 9: a whole breakbeat track */
-        if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_TECHNO))
+        if (pattern_used(cur_pat()) &&
+            (!(cur_pat()->komp & KOMP_TECHNO) ||
+             pattern_ethnic_style(cur_pat()) < TEC_BREAK))
             ask(ACT_BREAK, 0, "NEW BREAKBEAT TRACK?", "CLEARS THIS PATTERN");
         else {
             breakbeat_generate();
@@ -3723,7 +3757,12 @@ static void rebetiko_align_parts(void)
  * through pref_set, so the screen, the saved sound and the engine agree
  * (preset knob mirrors included). Tempo/root are the caller's, drawn
  * from the same vary struct. */
-static void auto_apply_vary(const auto_vary_t *v, int techno)
+/* restore (DRAFT pattern-cast): re-seat a saved pattern's own cast when
+ * landing on it -- instruments/mixer/kit/FX/master only. The pattern's
+ * closed channels (pat_mute), its swing/form and the tempo are the
+ * player's/song's, not the cast's, so a recall never reopens a channel
+ * or jumps the tempo. */
+static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
 {
     int i;
     pattern_t *p = cur_pat();
@@ -3790,11 +3829,13 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
      * last session left, so the same press sounded different (and
      * sometimes buried) depending on history. Levels are moderate:
      * kick+bass one dry body, strings in front, answer behind. */
-    seq.mute = 0;
-    seq.vmute = 0;                        /* drum-track mutes too: a new track whole */
-    for (i = 0; i < NPARTS; i++)          /* and its pattern forgets the old track's closed channels */
-        proj.set.pat_mute[seq.ppat[i]] &= (uint16_t)~(1u << i);
-    proj.set.pat_mute[seq.ppat[PART_808]] &= (uint16_t)((1u << NPARTS) - 1u);
+    if (!restore) {
+        seq.mute = 0;
+        seq.vmute = 0;                    /* drum-track mutes too: a new track whole */
+        for (i = 0; i < NPARTS; i++)      /* and its pattern forgets the old track's closed channels */
+            proj.set.pat_mute[seq.ppat[i]] &= (uint16_t)~(1u << i);
+        proj.set.pat_mute[seq.ppat[PART_808]] &= (uint16_t)((1u << NPARTS) - 1u);
+    }
     for (i = 0; i < NPARTS; i++)
         pref_set(PR(R_ENG, T_MIX, i, MX_FILTER), 64);   /* DJ filter centred, every part */
     {
@@ -3973,11 +4014,144 @@ static void auto_apply_vary(const auto_vary_t *v, int techno)
             pref_set(PR(R_ENG, T_MST, 0, MST_DJF), 64);
         }
     }
-    p->swing = v->swing;
-    p->komp = (uint8_t)((p->komp & ~KOMP_FORM_MASK) |
-                        ((unsigned)v->form << KOMP_FORM_SHIFT));
-    seq.bpm = (float)v->tempo;
-    proj.set.bpm_x10 = (uint16_t)(v->tempo * 10);
+    if (!restore) {
+        p->swing = v->swing;
+        p->komp = (uint8_t)((p->komp & ~KOMP_FORM_MASK) |
+                            ((unsigned)v->form << KOMP_FORM_SHIFT));
+        seq.bpm = (float)v->tempo;
+        proj.set.bpm_x10 = (uint16_t)(v->tempo * 10);
+    }
+}
+
+/* ---- DRAFT pattern-cast: a saved pattern remembers its instruments ----
+ * The project holds ONE sound for all 32 patterns, and generating a
+ * track rewrites it -- so landing on a saved rebetiko pattern after a
+ * breakbeat (or the reverse) played the right notes with the wrong
+ * genre's instruments unless that genre was generated again (Jiannis
+ * 2026-12-19). The cast is a pure function of the generation seed, so
+ * no new storage: generation stores its seed in the Synth 3 lane's
+ * gen.seed (unused by the sequencer; the 303/melody lanes' seeds drive
+ * section derivation, this one only showed on the GEN page), and
+ * landing on an aligned generated pattern re-derives and re-seats its
+ * cast. ONLY a pattern this firmware generated is re-derived: its
+ * seed is recorded in pat_cast_seed at generation, and recall needs
+ * the record to still match the lane. A pattern saved before this
+ * draft holds the generator's final RNG state in the lane, not its
+ * cast's seed -- re-deriving from that seated a different cast (a
+ * tzouras where the bouzouki was: Jiannis heard the laterna again,
+ * 2026-12-19), so old patterns keep the saved sound, exactly as
+ * before, and there is no recall at boot either: the saved sound
+ * stays until the player lands on another pattern. The match also
+ * keeps undo honest: undoing a generate restores the old lane seed,
+ * which no longer matches the record, so nothing is re-derived.
+ * Preset tweaks after generation are captured per pattern
+ * (pat_cast_ovr, persisted in the settings object's tail) and put
+ * back over the cast. Manual (non-arrangement) patterns are untouched:
+ * their sound stays the global one, as before. */
+static int cast_aligned(void)
+{
+    int i, p = seq.ppat[PART_808];
+    for (i = 1; i < NPARTS; i++)
+        if (seq.ppat[i] != p)
+            return -1;
+    return p;
+}
+static int cast_has_cast(int pat)
+{
+    const pattern_t *p = &proj.pat[pat];
+    return (p->komp & KOMP_ARRANGE) &&
+           (p->komp & (KOMP_REBETIKO | KOMP_TECHNO)) &&
+           pat_cast_seed[pat] != 0 &&
+           pat_cast_seed[pat] == p->bass[3].gen.seed;
+}
+static void cast_note_applied(void)
+{
+    cast_applied[0] = proj.sound.v[T_303][1][SYNTHFM_NPARAMS];
+    cast_applied[1] = proj.sound.v[T_303][2][SYNTHVA_NPARAMS];
+    cast_applied[2] = proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1];
+    cast_applied[3] = proj.sound.v[T_S3][0][S3_PRESET];
+}
+/* generation just seated this pattern's cast: record its seed (the
+ * only patterns recall may ever re-derive), remember where, and the
+ * pattern starts with no preset overrides of its own */
+static void cast_generated(int pat, uint32_t seed)
+{
+    int k;
+    cast_pat = (int8_t)pat;
+    pat_cast_seed[pat] = seed;
+    for (k = 0; k < 4; k++)
+        pat_cast_ovr[pat][k] = 0;
+    cast_note_applied();
+}
+static void cast_apply(int pat)
+{
+    pattern_t *p = &proj.pat[pat];
+    auto_vary_t v;
+    uint32_t seed = pat_cast_seed[pat];   /* == the lane seed: cast_has_cast checked */
+    int techno = (p->komp & KOMP_TECHNO) != 0;
+    if (!seed)
+        return;
+    if (techno) {
+        int style = p->drum[0].rsv[0];
+        if (style >= NTEC_STYLE)
+            style = TEC_ACID;
+        pattern_auto_vary_style(seed, style, &v);
+    } else
+        pattern_auto_vary_world(seed, pattern_reb_world(p), &v);
+    undo_commit_maybe();                   /* what came before is its own step */
+    {
+        uint8_t dirty = ui.dirty;          /* a recall is not an edit: it must not
+                                            * trigger the autosave (pref_set marks
+                                            * dirty) and overwrite the saved project */
+        auto_apply_vary(&v, techno, 1);
+        if (pat_cast_ovr[pat][0]) {        /* the player's own preset tweaks */
+            pref_set(PR(R_ENG, T_303, 1, SYNTHFM_NPARAMS), pat_cast_ovr[pat][0] - 1);
+            pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), pat_cast_ovr[pat][1] - 1);
+            pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), pat_cast_ovr[pat][2] - 1);
+            pref_set(PR(R_ENG, T_S3, 0, S3_PRESET), pat_cast_ovr[pat][3] - 1);
+        }
+        ui.dirty = dirty;
+    }
+    cast_pat = (int8_t)pat;
+    cast_note_applied();
+    undo_resync(&undo);                    /* a recall is not a user gesture */
+    undo_user_edit = 0;
+    build_pages();                         /* preset names/knobs follow the cast */
+}
+static void cast_tick(void)
+{
+    int pat;
+    if (perf_testing())
+        return;
+    pat = cast_aligned();
+    if (pat < 0) {                         /* parts on different patterns: no one cast */
+        cast_pat = -2;
+        return;
+    }
+    if (pat == cast_pat) {
+        /* capture preset tweaks made on this pattern, so they are its
+         * own when you come back to it */
+        uint8_t now[4];
+        now[0] = proj.sound.v[T_303][1][SYNTHFM_NPARAMS];
+        now[1] = proj.sound.v[T_303][2][SYNTHVA_NPARAMS];
+        now[2] = proj.sound.v[T_303][2][SYNTHVA_NPARAMS + 1];
+        now[3] = proj.sound.v[T_S3][0][S3_PRESET];
+        if (cast_has_cast(pat) &&
+            (now[0] != cast_applied[0] || now[1] != cast_applied[1] ||
+             now[2] != cast_applied[2] || now[3] != cast_applied[3])) {
+            int k;
+            for (k = 0; k < 4; k++) {
+                pat_cast_ovr[pat][k] = (uint8_t)(now[k] + 1);
+                cast_applied[k] = now[k];
+            }
+            mark_dirty();
+        }
+        return;
+    }
+    if (cast_has_cast(pat))
+        cast_apply(pat);
+    else
+        cast_pat = (int8_t)pat;            /* old/manual pattern: the saved/global sound, as before */
 }
 
 static uint16_t reb_code_next X0X_POOL;     /* set by rebetiko_generate_code, spent once */
@@ -4049,8 +4223,10 @@ static void rebetiko_generate(int auto_mode)
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
-        auto_apply_vary(&v, 0);     /* strings lead, tempo 120-128 techno-led */
+        auto_apply_vary(&v, 0, 0);  /* strings lead, tempo 120-128 techno-led */
+        p->bass[3].gen.seed = seed; /* pattern-cast: its instruments come back with it */
         lock_restore(p, 2);
+        cast_generated(seq.ppat[PART_808], seed);
         gen_end(2);
         if (lock_applied) {
             char t[24];
@@ -4080,9 +4256,20 @@ static void rebetiko_generate(int auto_mode)
          * sound are unchanged. */
         if (empty)   /* the first song: the strings lead (a set cast is respected after) */
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), 2);
-        pattern_generate_rebetiko_world(p, mel->gen.root, scale, seed,
-                                  seed_notes, ui.reb_nseed,
-                                  pattern_reb_world(p));  /* DRAFT9: SMYRNA/DUB survive manual regen */
+        {
+            /* pattern-cast: a manual regen respects the seated cast, so
+             * a rebetiko pattern keeps its recorded seed across it (the
+             * generator rewrites the lane seed); over another genre the
+             * record is dropped -- that cast is gone */
+            uint32_t keep = (p->komp & KOMP_REBETIKO)
+                                ? pat_cast_seed[seq.ppat[PART_808]] : 0;
+            pattern_generate_rebetiko_world(p, mel->gen.root, scale, seed,
+                                      seed_notes, ui.reb_nseed,
+                                      pattern_reb_world(p));  /* DRAFT9: SMYRNA/DUB survive manual regen */
+            pat_cast_seed[seq.ppat[PART_808]] = keep;
+            if (keep)
+                p->bass[3].gen.seed = keep;
+        }
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
         ui.reb_nseed = 0;
@@ -4133,8 +4320,10 @@ static void techno_generate_genre(int genre)
     pattern_generate_techno(p, v.root, seed, v.style);
     rebetiko_align_parts();
     seq_jam_restart_intro(&seq, 0);   /* intro from the downbeat, and stay */
-    auto_apply_vary(&v, 1);
+    auto_apply_vary(&v, 1, 0);
+    p->bass[3].gen.seed = seed;     /* pattern-cast: its instruments come back with it */
     lock_restore(p, genre);
+    cast_generated(seq.ppat[PART_808], seed);
     gen_end(genre);
     put_s(gen_banner, v.style == 1 ? "TECHNO DUB" :
           v.style == 2 ? "TECHNO ENERGY" :
@@ -4229,6 +4418,9 @@ static void jam_favourite(void)
         proj.pat[dst].komp = proj.pat[seq.ppat[PART_808]].komp;
         proj.pat[dst].rsv[0] = proj.pat[seq.ppat[PART_808]].rsv[0];
         proj.pat[dst].rsv[1] = proj.pat[seq.ppat[PART_808]].rsv[1];
+        for (i = 0; i < 4; i++)       /* pattern-cast overrides go with the favourite */
+            pat_cast_ovr[dst][i] = pat_cast_ovr[seq.ppat[PART_808]][i];
+        pat_cast_seed[dst] = pat_cast_seed[seq.ppat[PART_808]];
         proj.set.pat_mute[dst] =              /* the favourite keeps the track's mixer too: close
                                                * drums+bass on the copy, P1 stays open (Jiannis) */
             (uint16_t)((seq.vmute & ((1u << NDRUM) - 1u)) << NPARTS);
@@ -4421,6 +4613,10 @@ static void button_tap(int b)
                             uint8_t loop = (uint8_t)(p->drum[0].rsv[1] & 3u);
                             pattern_generate_techno(p, p->bass[2].gen.root, seed,
                                                     (uint8_t)pattern_ethnic_style(p));
+                            /* pattern-cast: a variation keeps its cast, so
+                             * the recorded seed goes back in the lane */
+                            if (pat_cast_seed[seq.ppat[PART_808]])
+                                p->bass[3].gen.seed = pat_cast_seed[seq.ppat[PART_808]];
                             p->swing = swing;
                             p->komp = (uint8_t)((p->komp & ~KOMP_FORM_MASK) | form);
                             if (loop)
@@ -7097,6 +7293,12 @@ void ui_init(void)
     os_cfg[5] = 0; os_cfg[6] = 1; os_cfg[7] = 1; os_cfg[8] = 0;   /* REC off, 2 bars, PLAY on */
     pf_cfg[0] = 127; pf_cfg[1] = 64; pf_cfg[2] = 100; pf_cfg[3] = 100; pf_last_key = -1;
     lock_part = 0; lock_active = 0; lock_applied = 0; lock_dropped = 0;   /* session only */
+    /* pattern-cast: NO recall at boot -- the saved sound stays exactly
+     * as saved; a cast is re-seated only when the player lands on
+     * another pattern (cast_tick). Note the seated presets so the
+     * tweak capture does not mistake the saved sound for a tweak. */
+    cast_pat = (int8_t)cast_aligned();
+    cast_note_applied();
     pf_cfg_push();
     os_cfg_push();
     palette_set(proj.set.palette);
@@ -7158,6 +7360,7 @@ void ui_frame(void)
     world_tick();
     page_transition_cleanup();
     os_follow_tick();                 /* one-shots follow root/scale live */
+    cast_tick();                      /* pattern-cast: its own instruments */
     reb_preset_guard_tick();
     undo_tick();
     autosave();

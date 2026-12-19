@@ -1245,6 +1245,8 @@ static int expect(const char *what, const char *val)
         got = engine_host_synth1_param(atoi(what + 6));
     else if (!strncmp(what, "voicegate", 9))     /* voicegateB: a voice of lane B gated on */
         got = engine_host_voice_gate(atoi(what + 9));
+    else if (!strcmp(what, "kompinstr"))         /* the kompania instrument the engine plays */
+        got = engine_host_komp_instrument();
     else if (!strncmp(what, "sound", 5)) {       /* soundT.V.I */
         int t, v, i;
         sscanf(what, "sound%d.%d.%d", &t, &v, &i);

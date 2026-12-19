@@ -362,6 +362,10 @@ uint8_t engine_host_synth2_pluck_param(int i)
 {
     return pluck_get(&camel2_pluck, i);
 }
+int engine_host_komp_instrument(void)
+{
+    return kompania_get(&komp, KOMP_INSTR);
+}
 #endif
 static synth3_t camel3 POOL;            /* Synth 3, in BREAK's old pool room */
 #ifdef X0X_HOST

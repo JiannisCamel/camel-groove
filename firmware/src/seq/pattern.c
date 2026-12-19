@@ -3131,3 +3131,33 @@ void pattern_auto_vary_break(uint32_t seed, auto_vary_t *o)
     o->world = 0; o->dromos = 6; o->density = 62;
     auto_vary_ethnic(seed, o, r, soft ? TEC_BREAK_SOFT : TEC_BREAK);
 }
+
+/* DRAFT pattern-cast: same draws as pattern_auto_vary(seed, 1) /
+ * pattern_auto_vary_break, but the style is the pattern's stored one,
+ * so recalling a saved breakbeat can never draw a techno cast (and a
+ * saved soft breakbeat keeps its soft seating, Prodigy 61 not 49). */
+void pattern_auto_vary_style(uint32_t seed, int style, auto_vary_t *o)
+{
+    static const uint8_t roots[12] = {2, 7, 9, 4, 5, 0, 11, 1, 6, 8, 3, 10};
+    uint32_t r = seed ^ 0x51ED270Bu;
+    if (!o)
+        return;
+    if (style < 0 || style >= NTEC_STYLE)
+        style = TEC_ACID;
+    o->root = (uint8_t)vary_pick(&r, roots, 12);
+    o->style = 0;
+    o->world = 0; o->dromos = 6; o->density = 62;
+    auto_vary_ethnic(seed, o, r, style);
+}
+
+/* DRAFT pattern-cast: see pattern.h. Generation seats the random
+ * world inside pattern_auto_vary, then (forced-world press only)
+ * pattern_world_apply over it; recall repeats exactly that. */
+void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *o)
+{
+    if (!o)
+        return;
+    pattern_auto_vary(seed, 0, o);
+    if (world >= 0 && world < NWORLD && o->world != (uint8_t)world)
+        pattern_world_apply(o, world, seed);
+}

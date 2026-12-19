@@ -44,7 +44,7 @@ SRC = Path(__file__).resolve().parents[1]
 BUILD_ROOT = (SRC / "build").resolve()
 SITE_MARKER = ".camel-xox-generated-site"
 SITE_MARKER_CONTENT = "CAMEL-XOX generated publication output; safe to replace.\n"  # marker kept: old generated dirs must stay recognised
-PRODUCTION_VERSION = "0.2.63-beta"  # the production release; anything else built here is a draft preview
+PRODUCTION_VERSION = "0.2.64-beta"  # the production release; anything else built here is a draft preview
 EMU_FILES = ("index.html", "worklet.js", "words.js", "audio-visual.js",
              "project-transfer.js", "midi-sync.js", "export.js", "fm1-blue.webp", "x0x.wasm",
              # PWA (home-screen app): manifest, service worker and icons
@@ -533,6 +533,15 @@ a { color:var(--cyan); }
   .screens figure:hover, .changed li:hover, .faq details:hover,
   .footer-notes p.small:hover { transform:none; }
 }
+/* star rating: small letters only, in the EN/EL row above the hero */
+.rating-top { display:inline-flex; align-items:center; gap:8px; margin-right:12px; color:#ffd24d; font-weight:700; font-size:.92rem; }
+.rating-stars { display:inline-flex; gap:1px; }
+.lang-switch .rating-stars button { background:none; border:0; border-radius:6px; padding:2px 1px; min-width:34px; min-height:38px; font-size:2rem; line-height:1; color:#aebdd2; cursor:pointer; transition:transform .12s,color .12s,text-shadow .12s; text-shadow:0 0 2px #000,0 1px 3px #000; }
+.lang-switch .rating-stars button:hover,.lang-switch .rating-stars button:focus-visible { transform:scale(1.2); outline:none; }
+.lang-switch .rating-stars button.on { color:#ffd24d; text-shadow:0 0 10px #ffb300cc; }
+.rating-avg { color:#e8eef7; font-size:.9rem; font-weight:600; white-space:nowrap; }
+.rating-avg b { color:#ffd24d; }
+@media(max-width:640px){ .rating-label{display:none} .rating-top{gap:5px;margin-right:6px} .lang-switch .rating-stars button{font-size:1.85rem;padding:2px 0;min-width:30px;min-height:36px} .rating-avg{display:none} .rating-avg{font-size:.82rem} }
 </style>
 
 <style>
@@ -589,7 +598,7 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <body>
 <main>
 <div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
-<button type="button" id="lang-en" aria-pressed="true">EN</button>
+<span class="rating-top" aria-label="Rate Camel Groove / Βαθμολόγησε το Camel Groove"><span class="rating-label"><span class="lang-en">Rate</span><span class="lang-el">Βαθμολόγησε</span></span><span class="rating-stars" role="radiogroup" aria-label="Stars / Αστέρια"><button type="button" data-stars="1" role="radio" aria-checked="false" aria-label="1 star / 1 αστέρι" title="1/5">★</button><button type="button" data-stars="2" role="radio" aria-checked="false" aria-label="2 stars / 2 αστέρια" title="2/5">★</button><button type="button" data-stars="3" role="radio" aria-checked="false" aria-label="3 stars / 3 αστέρια" title="3/5">★</button><button type="button" data-stars="4" role="radio" aria-checked="false" aria-label="4 stars / 4 αστέρια" title="4/5">★</button><button type="button" data-stars="5" role="radio" aria-checked="false" aria-label="5 stars / 5 αστέρια" title="5/5">★</button></span><span class="rating-avg" id="rating-avg"></span></span><button type="button" id="lang-en" aria-pressed="true">EN</button>
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
 </div>
 <section class="hero">
@@ -651,6 +660,7 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <section class="changed">
 <h2><span class="lang-en">What changed</span><span class="lang-el">Τι άλλαξε</span></h2>
 <ul>
+<li><b class="ver">0.2.64</b> <span class="lang-en">— patterns generated from now on remember their own instruments: switch between techno, techno-rebetiko and breakbeat patterns and each plays with its own cast, no need to reselect the genre first. Preset changes on a pattern stay with that pattern. Changing genre on JAM now always asks first (CLEARS THIS PATTERN), techno to breakbeat and back included. Old saved patterns keep the saved sound; behind the bouzouki the kompania is guitar/baglamas again, never the old electric-guitar sound. Sound itself unchanged from 0.2.63; same song code, same track.</span><span class="lang-el">— τα patterns που φτιάχνονται από τώρα θυμούνται τα δικά τους όργανα: αλλάζεις ανάμεσα σε techno, techno-rebetiko και breakbeat patterns και το καθένα παίζει με τα δικά του, χωρίς να ξαναδιαλέξεις είδος. Οι αλλαγές preset σε ένα pattern μένουν σε αυτό. Η αλλαγή είδους στη JAM ρωτάει τώρα πάντα πρώτα (CLEARS THIS PATTERN), και techno προς breakbeat και αντίστροφα. Τα παλιά αποθηκευμένα patterns κρατούν τον αποθηκευμένο ήχο· πίσω από το μπουζούκι η κομπανία είναι ξανά κιθάρα/μπαγλαμάς, ποτέ ο παλιός ήχος ηλεκτρικής κιθάρας. Ο ήχος ίδιος με 0.2.63· ίδιος κωδικός, ίδιο κομμάτι.</span></li>
 <li><b class="ver">0.2.63</b> <span class="lang-en">— cleaner synthesized bouzouki (nearly dry while playing, Stop clears the echo), distinct PIRAEUS / SMYRNA / ZEIBEKIKO DUB / HASAPIKO worlds and fills, many more breakbeat-soft and techno phrases. Song codes make a different track than in 0.2.61. (0.2.62 was withdrawn.)</span><span class="lang-el">— καθαρότερο συνθετικό μπουζούκι (σχεδόν ξηρό ενώ παίζει, το Stop καθαρίζει το echo), ξεχωριστοί κόσμοι ΠΕΙΡΑΙΑΣ / ΣΜΥΡΝΗ / ZEIBEKIKO DUB / ΧΑΣΑΠΙΚΟ και γυρίσματα, πολύ περισσότερες φράσεις breakbeat-soft και techno. Οι κωδικοί κομματιών βγάζουν άλλο κομμάτι από την 0.2.61. (Η 0.2.62 αποσύρθηκε.)</span></li>
 <li><b class="ver">0.2.61</b> <span class="lang-en">— production release: a third genre, BREAKBEAT, on the JAM page's 9th white key (7th techno, 8th techno rebetiko) — breakbeat/industrial with broken drums, no four-on-the-floor, a Prodigy-style synth and 303 attack; each press draws an aggressive or a softer track, so it is not always fast and hard. Breakbeat tracks carry CG-Bxxxx song codes (same code, same track; ready codes on the song-codes page). On JAM the white keys 10–16 and black keys 6–11 are now tap/hold performance effects — hold a key and the effect plays, let go and it stops; tap once to latch it on, tap again to switch it off. SYNTH 3 presets sit on knob 1 of the SYNTH page, so the white keys are steps again, and preset/filter changes are heard at once in the pattern.</span><span class="lang-el">— production release: τρίτο είδος, BREAKBEAT, στο 9ο άσπρο πλήκτρο της σελίδας JAM (7ο techno, 8ο techno rebetiko) — breakbeat/industrial με σπασμένα τύμπανα, χωρίς four-on-the-floor, synth σε στυλ Prodigy και επίθεση 303· κάθε πάτημα τραβάει επιθετικό ή πιο απαλό κομμάτι, όχι πάντα γρήγορο και σκληρό. Τα breakbeat κομμάτια έχουν κωδικούς CG-Bxxxx (ίδιος κωδικός, ίδιο κομμάτι· έτοιμοι κωδικοί στη σελίδα κωδικών). Στη JAM τα άσπρα πλήκτρα 10–16 και τα μαύρα 6–11 είναι τώρα εφέ performance με πάτημα ή κράτημα — κράτα το πλήκτρο και το εφέ παίζει, άσ' το και σταματά· ένα πάτημα το κλειδώνει ανοιχτό, πάτημα ξανά το κλείνει, ή κράτα το όσο θέλεις. Τα presets του SYNTH 3 είναι στο knob 1 της σελίδας SYNTH, ώστε τα άσπρα πλήκτρα να είναι ξανά βήματα, και οι αλλαγές preset/φίλτρου ακούγονται αμέσως στο pattern.</span></li>
 <li><b class="ver">0.2.60</b> <span class="lang-en">— previous production release: HASAPIKO ACID now plays true hasapiko 2/4 (16 steps, dum/tek) instead of zeibekiko 9/8; the other worlds stay zeibekiko. Both generators draw all 12 roots. The synthesized bouzouki is sharper and more live-sounding. New on the site: a song-codes page with ready CG-xxxx codes to play, a press kit, and an easier emulator page (Start here, tappable INTRO/BUILD/DROP/BREAK/AUTO, preset categories/favourites/compare, fullscreen snaps exactly to the synthesizer). Note: song codes CG-xxxx from 0.2.59 now make a different track — the same code still remakes the same track within 0.2.60.</span><span class="lang-el">— προηγούμενη production release: το HASAPIKO ACID παίζει τώρα αληθινό χασάπικο 2/4 (16 βήματα, dum/tek) αντί για ζεϊμπέκικο 9/8· οι άλλοι κόσμοι μένουν ζεϊμπέκικο. Και οι δύο generators τραβούν και τις 12 ρίζες. Το συνθετικό μπουζούκι είναι πιο οξύ και πιο live. Καινούρια στο site: σελίδα κωδικών με έτοιμους κωδικούς CG-xxxx για να παίξεις, press kit, και ευκολότερη σελίδα emulator («Ξεκίνα εδώ», πατήσιμα INTRO/BUILD/DROP/BREAK/AUTO, κατηγορίες/αγαπημένα/σύγκριση presets, fullscreen ακριβώς στο synthesizer). Σημείωση: οι κωδικοί CG-xxxx της 0.2.59 φτιάχνουν τώρα άλλο κομμάτι — ο ίδιος κωδικός ξαναφτιάχνει το ίδιο κομμάτι μέσα στην 0.2.60.</span></li>
@@ -704,6 +714,54 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
   document.getElementById("lang-en").addEventListener("click", function () { set("en"); });
   document.getElementById("lang-el").addEventListener("click", function () { set("el"); });
   set(q === "el" || q === "en" ? q : (saved === "el" ? "el" : "en"));
+})();
+</script>
+<script>
+(function(){
+  var KEY="camel-groove-rating", TOK="camel-groove-rating-token";
+  var btns=[].slice.call(document.querySelectorAll(".rating-stars button"));
+  var avg=document.getElementById("rating-avg");
+  var mine=0; try{mine=parseInt(localStorage.getItem(KEY)||"0",10)||0;}catch(e){}
+  function token(){var t=null;try{t=localStorage.getItem(TOK);}catch(e){}
+    if(!t||!/^[a-f0-9]{32,64}$/.test(t)){var a=new Uint8Array(16);
+      (window.crypto||{}).getRandomValues?a=crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.random()*256|0;});
+      t=[].map.call(a,function(b){return("0"+b.toString(16)).slice(-2);}).join("");
+      try{localStorage.setItem(TOK,t);}catch(e){}}
+    return t;}
+  function paint(n){btns.forEach(function(b){var on=+b.dataset.stars<=n;
+    b.classList.toggle("on",on);b.setAttribute("aria-checked",+b.dataset.stars===mine?"true":"false");});}
+  var lastData=null;
+  function isEl(){var q=new URLSearchParams(location.search).get("lang");
+    if(q==="el"||q==="en")return q==="el";
+    try{var sv=localStorage.getItem("camel-groove-lang");if(sv)return sv==="el";}catch(e){}
+    return document.documentElement.lang==="el";}
+  function show(data,preview){ lastData=data;
+    if(data&&data.count>0){avg.innerHTML="<b>"+data.average.toFixed(1)+"</b>/5 · "+data.count;}
+    else avg.textContent="0 "+(isEl()?"ψήφοι":"votes");
+  }
+  function localData(){return mine?{average:mine,count:1}:{average:0,count:0};}
+  paint(mine); show(localData(),false);
+  ["lang-en","lang-el"].forEach(function(id){var b=document.getElementById(id);
+    if(b)b.addEventListener("click",function(){setTimeout(function(){show(lastData||localData(),false);},0);});});
+  fetch("/.netlify/functions/rate",{headers:{"Accept":"application/json"}})
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(d){show(d,false);})
+    .catch(function(){show(localData(),true);});
+  btns.forEach(function(b){
+    b.addEventListener("mouseenter",function(){paint(+b.dataset.stars);});
+    b.addEventListener("mouseleave",function(){paint(mine);});
+    b.addEventListener("focus",function(){paint(+b.dataset.stars);});
+    b.addEventListener("blur",function(){paint(mine);});
+    b.addEventListener("click",function(){
+      mine=+b.dataset.stars; paint(mine);
+      try{localStorage.setItem(KEY,String(mine));}catch(e){}
+      fetch("/.netlify/functions/rate",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({stars:mine,token:token()})})
+        .then(function(r){if(!r.ok)throw 0;return r.json();})
+        .then(function(d){show(d,false);})
+        .catch(function(){show(localData(),true);});
+    });
+  });
 })();
 </script>
 __ANALYTICS__

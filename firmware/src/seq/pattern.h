@@ -253,6 +253,20 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *out);
 /* DRAFT BREAKBEAT: the JAM white 9 genre -- aggressive/soft drawn
  * 60/40, moderate tempo, E-Guitar cast. White 7 techno is untouched. */
 void pattern_auto_vary_break(uint32_t seed, auto_vary_t *out);
+/* DRAFT pattern-cast: the techno/breakbeat cast for a KNOWN stored style
+ * (pattern recall: the pattern remembers its genre, so its instruments
+ * come back with it instead of whatever genre was generated last). */
+void pattern_auto_vary_style(uint32_t seed, int style, auto_vary_t *out);
+/* DRAFT pattern-cast: the techno-rebetiko cast for a KNOWN stored
+ * world, exactly as generation seated it. pattern_auto_vary already
+ * applied the drawn world (and the minor-PAD swap after it), so the
+ * stored world is applied again ONLY when it differs from the drawn
+ * one -- the forced-world press. Applying it unconditionally seated
+ * the ZEIBEKIKO DUB minor PAD (s3 preset 1) over the TECHNO PLUCK
+ * generation had swapped in for a major-third dromos: 1,475 of
+ * 10,000 codes recalled a different Synth 3 than they generated
+ * with (Jiannis 2026-12-19: the sound changed on pattern return). */
+void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *out);
 /* Factory worlds (draft): setting tables only, no new sound engine.
  * 0 PIRAEUS/Hijaz, 1 SMYRNA/Rast, 2 ZEIBEKIKO DUB/Ousak,
  * 3 HASAPIKO ACID/Sabah. pattern_world_apply seats tempo/density/

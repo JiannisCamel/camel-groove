@@ -9,5 +9,5 @@
   "play": "https://camel-groove.netlify.app/emu/",
   "sounds": "licensed: 909 hi-hat/ride/crash host-test reference samples in the source tree (ER-99 via 9W9, GPL-3.0), not included in the firmware package; every sound in the firmware is synthesized",
   "verify": "hub-162dadea",
-  "what": "Techno meets rebetiko: five-part FM-1 groovebox (808, 303 acid, bass, VA/FM/plucked strings, SYNTH 3) generating TECHNO, techno-rebetiko and BREAKBEAT tracks — zeibekiko 9/8 in Hijaz, clean synthesized bouzouki/baglamas/tzouras with kompania, distinct Piraeus/Smyrna/Zeibekiko Dub/Hasapiko worlds, 16 performance FX, 16 song-following one-shots, browser emulator. 0.2.63-beta: cleaner bouzouki, more phrase variety in all three genres."
+  "what": "Techno meets rebetiko: five-part FM-1 groovebox (808, 303 acid, bass, VA/FM/plucked strings, SYNTH 3) generating TECHNO, techno-rebetiko and BREAKBEAT tracks — zeibekiko 9/8 in Hijaz, clean synthesized bouzouki/baglamas/tzouras with kompania, distinct Piraeus/Smyrna/Zeibekiko Dub/Hasapiko worlds, 16 performance FX, 16 song-following one-shots, browser emulator. 0.2.64-beta: patterns generated from now on remember their own instruments — switch between techno, techno-rebetiko and breakbeat patterns and each plays with its own cast."
 }

@@ -1,0 +1,71 @@
+# Kompania E-Guitar leak guard (Jiannis 2026-12-19): behind the
+# bouzouki he sometimes heard the Prodigy sound instead of the guitar.
+# Pot 13 (the kompania's instrument) is Kithara 0 / Baglamas 1 in this
+# firmware, but a sound saved by the guitar drafts / 0.2.62 can carry
+# 2, the E-Guitar kompania. On a rebetiko pattern the guard plays
+# Kithara without rewriting proj.sound (like the preset-4 guard), so
+# leaving rebetiko restores the saved sound exactly.
+# "param" writes the pot straight into proj.sound + engine, as that
+# saved sound would arrive; no knob/CC/cast in this firmware writes 2.
+wait 300
+listen
+# P1: manual rebetiko (REBETIKO page, OCT+) -- no recorded cast seed,
+# so no pattern-cast recall re-seats the sound on landing
+tap ARP
+tap ARP
+tap OCT+
+wait 400
+said TECHNO REBETIKO
+expect pattern 1
+expect sound1.2.10 2
+expect sound1.2.11 <2
+# the leak alone: kompania level up, instrument 2 (E-Guitar)
+param 1 2 12 80
+param 1 2 13 2
+wait 300
+# the engine plays Kithara, the saved pot is untouched
+expect kompinstr 0
+expect sound1.2.13 2
+expect sound1.2.11 <2
+# to P2 via MIXER, back to JAM, breakbeat CG-B3333 (Prodigy preset 4)
+tap HOME
+tap HOME
+expect page 1
+tapkey w1
+wait 200
+expect pattern 2
+tap HOME
+tap HOME
+tap HOME
+expect page 0
+press SEL
+tapkey w2
+tapkey w2
+tapkey w2
+tapkey w2
+release SEL
+tapkey w8
+wait 400
+expect pattern 2
+expect songgenre 3
+expect sound1.2.11 4
+tap PLAY
+wait 200
+# both leaks together in the saved sound, then land on the old
+# rebetiko pattern: bouzouki guard + kithara guard, proj untouched
+param 1 2 12 80
+param 1 2 13 2
+wait 200
+tap HOME
+tapkey w0
+wait 300
+expect pattern 1
+expect kompinstr 0
+expect sound1.2.11 4
+expect sound1.2.13 2
+tap PLAY
+wait 1500
+expect playing 1
+expect kompinstr 0
+tap PLAY
+shot 42_kompania_eguitar_guard.png

@@ -45,6 +45,15 @@ td { border-color:#34516c !important; }
 details.more{margin-top:12px}
 details.more>summary{cursor:pointer;font:700 1rem "Barlow Semi Condensed",sans-serif;color:#7df3ff;padding:10px 14px;border:1px solid #43e4ee55;border-radius:14px;background:linear-gradient(120deg,#0a2a3a,#1c1440)}
 @media(max-width:700px){.compare{grid-template-columns:1fr}}
+/* star rating: small letters only, in the EN/EL row above the hero */
+.rating-top { display:inline-flex; align-items:center; gap:8px; margin-right:12px; color:#ffd24d; font-weight:700; font-size:.92rem; }
+.rating-stars { display:inline-flex; gap:1px; }
+.lang-switch .rating-stars button { background:none; border:0; border-radius:6px; padding:2px 1px; min-width:34px; min-height:38px; font-size:2rem; line-height:1; color:#aebdd2; cursor:pointer; transition:transform .12s,color .12s,text-shadow .12s; text-shadow:0 0 2px #000,0 1px 3px #000; }
+.lang-switch .rating-stars button:hover,.lang-switch .rating-stars button:focus-visible { transform:scale(1.2); outline:none; }
+.lang-switch .rating-stars button.on { color:#ffd24d; text-shadow:0 0 10px #ffb300cc; }
+.rating-avg { color:#e8eef7; font-size:.9rem; font-weight:600; white-space:nowrap; }
+.rating-avg b { color:#ffd24d; }
+@media(max-width:640px){ .rating-label{display:none} .rating-top{gap:5px;margin-right:6px} .lang-switch .rating-stars button{font-size:1.85rem;padding:2px 0;min-width:30px;min-height:36px} .rating-avg{display:none} .rating-avg{font-size:.82rem} }
 </style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2109,6 +2118,54 @@ fsBtn.addEventListener("click", async () => {
 document.addEventListener("fullscreenchange", fsLabel);
 document.addEventListener("webkitfullscreenchange", fsLabel);   // Safari
 fsLabel();
+</script>
+<script>
+(function(){
+  var KEY="camel-groove-rating", TOK="camel-groove-rating-token";
+  var btns=[].slice.call(document.querySelectorAll(".rating-stars button"));
+  var avg=document.getElementById("rating-avg");
+  var mine=0; try{mine=parseInt(localStorage.getItem(KEY)||"0",10)||0;}catch(e){}
+  function token(){var t=null;try{t=localStorage.getItem(TOK);}catch(e){}
+    if(!t||!/^[a-f0-9]{32,64}$/.test(t)){var a=new Uint8Array(16);
+      (window.crypto||{}).getRandomValues?a=crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.random()*256|0;});
+      t=[].map.call(a,function(b){return("0"+b.toString(16)).slice(-2);}).join("");
+      try{localStorage.setItem(TOK,t);}catch(e){}}
+    return t;}
+  function paint(n){btns.forEach(function(b){var on=+b.dataset.stars<=n;
+    b.classList.toggle("on",on);b.setAttribute("aria-checked",+b.dataset.stars===mine?"true":"false");});}
+  var lastData=null;
+  function isEl(){var q=new URLSearchParams(location.search).get("lang");
+    if(q==="el"||q==="en")return q==="el";
+    try{var sv=localStorage.getItem("camel-groove-lang");if(sv)return sv==="el";}catch(e){}
+    return document.documentElement.lang==="el";}
+  function show(data,preview){ lastData=data;
+    if(data&&data.count>0){avg.innerHTML="<b>"+data.average.toFixed(1)+"</b>/5 · "+data.count;}
+    else avg.textContent="0 "+(isEl()?"ψήφοι":"votes");
+  }
+  function localData(){return mine?{average:mine,count:1}:{average:0,count:0};}
+  paint(mine); show(localData(),false);
+  ["lang-en","lang-el"].forEach(function(id){var b=document.getElementById(id);
+    if(b)b.addEventListener("click",function(){setTimeout(function(){show(lastData||localData(),false);},0);});});
+  fetch("/.netlify/functions/rate",{headers:{"Accept":"application/json"}})
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(d){show(d,false);})
+    .catch(function(){show(localData(),true);});
+  btns.forEach(function(b){
+    b.addEventListener("mouseenter",function(){paint(+b.dataset.stars);});
+    b.addEventListener("mouseleave",function(){paint(mine);});
+    b.addEventListener("focus",function(){paint(+b.dataset.stars);});
+    b.addEventListener("blur",function(){paint(mine);});
+    b.addEventListener("click",function(){
+      mine=+b.dataset.stars; paint(mine);
+      try{localStorage.setItem(KEY,String(mine));}catch(e){}
+      fetch("/.netlify/functions/rate",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({stars:mine,token:token()})})
+        .then(function(r){if(!r.ok)throw 0;return r.json();})
+        .then(function(d){show(d,false);})
+        .catch(function(){show(localData(),true);});
+    });
+  });
+})();
 </script>
 </body>
 </html>

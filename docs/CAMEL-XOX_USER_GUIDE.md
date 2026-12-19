@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.63-beta
+**Version:** 0.2.64-beta
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -190,7 +190,7 @@ key (the form intro is 4 bars). On a techno track the 1st to 4th
 white keys are INTRO/BUILD/DROP/BREAK. Press the **9th white key**
 to make a whole **breakbeat** track (new in 0.2.61; it asks first —
 `NEW BREAKBEAT TRACK? / CLEARS THIS PATTERN` — if the pattern has
-notes and is not already techno or breakbeat): **broken drums, not
+notes and is not already breakbeat): **broken drums, not
 four-on-the-floor** (syncopated kick around a backbeat snare,
 driving hats, ghost snares/toms/clap colour on the harder tracks),
 the 303 line, a syncopated Synth 1 bass following the broken kick,
@@ -218,7 +218,9 @@ is 1, 10th is 0), let go of `SEL`, then press the **7th white key
 for techno, the 8th for techno rebetiko or the 9th for breakbeat**
 — a breakbeat code looks like `CG-B4821` (emulator:
 `emu/?seed=CG-B4821`; techno `CG-T…`, rebetiko `CG-R…`). Nothing is erased without
-asking first. OCT+ on the JAM page regenerates the current kind
+asking first. Patterns generated with 0.2.64 or later remember their
+own instruments and preset choices, so switching patterns keeps each
+pattern's cast; older patterns keep the saved sound. OCT+ on the JAM page regenerates the current kind
 (new techno on techno, new rebetiko on rebetiko, new breakbeat on
 breakbeat); OCT− makes a
 variation of the current kind, keeping its form, swing and loop

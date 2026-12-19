@@ -69,6 +69,19 @@ typedef struct {
 } project_t;
 
 extern project_t proj;
+/* DRAFT pattern-cast: per-pattern preset overrides (s1, s2 engine,
+ * s2 preset, s3 preset; value + 1, 0 = none), persisted in the
+ * settings object's tail after settings_t (project.c). Pool, not
+ * .bss: RAM headroom is 64 B over its floor. */
+extern uint8_t pat_cast_ovr[NPAT][4];
+/* DRAFT pattern-cast: the generation seed of the cast seated on each
+ * pattern, recorded only when THIS firmware generates the track (0 =
+ * none). Recall happens only while it still matches the pattern's
+ * Synth 3 lane seed: a pattern saved before pattern-cast holds the
+ * generator's final RNG state there, not its cast's seed, so it is
+ * never re-derived -- it keeps the saved sound, as before. Persisted
+ * after pat_cast_ovr in the settings object's tail. */
+extern uint32_t pat_cast_seed[NPAT];
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);
