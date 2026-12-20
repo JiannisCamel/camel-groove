@@ -52,11 +52,12 @@ h2 .dot { color:var(--cyan); } h2 .dot-o { color:var(--orange); } h2 .dot-b { co
 .panel li { margin:6px 0; }
 code { background:#1a2c47; border-radius:6px; padding:1px 7px; font-size:.95em; }
 .opener { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
-.opener input { font:700 26px "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing:.2em; width:7.2em; text-align:center; color:var(--ink); background:#081222; border:1px solid var(--line); border-radius:12px; padding:8px; }
+.opener input { font:700 26px "Barlow Semi Condensed","Barlow",sans-serif; letter-spacing:.12em; width:9.6em; max-width:100%; text-transform:uppercase; text-align:center; color:var(--ink); background:#081222; border:1px solid var(--line); border-radius:12px; padding:8px; }
 .opener button { font:700 16px "Barlow",sans-serif; border:0; border-radius:999px; padding:11px 22px; cursor:pointer; color:#06222b; background:var(--cyan); }
 .opener button.reb { background:var(--orange); }
 .opener button.brk { background:var(--violet); }
 .note { color:var(--muted); font-size:15px; }
+.code-error { color:#ff9d9d; font-weight:700; margin:10px 0 0; }
 a { color:var(--cyan); }
 footer { margin-top:48px; color:var(--muted); font-size:15px; }
 </style>
@@ -123,13 +124,14 @@ footer { margin-top:48px; color:var(--muted); font-size:15px; }
 
 <h2><span class="lang-en">Open your own code</span><span class="lang-el">Άνοιξε τον δικό σου κωδικό</span></h2>
 <div class="panel">
-<p style="margin:0"><span class="lang-en">Someone gave you a code? Type its four digits and press the kind:</span><span class="lang-el">Σου έδωσαν έναν κωδικό; Γράψε τα τέσσερα ψηφία του και πάτα το είδος:</span></p>
+<p style="margin:0"><span class="lang-en">Someone gave you a code? Type its four digits — or the whole code, like CG-R4821 — and press the kind:</span><span class="lang-el">Σου έδωσαν έναν κωδικό; Γράψε τα τέσσερα ψηφία του — ή ολόκληρο τον κωδικό, π.χ. CG-R4821 — και πάτα το είδος:</span></p>
 <div class="opener">
-<input id="digits" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4821" aria-label="Code digits / Ψηφία κωδικού">
+<input id="digits" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="4821 / CG-R4821" aria-label="Code digits / Ψηφία κωδικού">
 <button type="button" id="open-t">▶ TECHNO</button>
 <button type="button" id="open-r" class="reb">▶ REBETIKO</button>
 <button type="button" id="open-b" class="brk">▶ BREAKBEAT</button>
 </div>
+<p class="code-error" id="code-error" role="alert" hidden></p>
 <p class="note"><span class="lang-en">The letter says the kind: <b>T</b> for techno, <b>R</b> for techno rebetiko, <b>B</b> for breakbeat. The same four digits make a different track in each kind.</span><span class="lang-el">Το γράμμα λέει το είδος: <b>T</b> για techno, <b>R</b> για techno rebetiko, <b>B</b> για breakbeat. Τα ίδια τέσσερα ψηφία φτιάχνουν άλλο κομμάτι στο κάθε είδος.</span></p>
 </div>
 
@@ -142,7 +144,7 @@ footer { margin-top:48px; color:var(--muted); font-size:15px; }
 <li><span class="lang-en">Let go of <b>SEL</b>. The screen says the code is ready.</span><span class="lang-el">Άσε το <b>SEL</b>. Η οθόνη λέει ότι ο κωδικός είναι έτοιμος.</span></li>
 <li><span class="lang-en">Press the <b>7th white key</b> for techno, the <b>8th white key</b> for techno rebetiko, or the <b>9th white key</b> for breakbeat. The track is made and starts on the intro.</span><span class="lang-el">Πάτα το <b>7ο άσπρο πλήκτρο</b> για techno, το <b>8ο άσπρο πλήκτρο</b> για techno rebetiko, ή το <b>9ο άσπρο πλήκτρο</b> για breakbeat. Το κομμάτι φτιάχνεται και ξεκινά στο intro.</span></li>
 </ol>
-<p class="note"><span class="lang-en">Your own track's code is at the bottom of the JAM page after you generate, e.g. <code>CG-4821 TECHNO</code> or <code>CG-4821 BREAKBEAT</code>. A variation (<code>OCT-</code>), a song from your own seed notes, and your own edits are not inside the code — the code remakes the base generated track. Codes on this page are for Camel Groove 0.2.65-beta. Please note: CG codes changed meaning in 0.2.65-beta compared with 0.2.64-beta — the same code keeps its theme, drums and rhythm, but the answer (the ANSWER melody in techno-rebetiko, the second 303 bar in techno and breakbeat) and the sound/level seating differ, because generation is now hybrid in all three genres. Saved patterns are not affected: they keep their sound.</span><span class="lang-el">Ο κωδικός του δικού σου κομματιού είναι κάτω στη σελίδα JAM αφού φτιάξεις κομμάτι, π.χ. <code>CG-4821 TECHNO</code> ή <code>CG-4821 BREAKBEAT</code>. Η παραλλαγή (<code>OCT-</code>), τραγούδι από δικές σου νότες και οι δικές σου αλλαγές δεν είναι μέσα στον κωδικό — ο κωδικός ξαναφτιάχνει το βασικό φτιαγμένο κομμάτι. Οι κωδικοί σε αυτή τη σελίδα είναι για το Camel Groove 0.2.65-beta. Προσοχή: οι κωδικοί CG άλλαξαν σημασία στην 0.2.65-beta σε σχέση με την 0.2.64-beta — ο ίδιος κωδικός κρατά θέμα, τύμπανα και ρυθμό, αλλά η απάντηση (η μελωδία ANSWER στο techno-rebetiko, το δεύτερο μέτρο του 303 σε techno και breakbeat) και το στρώσιμο ήχων/εντάσεων διαφέρουν, γιατί η γέννηση είναι πλέον hybrid και στα τρία είδη. Τα αποθηκευμένα patterns δεν επηρεάζονται: κρατούν τον ήχο τους.</span></p>
+<p class="note"><span class="lang-en">Your own track's code is at the bottom of the JAM page after you generate, e.g. <code>CG-4821 TECHNO</code> or <code>CG-4821 BREAKBEAT</code>. A variation (<code>OCT-</code>), a song from your own seed notes, and your own edits are not inside the code — the code remakes the base generated track. Codes on this page are for Camel Groove 0.2.61-beta; another version may make a different track from the same code.</span><span class="lang-el">Ο κωδικός του δικού σου κομματιού είναι κάτω στη σελίδα JAM αφού φτιάξεις κομμάτι, π.χ. <code>CG-4821 TECHNO</code> ή <code>CG-4821 BREAKBEAT</code>. Η παραλλαγή (<code>OCT-</code>), τραγούδι από δικές σου νότες και οι δικές σου αλλαγές δεν είναι μέσα στον κωδικό — ο κωδικός ξαναφτιάχνει το βασικό φτιαγμένο κομμάτι. Οι κωδικοί αυτής της σελίδας είναι για το Camel Groove 0.2.61-beta· άλλη έκδοση μπορεί να φτιάξει άλλο κομμάτι από τον ίδιο κωδικό.</span></p>
 </div>
 
 <footer>
@@ -175,11 +177,35 @@ footer { margin-top:48px; color:var(--muted); font-size:15px; }
     });
   });
 
-  function open(kind) {
-    var v = document.getElementById("digits").value.replace(/\D/g, "");
-    if (v.length !== 4) { document.getElementById("digits").focus(); return; }
-    location.href = "../emu/?seed=CG-" + kind + v;
+  /* cg-parse-start */
+  function parseCode(raw) {
+    var s = String(raw || "").toUpperCase().replace(/[\s-]+/g, "");
+    var m = s.match(/^(?:CG)?([TRB])?(\d{4})$/);
+    return m ? { genre: m[1] || null, digits: m[2] } : null;
   }
+  /* cg-parse-end */
+  window.__cgParseCode = parseCode;
+  function open(kind) {
+    var input = document.getElementById("digits");
+    var parsed = parseCode(input.value);
+    var err = document.getElementById("code-error");
+    if (!parsed) {
+      err.textContent = document.body.classList.contains("el")
+        ? "Γράψε 4 ψηφία, π.χ. 4821, ή ολόκληρο κωδικό, π.χ. CG-R4821."
+        : "Type 4 digits, e.g. 4821, or a whole code, e.g. CG-R4821.";
+      err.hidden = false;
+      input.focus(); input.select();
+      return;
+    }
+    err.hidden = true;
+    location.href = "../emu/?seed=CG-" + (kind || parsed.genre || "T") + parsed.digits;
+  }
+  document.getElementById("digits").addEventListener("input", function () {
+    document.getElementById("code-error").hidden = true;
+  });
+  document.getElementById("digits").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") open(null);
+  });
   document.getElementById("open-t").addEventListener("click", function () { open("T"); });
   document.getElementById("open-r").addEventListener("click", function () { open("R"); });
   document.getElementById("open-b").addEventListener("click", function () { open("B"); });
