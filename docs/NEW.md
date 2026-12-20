@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.65-beta** (20 December 2026); **0.2.64-beta was the previous production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
+The newest version first. **0.2.66-beta** (20 December 2026); **0.2.65-beta was the previous production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -20,6 +20,10 @@ everything in detail.
   address camel-x0x.netlify.app redirects every page to the same page
   at the new address, so existing links keep working. The firmware is
   unchanged (0.2.61-beta).
+
+## 0.2.66-beta · 20 December 2026
+
+- REC LOOP fix: a one-shot held while recording and released after the take had ended could stick and repeat forever — CLEAR and STOP could not stop it. Now the key release always reaches the one-shot, and CLEAR and STOP release every held one-shot. Sound and CG codes unchanged from 0.2.65.
 
 ## 0.2.65-beta · 20 December 2026
 

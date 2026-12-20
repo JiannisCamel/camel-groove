@@ -145,9 +145,24 @@ static void osl_held_key(int sound, int down, int from_loop,
     oneshot_key(&oneshot, sound, down, delay, step, swing, parity, bar_pos);
     osl_publish();
 }
-/* stop the loop's held repeats (mute / clear / stop), unless the player
- * is holding that sound live -- their hold is theirs (the same
- * refcount as osl_held_key: the last owner lets go) */
+/* CLEAR and STOP are the player's panic buttons: they also let go of a
+ * live-held one-shot, whose key-up may have been lost when the REC state
+ * changed under the held key -- otherwise its repeats play on over the
+ * clear, the stop and every later track. Mute keeps the live hold. */
+static void osl_release_all_held(void)
+{
+    int i;
+    uint32_t step = seq_step_q8(&seq, RATE_16) >> 8;
+    for (i = 0; i < 16; i++)
+        if ((osl_play_held | osl_live_held) & (1u << i))
+            oneshot_key(&oneshot, i, 0, 0, step, 0, 0, -1);
+    osl_play_held = 0;
+    osl_live_held = 0;
+    osl_publish();
+}
+/* stop the loop's held repeats (mute), unless the player is holding
+ * that sound live -- their hold is theirs (the same refcount as
+ * osl_held_key: the last owner lets go) */
 static void osl_release_held(void)
 {
     int i;
@@ -304,7 +319,7 @@ __attribute__((noinline)) static void osl_control(int action, int value)
 {
     switch (action) {
     case 0:
-        osl_release_held();
+        osl_release_all_held();
         osl_n = 0;
         osl_len = 0;
         osl_mode = 0;
@@ -2654,7 +2669,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     if (!seq.playing && osl_was_playing) {
         if (osl_mode == 2)
             osl_finish_recording();   /* STOP ends the take, keeps it */
-        osl_release_held();           /* and the loop's holds let go */
+        osl_release_all_held();       /* STOP: every one-shot hold lets go */
         fxbus_clear_delay_tail(&fx);  /* stop: no old echo repeats */
     }
     osl_was_playing = seq.playing;

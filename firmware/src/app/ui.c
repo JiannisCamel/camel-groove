@@ -3176,10 +3176,25 @@ static void world_tick(void)
         mark_dirty();
     }
 }
+/* white keys whose DOWN went to a one-shot while REC was armed/recording:
+ * their UP must go back to the one-shot even if the recording has since
+ * finished, been cleared or stopped -- routing the release by the state
+ * at release time lost it, and the held one-shot repeated forever over
+ * CLEAR, STOP and every later generate (Jiannis, 0.2.65 emulator) */
+static uint16_t jam_os_held X0X_POOL;
 static void jam_key(int k, int down, int w, int bl)
 {
     int st = engine_oneshot_loop_state();
     (void)k;
+    if (w >= 0 && w < 16) {
+        if (!down && (jam_os_held & (1u << w))) {
+            jam_os_held = (uint16_t)(jam_os_held & ~(1u << w));
+            os_key_event(0, w, -1);        /* the release reaches its owner */
+            return;
+        }
+        if (down)
+            jam_os_held = (uint16_t)(jam_os_held & ~(1u << w));
+    }
     if (w < 0) {                           /* black 1-5: open/close the channels */
         if (down && bl >= 0 && bl < NPARTS && (ui.btn & (1u << B_SEL)) &&
             st != OSL_ARMED && st != OSL_RECORDING) {
@@ -3229,6 +3244,8 @@ static void jam_key(int k, int down, int w, int bl)
         return;
     }
     if (st == OSL_ARMED || st == OSL_RECORDING) {
+        if (down && w >= 0 && w < 16)
+            jam_os_held = (uint16_t)(jam_os_held | (1u << w));
         os_key_event(down, w, -1);         /* REC armed: white 1-16 one-shots */
         return;
     }

@@ -1,0 +1,89 @@
+# REC LOOP stuck hold (Jiannis, 0.2.65 emulator): a white key held as a
+# one-shot while recording, released AFTER the recording finished (or
+# after CLEAR / STOP), lost its key-up -- jam_key routed the release by
+# the state at release time, so the held one-shot repeated forever over
+# CLEAR, STOP and every later generate. The release must reach the
+# one-shot that took the press, and CLEAR/STOP let every hold go.
+wait 300
+listen
+tap PLAY
+wait 500
+expect playing 1
+spin K2 -1
+wait 200
+tap REC
+wait 200
+expect osloop 1
+wait 1800
+expect osloop 2
+# hold white 7 (the techno generate key) as a one-shot, past the end
+key w6 down
+wait 3000
+expect osloop 3
+key w6 up
+wait 300
+# mute the loop: with the release delivered, nothing keeps repeating
+spin K3 -1
+wait 2500
+osmark
+wait 3000
+expect oneshotssince 0
+spin K3 1
+wait 300
+# CLEAR wipes the loop; STOP stops; nothing one-shot sounds after
+spin K4 1
+wait 300
+expect osloop 0
+expect osloopcount 0
+tap PLAY
+wait 500
+expect playing 0
+osmark
+wait 3000
+expect oneshotssince 0
+# generate works again: white 7 is techno, not a stuck one-shot
+tap PLAY
+wait 500
+expect playing 1
+tapkey w6
+wait 800
+said TECHNO
+# CLEAR while still holding the key: the hold lets go too
+tap REC
+wait 200
+expect osloop 1
+wait 1800
+expect osloop 2
+key w0 down
+wait 600
+spin K4 1
+wait 300
+expect osloop 0
+key w0 up
+wait 2500
+osmark
+wait 3000
+expect oneshotssince 0
+# STOP while still holding: same, and generate after
+tap REC
+wait 200
+wait 1800
+expect osloop 2
+key w8 down
+wait 600
+tap PLAY
+wait 500
+expect playing 0
+key w8 up
+wait 2500
+osmark
+wait 3000
+expect oneshotssince 0
+tap PLAY
+wait 500
+expect playing 1
+tapkey w8
+wait 500
+tap SEL
+wait 800
+where
