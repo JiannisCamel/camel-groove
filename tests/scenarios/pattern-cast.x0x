@@ -65,15 +65,18 @@ tapkey w1
 wait 300
 expect pattern 2
 expect sound1.2.11 4
-# save + reboot: NO recall at boot -- the saved sound (P2's Prodigy,
-# seated when saved) stays exactly as saved on P1 until the player
-# lands on another pattern; then each cast returns, tweak included
+# save + reboot: boot recalls P1's own cast (round 4 fix, Jiannis
+# device bug: zeibekiko booting with the last mode's instruments).
+# P1's bouzouki/tzouras and the player's SYNTH 3 tweak are seated
+# at boot, not P2's saved Prodigy sound; boot recall is not dirty.
 tap SAVE
 wait 500
 reboot
 wait 400
 expect pattern 1
-expect sound1.2.11 4
+expect sound1.2.11 <2
+expect s3preset 5
+expect dirty 0
 tap HOME
 tapkey w1
 wait 300

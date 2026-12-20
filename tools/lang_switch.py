@@ -36,6 +36,15 @@ ARIA_SNIPPET = """    document.querySelectorAll("[aria-label]").forEach(function
     });
 """
 
+SOCIAL_EMU = (
+    '<nav class="social-emu" aria-label="JiannisCamel social media">\n'
+    '<a href="https://www.facebook.com/JiannisCamel" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a>\n'
+    '<a href="https://www.instagram.com/jiannis_camel/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z"/></svg></a>\n'
+    '<a href="https://www.tiktok.com/@jianniscamel1" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2 1.8 3.4 3.9 3.6v3c-1.5 0-2.8-.5-3.9-1.3v6.2c0 3.4-2.4 5.5-5.4 5.5A5.2 5.2 0 0 1 6 14.8c0-3 2.3-5.2 5.4-5.1v3.1c-1.3-.3-2.4.6-2.4 2 0 1.2.9 2.1 2.1 2.1 1.4 0 2.4-1 2.4-2.7V3h3.1z"/></svg></a>\n'
+    '<a href="https://www.youtube.com/@Jiannis-Camel" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg></a>\n'
+    '</nav>\n'
+)
+
 # Exact content fixes per page: (old, new) pairs, each must occur once.
 TRANSFORMS = {
     "index.html": [
@@ -114,6 +123,12 @@ TRANSFORMS = {
          '"Αν εμφανιστεί παράθυρο, πάτα «Να επιτρέπεται» · If a prompt appears, press Allow");'),
     ],
     "emu/index.html": [
+        ('<h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>',
+         '<h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home">'
+         '<span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span>'
+         '<img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1>'),
+        ('  </div>\n  <p class="hint" id="guided-hint" aria-live="polite"></p>',
+         '  </div>\n' + SOCIAL_EMU + '  <p class="hint" id="guided-hint" aria-live="polite"></p>'),
         ("<p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · ",
          '<p><span class="lang-en">in the browser: the same code the FM-1 runs</span>'
          '<span class="lang-el">στον browser: ο ίδιος κώδικας που τρέχει το FM-1</span> · '),
@@ -189,8 +204,22 @@ EXTRA_STYLE = {
     "emu/index.html": (
         'body.el .reader .now:empty::before { content:"Τίποτα δεν ειπώθηκε ακόμη."; }\n'
         '.reader .now:empty::before { content:"Nothing said yet."; }\n'
+        '.social-emu{display:flex;gap:7px;align-items:center;justify-content:flex-start;flex-wrap:wrap}\n'
+        'header h1{position:relative}\n'
+        'header h1 .emu-logo-text{visibility:hidden}\n'
+        'header .emu-logo{position:absolute;left:0;top:50%;transform:translateY(-50%);display:block;width:150px;height:auto;max-width:none}\n'
+        '.guided{position:relative}\n'
+        '.guided .social-emu{position:absolute;left:8px;bottom:4px;margin:0}\n'
+        '@media (pointer:coarse) and (max-width:1024px),(any-pointer:coarse) and (max-width:1024px){header .emu-logo{width:110px}}\n'
+        '@media (max-width:700px){.guided .social-emu{position:static;margin:6px 0 2px}}\n'
+        '.social-emu a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:1px solid #7df3ff88;background:#0a1428aa;color:#eafcff;box-shadow:0 4px 10px #0006;transition:transform .15s,box-shadow .15s,border-color .15s}\n'
+        '.social-emu a:hover,.social-emu a:focus-visible{transform:translateY(-2px);border-color:#7df3ff;box-shadow:0 6px 16px #43d9e855;outline:none}\n'
+        '.social-emu svg{width:16px;height:16px;fill:currentColor}\n'
+        '.lang-switch{align-items:center;flex-wrap:wrap}\n'
     ),
 }
+
+
 
 
 

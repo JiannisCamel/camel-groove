@@ -2,7 +2,7 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.64-beta
+**Version:** 0.2.65-beta
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -220,7 +220,9 @@ for techno, the 8th for techno rebetiko or the 9th for breakbeat**
 `emu/?seed=CG-B4821`; techno `CG-T…`, rebetiko `CG-R…`). Nothing is erased without
 asking first. Patterns generated with 0.2.64 or later remember their
 own instruments and preset choices, so switching patterns keeps each
-pattern's cast; older patterns keep the saved sound. OCT+ on the JAM page regenerates the current kind
+pattern's cast; older patterns keep the saved sound.
+
+**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer and the sound/level seating change. OCT+ on the JAM page regenerates the current kind
 (new techno on techno, new rebetiko on rebetiko, new breakbeat on
 breakbeat); OCT− makes a
 variation of the current kind, keeping its form, swing and loop
@@ -311,7 +313,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.61-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.65-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

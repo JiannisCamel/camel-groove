@@ -9,6 +9,13 @@
 #   directory is added too when ../fm1-reader/web is present (below).
 # Same sources and flags as host/build_host.sh (-ffp-contract=off, like the device).
 set -e
+# Hybrid code is unconditional production code from 0.2.65; the old
+# X0X_HYBRID_* draft defs no longer exist. Refuse them loudly so a
+# stale environment cannot silently mean something else.
+case "${X0X_EXTRA_DEFS:-}" in
+*X0X_HYBRID*)
+    echo "emu build: REFUSED: stale X0X_HYBRID_* draft defs in X0X_EXTRA_DEFS: hybrid code is unconditional from 0.2.65; unset them" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")/../.."
 mkdir -p build/gen build/emu
 [ -f build/gen/felucca_font.h ] || python3 tools/gen_font.py build/gen/felucca_font.h >/dev/null
@@ -19,10 +26,10 @@ U="firmware/src/dsp/shared_tables.c firmware/src/dsp/drum808.c firmware/src/dsp/
    firmware/src/seq/pattern.c firmware/src/seq/motion.c firmware/src/app/engine.c"
 # shellcheck disable=SC2086
 emcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wno-unused-function -Wno-unused-parameter -Wno-unused-variable \
-    -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL -DX0X_WEB "-DX0X_VERSION=\"$(printf %s "${X0X_VERSION:-DEV}" | tr a-z A-Z)\"" -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen \
+    -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL -DX0X_WEB ${X0X_EXTRA_DEFS:-} "-DX0X_VERSION=\"$(printf %s "${X0X_VERSION:-DEV}" | tr a-z A-Z)\"" -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o build/emu/x0x.wasm web/emu/x0x_web.c $U
-cp web/emu/worklet.js web/emu/export.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.webp web/emu/manifest.webmanifest web/emu/apple-touch-icon.png web/emu/icon-192.png web/emu/icon-512.png web/emu/icon-maskable-512.png build/emu/
+cp web/emu/worklet.js web/emu/export.js web/emu/words.js web/emu/audio-visual.js web/emu/project-transfer.js web/emu/midi-sync.js web/emu/fm1-blue.webp web/emu/manifest.webmanifest web/emu/apple-touch-icon.png web/emu/icon-192.png web/emu/icon-512.png web/emu/icon-maskable-512.png web/emu/favicon-camel-groove-v2.png web/emu/apple-touch-icon-camel-groove-v2.png web/emu/icon-192-camel-groove-v2.png web/emu/icon-512-camel-groove-v2.png web/emu/icon-maskable-512-camel-groove-v2.png build/emu/
 # the visible version on the page is the same X0X_VERSION baked into the wasm above
 sed "s/__VERSION__/${X0X_VERSION:-DEV}/g" web/emu/index.html > build/emu/index.html
 # the PWA service worker cache name carries the same version, so a new

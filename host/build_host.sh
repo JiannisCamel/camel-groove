@@ -3,6 +3,12 @@
 # Build the X0X host simulator (the whole app on this machine) into build/host/x0x_host.
 # Same sources as the firmware, -ffp-contract=off like the device (no fused multiply-add).
 set -e
+# Hybrid code is unconditional production code from 0.2.65; refuse
+# stale X0X_HYBRID_* draft defs (they no longer switch anything).
+case "${X0X_HOST_DEFS:-}" in
+*X0X_HYBRID*)
+    echo "host build: REFUSED: stale X0X_HYBRID_* draft defs in X0X_HOST_DEFS: hybrid code is unconditional from 0.2.65; unset them" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")/.."
 CC="${CC:-cc}"
 mkdir -p build/gen build/host

@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.64-beta
+**Version:** 0.2.65-beta
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -631,6 +631,8 @@ their voice limit.
 3. Read the screen: `FAVOURITE SAVED -> P<n>` means the whole track was copied into the next empty pattern `P<n>` and the project was saved. If the save has to wait until playback stops, the screen says `FAVOURITE -> P<n> AT STOP`. Every tap takes the next empty pattern after the current one, so tapping SAVE again copies into the following empty pattern. If every pattern is full, it says `SAVED (NO EMPTY PATTERN)` (or `NO EMPTY: SAVES AT STOP` while playing) and only saves the project.
 
 A favourite copy never overwrites anything: it only ever goes into an empty pattern. On every other page, tapping `SAVE` saves the project normally, exactly as before.
+
+**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer and the sound/level seating change.
 
 **Patterns remember their instruments (0.2.64).** A pattern generated with 0.2.64 or later remembers its own instruments, mixer, kit and effects: switch from a techno-rebetiko pattern to a breakbeat pattern and back, and each plays with its own cast — bouzouki stays bouzouki, the breakbeat synth stays itself — without reselecting the genre first. Preset changes you make on a pattern (Synth 1, Synth 2, Synth 3 presets) are kept with that pattern. Patterns saved with older versions keep the saved sound as before; they do not gain remembered instruments. Knob tweaks beyond presets (cutoff, sends and the like) are not kept per pattern. Changing genre on JAM always asks first now — `CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no) — including techno to breakbeat and breakbeat to techno; pressing the same genre again does not ask. Behind the bouzouki, the kompania is always guitar or baglamas, even in old saved projects.
 

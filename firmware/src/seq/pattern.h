@@ -267,6 +267,14 @@ void pattern_auto_vary_style(uint32_t seed, int style, auto_vary_t *out);
  * 10,000 codes recalled a different Synth 3 than they generated
  * with (Jiannis 2026-12-19: the sound changed on pattern return). */
 void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *out);
+/* Hybrid cast seating (ChatGPT audits 2026-12-20): ui.c sets
+ * recall=1 only while re-deriving an OLD saved pattern's cast, so
+ * the hybrid SYNTH 3 knob clamps / Synth 2 shape caps / 303 volume
+ * seating in pattern.c do not re-apply to a pattern saved without
+ * them. Generation and recall of a hybrid-born pattern (complement
+ * seed marker in ui.c) run with recall=0, so both seat exactly the
+ * approved generation cast. */
+void pattern_hybrid_cast_recall(int recall);
 /* Factory worlds (draft): setting tables only, no new sound engine.
  * 0 PIRAEUS/Hijaz, 1 SMYRNA/Rast, 2 ZEIBEKIKO DUB/Ousak,
  * 3 HASAPIKO ACID/Sabah. pattern_world_apply seats tempo/density/

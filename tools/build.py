@@ -266,6 +266,8 @@ def build_app():
         v = os.environ.get(flag)    # unset: the default in firmware/src/x0x.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    # Hybrid melody/TB/cast/boot code is unconditional production
+    # code from 0.2.65 (no build switches; see main()'s guard).
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DX0X_VERSION="{VERSION}"')
@@ -433,6 +435,28 @@ def main():
         PRODUCT = "FM-1_302" if version_tuple >= (0, 2, 45) else "FM-1_9%02d%02d%02d" % version_tuple
         VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"
         name = f"x0x-{a.release}.fwsc"
+    # Hybrid melody/TB/cast/boot-recall/LOCK code became unconditional
+    # production code in 0.2.65 (device-tested as 0.2.64-HYBRID3).
+    # The old draft switches no longer exist: refuse them loudly so a
+    # stale environment cannot silently mean something else, and
+    # refuse a hybrid/draft release label on production code.
+    stale = [f for f in ("X0X_HYBRID_MELODY_PROTOTYPE",
+                         "X0X_HYBRID_TB_PROTOTYPE",
+                         "X0X_HYBRID_CAST_PROTOTYPE")
+             if os.environ.get(f) == "1"]
+    if stale:
+        raise SystemExit(
+            "build: REFUSED: stale hybrid draft switch(es) "
+            + ", ".join(stale)
+            + ": hybrid code is unconditional production code from "
+              "0.2.65; unset them")
+    if a.release and "-" in a.release:
+        suffix = a.release.split("-", 1)[1].lower()
+        if re.fullmatch(r"(hybrid|draft)[0-9]*", suffix):
+            raise SystemExit(
+                f"build: REFUSED: --release {a.release} labels "
+                "unconditional production hybrid code as a draft; "
+                "use the plain production version (e.g. 0.2.65-beta)")
     fm1pkg_make.SDK = a.sdk
     for rel, sha in SDK_SHA256.items():          # fail early without the SDK
         if hashlib.sha256(fm1pkg_make.sdk_file(rel)).hexdigest() != sha:

@@ -405,7 +405,7 @@ static void fm1_main(void)
     }
     lcd_init();
     palette_set(2);                /* cyan boot logo (Camel Groove default) */
-    draw_bitmap(0, 56, BOOTLOGO_W, BOOTLOGO_H, BOOTLOGO_BITS, C_HI);
+    draw_bootlogo_hybrid(0, 56);   /* final logo: white Camel, orange Groove */
     if (x0x_dbg.magic != DBG_MAGIC) {
         memset(&x0x_dbg, 0, sizeof x0x_dbg);
         x0x_dbg.magic = DBG_MAGIC;

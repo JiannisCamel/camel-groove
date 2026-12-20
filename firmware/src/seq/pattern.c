@@ -1139,6 +1139,330 @@ static uint32_t reb_draw(const pattern_t *p, uint32_t salt)
     return h;
 }
 
+/* HYBRID MELODY (production from 0.2.65; device-tested as the
+ * 0.2.64-HYBRID3 draft): a small counts/Markov continuation learned from THIS
+ * song's THEME intervals, proposing only the ANSWER contour (steps
+ * 37-48). The existing generator keeps seed, genre, world, dromos,
+ * rhythm, density, cadence, instruments and sound. Hard vetoes here:
+ * notes only in the dromos, bouzouki range, leaps of at most four
+ * scale degrees, no three identical notes in a row, group heads on
+ * root/third/fifth, and an approach note before the unchanged
+ * cadence. No allocation and no static state; the transition counts
+ * live on the stack for the duration of one generation. */
+static int hybrid_note_degree(int note, int base, const uint8_t *deg, int ndeg)
+{
+    int rel = note - base, oct = 0, pc, i;
+    while (rel >= 12) { rel -= 12; oct++; }
+    while (rel < 0) { rel += 12; oct--; }
+    pc = rel;
+    for (i = 0; i < ndeg; i++)
+        if (deg[i] == pc)
+            return oct * ndeg + i;
+    return 99;
+}
+static int hybrid_degree_note(int pos, int base, const uint8_t *deg, int ndeg)
+{
+    int oct = 0;
+    while (pos >= ndeg) { pos -= ndeg; oct++; }
+    while (pos < 0) { pos += ndeg; oct--; }
+    return base + deg[pos] + 12 * oct;
+}
+static void hybrid_answer(pattern_t *p, int base)
+{
+    bpart_t *mel = &p->bass[2];
+    int root = mel->gen.root % 12;
+    int scale = tb_to_melodic_scale(mel->gen.scale);
+    uint16_t mask = melodic_scales[scale];
+    uint8_t deg[12], counts[9][9];
+    int8_t theme_deg[18], old_deg[12];
+    int ndeg = 0, i, j, prev_theme = 99, prev_iv = 0;
+    int prev_deg = 0, run = 0, diffs = 0, started = 0;
+    uint32_t r = reb_draw(p, 77) ^ mel->gen.seed;
+    static const uint8_t prior[9] = {2, 6, 16, 30, 18, 30, 16, 6, 2};
+    static const int8_t ch[5][2] = {{1,2},{2,4},{2,5},{2,3},{1,6}};
+    const int8_t *chr = ch[scale >= 6 && scale <= 10 ? scale - 6 : 0];
+    int approach = scale == 10 ? -1 : 1;
+    (void)root;
+    for (i = 0; i < 12; i++)
+        if (mask & (1u << i))
+            deg[ndeg++] = (uint8_t)i;
+    if (ndeg < 5)
+        return;
+    for (i = 0; i < 9; i++)
+        for (j = 0; j < 9; j++)
+            counts[i][j] = 0;
+    /* Learn this song's interval habits from its own theme: which
+     * move tends to follow which move, in scale degrees. */
+    for (i = 0; i < 18; i++) {
+        int d = 99;
+        if (bstep_gate(&mel->step[18 + i]) == G_NOTE)
+            d = hybrid_note_degree(mel->step[18 + i].note, base, deg, ndeg);
+        theme_deg[i] = (int8_t)(d > 90 ? 99 : d);
+        if (d < 90 && prev_theme < 90) {
+            int iv = d - prev_theme;
+            if (iv < -4) iv = -4;
+            if (iv > 4) iv = 4;
+            if (counts[prev_iv + 4][iv + 4] < 15)
+                counts[prev_iv + 4][iv + 4]++;
+            prev_iv = iv;
+        }
+        if (d < 90)
+            prev_theme = d;
+    }
+    for (i = 0; i < 12; i++) {
+        int d = 99;
+        if (bstep_gate(&mel->step[36 + i]) == G_NOTE)
+            d = hybrid_note_degree(mel->step[36 + i].note, base, deg, ndeg);
+        old_deg[i] = (int8_t)(d > 90 ? 99 : d);
+    }
+    for (i = 0; i < 12; i++) {
+        bstep_t *dst = &mel->step[36 + i];
+        int chosen;
+        if (bstep_gate(dst) != G_NOTE)
+            continue;
+        if (!started) {
+            /* Keep the old answer's opening anchor; the learned
+             * continuation takes over from the second note. */
+            chosen = old_deg[i] < 90 ? old_deg[i] : 0;
+            while (chosen > 10)
+                chosen -= ndeg;         /* fold, keep the pitch class */
+            while (chosen < -4)
+                chosen += ndeg;
+            while (hybrid_degree_note(chosen, base, deg, ndeg) > 84)
+                chosen -= ndeg;
+            while (hybrid_degree_note(chosen, base, deg, ndeg) < 48)
+                chosen += ndeg;
+            started = 1;
+            run = 1;
+        } else if (i == 11) {
+            /* Approach the unchanged cadence in the dromos' voice. */
+            static const int8_t homeward[4] = {0, 4, 0, 7};
+            int best = prev_deg, bd = 99;
+            for (j = 0; j < 4; j++) {
+                int cand = j == 0 ? approach : homeward[j];
+                int dd = cand > prev_deg ? cand - prev_deg : prev_deg - cand;
+                if (dd <= 4 && dd < bd) { bd = dd; best = cand; }
+            }
+            if (bd == 99)
+                best = prev_deg + (prev_deg > approach ? -2 : 2);
+            if (best == prev_deg && run >= 2)
+                best = prev_deg + (prev_deg > approach ? -1 : 1);
+            chosen = best;
+            run = chosen == prev_deg ? run + 1 : 1;
+        } else {
+            int weights[9], total = 0, roll, iv;
+            for (iv = -4; iv <= 4; iv++) {
+                int target = prev_deg + iv;
+                int note = hybrid_degree_note(target, base, deg, ndeg);
+                int mod = ((target % ndeg) + ndeg) % ndeg;
+                int w = prior[iv + 4] + counts[prev_iv + 4][iv + 4] * 24;
+                if (prev_iv && iv == -prev_iv)
+                    w += 12;            /* answer turns back */
+                if ((iv >= 3 || iv <= -3) &&
+                    ((prev_iv >= 2 && iv > 0) || (prev_iv <= -2 && iv < 0)))
+                    w /= 4;             /* no runaway leaps */
+                if (prev_deg > 4 && iv > 0) w /= 3;
+                if (prev_deg < -2 && iv < 0) w /= 3;
+                if (target >= 0 && target <= 4) w += 6;
+                if (mod == chr[0] || mod == chr[1]) w += 14;
+                if (mod == 0 || mod == 4) w += 8;
+                if ((i & 3) == 0) {     /* zeibekiko/hasapiko group head */
+                    if (mod == 0 || mod == 2 || mod == 4) w += 24;
+                    else w = w / 3 + 1;
+                }
+                if (i >= 6 && diffs < 2 &&
+                    (target == theme_deg[i] || target == old_deg[i]))
+                    w = 1;              /* not a photocopy */
+                /* Hard vetoes last, so no bonus can resurrect them. */
+                if (target < -4 || target > 10 || note < 48 || note > 84)
+                    w = 0;
+                if (iv == 0 && run >= 2)
+                    w = 0;              /* never three identical notes */
+                if ((iv == 4 || iv == -4) && (i & 3))
+                    w = 0;              /* widest leap only on a group head */
+                weights[iv + 4] = w;
+                total += w;
+            }
+            if (total <= 0) {
+                chosen = prev_deg + (prev_deg > 2 ? -1 : 1);
+            } else {
+                roll = (int)(melodic_rng(&r) % (uint32_t)total);
+                chosen = prev_deg;
+                for (iv = -4; iv <= 4; iv++) {
+                    if (roll < weights[iv + 4]) { chosen = prev_deg + iv; break; }
+                    roll -= weights[iv + 4];
+                }
+            }
+            run = chosen == prev_deg ? run + 1 : 1;
+        }
+        if (chosen != theme_deg[i] && chosen != old_deg[i])
+            diffs++;
+        prev_iv = chosen - prev_deg;
+        if (prev_iv < -4) prev_iv = -4;
+        if (prev_iv > 4) prev_iv = 4;
+        prev_deg = chosen;
+        dst->note = (uint8_t)hybrid_degree_note(chosen, base, deg, ndeg);
+    }
+}
+
+/* HYBRID TECHNO/BREAKBEAT (production from 0.2.65): the 303's
+ * second stored bar (steps 49-64)
+ * becomes a counts/Markov continuation of its own first bar
+ * (steps 33-48), exactly as the rebetiko ANSWER continues the
+ * THEME. Chosen lane, deliberately: the 303 is the audible melodic
+ * line in both genres and stays electronic; Synth 2 (techno stab /
+ * breakbeat Prodigy preset 4), Synth 1, SYNTH 3, drums, rhythm,
+ * flags (accent/slide), cast and levels are untouched here.
+ * Vetoes: in-scale only, stored 303 register 48-59, leaps of at
+ * most four scale degrees (widest only on a beat head), never
+ * three identical notes, strong steps lean root/third/fifth, the
+ * opening anchor and the final cadence note stay as generated.
+ * No allocation/static state; counts live on the stack. */
+static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
+                          uint32_t seed)
+{
+    bpart_t *a = &p->bass[0];
+    int base = 48 + root;
+    uint16_t mask = melodic_scales[scale];
+    uint8_t deg[12], counts[9][9];
+    int8_t theme_deg[16], old_deg[16];
+    int ndeg = 0, i, j, prev_theme = 99, prev_iv = 0;
+    int prev_deg = 0, run = 0, diffs = 0, started = 0, last_note = -1, first_note = -1, second_last = -1;
+    uint32_t r = seed ^ 0x48544231u ^ ((uint32_t)style << 12);
+    static const uint8_t prior[9] = {2, 6, 20, 38, 10, 38, 20, 6, 2};
+    /* characteristic degree per melodic scale used here:
+     * 1 minor b3, 2 dorian 6th, 3 phrygian b2, 6 hijaz b2/maj3 */
+    int chr = scale == 6 ? 1 : scale == 3 ? 1 : scale == 2 ? 5 : 2;
+    for (i = 0; i < 12; i++)
+        if (mask & (1u << i))
+            deg[ndeg++] = (uint8_t)i;
+    if (ndeg < 5)
+        return;
+    for (i = 0; i < 9; i++)
+        for (j = 0; j < 9; j++)
+            counts[i][j] = 0;
+    for (i = 0; i < 16; i++) {
+        int d = 99;
+        if (bstep_gate(&a->step[32 + i]) == G_NOTE)
+            d = hybrid_note_degree(a->step[32 + i].note, base, deg, ndeg);
+        theme_deg[i] = (int8_t)(d > 90 ? 99 : d);
+        if (d < 90 && prev_theme < 90) {
+            int iv = d - prev_theme;
+            if (iv < -4) iv = -4;
+            if (iv > 4) iv = 4;
+            if (counts[prev_iv + 4][iv + 4] < 15)
+                counts[prev_iv + 4][iv + 4]++;
+            prev_iv = iv;
+        }
+        if (d < 90)
+            prev_theme = d;
+    }
+    for (i = 0; i < 16; i++) {
+        int d = 99;
+        if (bstep_gate(&a->step[48 + i]) == G_NOTE) {
+            d = hybrid_note_degree(a->step[48 + i].note, base, deg, ndeg);
+            second_last = last_note;
+            last_note = i;
+        }
+        old_deg[i] = (int8_t)(d > 90 ? 99 : d);
+    }
+    if (last_note < 2)
+        return;                 /* too sparse to continue honestly */
+    prev_iv = 0;
+    for (i = 0; i < 16; i++) {
+        bstep_t *dst = &a->step[48 + i];
+        int chosen;
+        if (bstep_gate(dst) != G_NOTE)
+            continue;
+        if (!started) {
+            chosen = old_deg[i] < 90 ? old_deg[i] : 0;
+            while (hybrid_degree_note(chosen, base, deg, ndeg) < 48)
+                chosen += ndeg;         /* fold, keep the pitch class */
+            while (hybrid_degree_note(chosen, base, deg, ndeg) > 59)
+                chosen -= ndeg;
+            started = 1;
+            first_note = i;
+            run = 1;
+            if (prev_theme < 90) {
+                prev_iv = chosen - prev_theme;
+                if (prev_iv < -4) prev_iv = -4;
+                if (prev_iv > 4) prev_iv = 4;
+            }
+        } else if (i == last_note) {
+            chosen = old_deg[i];        /* cadence home, unchanged */
+            while (hybrid_degree_note(chosen, base, deg, ndeg) < 48)
+                chosen += ndeg;
+            while (hybrid_degree_note(chosen, base, deg, ndeg) > 59)
+                chosen -= ndeg;
+            if (chosen == prev_deg && run >= 2) {
+                if (hybrid_degree_note(chosen + ndeg, base, deg, ndeg) <= 59)
+                    chosen += ndeg;
+                else if (hybrid_degree_note(chosen - ndeg, base, deg, ndeg) >= 48)
+                    chosen -= ndeg;
+            }
+            run = chosen == prev_deg ? run + 1 : 1;
+        } else {
+            int weights[9], total = 0, roll, iv;
+            for (iv = -4; iv <= 4; iv++) {
+                int target = prev_deg + iv;
+                int note = hybrid_degree_note(target, base, deg, ndeg);
+                int mod = ((target % ndeg) + ndeg) % ndeg;
+                int w = prior[iv + 4] + counts[prev_iv + 4][iv + 4] * 24;
+                if (prev_iv && iv == -prev_iv)
+                    w += 12;
+                if ((iv >= 3 || iv <= -3) &&
+                    ((prev_iv >= 2 && iv > 0) || (prev_iv <= -2 && iv < 0)))
+                    w /= 4;
+                if (prev_deg > 3 && iv > 0) w /= 3;
+                if (prev_deg < -2 && iv < 0) w /= 3;
+                if (target >= -1 && target <= 4) w += 6;
+                if (mod == chr) w += 14;
+                if (mod == 0 || mod == 4) w += 8;
+                if ((i & 3) == 0) {
+                    if (mod == 0 || mod == 2 || mod == 4) w += 24;
+                    else w = w / 3 + 1;
+                }
+                if (diffs < 2 && (target == theme_deg[i] ||
+                                  target == old_deg[i]))
+                    w = 1;              /* not a photocopy */
+                if (note < 48 || note > 59)
+                    w = 0;
+                if (iv == 0 && run >= 2)
+                    w = 0;
+                if (i == second_last && old_deg[last_note] < 90 &&
+                    note == hybrid_degree_note(old_deg[last_note], base,
+                                               deg, ndeg))
+                    w = 0;      /* cadence must not make a triple */
+                if ((iv == 4 || iv == -4) && (i & 3))
+                    w = 0;
+                weights[iv + 4] = w;
+                total += w;
+            }
+            if (total <= 0) {
+                chosen = prev_deg + (prev_deg > 2 ? -1 : 1);
+            } else {
+                roll = (int)(melodic_rng(&r) % (uint32_t)total);
+                chosen = prev_deg;
+                for (iv = -4; iv <= 4; iv++) {
+                    if (roll < weights[iv + 4]) { chosen = prev_deg + iv; break; }
+                    roll -= weights[iv + 4];
+                }
+            }
+            run = chosen == prev_deg ? run + 1 : 1;
+        }
+        if (chosen != theme_deg[i] && chosen != old_deg[i])
+            diffs++;
+        if (started && i != first_note && old_deg[i] < 90) {
+            int iv = chosen - prev_deg;
+            if (iv < -4) iv = -4;
+            if (iv > 4) iv = 4;
+            prev_iv = iv;
+        }
+        prev_deg = chosen;
+        dst->note = (uint8_t)hybrid_degree_note(chosen, base, deg, ndeg);
+    }
+}
+
 /* the ANSWER from the THEME: the motif's rhythm, its contour mirrored around
  * the root for three groups, then a cadence home in the last group */
 static void rebetiko_answer(pattern_t *p)
@@ -1187,6 +1511,7 @@ static void rebetiko_answer(pattern_t *p)
             dst->flags = (uint8_t)((dst->flags & ~3u) | G_REST);
         }
     }
+    hybrid_answer(p, base);             /* hybrid ANSWER, see above */
     if (reb_len(p) == 16) {             /* hasapiko: cadence 12-15, home on 15 */
         for (i = 0; i < 4; i++) {
             bstep_t *dst = &mel->step[48 + i];
@@ -2404,6 +2729,8 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             if (bstep_gate(&a->step[32 + i]) == G_NOTE && a->step[32 + i].note > 59)
                 a->step[32 + i].note = (uint8_t)(a->step[32 + i].note - 12);
         }
+        hybrid_tb_303(p, root, style == TEC_ETHNIC ? 6 : tscale[tsc],
+                      style, seed);   /* hybrid 303, see above */
         a->gen.root = root;
         a->gen.scale = style == TEC_ETHNIC ? 6 : tlabel[tsc];
         a->gen.seed = r;
@@ -2723,6 +3050,16 @@ static int vary_range(uint32_t *r, int lo, int hi)   /* inclusive */
 {
     return lo + (int)(vary_rng(r) % (uint32_t)(hi - lo + 1));
 }
+/* Hybrid cast seating gate (ChatGPT audits 2026-12-20): ui.c
+ * raises this only while re-deriving an OLD saved pattern's cast on
+ * recall, so that pattern keeps the exact cast it was saved with.
+ * Default 0 = generation or hybrid-born recall, approved seating
+ * unchanged. */
+static int hybrid_cast_recall;
+void pattern_hybrid_cast_recall(int recall)
+{
+    hybrid_cast_recall = recall != 0;
+}
 /* Ethnic techno AUTO cast (0.2.39): the 0.2.26 draw order and ranges
  * (tempo 124-134, swing, form, Synth 3 knobs, Synth 1 cast, 303 pots,
  * kit character), with a techno cast only. Synth 2: VA Resonant
@@ -2937,6 +3274,46 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
             o->kit[16] = (uint8_t)vary_range(&br2, 104, 122); /* accent */
         } else {
             o->kit[16] = (uint8_t)vary_range(&br2, 92, 108);
+        }
+    }
+    if (!hybrid_cast_recall) {   /* generation / hybrid-born recall, never old recall */
+        /* HYBRID CAST SEATING: the chosen sound brings
+         * its shaping. SYNTH 3 knobs are seated per preset instead
+         * of one random range for all (a PAD drawn bright/long and
+         * a STAB drawn dark/short both bury the lane); bright
+         * Synth 2 stabs are capped, dark ones lifted; the techno
+         * 303 volume is seated forward. Approved presets only,
+         * no new sounds; breakbeat Prodigy (Synth 2 preset 4,
+         * its shape offsets and mixer 49/61 in ui.c) untouched,
+         * breakbeat 303 volume untouched. Clamps only: no RNG
+         * draw moves, so cast/tempo/kit stay as drawn. */
+        static const uint8_t s3lo[8][4] = {
+            {75,40,22,8},{48,18,45,8},{72,35,18,8},{70,35,22,8},
+            {65,25,15,8},{60,30,22,8},{65,30,22,8},{65,25,18,8}};
+        static const uint8_t s3hi[8][4] = {
+            {98,78,60,48},{72,45,72,40},{98,65,45,48},{95,70,55,48},
+            {90,60,50,40},{90,65,60,48},{92,65,55,48},{90,55,48,40}};
+        int k;
+        for (k = 0; k < 4; k++) {
+            if (o->s3_knob[k] < s3lo[o->s3_preset][k])
+                o->s3_knob[k] = s3lo[o->s3_preset][k];
+            if (o->s3_knob[k] > s3hi[o->s3_preset][k])
+                o->s3_knob[k] = s3hi[o->s3_preset][k];
+        }
+        if (o->style < TEC_BREAK) {
+            if ((o->s2_preset == 0 || o->s2_preset == 3) &&
+                o->s2_shape[0] > 6)
+                o->s2_shape[0] = 6;         /* bright stab: cap cutoff */
+            if ((o->s2_preset == 0 || o->s2_preset == 3) &&
+                o->s2_shape[1] > 10)
+                o->s2_shape[1] = 10;        /* and resonance */
+            if ((o->s2_preset == 5 || o->s2_preset == 8) &&
+                o->s2_shape[0] < -6)
+                o->s2_shape[0] = -6;        /* dark stab: lift cutoff */
+            if (o->s2_shape[4] > 0)
+                o->s2_shape[4] = 0;         /* sustain never up: no organ */
+            o->p303[7] = 112;               /* 303 forward in techno */
+            o->p303[6] = 64;                /* tune centred, in tune */
         }
     }
 }

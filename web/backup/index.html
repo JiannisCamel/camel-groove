@@ -119,6 +119,7 @@ td { border-color:#34516c !important; }
       so after a declined or failed restore that fallback is gone until your next save. Even a power cut while CAMEL GROOVE
       commits leaves either the old project or the new one, never a mix.</li>
     <li>A backup made with an earlier compatible CAMEL GROOVE version restores in a later one.</li>
+    <li>Back up before installing 0.2.65-beta. Your saved patterns keep their sound in 0.2.65-beta: older patterns play as before, and patterns born with the new hybrid generation remember their own sound seating when you come back to them. Song codes (CG) are different from saved patterns: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer (the ANSWER melody in techno-rebetiko, the second 303 bar in techno and breakbeat) and the sound/level seating change.</li>
     <li>The browser asks once for permission to use MIDI with SysEx. Allow it, and close other apps that use the
       FM-1's MIDI first.</li>
     <li>You can also back up from a terminal. Run <code>python3 tools/x0x_backup.py</code> in the CAMEL GROOVE source tree. It does

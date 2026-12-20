@@ -14,6 +14,7 @@ typedef struct {               /* proportional, see tools/gen_font.py */
 } felucca_font_t;
 #include "felucca_font.h"
 #include "bootlogo.h"                /* CAMEL GROOVE boot logo (tools/gen_bootlogo.py) */
+#include "bootlogo_hybrid.h"         /* final logo (gen_bootlogo_hybrid.py) */
 
 #define CV_MAX (240u * 144u)      /* X0X: the main area, both bands, is 240 x 144 */
 static uint16_t cv_px[CV_MAX] __attribute__((section(".pool")));
@@ -216,6 +217,25 @@ static void draw_bitmap(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const ui
         for (px = 0; px < w; px++)
             if (bits[(py * w + px) / 8u] & (0x80u >> (px & 7u)))
                 cv_pset((int32_t)px, (int32_t)py, c);
+    cv_blit(x, y);
+    lcd_sync();
+}
+/* the final Camel Groove logo at boot (from 0.2.65), two 1-bit
+ * planes in one canvas pass -- white Camel, orange hump wave +
+ * Groove -- on black, same 240x128 area as the old JC bitmap. */
+static void draw_bootlogo_hybrid(uint32_t x, uint32_t y)
+{
+    uint32_t px, py;
+    cv_begin(BOOTLOGO_HYBRID_W, BOOTLOGO_HYBRID_H, C_BLACK);
+    for (py = 0; py < BOOTLOGO_HYBRID_H; py++)
+        for (px = 0; px < BOOTLOGO_HYBRID_W; px++) {
+            uint32_t i = (py * BOOTLOGO_HYBRID_W + px) / 8u;
+            uint8_t m = (uint8_t)(0x80u >> (px & 7u));
+            if (BOOTLOGO_HYBRID_WHITE[i] & m)
+                cv_pset((int32_t)px, (int32_t)py, C_WHITE);
+            if (BOOTLOGO_HYBRID_ORANGE[i] & m)
+                cv_pset((int32_t)px, (int32_t)py, RGB(255, 140, 0));
+        }
     cv_blit(x, y);
     lcd_sync();
 }
