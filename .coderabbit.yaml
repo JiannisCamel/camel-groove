@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Camel Groove — AUDIT ONLY. Report bugs and proposed fixes.
+# Do not modify files, do not create commits, do not merge.
+language: el-GR
+tone_instructions: "Audit only: report bugs and proposed fixes in comments. Never modify files, create commits, approve, or merge."
+early_access: false
+chat:
+  auto_reply: false
+reviews:
+  profile: assertive
+  auto_approvals:
+    enabled: false
+  high_level_summary: true
+  poem: false
+  auto_apply_labels: false
+  auto_assign_reviewers: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: false
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    fix_comments:
+      enabled: false
+    fix_failing_ci:
+      enabled: false
+    resolve_merge_conflicts:
+      enabled: false
+  path_instructions:
+    - path: "**/*.{c,h}"
+      instructions: |
+        AUDIT ONLY — report bugs and proposed fixes; do not modify files or merge changes.
+        This is C firmware for the M-VAVE FM-1 (tight RAM/CPU). Prioritise: buffer
+        overflows, out-of-bounds array access, integer overflow, undefined behaviour,
+        uninitialised variables, division by zero, stack depth, and work done in
+        interrupt/audio paths that could cause dropouts. Note CPU/RAM cost of any
+        proposed fix. Do not propose re-voicing approved sounds.
+issue_enrichment:
+  auto_enrich: false
+  planning:
+    enabled: false
