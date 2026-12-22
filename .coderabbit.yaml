@@ -39,6 +39,7 @@ reviews:
         interrupt/audio paths that could cause dropouts. Note CPU/RAM cost of any
         proposed fix. Do not propose re-voicing approved sounds.
 issue_enrichment:
-  auto_enrich: false
+  auto_enrich:
+    enabled: false
   planning:
     enabled: false
