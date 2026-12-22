@@ -23,11 +23,11 @@ reviews:
       enabled: false
     simplify:
       enabled: false
-    fix_comments:
+    autofix:
       enabled: false
-    fix_failing_ci:
+    fix_ci:
       enabled: false
-    resolve_merge_conflicts:
+    resolve_merge_conflict:
       enabled: false
   path_instructions:
     - path: "**/*.{c,h}"
