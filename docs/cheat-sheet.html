@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAMEL GROOVE — Cheat Sheet</title>
+<!-- Source for docs/cheat-sheet.pdf (one page A4, English/Greek).
+     Regenerate:  python3 -c "from weasyprint import HTML; HTML(filename='docs/cheat-sheet.html').write_pdf('docs/cheat-sheet.pdf')"
+     (WeasyPrint python: ../.venv-pdf/bin/python from the tree root's parent,
+      or CAMEL_PDF_PYTHON). Then copy docs/cheat-sheet.pdf to the site root
+      (tools/make_pages.py does that copy during assembly). -->
+<style>
+@page { size: A4; margin: 9mm 11mm; }
+body { font: 8.8pt/1.32 "Barlow", "Noto Sans", "DejaVu Sans", sans-serif; color: #16202b; margin: 0; }
+h1 { font-size: 15.5pt; margin: 0 0 2pt; letter-spacing: .01em; }
+.sub { color: #44566b; margin: 0 0 2pt; }
+.ver { font-weight: 700; margin: 0 0 7pt; }
+h2 { font-size: 10pt; margin: 6pt 0 2pt; border-bottom: 1.2pt solid #43b8c4; padding-bottom: 1pt; }
+ul { margin: 0; padding-left: 13pt; }
+li { margin: 1.1pt 0; }
+table.keys { border-collapse: collapse; width: 100%; margin: 2pt 0 3pt; }
+table.keys td { border: .7pt solid #9db4c6; text-align: center; padding: 3pt 1pt; font-size: 8.6pt; }
+table.keys td b { display: block; font-size: 10pt; }
+table.keys td.genre { background: #fff1dd; border-color: #e08a1e; font-weight: 700; }
+table.keys td.fx { background: #e8f6f8; }
+.note { color: #44566b; font-size: 8.8pt; margin: 0 0 2pt; }
+.foot { margin-top: 6pt; border-top: .7pt solid #9db4c6; padding-top: 4pt; color: #44566b; }
+</style>
+</head>
+<body>
+<h1>CAMEL GROOVE — Cheat Sheet · Σύντομος οδηγός</h1>
+<p class="sub">Generative techno, techno-rebetiko &amp; breakbeat groovebox for the M-VAVE FM-1 · camel-groove.netlify.app · Try in browser: camel-groove.netlify.app/emu/</p>
+<p class="ver">Version: 0.2.68-beta</p>
+
+<table class="keys"><tr>
+<td><b>1</b>INTRO</td><td><b>2</b>THEME/BUILD</td><td><b>3</b>ANSWER/DROP</td>
+<td><b>4</b>ENDING/BREAK</td><td><b>5</b>AUTO</td><td><b>6</b>FILL</td>
+<td class="fx"><b>7–13</b>FX</td>
+<td class="genre"><b>14</b>TECHNO</td><td class="genre"><b>15</b>REBETIKO</td><td class="genre"><b>16</b>BREAKBEAT</td>
+</tr></table>
+<p class="note">JAM page white keys — the three genre keys are far right, lit orange in the emulator. · Άσπρα πλήκτρα JAM — τα τρία είδη δεξιά, πορτοκαλί στον emulator.</p>
+
+<h2>Make a track · Φτιάξε κομμάτι (JAM page)</h2>
+<ul>
+<li><b>14th white key = TECHNO</b> — style drawn each press: acid, dub, ethnic, minimal (122–128 BPM, sparse) or modulation (124–131 BPM; the 303 phrase repeats while its filter sweeps by itself). No strings, no kompania.</li>
+<li><b>15th white key = TECHNO REBETIKO</b> (zeibekiko 9/8, bouzouki &amp; baglamas) — random world + random dromos every press.</li>
+<li><b>16th white key = BREAKBEAT</b> — broken drums, Prodigy-style synth, 303 in front; aggressive or soft each press.</li>
+<li>14ο άσπρο = techno · 15ο άσπρο = techno rebetiko · 16ο άσπρο = breakbeat.</li>
+<li><b>Intro/ending differ every time</b> in all three genres — no two generated tracks open or close quite the same. <b>Hybrid generation</b> in all three genres: the hybrid reads the build (the full THEME/BUILD part, not the sparse intro) and answers it gradually across the track, choosing and tweaking fitting sounds and filters, with clean, balanced mixer levels. AI-assisted hybrid procedural generation — not a neural network, no samples. New tracks run 4 bars (64 steps; 72 zeibekiko) with a longer melody arc.</li>
+<li>Changing genre asks first: <code>CLEARS THIS PATTERN</code> — SEL = yes, HOME = no. Same genre again does not ask.</li>
+<li>Choose world: hold SEL + hold white 1 PIRAEUS · 2 SMYRNA · 3 ZEIBEKIKO DUB · 4 HASAPIKO ACID. OCT+ new track, same kind · OCT− variation.</li>
+<li>Song code: hold SEL, tap 4 digits on white keys, release, then 14th techno / 15th rebetiko / 16th breakbeat (CG-xxxx). Same code = same track in this version. <b>Note: the same CG code will not sound exactly as it did in 0.2.66</b> — intro/ending, answer and sound seating changed; saved patterns are safe. · Ο ίδιος κωδικός CG δεν ακούγεται πια ίδιος με την 0.2.66· τα αποθηκευμένα patterns είναι ασφαλή.</li>
+</ul>
+
+<h2>Sections &amp; effects · Μέρη &amp; εφέ (JAM)</h2>
+<ul>
+<li>White 1–4 sections: rebetiko INTRO / THEME / ANSWER / ENDING; techno &amp; breakbeat INTRO / BUILD / DROP / BREAK. White 5 AUTO (arrangement evolves by itself) · 6 FILL.</li>
+<li>Your own sections: call a section, then edit/record notes or drums on the part pages — stored per section (36 note events total), marked * on JAM, played by AUTO in order.</li>
+<li>White 7–13 (ECHO/DUB/DRIVE/CRUSH/LOW/HIGH/SUB) and black 6–11 (PHASER/FLANGE/CHORUS/TREMOLO/PAN/PITCH): tap/hold effects — hold = on, release = off; tap once to latch, tap again to close.</li>
+<li>Black 1–5 open/close the five channels (SEL + black 1–5 locks a part).</li>
+</ul>
+
+<h2>Patterns, pages, MIXER, SYNTH 3 · Αποθήκευση &amp; σελίδες</h2>
+<ul>
+<li>Tap SAVE on JAM: favourite copy into the next empty pattern + project save. Never overwrites. Saved patterns keep their own instruments and sound seating.</li>
+<li>HOME cycles: JAM → MIXER → 808 MIX → SONG → JAM. FX opens PERFX. 808 MIX: white keys = one-shots, black keys = throw effects.</li>
+<li><b>MIXER</b> (HOME, then HOME again; check the title): <b>white keys 1–16 choose patterns</b> (not solo); <b>black keys 1–5 pick the channel, the same black key again mutes it</b>; knobs LEVEL / FILTER / REV / DLY set the picked channel. · Στον MIXER τα άσπρα 1–16 διαλέγουν patterns· τα μαύρα 1–5 διαλέγουν κανάλι, το ίδιο ξανά κάνει mute.</li>
+<li>SYNTH 3: knob 1 = PRESET, white keys = steps. Press EDIT again for the second FILTER page: knob 1 FILTER · 2 MOD · 3 REV · 4 DLY. Preset/filter turns play a preview note; the pattern follows at once.</li>
+<li>Undo generate: HOME+REC back, HOME+PLAY forward.</li>
+</ul>
+
+<h2>REC LOOP (every page · σε κάθε σελίδα)</h2>
+<ul>
+<li>Red REC switch, on any page: press once = arm, again = cancel, while recording = end take &amp; keep it. On JAM the knobs are 1 REC/ARM · 2 BARS 1–4 · 3 PLAY/mute · 4 CLEAR. While armed/recording the white keys are the one-shots.</li>
+<li>The loop belongs to its track: a new track or genre change clears it by itself (white 14/15/16, song code, OCT+, OCT− variation) — it never plays over the next track. On the same track (sections, fills, effects, page changes) it stays. Session-only: forgotten at power-off.</li>
+<li>Το loop ανήκει στο κομμάτι του: νέο κομμάτι ή αλλαγή είδους το καθαρίζει μόνο του· στο ίδιο κομμάτι μένει.</li>
+</ul>
+
+<p class="foot">Back up your project before installing. Free firmware for the M-VAVE FM-1 — camel-groove.netlify.app</p>
+</body>
+</html>

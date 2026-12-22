@@ -1960,7 +1960,10 @@ static void lock_capture(int genre)
     lock_seed = p->bass[2].gen.seed;
     lock_loop = (uint8_t)((p->drum[0].rsv[1] & 0x0Fu) |
                           ((p->drum[0].rsv[0] & 7u) << 4) |
-                          (pattern_is_hasapiko(p) ? 0x80u : 0u)); /* DRAFT9 bits4-6: world+hasapiko */
+                          (pattern_is_reb_central_sparse(p) ? 0x80u : 0u));
+    /* bits4-6: world+hasapiko (hasapiko rides bit6, from rsv[0] bit2);
+     * bit7: the locked melody's central-sparse phrasing (was a
+     * redundant hasapiko copy, read nowhere) -- no pool cost */
     lock_swing = p->swing;
     lock_sound_copy(part, 0);
     lock_active = 1;
@@ -1981,7 +1984,9 @@ static void lock_restore(pattern_t *p, int genre)
         /* the groove derives from the melody seed: the old seed
          * back, and the new melody plays over the same groove */
         p->bass[2].gen.seed = lock_seed;
-        p->drum[0].rsv[1] = (uint8_t)(lock_loop & 0x0Fu);
+        p->drum[0].rsv[1] = (uint8_t)((lock_loop & 0x0Fu) |
+            (lock_lane.drum.rsv[1] & REB_DARBUKA_RSV1)); /* locked
+            * groove keeps its darbuka/tom identity */
         p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
                                       ((lock_loop >> 4) & 7u)); /* DRAFT9 world bits */
         p->swing = lock_swing;
@@ -1992,8 +1997,12 @@ static void lock_restore(pattern_t *p, int genre)
             p->bass[2].step[i] = lock_lane.bass.step[i];
         p->bass[2].gen = lock_lane.bass.gen;
         p->bass[2].gen.seed = seed;
-        p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
-                                      ((lock_loop >> 4) & 7u)); /* DRAFT9 locked melody keeps world+2/4 */
+        p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] &
+                                       (uint8_t)~(7u | REB_CENTRAL_SPARSE)) |
+                                      ((lock_loop >> 4) & 7u) |
+                                      (lock_loop & 0x80u
+                                           ? REB_CENTRAL_SPARSE : 0u));
+        /* DRAFT9 locked melody keeps world+2/4 and its sparse phrasing */
     } else if (part == PART_808) {
         p->drum[0] = lock_lane.drum;
         p->swing = lock_swing;
@@ -4040,6 +4049,24 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
     pref_set(PR(R_ENG, T_808, 0, 0), 64);                 /* BD level */
     pref_set(PR(R_ENG, T_808, 10, 0), 64);                /* CH level */
     pref_set(PR(R_ENG, T_808, 9, 0), 64);                 /* OH level */
+    if (!techno && (restore == 0 || restore == 4)) {
+        /* remix toumbeleki levels (ChatGPT): LT DUM 38, MT 0, HT TEK 30.
+         * Generation (0) and remix-born recall (4) only; old saved
+         * patterns keep the factory/user tom levels they were born with.
+         * DARBUKA draft: a darbuka-born pattern (rsv[1] bit 4) seats
+         * the membrane levels instead -- kick BD 64 above, DUM 48,
+         * TEK 42, MT 0; hats unchanged. A remix-born pattern without
+         * the bit recalls at exactly 38/30 as before. */
+        if (pattern_is_reb_darbuka(p)) {
+            pref_set(PR(R_ENG, T_808, 2, 0), 48);
+            pref_set(PR(R_ENG, T_808, 3, 0), 0);
+            pref_set(PR(R_ENG, T_808, 4, 0), 42);
+        } else {
+            pref_set(PR(R_ENG, T_808, 2, 0), 38);
+            pref_set(PR(R_ENG, T_808, 3, 0), 0);
+            pref_set(PR(R_ENG, T_808, 4, 0), 30);
+        }
+    }
     /* A new AUTO track comes out whole: mutes cleared, DJ filters
      * centred. 0.2.36: AUTO also seats mixer/master per mode -- it
      * used to inherit whatever mixer/master/scale/density state the
@@ -4348,13 +4375,16 @@ static int cast_version_of(int pat)
         return 2;
     if (rec == (lane ^ CAST_SEED_DRAFT_XOR))
         return 3;
+    if (rec == (lane ^ CAST_SEED_REMIX_XOR))
+        return 4;
     return 0;
 }
 static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
 {   /* the seed itself, from either record form (manual regen /
      * variation keep the cast: the lane must get the seed back,
      * never the complement marker) */
-    if (record == ~lane || record == (lane ^ CAST_SEED_DRAFT_XOR))
+    if (record == ~lane || record == (lane ^ CAST_SEED_DRAFT_XOR) ||
+        record == (lane ^ CAST_SEED_REMIX_XOR))
         return lane;
     return record;
 }
@@ -4379,7 +4409,9 @@ static void cast_generated(int pat, uint32_t seed)
 {
     int k;
     cast_pat = (int8_t)pat;
-    pat_cast_seed[pat] = seed ^ CAST_SEED_DRAFT_XOR; /* draft cast marker */
+    pat_cast_seed[pat] = seed ^ ((proj.pat[pat].komp & KOMP_REBETIKO)
+                                     ? CAST_SEED_REMIX_XOR
+                                     : CAST_SEED_DRAFT_XOR);
     for (k = 0; k < 4; k++)
         pat_cast_ovr[pat][k] = 0;
     if (lock_applied) {
@@ -4413,7 +4445,9 @@ static void cast_apply(int pat)
      * mixer trims restore-guarded in auto_apply_vary. A HYBRID-BORN
      * pattern (complement marker) re-derives with the seating it
      * was generated with, exactly (ChatGPT audits 2026-12-20). */
-    pattern_cast_version(version == 3 ? 0 : version == 2 ? 1 : 2);
+    pattern_cast_version(version == 4 && !techno ? 3
+                         : version == 3 || version == 4 ? 0
+                         : version == 2 ? 1 : 2);
     if (techno) {
         int style = p->drum[0].rsv[0];
         if (style >= NTEC_STYLE)
@@ -4421,7 +4455,7 @@ static void cast_apply(int pat)
         pattern_auto_vary_style(seed, style, &v);
     } else
         pattern_auto_vary_world(seed, pattern_reb_world(p), &v);
-    if (version == 3)
+    if (version >= 3)
         pattern_cast_track(p, &v, techno, seed); /* same scoring as gen */
     pattern_cast_version(0);
     undo_commit_maybe();                   /* what came before is its own step */
@@ -4559,6 +4593,7 @@ static void rebetiko_generate(int auto_mode)
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
         int lroot;
+        pattern_cast_version(3);          /* remix recipe cast */
         pattern_auto_vary(seed, 0, &v);   /* random world + dromos (draft) */
         if (world_next) {                 /* forced world: canonical dromos */
             pattern_world_apply(&v, world_next - 1, seed);
@@ -4575,6 +4610,7 @@ static void rebetiko_generate(int auto_mode)
                                                   : lroot >= 0 ? (uint8_t)lroot : v.root,
                                   scale, seed, seed_notes, ui.reb_nseed, v.world);
         pattern_cast_track(p, &v, 0, seed); /* cast fits this track */
+        pattern_cast_version(0);
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */

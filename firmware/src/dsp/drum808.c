@@ -630,6 +630,120 @@ D8_TICK float tom_tick(d8_tom_t *v)
     return out;
 }
 
+/* ---- darbuka membrane (draft, Jiannis/ChatGPT 2026-12-22) ----
+ * DUM: fundamental 95 Hz (spec 85-105), pitch +30% at the strike
+ * returning with a 12 ms time constant (inside ~30 ms, spec
+ * 25-40), membrane noise tau 5 ms (audible ~15-20 ms, spec
+ * 15-25), body harmonic 2.1x, decay envelope tau 70 ms over a
+ * Q24 resonator (measured -40 dB in the spec's 180-260 ms
+ * window; the harmonic resonator is Q12, so the body colour
+ * dies before the fundamental, as a membrane's does).
+ * TEK: fundamental 800 Hz (spec 650-950), pitch +12.5% returning
+ * tau 4 ms (inside ~12 ms, spec 8-15), noise tau 2.5 ms (spec
+ * 5-12) band-shaped by two one-pole lowpasses (fast minus slow,
+ * emphasis ~2-5 kHz), decay envelope tau 36 ms over a Q28
+ * resonator (measured -40 dB in the spec's 45-80 ms window).
+ * No square/rim component anywhere: the
+ * only sources are the two resonators and shaped noise.
+ * Excitation is an impulse plus the shaped noise burst into both
+ * resonators; a little shaped noise also reaches the output
+ * directly (the skin slap). Coefficients refresh every 16 samples
+ * while penv > 0.01 (bp_set's formula, z state kept). */
+#define DARB_DUM_F   95.0f
+#define DARB_TEK_F   800.0f
+#define DARB_HARM    2.1f
+/* Direct-form resonator y = b x + a1 y1 - r2 y2 (e1 = a1,
+ * e2 = r2, z1/z2 = past outputs): the state survives the pitch
+ * sweep's coefficient refreshes, where a TDF-II state's scaling
+ * dumps energy at every retune. r = 1 - pi f/(Q sr) (amplitude
+ * tau = Q/(pi f)); cos by polynomial (w <= 0.27 here); input
+ * gain b = 1 - r, written (1 - r2)/2. No libm. */
+static void darb_res_set(d8_res_t *r, float hz, float q)
+{
+    float w = TWO_PI_SR * hz, w2 = w * w;
+    float rad = 1.0f - (PI_SR * hz) / q;
+    float cosw = 1.0f - 0.5f * w2 + w2 * w2 * (1.0f / 24.0f);
+    r->e1 = 2.0f * rad * cosw;
+    r->e2 = rad * rad;
+}
+static inline float darb_res_run(d8_res_t *r, float x)
+{
+    float y = 0.5f * (1.0f - r->e2) * x + r->e1 * r->z1 - r->e2 * r->z2;
+    r->z2 = r->z1;
+    r->z1 = y;
+    return y;
+}
+static void darb_reset(d8_darb_t *v)
+{
+    v->r1.z1 = v->r1.z2 = v->r2.z1 = v->r2.z2 = 0.0f;
+    v->env = v->penv = v->nenv = v->nz1 = v->nz2 = 0.0f;
+    v->quiet = 0;
+    v->active = 0;
+}
+static void darb_trigger(d8_darb_t *v, int kind)
+{
+    float f0 = kind ? DARB_TEK_F : DARB_DUM_F;
+    float lift = kind ? 1.125f : 1.30f;
+    v->kind = (uint8_t)kind;
+    darb_res_set(&v->r1, f0 * lift, kind ? 28.0f : 24.0f);
+    darb_res_set(&v->r2, f0 * DARB_HARM * lift, kind ? 14.0f : 12.0f);
+    v->r1.z1 = v->r1.z2 = v->r2.z1 = v->r2.z2 = 0.0f;
+    v->env = 1.0f;
+    v->penv = 1.0f;
+    v->nenv = 1.0f;
+    v->nz1 = v->nz2 = 0.0f;
+    v->coef_age = 0;
+    v->quiet = 0;
+    v->active = 2;                   /* 2: the strike sample is due */
+}
+D8_TICK float darb_tick(d8_darb_t *v, d8_rng_t *rng)
+{
+    float n = rng_frand2(rng), shaped, x, out;
+    if (v->kind) {                   /* TEK noise: ~2-5 kHz band */
+        v->nz1 += (n - v->nz1) * 0.35f;
+        v->nz2 += (n - v->nz2) * 0.18f;
+        shaped = (v->nz1 - v->nz2) * 1.6f;
+    } else {                         /* DUM noise: low membrane */
+        v->nz1 += (n - v->nz1) * 0.10f;
+        shaped = v->nz1 * 1.4f;
+    }
+    x = shaped * v->nenv * (v->kind ? 1.5f : 4.0f);
+    if (v->active == 2) {            /* strike impulse, first sample */
+        x += v->kind ? 60.0f : 200.0f;
+        v->active = 1;
+    }
+    out = (darb_res_run(&v->r1, x) +
+           0.35f * darb_res_run(&v->r2, x)) * (v->kind ? 0.65f : 0.24f);
+    out += shaped * v->nenv * (v->kind ? 2.00f : 0.90f);
+    out *= v->env;
+    /* envelopes: exp(-1/(tau*sr)) literals, rounded once */
+    if (v->kind) {
+        v->env *= 0.999370f;         /* tau 36 ms */
+        v->penv *= 0.994350f;        /* tau 4 ms */
+        v->nenv *= 0.990970f;        /* tau 2.5 ms */
+    } else {
+        v->env *= 0.999676f;         /* tau 70 ms */
+        v->penv *= 0.998113f;        /* tau 12 ms */
+        v->nenv *= 0.995480f;        /* tau 5 ms */
+    }
+    if (v->penv > 0.01f && ++v->coef_age >= 16) {
+        float f0 = v->kind ? DARB_TEK_F : DARB_DUM_F;
+        float f = f0 * (1.0f + (v->kind ? 0.125f : 0.30f) * v->penv);
+        v->coef_age = 0;
+        darb_res_set(&v->r1, f, v->kind ? 28.0f : 24.0f);
+        darb_res_set(&v->r2, f * DARB_HARM, v->kind ? 14.0f : 12.0f);
+    }
+    if (!(out > -50.0f && out < 50.0f)) {
+        darb_reset(v);
+        return 0.0f;
+    }
+    if (out > drum808_quiet || out < -drum808_quiet)
+        v->quiet = 0;
+    else if (++v->quiet > 400)
+        v->active = 0;
+    return out;
+}
+
 /* ---- claves: sc808_rs_circuit.h ClaveCircuit ---- */
 #define CL_F 2.526332590e+03f
 #define CL_Q 1.431782106e+01f
@@ -1535,6 +1649,8 @@ void drum808_init(drum808_t *d)
         rng_seed(&d->tom[k].rng, 0x808704Du);
         tom_reset(&d->tom[k]);
     }
+    darb_reset(&d->darb[0]);                      /* membrane DUM/TEK */
+    darb_reset(&d->darb[1]);
     rng_seed(&d->rs.rng, 0x8081DDAu);
     sc_peak_set(&d->rs.peak, 464.0f, 0.44f, 1.584893192f);
     rng_seed(&d->cp.rng, 0x808C1A7u);
@@ -1633,6 +1749,8 @@ void drum808_trigger(drum808_t *d, int track, float vel)
         break;
     }
     case D8S_LT: case D8S_MT: case D8S_HT: case D8S_LC: case D8S_MC: case D8S_HC:
+        if (track == D8_LT) d->darb[0].active = 0;
+        if (track == D8_HT) d->darb[1].active = 0;
         tom_trigger(&d->tom[lane - L_T0], s >= D8S_LC, lane_hz(s, tune), decay, volts);
         d->lane[lane].hit = soft;
         break;
@@ -1672,12 +1790,45 @@ void drum808_trigger(drum808_t *d, int track, float vel)
     }
 }
 
+void drum808_trigger_darbuka(drum808_t *d, int track, float vel)
+{
+    int s, lane, kind;
+    float vgain, soft;
+    if (track != D8_LT && track != D8_HT) {
+        drum808_trigger(d, track, vel);
+        return;
+    }
+    if (!(vel > 0.0f))
+        return;
+    if (vel > 1.0f)
+        vel = 1.0f;
+    kind = track == D8_HT;
+    lane = kind ? L_T2 : L_T0;
+    s = track_sound(d, track);       /* the track's own level/pan/sends */
+    vgain = SC808_FULL_VELOCITY_GAIN * (1.0f - d->vel_depth * (1.0f - vel));
+    /* the membrane has no trigger-voltage law: velocity is gain,
+     * normal hit ~0.5, accent ~1.0 (the tom lanes' soft law would
+     * make the two identical) */
+    soft = vgain * 0.5f;
+    if (soft > 1.0f) soft = 1.0f;
+    d->lane[lane].hit = soft;
+    d->lane[lane].pk = 0.0f;
+    d->lane[lane].qn = 0;
+    d->lane[lane].cg = 1.0f;
+    d->lane[lane].cstep = 0.0f;
+    d->lane[lane].snd = (uint8_t)s;
+    d->tom[lane - L_T0].active = 0;  /* membrane replaces the tom */
+    darb_trigger(&d->darb[kind], kind);
+}
+
 static int voice_active(const drum808_t *d, int l)
 {
     switch (l) {
     case L_BD: return d->bd.active;
     case L_SD: return d->sd.active;
-    case L_T0: case L_T1: case L_T2: return d->tom[l - L_T0].active;
+    case L_T0: return d->tom[0].active || d->darb[0].active;
+    case L_T1: return d->tom[1].active;
+    case L_T2: return d->tom[2].active || d->darb[1].active;
     case L_RS: return d->rs.active;
     case L_CL: return d->cl.active;
     case L_MA: return d->ma.active;
@@ -1706,7 +1857,9 @@ static void voice_stop(drum808_t *d, int l)
     switch (l) {
     case L_BD: d->bd.active = 0; break;
     case L_SD: d->sd.active = 0; break;
-    case L_T0: case L_T1: case L_T2: d->tom[l - L_T0].active = 0; break;
+    case L_T0: d->tom[0].active = 0; d->darb[0].active = 0; break;
+    case L_T1: d->tom[1].active = 0; break;
+    case L_T2: d->tom[2].active = 0; d->darb[1].active = 0; break;
     case L_RS: d->rs.active = 0; break;
     case L_CL: d->cl.active = 0; break;
     case L_MA: d->ma.active = 0; break;
@@ -1760,7 +1913,12 @@ static int voice_run(drum808_t *d, int l, float *buf, int m, const float *bus, c
     case L_SD: for (i = 0; i < m && d->sd.active; i++) buf[i] = sd_tick(&d->sd); break;
     case L_T0: case L_T1: case L_T2: {
         d8_tom_t *t = &d->tom[l - L_T0];
-        for (i = 0; i < m && t->active; i++) buf[i] = tom_tick(t);
+        if (l != L_T1 && d->darb[l == L_T2].active) {
+            d8_darb_t *v = &d->darb[l == L_T2];
+            for (i = 0; i < m && v->active; i++)
+                buf[i] = darb_tick(v, &t->rng); /* existing RNG */
+        } else
+            for (i = 0; i < m && t->active; i++) buf[i] = tom_tick(t);
         break;
     }
     case L_RS: for (i = 0; i < m && d->rs.active; i++) buf[i] = rs_tick(&d->rs); break;

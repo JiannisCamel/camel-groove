@@ -92,6 +92,24 @@ typedef struct {
     uint8_t active;
 } d8_clave_t;
 
+/* DRAFT DARBUKA membrane voice (Jiannis/ChatGPT 2026-12-22): one
+ * synthetic darbuka stroke, no samples -- noise excitation (the
+ * tom lane's existing RNG) into two pitch-swept resonators
+ * (fundamental + 2.1x body harmonic) plus shaped membrane noise,
+ * decay/pitch/noise envelopes as per-sample recurrences, no libm
+ * in the tick (coefficients refresh every 16 samples while the
+ * pitch envelope lives). kind 0 = DUM (95 Hz), 1 = TEK (800 Hz).
+ * A resonator keeps only e1/e2/z1/z2 (direct form, see
+ * drum808.c). 60 B per voice; two voices (DUM rides the
+ * LT lane, TEK the HT lane, so level/pan/sends stay the track's). */
+typedef struct { float e1, e2, z1, z2; } d8_res_t;
+typedef struct {
+    d8_res_t r1, r2;
+    float env, penv, nenv, nz1, nz2;
+    int16_t quiet;
+    uint8_t active, kind, coef_age;
+} d8_darb_t;
+
 typedef struct {
     float level, atk_c, dec_c, peak;
     d8_hp1_t hpa, hpb;
@@ -186,6 +204,7 @@ struct drum808 {
     d8_bd_t bd;
     d8_sd_t sd;
     d8_tom_t tom[3];
+    d8_darb_t darb[2];                /* DUM (LT lane), TEK (HT lane) */
     d8_rim_t rs;
     d8_clave_t cl;
     d8_cp_t cp;
@@ -200,6 +219,10 @@ typedef struct drum808 drum808_t;
 
 void drum808_init(drum808_t *d);                          /* 8W8 defaults */
 void drum808_trigger(drum808_t *d, int track, float vel); /* vel 0..1, 1.0 = accent */
+/* DRAFT DARBUKA: membrane stroke on the LT (DUM) / HT (TEK) lane
+ * instead of the tom voice; same lane level/pan/sends/velocity law.
+ * Other tracks fall back to drum808_trigger. */
+void drum808_trigger_darbuka(drum808_t *d, int track, float vel);
 void drum808_render(drum808_t *d, float *dry, float *rev, float *dly, int n);
 /* X0X stereo: each track placed by its PAN into dry_l / dry_r (sends mono); all centred, both are
  * drum808_render's dry exactly */

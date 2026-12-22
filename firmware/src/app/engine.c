@@ -1747,8 +1747,18 @@ static void s_drum(void *x, int kit, int v, float vel)
         master_key(&mst, 0, vel);
     if ((unsigned)kit < NKIT && (unsigned)v < NDRUM)   /* MIX's drum pages: the track's meter jumps */
         eng_hit[kit][v] = (uint8_t)(vel >= 1.0f ? 255 : (int)(vel * 255.0f));
-    if (kit == 0)
-        drum808_trigger(&d808, v, vel >= 0.999f ? 1.0f : vel * (D8_VEL_NORMAL / (88.0f / 127.0f)));
+    if (kit == 0) {
+        float vv = vel >= 0.999f ? 1.0f : vel * (D8_VEL_NORMAL / (88.0f / 127.0f));
+        /* DARBUKA draft: on a darbuka-born rebetiko pattern the
+         * LT/HT rows are membrane DUM/TEK, not toms. Every other
+         * pattern (old saved, techno, breakbeat) triggers the
+         * tom voices exactly as before. */
+        if ((v == D8_LT || v == D8_HT) &&
+            pattern_is_reb_darbuka(&seq.pat[seq.ppat[PART_808]]))
+            drum808_trigger_darbuka(&d808, v, vv);
+        else
+            drum808_trigger(&d808, v, vv);
+    }
 }
 static void camel_bass_on(int p, int note, int acc, int sl)
 {

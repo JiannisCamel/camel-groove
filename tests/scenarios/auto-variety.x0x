@@ -34,7 +34,7 @@ key w14 up
 tap SEL
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 autosnap
 wait 5000
@@ -42,7 +42,7 @@ key w14 down
 wait 200
 key w14 up
 expect jamauto 0
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 expect autochg 1
 wait 5000

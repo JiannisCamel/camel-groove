@@ -89,6 +89,9 @@ extern uint32_t pat_cast_seed[NPAT];
  * pattern downgraded to live keeps its saved sound, never a
  * re-derived wrong cast. */
 #define CAST_SEED_DRAFT_XOR 0xC4572A11u
+/* seed ^ this = rebetiko-remix-born (cast version 3 in pattern.c);
+ * live/older firmware sees a non-match and keeps the saved sound. */
+#define CAST_SEED_REMIX_XOR 0xC4572B22u
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);

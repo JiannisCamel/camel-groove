@@ -2,8 +2,11 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.67-beta
+**Version:** 0.2.68-beta
 **Device:** M-VAVE FM-1
+
+New in 0.2.68-beta — techno-rebetiko remix: a Greek track remixed with techno. The kick is a continuous four-on-the-floor under the zeibekiko 9/8 and hasapiko 2/4, with a synthesized darbuka/toumbeleki (DUM/TEK membrane voice, no samples) on top; the Latin kit (conga/clave/maracas) and cowbell are gone from techno-rebetiko. The bouzouki always leads in front (approved sound untouched), intro and ending play the full theme, and in the middle (build/drop) fast tracks breathe with sparser bouzouki notes. Fast Greek tracks are a little slower now, never above 130 BPM (106–130 by world); already-slow tracks are not slower. Saved patterns keep their old sound; the same CG-R code makes the new remix track, not exactly the 0.2.67 one. Techno and breakbeat are unchanged.
+
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
 ---
@@ -388,7 +391,7 @@ The approximately 25% figure describes internal algorithm behaviour; it is not a
 
 REBETIKO writes a complete song by itself, or continues from notes you play. Since 0.2.19 it is **techno rebetiko**, not plain rebetiko: the rebetiko melody, kompania and bouzouki play over a techno groove, the sounds intermingled, while the zeibekiko feel stays. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` once and check the title (**808 GROOVE**), press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
-- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, dum on every beat, tek on beat 2, tek-a lift on the offbeats; melody, bass and kompania follow the 2/4. The other worlds stay zeibekiko 9/8.
+- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **106–130 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, dum on every beat, tek on beat 2, tek-a lift on the offbeats; melody, bass and kompania follow the 2/4. The other worlds stay zeibekiko 9/8.
 - **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 15th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
 - **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, rolling with breathing gaps (group starts only in the INTRO/ENDING) and following the harmony — each group's chord root, the fifth at the tail/push (step 17); **techno layers:** 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 - **OCT+:** new song. If the pattern has notes and is not already a techno-rebetiko song (for example an techno track), `OCT+` asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. With an empty pattern, or on a techno-rebetiko song, `OCT+` writes a new song immediately.
@@ -503,7 +506,7 @@ AUTO on.
    instrument, and its filter on the **STRING page, knob 4
    (`FILTER`, the DJ low/high-pass)**; every turn plays a preview
    note and the playing pattern follows at once (sections 1.5 and 6).
-7. **Your own sections (draft, safe form):** call a section on JAM
+7. **Your own sections:** call a section on JAM
    (white 1–4: INTRO / THEME / ANSWER / ENDING in rebetiko, INTRO /
    BUILD / DROP / BREAK in techno/breakbeat), then edit or record
    notes/drums on the part pages while it plays. Your changes are
@@ -518,7 +521,7 @@ AUTO on.
    that the oldest other-section edits drop first. This limit is
    deliberate: no extra RAM, no pattern-format change, old patterns
    untouched.
-8. **Longer melody (draft):** every new generated track — techno,
+8. **Longer melody:** every new generated track — techno,
    breakbeat or rebetiko — runs the full **4 bars** (64 steps;
    72 zeibekiko steps in rebetiko), and the lead melody walks a
    longer arc over the four bars instead of repeating one bar:
@@ -575,7 +578,7 @@ breakbeat. A variation (`OCT-`), a song from your seed notes, or your
 own edits are not in the code.
 
 **Every generate press is a different track.** Generating draws the
-whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140 BPM; techno
+whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130 BPM; techno
 by style — dub 118–124, acid 126–132, minimal 122–128, ethnic
 124–130 BPM, modulation 124–131 BPM (Energy is no longer generated; old Energy patterns still play); breakbeat aggressive 132–139, soft 124–131 BPM),
 root/key, SYNTH 3, Synth 1 and Synth 2 presets
@@ -616,7 +619,7 @@ both with the song code, for example `SMYRNA HIJKAR CG-8563`, and the
 same code remakes the same world, dromos and track. The worlds are
 seatings of tempo, density, kompania and instruments: **PIRAEUS**
 124–128 BPM, **SMYRNA** 116–121 BPM and sparser, **ZEIBEKIKO DUB**
-110–116 BPM, slow and sparse, **HASAPIKO ACID** 132–140 BPM, dense
+106–112 BPM, slow and sparse, **HASAPIKO ACID** 124–130 BPM, dense
 with the 303 in front (true hasapiko 2/4 drums since 0.2.60, a 16-step phrase — melody, bass and kompania follow the 2/4). To choose the
 world yourself:
 
@@ -647,11 +650,10 @@ at the same level as the playing track, not louder and not quieter.
 **Variety, banner and protections (0.2.59).** Generated tracks vary
 more: worlds and dromoi really change from track to track, and each
 dromos phrases, harmonises and cadences in its own voice. When you
-generate, the blue banner shows the kind — TECHNO ACID, DUB, MINIMAL
-or ETHNIC, `BREAKBEAT` or `BREAKBEAT SOFT` (0.2.61), or the world
+generate, the blue banner shows the kind — TECHNO ACID, DUB, MINIMAL,
+ETHNIC or MODULATION, `BREAKBEAT` or `BREAKBEAT SOFT` (0.2.61), or the world
 and dromos for techno rebetiko (for example `SMYRNA HIJKAR`) — and
-stays about 2.6 seconds; the song code stays in the footer. Note: a song code from 0.2.58 now makes a different
-track; within 0.2.59 the same code remakes the same track. The CPU
+stays about 2.6 seconds; the song code stays in the footer. The CPU
 guard steps down smoothly one level at a time, kompania keeps the
 right strings when voices are limited, and one-shots never exceed
 their voice limit.
@@ -664,7 +666,7 @@ their voice limit.
 
 A favourite copy never overwrites anything: it only ever goes into an empty pattern. On every other page, tapping `SAVE` saves the project normally, exactly as before.
 
-**Techno styles (draft).** TECHNO now draws five styles, each with
+**Techno styles.** TECHNO now draws five styles, each with
 its own 303 filter character and density: ACID (bright, biting;
 rolling, syncopated or driving phrases; about one in five runs
 faster, 134–138 BPM), DUB (dark, sparse, long slides), ETHNIC
@@ -677,7 +679,9 @@ full the banner says `MODULATION: MOTION FULL` and the track plays
 without the sweep. Breakbeat riffs vary in their second bar and the
 303 steps aside under the guitar's chord moves.
 
-**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer and the sound/level seating change.
+**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.66 (nor in 0.2.64) — theme, drums and rhythm stay, but the intro/ending, the answer and the sound/level seating change. Saved patterns are safe and play as before.
+**Intro/ending and hybrid (0.2.67).** In all three genres the INTRO and ENDING (techno/breakbeat INTRO and BREAK) differ every time a track is generated — no two tracks open or close quite the same. The hybrid reads the build — the full THEME/BUILD part, not the sparse intro — and answers it gradually across the track, choosing and tweaking fitting sounds and filters as it goes, with clean, balanced mixer levels.
+
 
 **Patterns remember their instruments (0.2.64).** A pattern generated with 0.2.64 or later remembers its own instruments, mixer, kit and effects: switch from a techno-rebetiko pattern to a breakbeat pattern and back, and each plays with its own cast — bouzouki stays bouzouki, the breakbeat synth stays itself — without reselecting the genre first. Preset changes you make on a pattern (Synth 1, Synth 2, Synth 3 presets) are kept with that pattern. Patterns saved with older versions keep the saved sound as before; they do not gain remembered instruments. Knob tweaks beyond presets (cutoff, sends and the like) are not kept per pattern. Changing genre on JAM always asks first now — `CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no) — including techno to breakbeat and breakbeat to techno; pressing the same genre again does not ask. Behind the bouzouki, the kompania is always guitar or baglamas, even in old saved projects.
 

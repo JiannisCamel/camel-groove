@@ -17,11 +17,11 @@ key w14 up
 expect playing 1
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 said PIRAEUS RAST
 expect gate3.15 0   # restored 0.2.26 generator: step 15 rests
-expect hit0.0.16 1
+expect hit0.0.16 1   # continuous floor: phase-0 kick 0,4,8,12,16, no 6-step gap
 wait 16000
 expect jamsection 0
 expect jamauto 0

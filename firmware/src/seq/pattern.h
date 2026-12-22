@@ -118,6 +118,39 @@ void pattern_generate_zeibekiko_drums(dpart_t *part, uint32_t seed);
  * drum[0].rsv[0] bit 2 (ethnic style uses bits 0-1 only). */
 void pattern_generate_hasapiko_drums(dpart_t *part, uint32_t seed);
 int pattern_is_hasapiko(const pattern_t *p);
+/* DRAFT REBETIKO REMIX (ChatGPT report, Jiannis 2026-12-22): new
+ * techno-rebetiko patterns carry drum[0].rsv[0] bit 3 (world bits
+ * 0-1, hasapiko bit 2): stable four-on-the-floor kick in every
+ * section, no cowbell, toumbeleki DUM/TEK on the tom voices.
+ * Old saved patterns read clear and derive exactly as live. */
+#define REB_REMIX 8u
+int pattern_is_reb_remix(const pattern_t *p);
+/* DRAFT REBETIKO SLOWDRUMS (Jiannis 2026-12-22 20:56): some/fast NEW
+ * remix tracks carry drum[0].rsv[0] bit 7 -- the bouzouki is contained
+ * ONLY in the central THEME/ANSWER windows (build/drop). The stored
+ * theme/answer stay FULL original, so INTRO/ENDING derive whole,
+ * note-for-note as the remix-slow draft, and drums/bass/Synth 3/
+ * kompania/cast/tempo are exactly remix-slow. Bit 7 is free in
+ * live/remix-slow (bits 0-1 world, 2 hasapiko, 3 remix; ethnic style
+ * reads bits 0-2 only). Bits 4-6 (16/32/64) are deliberately NOT
+ * reused: the intermediate sparse/toumbeleki/central drafts used
+ * them, so patterns saved by those drafts -- and live/slow saved
+ * patterns -- read bit 7 clear and play exactly as before, with no
+ * retroactive thinning. */
+#define REB_CENTRAL_SPARSE 128u
+int pattern_is_reb_central_sparse(const pattern_t *p);
+/* DRAFT REBETIKO DARBUKA (Jiannis 2026-12-22, ChatGPT specs): NEW
+ * techno-rebetiko tracks carry drum[0].rsv[1] bit 4 -- a synthetic
+ * membrane darbuka (DUM on the LT row, TEK on the HT row, engine.c
+ * routes those hits to drum808's membrane voice) with its own
+ * DUM/TEK figure and a strictly clean four-on-the-floor kick
+ * (0/4/8/12, no push/fill kick, every section). rsv[1] bits 0-1
+ * are the loop length and bits 2-3 the phase, so bit 4 is free in
+ * live/slowdrums and every earlier draft: old saved patterns read
+ * clear and derive/play exactly as before (tom toumbeleki, levels
+ * 38/30). loop_set_phase preserves it. */
+#define REB_DARBUKA_RSV1 16u
+int pattern_is_reb_darbuka(const pattern_t *p);
 /* DRAFT9: stored rebetiko world 0-3, or -1 when not rebetiko
  * (manual regen preserves it; old projects read 0=PIRAEUS). */
 int pattern_reb_world(const pattern_t *p);
@@ -319,7 +352,10 @@ void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *out);
  *   0 = this draft (16 combos, track-aware scoring, clean filters)
  *   1 = live 0.2.65/0.2.66 hybrid-born (8 combos, hybrid seating)
  *   2 = pre-hybrid (8 combos, no hybrid seating)
- * Generation always runs version 0. */
+ *   3 = rebetiko remix recipe (bouzouki always, kithara kompania
+ *       20-28/48-56, no TECHNO PLUCK, no CONGA/CLAVE/MARAC kit);
+ *       techno derivation never runs version 3.
+ * Rebetiko AUTO generation runs version 3; techno version 0. */
 void pattern_cast_version(int version);
 /* Track-aware cast (draft): after generation (and identically on
  * recall of a draft-born pattern, from its stored lanes) score the

@@ -465,7 +465,7 @@ header{margin-top:-38px;align-items:flex-end;pointer-events:none}
 header h1,header p{pointer-events:auto}
 header p{padding-bottom:12px}
 @media(max-width:700px){header{margin-top:-12px}header p{padding-bottom:0}}
- .social-links-row{align-items:center;gap:14px;margin:0 8px 6px;flex-wrap:wrap}
+.social-links-row{align-items:center;gap:14px;margin:0 8px 6px;flex-wrap:wrap}
 .social-links-row h1{margin:0;line-height:0;flex:0 0 auto}
 .social-links-row .emu-logo{display:block;width:190px;height:auto;max-width:none}
 .social-links-row .emu-logo-text{display:none}
@@ -494,9 +494,25 @@ body{padding-top:2px}
 <meta name="twitter:title" content="Emulator · CAMEL GROOVE">
 <meta name="twitter:description" content="CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko.">
 <meta name="twitter:image" content="https://camel-groove.netlify.app/img/card.png">
+<style>
+/* EL/EN switch, same σηματάκι as homepage */
+.lang-el { display:none !important; }
+body.el .lang-el { display:revert !important; }
+body.el .lang-en { display:none !important; }
+.lang-switch { display:flex; justify-content:flex-end; gap:6px; margin:0; }
+.lang-switch button { font:700 .9rem "Barlow",sans-serif; color:#b7c9dc; background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
+.lang-switch button[aria-pressed="true"] { color:#06202b; background:#43e4ee; border-color:#43e4ee; }
+body.el .reader .now:empty::before { content:"Τίποτα δεν ειπώθηκε ακόμη."; }
+.reader .now:empty::before { content:"Nothing said yet."; }
+.lang-switch{align-items:center;flex-wrap:wrap}
+</style>
 </head>
 <body>
 <main>
+<div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
+<span class="rating-top" aria-label="Rate Camel Groove / Βαθμολόγησε το Camel Groove"><span class="rating-label"><span class="lang-en">Rate</span><span class="lang-el">Βαθμολόγησε</span></span><span class="rating-stars" role="radiogroup" aria-label="Stars / Αστέρια"><button type="button" data-stars="1" role="radio" aria-checked="false" aria-label="1 star / 1 αστέρι" title="1/5">★</button><button type="button" data-stars="2" role="radio" aria-checked="false" aria-label="2 stars / 2 αστέρια" title="2/5">★</button><button type="button" data-stars="3" role="radio" aria-checked="false" aria-label="3 stars / 3 αστέρια" title="3/5">★</button><button type="button" data-stars="4" role="radio" aria-checked="false" aria-label="4 stars / 4 αστέρια" title="4/5">★</button><button type="button" data-stars="5" role="radio" aria-checked="false" aria-label="5 stars / 5 αστέρια" title="5/5">★</button></span><span class="rating-avg" id="rating-avg"></span></span><button type="button" id="lang-en" aria-pressed="true">EN</button>
+<button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
+</div>
 
 
 
@@ -511,23 +527,29 @@ body{padding-top:2px}
 })();
 </script>
 
-<div class="social-links-row"><h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1>
-  <h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>
+<div class="social-links-row"><h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1><nav class="emu-page-links" aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav><p><span class="lang-en">in the browser: the same code the FM-1 runs</span><span class="lang-el">στον browser: ο ίδιος κώδικας που τρέχει το FM-1</span> · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p></div>
+<section class="guided" aria-label="Guided first play"><nav class="social-emu" aria-label="JiannisCamel social media">
+<a href="https://www.facebook.com/CamelGrooveFM1" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a>
+<a href="https://www.instagram.com/jiannis_camel/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z"/></svg></a>
+<a href="https://www.tiktok.com/@jianniscamel1" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2 1.8 3.4 3.9 3.6v3c-1.5 0-2.8-.5-3.9-1.3v6.2c0 3.4-2.4 5.5-5.4 5.5A5.2 5.2 0 0 1 6 14.8c0-3 2.3-5.2 5.4-5.1v3.1c-1.3-.3-2.4.6-2.4 2 0 1.2.9 2.1 2.1 2.1 1.4 0 2.4-1 2.4-2.7V3h3.1z"/></svg></a>
+<a href="https://www.youtube.com/@Jiannis-Camel" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg></a>
+</nav>
+  <h2 class="start-here"><span class="lang-en">Start here — first time? Just press one</span><span class="lang-el">Ξεκίνα εδώ — πρώτη φορά; Πάτα ένα</span></h2>
   <div class="row">
-    <button id="guided-techno" type="button">▶ Play techno</button>
-    <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
-    <button id="guided-breakbeat" type="button">▶ Play breakbeat</button>
+    <button id="guided-techno" type="button"><span class="lang-en">▶ Play techno</span><span class="lang-el">▶ Παίξε techno</span></button>
+    <button id="guided-rebetiko" class="reb" type="button"><span class="lang-en">▶ Play techno rebetiko</span><span class="lang-el">▶ Παίξε techno rebetiko</span></button>
+    <button id="guided-breakbeat" type="button"><span class="lang-en">▶ Play breakbeat</span><span class="lang-el">▶ Παίξε breakbeat</span></button>
   </div>
   <p class="hint" id="guided-hint" aria-live="polite"></p>
 </section>
 
 
 <section class="record-panel" aria-label="Record and download WAV and MIDI">
-  <h2>● Record and Download</h2>
+  <h2><span class="lang-en">● Record and Download</span><span class="lang-el">● Ηχογράφηση και κατέβασμα</span></h2>
   <div class="row">
-    <button id="rec-toggle" type="button" aria-pressed="false">● Record</button>
-    <button id="wav-download" class="wav" type="button" disabled>Download WAV</button>
-    <button id="midi-download" class="midi" type="button" disabled>Download MIDI</button>
+    <button id="rec-toggle" type="button" aria-pressed="false"><span class="lang-en">● Record</span><span class="lang-el">● Ηχογράφηση</span></button>
+    <button id="wav-download" class="wav" type="button" disabled><span class="lang-en">Download WAV</span><span class="lang-el">Κατέβασε WAV</span></button>
+    <button id="midi-download" class="midi" type="button" disabled><span class="lang-en">Download MIDI</span><span class="lang-el">Κατέβασε MIDI</span></button>
   </div>
   <small id="rec-status" role="status"></small>
 </section>
@@ -538,7 +560,7 @@ body{padding-top:2px}
   <canvas id="audio-visual" aria-hidden="true"></canvas>
   <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1's screen. Its words are read out: see Screen reader, below."></canvas>
   <div class="controls" id="controls" inert></div>
-  <div class="start" id="start"><button id="go" type="button">Switch on · Άνοιξέ το</button></div>
+  <div class="start" id="start"><button id="go" type="button"><span class="lang-en">Switch on</span><span class="lang-el">Άνοιξέ το</span></button></div>
   <div hidden id="descs"></div>
 </div>
 </div>
@@ -579,16 +601,16 @@ body{padding-top:2px}
 <section class="groove-tools" aria-label="MIDI sync output">
   <strong>MIDI sync · Συγχρονισμός MIDI</strong>
   <button id="midi-enable" type="button">Enable MIDI · Ενεργοποίηση MIDI</button>
-  <span>Outputs · Έξοδοι — tick every synth · τίκαρε κάθε synth</span>
+  <span><span class="lang-en">Outputs — tick every synth</span><span class="lang-el">Έξοδοι — τίκαρε κάθε synth</span></span>
   <span class="midi-outputs" id="midi-outputs"></span>
-  <label><input type="checkbox" id="midi-sync-on" disabled> Send clock + start/stop · Στείλε clock + start/stop</label>
-  <label>Clock offset · Μετατόπιση clock
+  <label><input type="checkbox" id="midi-sync-on" disabled> <span class="lang-en">Send clock + start/stop</span><span class="lang-el">Στείλε clock + start/stop</span></label>
+  <label><span class="lang-en">Clock offset</span><span class="lang-el">Μετατόπιση clock</span>
     <input type="range" id="midi-offset" min="-100" max="100" step="1" value="0">
     <strong id="midi-offset-val">+0 ms</strong>
   </label>
   <small>If your synth sounds behind the beat (late), move the slider toward −. If it sounds ahead (early), move it toward +. Move it slowly while it plays until the beat sits right, and note the value. ·
     Αν το synth ακούγεται πίσω από το beat (αργά), γύρνα το slider προς το −. Αν ακούγεται μπροστά (νωρίς), γύρνα το προς το +. Κούνα το αργά όσο παίζει μέχρι να κάτσει το beat, και σημείωσε την τιμή.</small>
-  <small id="midi-status" role="status">Sync your synths to the emulator: tick every synth you want, switch it on, then press PLAY. Nothing is sent until you do. Chrome or Edge.
+  <small id="midi-status" role="status">Sync your synths to the emulator: tick every synth you want, switch it on, then press PLAY. Nothing is sent until you do. Chrome or Edge. ·
     Συγχρόνισε τα synths σου με τον emulator: τίκαρε όσα synths θέλεις, άνοιξέ το και πάτα PLAY. Τίποτα δεν στέλνεται πριν το κάνεις. Chrome ή Edge.</small>
   <div class="midi-check" id="midi-check" aria-live="polite">
     <h3>MIDI sync check · Έλεγχος MIDI sync</h3>
@@ -622,9 +644,9 @@ body{padding-top:2px}
     μηνύματα, κάρτες βοήθειας και λίστες.</p>
   <fieldset>
     <legend>Who reads it · Ποιος το διαβάζει</legend>
-    <label><input type="radio" name="rmode" value="sr" checked> Your own screen reader · Ο δικός σου αναγνώστης οθόνης</label>
-    <label><input type="radio" name="rmode" value="voice" disabled title="The built-in voice files are not included in this bundle"> This page's voice (not included) · Η φωνή αυτής της σελίδας (δεν περιλαμβάνεται)</label>
-    <label><input type="radio" name="rmode" value="off"> Nobody · Κανείς</label>
+    <label><input type="radio" name="rmode" value="sr" checked> <span class="lang-en">Your own screen reader</span><span class="lang-el">Ο δικός σου αναγνώστης οθόνης</span></label>
+    <label><input type="radio" name="rmode" value="voice" disabled title="The built-in voice files are not included in this bundle"> <span class="lang-en">This page's voice (not included)</span><span class="lang-el">Η φωνή αυτής της σελίδας (δεν περιλαμβάνεται)</span></label>
+    <label><input type="radio" name="rmode" value="off"> <span class="lang-en">Nobody</span><span class="lang-el">Κανείς</span></label>
   </fieldset>
   <div class="row">
     <button id="where" type="button" disabled aria-describedby="reader-why">Read the whole screen · Διάβασε όλη την οθόνη</button>
@@ -662,7 +684,7 @@ body{padding-top:2px}
         <kbd>Shift</kbd> SEL (κρατημένο), <kbd>Esc</kbd> HOME, <kbd>Z</kbd> / <kbd>X</kbd> OCT− / OCT+,
         <kbd>↑</kbd> <kbd>↓</kbd> γυρίζουν το SELECT.</li>
     </ul>
-    <label><input type="checkbox" id="shortcuts" checked> Keyboard shortcuts · Συντομεύσεις πληκτρολογίου</label>
+    <label><input type="checkbox" id="shortcuts" checked> <span class="lang-en">Keyboard shortcuts</span><span class="lang-el">Συντομεύσεις πληκτρολογίου</span></label>
   </div>
   <div>
     <h2>Saving · Αποθήκευση</h2>
@@ -1765,7 +1787,7 @@ async function switchOnOnce(ac) {
     || (["prev", "prev2"].includes(new URLSearchParams(location.search).get("demo"))
         && location.hostname.includes("--"));
   go.disabled = true;
-  go.textContent = "Starting... · Ξεκινά...";
+  go.innerHTML = '<span class="lang-en">Starting...</span><span class="lang-el">Ξεκινά...</span>';
   $("alert").textContent = "";
   try {
     audioCtx = ac;   // created in the press (ensureAudioContext), not after the awaits above
@@ -1851,7 +1873,7 @@ async function switchOnOnce(ac) {
     if (ac && ac.state !== "closed") { try { await ac.close(); } catch (_) {} }
     readerOn();
     go.disabled = false;
-    go.textContent = "Switch on · Άνοιξέ το";
+    go.innerHTML = '<span class="lang-en">Switch on</span><span class="lang-el">Άνοιξέ το</span>';
     $("alert").textContent = "Could not start: " + (err && err.message || err) + ". Chrome, Edge, Firefox and Safari should all work. · Δεν μπόρεσε να ξεκινήσει. Chrome, Edge, Firefox και Safari πρέπει όλα να δουλεύουν.";
   }
 }
@@ -2107,7 +2129,7 @@ async function recStartTakeInner() {
   recChunks = []; recEvents = []; recRate = audioCtx.sampleRate;
   recStart = performance.now();
   node.port.postMessage({ type: "midi-capture", on: true });
-  $("rec-toggle").textContent = "■ Stop";
+  $("rec-toggle").textContent = "■ Stop · ■ Στοπ";
   $("rec-toggle").setAttribute("aria-pressed", "true");
   $("wav-download").disabled = true;
   $("midi-download").disabled = true;
@@ -2125,7 +2147,7 @@ function recStopTake() {
   recStart = 0;
   clearInterval(recTimer);
   if (node) node.port.postMessage({ type: "midi-capture", on: false });
-  $("rec-toggle").textContent = "● Record";
+  $("rec-toggle").textContent = "● Record · ● Ηχογράφηση";
   $("rec-toggle").setAttribute("aria-pressed", "false");
   const midi = buildMidi(recEvents);
   $("wav-download").disabled = recChunks.length === 0;
@@ -2264,6 +2286,191 @@ fsLabel();
         .catch(function(){show(localData(),true);});
     });
   });
+})();
+</script>
+<script>
+(function () {
+  var NO_COUNT_KEY = "camel-groove-no-count";
+  var sessionNoCount = false;
+  function browserAsksNoCount() {
+    var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+    return navigator.globalPrivacyControl === true || dnt === "1" || dnt === "yes";
+  }
+  function noCount() {
+    if (sessionNoCount || browserAsksNoCount()) return true;
+    try { return localStorage.getItem(NO_COUNT_KEY) === "1"; } catch (e) { return false; }
+  }
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.has("camel-no-count")) {
+      sessionNoCount = true;
+      var stored = true;
+      try { localStorage.setItem(NO_COUNT_KEY, "1"); } catch (e) { stored = false; }
+      var note = document.createElement("div");
+      note.textContent = stored
+        ? "Οι επισκέψεις από αυτόν τον browser δεν μετρώνται πια. · Visits from this browser are no longer counted."
+        : "Αυτή η επίσκεψη δεν μετριέται· ο browser δεν επέτρεψε μόνιμη αποθήκευση της επιλογής. · This visit is not counted; the browser did not allow the choice to be stored.";
+      note.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#123348;color:#f3fcff;border:1px solid #43e4ee;border-radius:999px;padding:10px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px #000a";
+      document.body.appendChild(note);
+      setTimeout(function () { note.remove(); }, 6000);
+    } else if (params.has("camel-count")) {
+      try { localStorage.removeItem(NO_COUNT_KEY); } catch (e) { /* nothing stored */ }
+    }
+  } catch (e) { /* malformed query: DNT/GPC and any stored flag still apply */ }
+  var queue = [];
+  function send(name) {
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: name, title: name, referrer: "", event: true, no_session: true });
+      return true;
+    }
+    return false;
+  }
+  window.camelGrooveCount = function (name) {
+    if (location.hostname !== "camel-groove.netlify.app" || noCount()) return;
+    if (!send(name)) queue.push(name);
+  };
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-camel-download]");
+    if (a) window.camelGrooveCount("download-" + a.getAttribute("data-camel-download"));
+  });
+  if (location.hostname !== "camel-groove.netlify.app" || noCount()) return;
+  var script = document.createElement("script");
+  script.async = true;
+  script.src = "https://gc.zgo.at/count.js";
+  script.dataset.goatcounter = "https://camelgroove.goatcounter.com/count";
+  script.onload = function () { queue.splice(0).forEach(send); };
+  document.head.appendChild(script);
+})();
+</script>
+<script>
+/* EL/EN language switch, same σηματάκι as the homepage.
+   Default English only; ΕΛ shows Greek only. Choice is remembered
+   in the same localStorage key as the homepage. */
+(function () {
+  var GREEK = /[\u0370-\u03FF]/;
+  function sideIsGreek(nodes) {
+    return nodes.some(function (n) { return GREEK.test(n.textContent || ""); });
+  }
+  function wrap(nodes, cls) {
+    var span = document.createElement("span");
+    span.className = cls;
+    nodes.forEach(function (n) { span.appendChild(n); });
+    return span;
+  }
+  /* Split an element whose children contain "EN · ΕΛ" (either order)
+     into lang-en / lang-el spans. */
+  function splitElement(el) {
+    if (!el || el.dataset.langSplit) return false;
+    if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return false;
+    if (el.querySelector && el.querySelector("input,select,textarea")) return false;
+    if (el.querySelector && el.querySelector(".lang-en,.lang-el")) return false;
+    var kids = Array.prototype.slice.call(el.childNodes);
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType !== 3) continue;
+      var seps = [], m, re = /\s·\s/g;
+      while ((m = re.exec(n.textContent))) seps.push([m.index, m[0].length]);
+      for (var s = 0; s < seps.length; s++) {
+      var idx = seps[s][0];
+      var before = kids.slice(0, i), after = kids.slice(i + 1);
+      var bTxt = n.textContent.slice(0, idx), aTxt = n.textContent.slice(idx + seps[s][1]);
+      if (bTxt) before.push(document.createTextNode(bTxt));
+      if (aTxt) after.unshift(document.createTextNode(aTxt));
+      if (sideIsGreek(before) === sideIsGreek(after)) continue;
+      var enNodes = sideIsGreek(before) ? after : before;
+      var elNodes = sideIsGreek(before) ? before : after;
+      el.textContent = "";
+      el.appendChild(wrap(enNodes, "lang-en"));
+      el.appendChild(wrap(elNodes, "lang-el"));
+      el.dataset.langSplit = "1";
+      return true;
+      }
+    }
+    return false;
+  }
+  function splitAttrs(el) {
+    ["title", "aria-label"].forEach(function (attr) {
+      var v = el.getAttribute && el.getAttribute(attr);
+      var sep = v && v.indexOf(" · ") >= 0 ? " · " : (v && v.indexOf(" / ") >= 0 ? " / " : null);
+      if (!v || !sep) return;
+      var parts = v.split(sep);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+      if (!en || !elx) return;
+      el.setAttribute("data-lang-en-" + attr, en);
+      el.setAttribute("data-lang-el-" + attr, elx);
+    });
+  }
+  function applyAttrs(lang) {
+    document.querySelectorAll("[data-lang-en-title],[data-lang-en-aria-label]").forEach(function (el) {
+      ["title", "aria-label"].forEach(function (attr) {
+        var v = el.getAttribute("data-lang-" + (lang === "el" ? "el-" : "en-") + attr);
+        if (v) el.setAttribute(attr, v);
+      });
+    });
+  }
+  function scan(root) {
+    var els = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll("*")) : [];
+    els.reverse().forEach(function (el) {
+      if (el.classList && el.classList.contains("lang-switch")) { splitAttrs(el); return; }
+      if (el.closest(".lang-switch")) return;
+      splitAttrs(el);
+      splitElement(el);
+    });
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("camel-groove-lang"); } catch (e) {}
+  var q = new URLSearchParams(location.search).get("lang");
+  var lang = (q === "el" || q === "en") ? q : (saved === "el" ? "el" : "en");
+  var origTitle = document.title;
+  function applyTitle(l) {
+    if (!GREEK.test(origTitle)) return;
+    var parts = origTitle.split(/ · | \/ /);
+    var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+    var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+    if (en && elx) document.title = l === "el" ? elx : en;
+  }
+  function set(l) {
+    lang = l;
+    applyTitle(l);
+    document.body.classList.toggle("el", l === "el");
+    document.documentElement.lang = l;
+    document.getElementById("lang-en").setAttribute("aria-pressed", l === "en");
+    document.getElementById("lang-el").setAttribute("aria-pressed", l === "el");
+    applyAttrs(l);
+    try { localStorage.setItem("camel-groove-lang", l); } catch (e) {}
+  }
+  document.getElementById("lang-en").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.enUrl; if(u){try{localStorage.setItem("camel-groove-lang","en");}catch(e){} location.href=u;} else set("en"); });
+  document.getElementById("lang-el").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.elUrl; if(u){try{localStorage.setItem("camel-groove-lang","el");}catch(e){} location.href=u;} else set("el"); });
+  scan(document.body);
+  set(lang);
+  /* Dynamic bilingual strings set by the page JS (status, hints):
+     split them the same way when they appear. */
+  var busy = false;
+  new MutationObserver(function (muts) {
+    if (busy) return;
+    busy = true;
+    try {
+      muts.forEach(function (m) {
+        var t = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+        if (t && t.closest && t.tagName !== "SCRIPT" && t.tagName !== "STYLE" && !t.closest(".lang-switch") && !t.closest("#device")) {
+          delete t.dataset.langSplit;
+          if (splitElement(t)) applyAttrs(lang);
+        }
+      });
+    } finally { busy = false; }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  /* confirm() dialogs are bilingual too: show only the chosen language */
+  var origConfirm = window.confirm.bind(window);
+  window.confirm = function (msg) {
+    if (typeof msg === "string" && GREEK.test(msg)) {
+      var parts = msg.split(/\n\n| · /);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" ");
+      if (en && elx) msg = lang === "el" ? elx : en;
+    }
+    return origConfirm(msg);
+  };
 })();
 </script>
 </body>

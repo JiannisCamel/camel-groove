@@ -35,7 +35,7 @@ key w14 up
 tap SEL
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 said ZEIBEKIKO DUB SABAH
 tap OCT+

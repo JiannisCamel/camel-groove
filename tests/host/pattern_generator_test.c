@@ -124,7 +124,7 @@ int main(void)
             assert(sm_get(p.drum[0].hit[0], (int)(i * 4)));
         assert(sm_get(p.drum[0].hit[1], 4) && sm_get(p.drum[0].hit[1], 12));   /* techno backbeat */
         assert(sm_get(p.drum[0].hit[6], 4) && sm_get(p.drum[0].hit[6], 12));   /* clap with it */
-        assert(sm_get(p.drum[0].hit[0], 16));   /* the push kick: the floor never limps */
+        assert(!sm_get(p.drum[0].hit[0], 16));  /* darbuka draft: clean kick 0/4/8/12, no push */
         assert(!sm_get(p.drum[0].hit[1], 10));  /* no mid-group snare confusion */
         assert(sm_get(p.drum[0].hit[1], 16));
         for (i = 0; i < 18; i++)
@@ -279,16 +279,19 @@ int main(void)
         assert(bstep_gate(&p.bass[2].step[16]) == G_NOTE);
         assert((p.bass[2].step[16].note % 12) == 2);
         check_phrase(&p.bass[2], 2, 6, 18);
-        /* ENDING: sparse drums, final root */
+        /* ENDING: remix recipe -- kick floor stays, final root */
         pattern_apply_section(&p, SEC_ENDING, 0);
-        assert(sm_get(p.drum[0].hit[0], 0) && !sm_get(p.drum[0].hit[0], 4));
+        assert(sm_get(p.drum[0].hit[0], 0) && sm_get(p.drum[0].hit[0], 4) &&
+               sm_get(p.drum[0].hit[0], 8) && sm_get(p.drum[0].hit[0], 12) &&
+               !sm_get(p.drum[0].hit[0], 16) &&
+               !sm_get(p.drum[0].hit[7], 8)); /* darbuka: clean kick, no cowbell */
         assert((p.bass[2].step[16].note % 12) == 2);
         /* THEME again: the stored motif is intact after other sections */
         pattern_apply_section(&p, SEC_THEME, 0);
         assert(p.bass[2].step[0].note == 50 && p.bass[2].step[1].note == 54);
         /* fill adds the push, theme unchanged in storage */
         pattern_apply_section(&p, SEC_THEME, 1);
-        assert(sm_get(p.drum[0].hit[0], 17)); /* draft8: fill family varies, push home stays */
+        assert(!sm_get(p.drum[0].hit[0], 17)); /* darbuka: no fill kick */
         assert(p.bass[2].step[18].note == 50);
 
         /* Ethnic techno (0.2.38): the 0.2.26 acid-techno base --

@@ -138,7 +138,10 @@ int main(void)
         CHECK(distinct_u8(form, 32, 3) >= 3, "forms too few tech=%d", tech);
         CHECK(distinct_u8(s3, 32, 7) >= 3, "S3 presets too few tech=%d", tech);
         CHECK(distinct_u8(s1, 32, 10) >= 5, "S1 presets too few tech=%d", tech);
-        CHECK(drums >= 24, "drum patterns too few tech=%d (%d/32)", tech, drums);
+        /* remix recipe fixes kick/toms/cowbell in rebetiko: drum
+         * variety now lives in hats/snare/rim/clap (22/32 measured) */
+        CHECK(drums >= (tech ? 24 : 20),
+              "drum patterns too few tech=%d (%d/32)", tech, drums);
         if (tech) {
             int dc = 0, a, b;
             for (a = 0; a < 32; a++) {
@@ -420,6 +423,8 @@ int main(void)
             fam = (int)(d & 7u);
             if (fam != 1 && fam != 2)
                 continue;
+            if (pattern_is_reb_darbuka(&q))
+                continue; /* new recipe: intro is full theme, no stairs */
             pattern_apply_section(&q, SEC_INTRO, 0);
             len = pattern_is_hasapiko(&q) ? 16 : 18;
             root = q.bass[2].gen.root % 12;
@@ -444,7 +449,8 @@ int main(void)
             if (fam == 1) n1++; else n2++;
         }
         printf("stairs families checked: up %d down %d\n", n1, n2);
-        CHECK(n1 > 20 && n2 > 20, "stairs families too rare %d/%d", n1, n2);
+        /* darbuka recipe intro is full theme: stairs families retired */
+        CHECK(n1 == 0 && n2 == 0, "stairs still present %d/%d", n1, n2);
     }
     {   /* draft3 style identities: acid families, modulation
          * repeat + curve, density order, breakbeat support,
@@ -632,6 +638,226 @@ int main(void)
             CHECK(near > ans * 3 / 5,
                   "answer rarely opens near theme end");
         }
+    }
+    {   /* rebetiko remix recipe (cast version 3): bouzouki always,
+         * kithara kompania 20-28/48-56, no TECHNO PLUCK (4), no
+         * CONGA/CLAVE/MARAC kit, stable kick + DUM/TEK, no cowbell
+         * in every section; old patterns (bit clear) untouched. */
+        int k, sec, worlds = 0, sparse_n = 0;
+        long sparse_win = 0, full_win = 0;
+        long sec_notes[4] = {0,0,0,0}; int sec_tracks[4] = {0,0,0,0};
+        int tempo_max = 0;
+        pattern_cast_version(3);
+        for (k = 0; k < 400; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+            auto_vary_t v;
+            pattern_t q;
+            pattern_auto_vary(seed, 0, &v);
+            pattern_init(&q, 1, 2);
+            q.bass[2].gen.density = v.density;
+            pattern_generate_rebetiko_world(&q, v.root, v.dromos,
+                                            seed, 0, 0, v.world);
+            pattern_cast_track(&q, &v, 0, seed);
+            CHECK(v.s2_preset == 0, "remix lead not bouzouki %d", v.s2_preset);
+            CHECK(v.s3_preset != 4, "remix TECHNO PLUCK");
+            CHECK(v.komp[1] == 0 && v.komp[0] >= 48 && v.komp[0] <= 56 &&
+                  v.komp[2] >= 20 && v.komp[2] <= 28,
+                  "remix kompania %d %d %d", v.komp[0], v.komp[1], v.komp[2]);
+            CHECK(!v.kit[9] && !v.kit[10] && !v.kit[11], "remix latin kit");
+            {   static const uint8_t rlo[4] = {118,112,106,124};
+                static const uint8_t rhi[4] = {124,118,112,130};
+                CHECK(v.world < 4 && v.tempo >= rlo[v.world] &&
+                      v.tempo <= rhi[v.world],
+                      "remix slower tempo world %d %d", v.world, v.tempo); }
+            CHECK(v.tempo <= 130, "tempo cap 130 exceeded %d", v.tempo);
+            if (v.tempo > tempo_max) tempo_max = v.tempo;
+            { int sec3, st3, len3 = pattern_is_hasapiko(&q) ? 16 : 18;
+              for (sec3 = 0; sec3 < 4; sec3++) { pattern_t d3 = q;
+                pattern_apply_section(&d3, sec3, 0);
+                for (st3 = 0; st3 < len3; st3++)
+                  if (bstep_gate(&d3.bass[2].step[st3]) == G_NOTE) sec_notes[sec3]++;
+                sec_tracks[sec3]++; } }
+            CHECK(pattern_is_reb_remix(&q), "remix bit not set");
+            /* slowdrums: only bit 7 is new; the intermediate drafts'
+             * bits 16/32/64 stay clear on new tracks, so their saved
+             * patterns (and live/slow ones) read clear here. Cast
+             * above already proved slow-exact for sparse tracks too:
+             * bouzouki, kompania 48-56/20-28, no TECHNO PLUCK. */
+            CHECK(!(q.drum[0].rsv[0] & 0x70u), "old draft bits set %d",
+                  q.drum[0].rsv[0]);
+            if (pattern_is_reb_central_sparse(&q)) {
+                /* sparse only fast: DUB never, tempo >= 115 */
+                CHECK(v.tempo >= 115, "sparse slow tempo %d", v.tempo);
+                CHECK(v.world != 2, "sparse DUB");
+                sparse_n++;
+                {   /* stored theme/answer FULL; intro/ending and
+                     * every other lane/drums identical to the same
+                     * track with the bit clear, in all 4 phases;
+                     * central windows thinned, bouzouki only */
+                    int len = pattern_is_hasapiko(&q) ? 16 : 18, st;
+                    int th = 0, an = 0, sec2, ph, lane, row;
+                    for (st = 0; st < len; st++) {
+                        if (bstep_gate(&q.bass[2].step[18 + st]) == G_NOTE) th++;
+                        if (bstep_gate(&q.bass[2].step[36 + st]) == G_NOTE) an++;
+                    }
+                    CHECK(th >= 7 && an >= 7,
+                          "stored not full theme %d answer %d", th, an);
+                    for (sec2 = 0; sec2 < 4; sec2++)
+                        for (ph = 0; ph < 4; ph++) {
+                            pattern_t a = q, b = q;
+                            int na = 0, nb = 0;
+                            b.drum[0].rsv[0] &=
+                                (uint8_t)~REB_CENTRAL_SPARSE;
+                            a.drum[0].rsv[1] = (uint8_t)(
+                                (a.drum[0].rsv[1] &
+                                 (3u | REB_DARBUKA_RSV1)) | (ph << 2));
+                            b.drum[0].rsv[1] = a.drum[0].rsv[1];
+                            pattern_apply_section(&a, sec2, 0);
+                            pattern_apply_section(&b, sec2, 0);
+                            for (lane = 0; lane < 4; lane++)
+                                for (st = 0; st < len; st++) {
+                                    if (lane == 2 &&
+                                        (sec2 == 1 || sec2 == 2))
+                                        continue;
+                                    CHECK(a.bass[lane].step[st].note ==
+                                          b.bass[lane].step[st].note &&
+                                          a.bass[lane].step[st].flags ==
+                                          b.bass[lane].step[st].flags,
+                                          "slow-exact lane%d sec%d ph%d st%d",
+                                          lane, sec2, ph, st);
+                                }
+                            for (row = 0; row < NDRUM; row++)
+                                for (st = 0; st < len; st++)
+                                    CHECK(sm_get(a.drum[0].hit[row], st) ==
+                                          sm_get(b.drum[0].hit[row], st),
+                                          "drums differ row%d sec%d ph%d st%d",
+                                          row, sec2, ph, st);
+                            if (sec2 == 1 || sec2 == 2) {
+                                for (st = 0; st < len; st++) {
+                                    if (bstep_gate(&a.bass[2].step[st])
+                                            == G_NOTE) na++;
+                                    if (bstep_gate(&b.bass[2].step[st])
+                                            == G_NOTE) nb++;
+                                }
+                                CHECK(na >= 3 && na <= 8 && na <= nb,
+                                      "central count sec%d ph%d %d vs %d",
+                                      sec2, ph, na, nb);
+                                if (!ph) {
+                                    sparse_win += na; full_win += nb;
+                                }
+                            }
+                        }
+                }
+            }
+            worlds |= 1 << v.world;
+            /* DARBUKA draft: new tracks carry rsv[1] bit 4; kick
+             * CONTINUOUS every 4 steps over the 72-step cycle
+             * ((ph*len+st)%4==0, accent on the kick, techno
+             * backbeat/offbeat on the same grid in THEME/ANSWER)
+             * and the membrane
+             * DUM/TEK figure exact in every section and phase,
+             * rim/cowbell/MT silent. Intro discreet subset, ending
+             * sparse stopping before the close. */
+            CHECK(pattern_is_reb_darbuka(&q), "darbuka bit not set");
+            for (sec = 0; sec < 4; sec++) {
+                int len = pattern_is_hasapiko(&q) ? 16 : 18, st, ph;
+                for (ph = 0; ph < 4; ph++) {
+                    pattern_t d = q;
+                    d.drum[0].rsv[1] = (uint8_t)(
+                        (d.drum[0].rsv[1] & (3u | REB_DARBUKA_RSV1)) |
+                        (ph << 2));
+                    pattern_apply_section(&d, sec, ph == 3);
+                    for (st = 0; st < len; st++) {
+                        int dum, tek;
+                        if (sec == 0) {          /* INTRO subset */
+                            dum = st == 8; tek = st == 6;
+                        } else if (sec == 3) {   /* ENDING sparse */
+                            dum = st == 2;
+                            tek = len == 18 ? (st == 4 || st == 6)
+                                            : st == 3;
+                        } else if (len == 18) {  /* zeibekiko full */
+                            dum = st == 2 || st == 8 || st == 14;
+                            tek = st == 4 || st == 6 || st == 12 ||
+                                  st == 16;
+                        } else {                 /* hasapiko full */
+                            dum = st == 2 || st == 8;
+                            tek = st == 3 || st == 6 || st == 11 ||
+                                  st == 14;
+                        }
+                        CHECK(sm_get(d.drum[0].hit[0], st) ==
+                              ((ph * len + st) % 4 == 0),
+                              "darbuka kick sec%d ph%d step%d",
+                              sec, ph, st);
+                        CHECK(sm_get(d.drum[0].accent, st) ==
+                              ((ph * len + st) % 4 == 0),
+                              "darbuka accent sec%d ph%d step%d",
+                              sec, ph, st);
+                        if (sec == 1 || sec == 2) {
+                            CHECK(sm_get(d.drum[0].hit[1], st) ==
+                                  ((ph * len + st) % 8 == 4),
+                                  "darbuka snare sec%d ph%d step%d",
+                                  sec, ph, st);
+                            CHECK(sm_get(d.drum[0].hit[9], st) ==
+                                  ((ph * len + st) % 4 == 2),
+                                  "darbuka ohat sec%d ph%d step%d",
+                                  sec, ph, st);
+                        }
+                        CHECK(!sm_get(d.drum[0].hit[7], st),
+                              "darbuka cowbell");
+                        CHECK(!sm_get(d.drum[0].hit[5], st),
+                              "darbuka rim");
+                        CHECK(!sm_get(d.drum[0].hit[3], st),
+                              "darbuka MT");
+                        CHECK(sm_get(d.drum[0].hit[2], st) == dum,
+                              "darbuka DUM sec%d ph%d step%d",
+                              sec, ph, st);
+                        CHECK(sm_get(d.drum[0].hit[4], st) == tek,
+                              "darbuka TEK sec%d ph%d step%d",
+                              sec, ph, st);
+                    }
+                }
+            }
+            if (k < 8) {
+                /* old saved (bit clear) = exactly remix-slow drums */
+                int len = pattern_is_hasapiko(&q) ? 16 : 18, st;
+                pattern_t o = q;
+                o.drum[0].rsv[1] &= (uint8_t)~REB_DARBUKA_RSV1;
+                CHECK(!pattern_is_reb_darbuka(&o), "old bit reads set");
+                for (sec = 0; sec < 4; sec++) {
+                    pattern_t d = o;
+                    pattern_apply_section(&d, sec, 0);
+                    for (st = 0; st < len; st++) {
+                        CHECK(sm_get(d.drum[0].hit[0], st) ==
+                              (st % 4 == 0), "old kick step%d", st);
+                        CHECK(sm_get(d.drum[0].hit[2], st) ==
+                              (len == 18 ? (st == 0 || st == 8 ||
+                                            st == 16)
+                                         : (st == 0 || st == 8)),
+                              "old DUM step%d", st);
+                        CHECK(sm_get(d.drum[0].hit[4], st) ==
+                              (st == 2 || st == 6 || st == 10 ||
+                               st == 14), "old TEK step%d", st);
+                    }
+                }
+            }
+            if (fails > 20) break;
+        }
+        pattern_cast_version(0);
+        CHECK(worlds == 15, "remix worlds %d", worlds);
+        CHECK(sparse_n > 60 && sparse_n < 320,
+              "sparse share %d/400 not fast-only portion", sparse_n);
+        CHECK(sparse_win < full_win, "central not thinned %ld vs %ld",
+              sparse_win, full_win);
+        printf("bouzouki notes/track intro %.2f build %.2f drop %.2f ending %.2f tempo_max %d\n",
+               (double)sec_notes[0]/sec_tracks[0], (double)sec_notes[1]/sec_tracks[1],
+               (double)sec_notes[2]/sec_tracks[2], (double)sec_notes[3]/sec_tracks[3], tempo_max);
+        CHECK(sec_notes[0] > sec_notes[1] && sec_notes[3] > sec_notes[2],
+              "intro/ending not fuller than centre %ld %ld %ld %ld",
+              sec_notes[0], sec_notes[1], sec_notes[2], sec_notes[3]);
+        CHECK(tempo_max <= 130, "tempo_max %d > 130", tempo_max);
+        printf("rebetiko remix recipe OK (400 seeds, 4 sections, "
+               "central-sparse %d/400, central notes %ld vs full %ld)\n",
+               sparse_n, sparse_win, full_win);
     }
     if (fails)
         printf("auto variety: %d FAILURES\n", fails);

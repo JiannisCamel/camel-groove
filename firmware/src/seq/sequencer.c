@@ -395,9 +395,16 @@ static void jam_bar(seq_t *s)
     if (s->jam & 0x10u) {                      /* a hand-called section (or fill) */
         int pend = (s->jam >> 2) & 3, fill = pend == cur;
         /* a new section starts its long loop at phase 0; a fill keeps
-         * the phase playing */
+         * the phase playing. CONTINUOUS floor exception: a darbuka
+         * zeibekiko track's kick runs every 4 steps over the
+         * 18-step bar, so resetting to phase 0 after an odd number
+         * of bars would jump the pulse (16 -> 0 in 2 steps); a
+         * hand-called section there starts at the NEXT phase, so
+         * the kick spacing stays 4 steps across the change. */
         pattern_apply_section_phase(p, pend, fill,
-                                    fill ? pattern_loop_phase(p) : 0);
+            pattern_is_reb_darbuka(p) && !pattern_is_hasapiko(p)
+                ? (pattern_loop_phase(p) + 1) % pattern_loop_bars(p)
+                : fill ? pattern_loop_phase(p) : 0);
         p->rsv[1] &= 7u;                       /* bars restart; stage rejoins in AUTO */
         /* A fill rewrites the pattern, so without this it would repeat
          * every bar: bit 6 remembers a fill is playing and the plain

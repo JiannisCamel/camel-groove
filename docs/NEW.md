@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.67-beta** (22 December 2026); **0.2.66-beta was the previous production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
+The newest version first. **0.2.68-beta** (22 December 2026); **0.2.67-beta was the previous production release** (22 December 2026); **0.2.66-beta was an earlier production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -13,6 +13,30 @@ The newest version first. **0.2.67-beta** (22 December 2026); **0.2.66-beta was 
 (16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.68-beta · 22 December 2026
+
+- Techno-rebetiko remix edition: a Greek track remixed with techno.
+  The kick is a continuous four-on-the-floor under the zeibekiko
+  9/8 and hasapiko 2/4 — it never jumps with the Greek grouping —
+  and a synthesized darbuka/toumbeleki (DUM/TEK membrane voice, no
+  samples) plays the Greek percussion on top. The Latin kit
+  (conga/clave/maracas) and the cowbell are gone from
+  techno-rebetiko, and the SYNTH 3 pluck/pad that could sound like
+  a laterna no longer plays there.
+- The bouzouki always leads in front (the approved bouzouki sound
+  itself is untouched), the kompania kithara sits quieter behind
+  it, intro and ending play the full theme, and in the middle
+  (build/drop) fast tracks breathe with sparser, longer bouzouki
+  notes instead of a rush.
+- Fast Greek tracks are a little slower, never above 130 BPM
+  (106–130 by world: PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO
+  DUB 106–112, HASAPIKO ACID 124–130); already-slow tracks are
+  not made slower.
+- Saved patterns keep their old sound exactly. Please note: the
+  same CG-R code now makes the new remix track, not exactly the
+  0.2.67 one. Techno and breakbeat are unchanged, Prodigy
+  included.
 
 ## 0.2.67-beta · 22 December 2026
 
@@ -289,8 +313,8 @@ everything in detail.
   rebetiko** — one press starts a generated track (it asks first
   before replacing a personal pattern). Record/Stop plus
   **Download WAV** and **Download MIDI** export what you hear.
-  A one-page [cheat sheet (English/Greek)](../cheat-sheet.pdf)
-  is on the site as `cheat-sheet.pdf`. Homepage cards now stack one per row on
+  A one-page cheat sheet (English/Greek)
+  is on the site (today it lives with the manuals). Homepage cards now stack one per row on
   phones.
 
 ## 0.2.56-beta · 16 December 2026 (previous production release)

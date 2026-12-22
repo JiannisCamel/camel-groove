@@ -17,7 +17,7 @@ wait 200
 key w13 up
 tap HOME
 said CANCELLED
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 # white 7 again, SEL generates ethnic
 key w13 down
@@ -46,14 +46,14 @@ tap SEL
 said PIRAEUS SABAH
 expect jamauto 0
 expect jamsection 0
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 # same genre: white 8 on rebetiko generates at once, no question
 key w14 down
 wait 200
 key w14 up
 said ZEIBEKIKO DUB SABAH
-expect tempo_ge 110
+expect tempo_ge 106
 expect tempo_le 140
 # opposite direction again: white 7 asks, SEL generates ethnic
 key w13 down

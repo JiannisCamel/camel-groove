@@ -2,7 +2,10 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.67-beta
+**Version:** 0.2.68-beta
+
+
+New in 0.2.68-beta — techno-rebetiko remix: a Greek track remixed with techno. The kick is a continuous four-on-the-floor under the zeibekiko 9/8 and hasapiko 2/4, with a synthesized darbuka/toumbeleki (DUM/TEK membrane voice, no samples) on top; the Latin kit (conga/clave/maracas) and cowbell are gone from techno-rebetiko. The bouzouki always leads in front (approved sound untouched), intro and ending play the full theme, and in the middle (build/drop) fast tracks breathe with sparser bouzouki notes. Fast Greek tracks are a little slower now, never above 130 BPM (106–130 by world); already-slow tracks are not slower. Saved patterns keep their old sound; the same CG-R code makes the new remix track, not exactly the 0.2.67 one. Techno and breakbeat are unchanged.
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -14,7 +17,7 @@ CAMEL GROOVE is a five-part firmware project. Its current instrument layout is:
 | 303 A | Acid bassline | The original TB-303-style voice and TB-3PO melodic generator; since 0.2.21 new projects start it sweet and round (Soft drive, tamed resonance), saved projects keep their own settings |
 | Synth 1 | Dedicated bass synthesizer | Eleven bass-focused factory patches and its own sequencer lane |
 | Synth 2 | Independent synthesizer | Selectable Virtual Analog (VA), FM or PLUCK (synthesized strings) engine, separate preset and voice state |
-| SYNTH 3 | Preset synthesizer | 8 techno presets (ACID LEAD … CHORD STAB) on knob 1 (`PRESET`) since 0.2.61 — the white keys are the steps — 64-step lane, CUTOFF/RESO/ENV on knobs 2–4, MOD/LEVEL in the `SEL` list |
+| SYNTH 3 | Preset synthesizer | 8 techno presets (ACID LEAD … CHORD STAB) on knob 1 (`PRESET`) since 0.2.61 — the white keys are the steps — 64-step lane, CUTOFF/RESO/ENV on knobs 2–4, MOD/LEVEL in the `SEL` list; press `EDIT` again for its second `FILTER` page (knob 1 `FILTER`, knob 2 `MOD`, knob 3 `REV`, knob 4 `DLY`) |
 
 The 909 is not an active instrument in CAMEL GROOVE, and since 0.2.19 there is no BREAK part or loop/sample player. The 808 is the active drum machine and the bar/swing clock source.
 
@@ -50,14 +53,14 @@ The VA factory palette includes Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, I
 
 The project stores 32 patterns. Drum and melodic parts can use lengths up to 64 steps. The four melodic lanes are 303 A, Synth 1, Synth 2 and SYNTH 3; they have independent note data and playback settings. TB-3PO generates and mutates melodic patterns using its root, scale, density, accent, slide, octave and seed settings. Since 0.2.61 a step switches on or off **the moment you press its white key**, on every instrument (808, 303A, Synth 1, Synth 2, SYNTH 3) — press again to switch it back; holding the step and turning a knob still edits it or p-locks it, and the step comes back on for the edit. A seventh scale, Hijaz (`HIJ`), is included, and the REBETIKO page (from the 808, ARP twice; ARP once more for the KOMPANIA page) generates complete zeibekiko songs — see the REBETIKO section below.
 
-Patterns can be arranged into a song. Each part has its own mixer channel — HOME twice → MIXER picks a channel; HOME three times → 808 MIX, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 one-shots and every black key 1–11 throws the last sound (TRIPLET…STUTTER, BOUNCE, WAVE, ROLL; no PERFX here), tap OCT+ alone for patterns 17–32) with black keys 1–5 (same key again mutes) and sets LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY; the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140) (techno draws by style: dub 118–124, acid 126–132, minimal 122–128, ethnic 124–130 BPM; Energy no longer generated, old Energy patterns still play), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
+Patterns can be arranged into a song. Each part has its own mixer channel — press HOME once and check the title (**JAM**), press HOME again for **MIXER**: on MIXER the white keys 1–16 choose patterns (not solo), black keys 1–5 pick the channel and the same black key again mutes it, and the knobs set LEVEL / FILTER (DJ low/high-pass, centre off) / REV / DLY for the picked channel. Press HOME again for **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 one-shots and every black key 1–11 throws the last sound (TRIPLET…STUTTER, BOUNCE, WAVE, ROLL; no PERFX here), tap OCT+ alone for patterns 17–32); the shared effects and master processing act on the combined output. Rebetiko generation is techno rebetiko: bouzouki/kompania/melody over a techno groove in zeibekiko 9/8, with 303A and SYNTH 3 techno layers. Since 0.2.21 the techno beat leads: generation sets a drawn 106–130 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130) (techno draws by style: dub 118–124, acid 126–132, minimal 122–128, ethnic 124–130, modulation 124–131 BPM; Energy no longer generated, old Energy patterns still play), the kick is four-on-the-floor plus the last group's push, and the Synth 1 bass rolls in 16ths — the rebetiko follows the techno groove, the 9/8 grouping riding on top. Old projects open with an empty SYNTH 3 lane where BREAK was — back up first; BREAK data and uploaded loops do not come back.
 
 ## REBETIKO generation
 
 REBETIKO writes a complete zeibekiko song by itself, or continues from notes you play. From the 808, press ARP once and check the title (**808 GROOVE**), then press ARP again to reach the REBETIKO page, and ARP once more for the KOMPANIA page.
 
 Since 0.2.21 the techno beat leads: generating sets a drawn
-**110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140)**, and the rebetiko follows it. TECHNO (press HOME once, check the title JAM — also the boot page — then press the 14th white key) is clean electronic techno:
+**106–130 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130)**, and the rebetiko follows it. TECHNO (press HOME once, check the title JAM — also the boot page — then press the 14th white key) is clean electronic techno:
 each press draws a style — **acid** (126–132 BPM), **dub**
 (118–124), **ethnic** (124–130; ethnic is
 only a Hijaz colour on the 303 line), **minimal** (122–128) or
@@ -194,8 +197,8 @@ itself (intro, theme, answer, theme, answer, ending, with fills; a
 hand section call, the 5th white key again, or STOP takes charge
 back). Press the 15th white key to make a whole techno rebetiko
 track; it plays its intro loop and holds it. Press the 14th white
-key to make a whole techno track (acid, dub, ethnic or minimal
-style, drawn per press; electronic cast, no kompania, no strings);
+key to make a whole techno track (acid, dub, ethnic, minimal or
+modulation style, drawn per press; electronic cast, no kompania, no strings);
 it likewise holds the intro — call BUILD, DROP and BREAK with the
 2nd, 3rd and 4th white keys, or switch AUTO on with the 5th white
 key (the form intro is 4 bars). On a techno track the 1st to 4th
@@ -222,8 +225,7 @@ afterwards change the Prodigy voice freely with Synth 2's knob 2
 once. The **white keys 7–13 and black keys 6–11 on JAM are
 tap/hold effects** (one tap latches; white 7 ECHO, 8 DUB, 9 DRIVE, 10 CRUSH,
 11 LOW, 12 HIGH, 13 SUB; genres far right lit: 14 TECHNO, 15 REBETIKO, 16 BREAKBEAT; black 6 PHASER, 7 FLANGE, 8 CHORUS,
-9 TREMOLO, 10 PAN, 11 PITCH): **hold = on, release = off**, no
-latch on JAM, and leaving JAM switches them off; black 1–5 still
+9 TREMOLO, 10 PAN, 11 PITCH): **hold = on, release = off; or tap once to latch it on, tap again to switch it off — your choice**, and leaving JAM switches them off; black 1–5 still
 open/close the channels. Song codes cover all three generators:
 hold `SEL`, press the four digits on the white keys (1st white key
 is 1, 10th is 0), let go of `SEL`, then press the **14th white key
@@ -234,20 +236,20 @@ asking first. Patterns generated with 0.2.64 or later remember their
 own instruments and preset choices, so switching patterns keeps each
 pattern's cast; older patterns keep the saved sound.
 
-**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer and the sound/level seating change. OCT+ on the JAM page regenerates the current kind
+**Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. In 0.2.67 the INTRO and ENDING (techno/breakbeat INTRO and BREAK) differ every time a track is generated, in all three genres, and the hybrid reads the build — the full THEME/BUILD part, not the sparse intro — and answers it gradually across the track, choosing and tweaking fitting sounds and filters as it goes, with clean, balanced mixer levels. Please note: the same CG code will not sound exactly as it did in 0.2.66 (nor in 0.2.64) — theme, drums and rhythm stay, but the intro/ending, the answer and the sound/level seating change. Saved patterns are safe and play as before. OCT+ on the JAM page regenerates the current kind
 (new techno on techno, new rebetiko on rebetiko, new breakbeat on
 breakbeat); OCT− makes a
 variation of the current kind, keeping its form, swing and loop
 length. Section edits are remembered up to 36 edits in total across
 the four sections; beyond that, every section keeps a fair share.
 Every generate press draws a different cast — tempo (techno
-rebetiko 110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140); techno by style: dub 118–124, acid 126–132,
-minimal 122–128, ethnic 124–130 BPM; breakbeat
+rebetiko 106–130 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130); techno by style: dub 118–124, acid 126–132,
+minimal 122–128, ethnic 124–130, modulation 124–131 BPM; breakbeat
 aggressive 132–139, soft 124–131 BPM), root, SYNTH 3/Synth 1/Synth 2
 presets (rebetiko stays on the plucked strings; techno is
 electronic VA + SYNTH 3 techno voices), kompania (rebetiko only —
 techno has none), 303 settings, 808 kit character, groove, swing,
-section form and loop length (1/2/4 bars, larger preferred) — so
+section form and the full 4-bar loop length (64 steps; 72 zeibekiko steps in rebetiko; old saved patterns keep the length they were saved with) — so
 consecutive tracks no longer sound alike.
 
 **Favourite copy (0.2.55):** on the JAM page (press HOME once,
@@ -325,7 +327,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.67-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.68-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 
