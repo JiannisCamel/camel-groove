@@ -442,16 +442,43 @@ body.fs .bar #alert { display:none !important; }
    old row height, gap, margin and banner height stays identical.
    h1 keeps an invisible CAMEL GROOVE text box (same width/height/
    baseline as live); the logo image is centred on that box. */
-header h1{position:relative}
-header h1 .emu-logo-text{visibility:hidden}
-header .emu-logo{position:absolute;left:0;top:50%;transform:translateY(-50%);display:block;width:150px;height:auto;max-width:none}
-.guided{position:relative}
-.guided .social-emu{position:absolute;left:8px;bottom:4px;margin:0}
-@media (pointer:coarse) and (max-width:1024px),(any-pointer:coarse) and (max-width:1024px){header .emu-logo{width:110px}}
-@media (max-width:700px){.guided .social-emu{position:static;margin:6px 0 2px}}
+header{align-items:center}
+header h1{margin:0;line-height:0}
+header h1 .emu-logo-text{display:none}
+header .emu-logo{display:block;width:190px;height:auto;max-width:none}
+.social-emu{margin:0 8px 4px}
+@media (pointer:coarse) and (max-width:1024px),(any-pointer:coarse) and (max-width:1024px){header .emu-logo{width:175px}}
 .social-emu a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:1px solid #7df3ff88;background:#0a1428aa;color:#eafcff;box-shadow:0 4px 10px #0006;transition:transform .15s,box-shadow .15s,border-color .15s}
 .social-emu a:hover,.social-emu a:focus-visible{transform:translateY(-2px);border-color:#7df3ff;box-shadow:0 6px 16px #43d9e855;outline:none}
 .social-emu svg{width:16px;height:16px;fill:currentColor}
+header{margin-bottom:.25rem}
+body{padding-top:8px}
+.lang-switch{margin-bottom:4px}
+.social-links-row{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;margin:2px 8px 6px}
+.social-links-row .social-emu{margin:0;flex:0 0 auto;flex-wrap:nowrap}
+.emu-page-links{display:flex;gap:.35rem 1rem;flex-wrap:wrap;align-items:center;margin:0;min-width:0}
+@media (max-width:600px){.social-links-row{gap:8px}.social-links-row .social-emu{gap:5px}.emu-page-links{gap:.2rem .45rem;font-size:.8rem}}
+/* Jiannis 2026-12-22 (red arrows): logo up into the empty space left of
+   the stars row, subtitle down even with the logo bottom, tight gap.
+   Header box must not block stars/language clicks on the right. */
+header{margin-top:-38px;align-items:flex-end;pointer-events:none}
+header h1,header p{pointer-events:auto}
+header p{padding-bottom:12px}
+@media(max-width:700px){header{margin-top:-12px}header p{padding-bottom:0}}
+ .social-links-row{align-items:center;gap:14px;margin:0 8px 6px;flex-wrap:wrap}
+.social-links-row h1{margin:0;line-height:0;flex:0 0 auto}
+.social-links-row .emu-logo{display:block;width:190px;height:auto;max-width:none}
+.social-links-row .emu-logo-text{display:none}
+.social-links-row p{margin:0;color:#d7e6f5}
+.guided{position:relative}
+.guided .social-emu{position:absolute;left:14px;top:50%;transform:translateY(-50%);margin:0;flex-wrap:nowrap;z-index:2}
+@media(max-width:900px){.guided .social-emu{position:static;transform:none;justify-content:center;margin-bottom:6px}}
+@media(max-width:700px){.social-links-row .emu-logo{width:150px}.social-links-row{gap:8px}}
+/* Jiannis 2026-12-22: collect the remaining top gap under EN/EL too.
+   Logo row rises into the empty left of the stars/language row. */
+body{padding-top:2px}
+.social-links-row{margin-top:-38px}
+@media(max-width:700px){.social-links-row{margin-top:-16px}}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CAMEL GROOVE">
@@ -470,19 +497,9 @@ header .emu-logo{position:absolute;left:0;top:50%;transform:translateY(-50%);dis
 </head>
 <body>
 <main>
-<header>
-  <h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1>
-  <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
-  <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav>
-</header>
 
-<div id="pwa-hint" hidden style="border:1px solid #43e4ee66;border-radius:14px;background:linear-gradient(120deg,#0a2a3ae8,#1c1440e8);padding:10px 14px;margin:0 0 10px;color:#d7e6f5">
-  <strong>Βάλ' το σαν app στο iPhone · Add it as an app:</strong>
-  πάτα το κουμπί <strong>Κοινή χρήση</strong> (το τετράγωνο με το βέλος προς τα πάνω),
-  μετά <strong>«Προσθήκη στην αφετηρία»</strong>, μετά <strong>«Προσθήκη»</strong>.
-  Θα μπει εικονίδιο Camel Groove στην οθόνη σου και θα ανοίγει ολόκληρη οθόνη, σαν app.
-  <button id="pwa-hint-close" type="button" style="margin-left:8px;border:1px solid #43e4ee88;border-radius:8px;background:transparent;color:#7df3ff;padding:2px 10px;cursor:pointer">OK</button>
-</div>
+
+
 <script>
 (function () {
   // PWA: register the emulator service worker (scope /emu/ only).
@@ -491,35 +508,16 @@ header .emu-logo{position:absolute;left:0;top:50%;transform:translateY(-50%);dis
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });
   }
-  // iPhone/iPad Safari, not yet installed: show the Add-to-Home-Screen hint.
-  var standalone = window.navigator.standalone === true ||
-    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var hint = document.getElementById('pwa-hint');
-  if (ios && !standalone && hint && !localStorage.getItem('cg-pwa-hint-off')) {
-    hint.hidden = false;
-    document.getElementById('pwa-hint-close').addEventListener('click', function () {
-      hint.hidden = true;
-      try { localStorage.setItem('cg-pwa-hint-off', '1'); } catch (e) {}
-    });
-  }
 })();
 </script>
 
-<section class="guided" aria-label="Guided first play">
+<div class="social-links-row"><h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1>
   <h2 class="start-here">Ξεκίνα εδώ · Start here — first time? Just press one</h2>
   <div class="row">
     <button id="guided-techno" type="button">▶ Play techno</button>
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
     <button id="guided-breakbeat" type="button">▶ Play breakbeat</button>
   </div>
-<nav class="social-emu" aria-label="JiannisCamel social media">
-<a href="https://www.facebook.com/CamelGrooveFM1" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a>
-<a href="https://www.instagram.com/jiannis_camel/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z"/></svg></a>
-<a href="https://www.tiktok.com/@jianniscamel1" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2 1.8 3.4 3.9 3.6v3c-1.5 0-2.8-.5-3.9-1.3v6.2c0 3.4-2.4 5.5-5.4 5.5A5.2 5.2 0 0 1 6 14.8c0-3 2.3-5.2 5.4-5.1v3.1c-1.3-.3-2.4.6-2.4 2 0 1.2.9 2.1 2.1 2.1 1.4 0 2.4-1 2.4-2.7V3h3.1z"/></svg></a>
-<a href="https://www.youtube.com/@Jiannis-Camel" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg></a>
-</nav>
   <p class="hint" id="guided-hint" aria-live="polite"></p>
 </section>
 
