@@ -153,7 +153,7 @@ def scan_secrets(files):
             continue
         for label, pattern in SECRET_CONTENT:
             if pattern.search(text):
-                findings.append(f"{arc} [{label}]")
+                findings.append((arc, label))
     return findings
 
 
@@ -215,7 +215,7 @@ def make_backup(args) -> int:
     if findings and not args.allow_secret_findings:
         print("error: possible secrets found (path and pattern only):", file=sys.stderr)
         for finding in findings:
-            print(f"  {finding}", file=sys.stderr)
+            print(f"  {finding[0]} [{finding[1]}]", file=sys.stderr)
         print("Review them; re-run with --allow-secret-findings only if they are "
               "known false positives.", file=sys.stderr)
         return 2

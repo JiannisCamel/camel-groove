@@ -221,7 +221,8 @@ def source_repo_url():
             or parsed.username or parsed.password or parsed.query or parsed.fragment
             or not re.fullmatch(r"/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?", parsed.path)):
         raise SystemExit("CAMEL_XOX_REPO_URL must be https://github.com/OWNER/REPOSITORY")
-    return value.rstrip("/")
+    owner, repo = parsed.path.strip("/").split("/")
+    return f"https://github.com/{owner}/{repo}"
 
 LANDING = """<!doctype html>
 <html lang="en">
@@ -231,6 +232,8 @@ LANDING = """<!doctype html>
 <title>CAMEL GROOVE by JiannisCamel · FM-1 Groovebox</title>
 <meta name="description" content="CAMEL GROOVE by JiannisCamel: an 808 drum machine, 303 A acid bassline, dedicated Synth 1 bass, Synth 2 VA/FM/PLUCK synth and SYNTH 3 preset synth for the M-VAVE FM-1. Techno meets rebetiko.">
 __OG_META__
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-camel-groove-v2.png">
+<link rel="shortcut icon" type="image/png" href="favicon-camel-groove-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -593,6 +596,39 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
  .hero-actions{gap:7px;margin:0 0 12px}
  .hero-actions a{flex:0 1 min(86%,310px);justify-content:center;font-size:.9rem;padding:8px 14px}
  .parts{gap:6px}
+
+/* Jiannis 2026-12-22: smaller top banner/buttons, discreet, no glow */
+.hero{min-height:0;padding:clamp(14px,2vw,24px);margin-bottom:12px;box-shadow:none}
+.hero:hover{box-shadow:none}
+.hero-visual{min-height:180px}
+.hero-image{height:clamp(175px,22vw,270px);filter:drop-shadow(0 14px 24px #000c)}
+.hero:hover .hero-image{filter:drop-shadow(0 14px 24px #000c)}
+.hero-actions{gap:7px;margin:0 0 10px}
+.hero-actions a{font-size:.88rem;padding:7px 14px;box-shadow:none}
+.hero-actions a.codes-btn{box-shadow:none}
+.hero-actions a:hover{transform:none;box-shadow:none}
+.parts{gap:5px}
+.parts span{padding:4px 9px;font-size:.78rem;box-shadow:none}
+.top-row .card,.ways>a,.ways .card{box-shadow:none}
+.top-row .card:hover,.ways>a:hover,.ways .card:hover{transform:none;box-shadow:none}
+.donate-links a{padding:6px 13px;box-shadow:none;font-size:.9rem}
+/* Jiannis 2026-12-22: logo a bit higher, top space tighter still */
+body{padding-top:5px}
+.lang-switch{margin-bottom:2px}
+.social-icons{margin-bottom:4px}
+.social-icons a{width:32px;height:32px}
+.hero{padding-top:6px}
+.kicker{margin-bottom:1px}
+h1{margin-bottom:6px}
+.tagline{margin-bottom:10px}
+@media(max-width:760px){body{padding-top:4px}.hero{padding:6px 14px 12px}}
+@media(max-width:760px){
+ .hero{padding:6px 14px 14px;gap:2px}
+ .hero-visual{min-height:150px}
+ .hero-image{height:clamp(150px,42vw,220px)}
+ .hero-actions a{flex:0 1 auto;padding:7px 12px;font-size:.88rem}
+}
+
  .parts span{font-size:.79rem;padding:5px 10px;letter-spacing:.02em}
 }
 
@@ -616,10 +652,9 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <a href="https://www.youtube.com/@Jiannis-Camel" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg></a>
 </nav>
 <section class="hero">
-<img class="brand-mark" src="img/jc-logo.png" alt="JC logo">
 <div class="hero-copy">
 <p class="kicker">JIANNISCAMEL PRESENTS</p>
-<h1>CAMEL GROOVE</h1>
+<h1><img src="img/camel-groove-logo.png" alt="Camel Groove" style="width:min(520px,100%);height:auto;display:block"></h1>
 <p class="tagline"><span class="lang-en">Techno meets rebetiko. One compact groovebox.</span><span class="lang-el">Το techno συναντά το ρεμπέτικο. Ένα μικρό groovebox.</span></p>
 <div class="hero-actions"><a href="emu/"><span class="lang-en">▶ Play in the emulator</span><span class="lang-el">▶ Παίξε στον emulator</span></a><a class="codes-btn" href="codes/"><span class="lang-en">Song codes CG</span><span class="lang-el">Κωδικοί κομματιών CG</span></a></div>
 <div class="parts" aria-label="Instrument engines"><span>808 DRUMS</span><span>303A ACID</span><span>SYNTH 1 BASS</span><span>SYNTH 2 VA/FM/PLUCK</span><span>SYNTH 3</span><span class="rebetiko">TECHNO REBETIKO</span><span>BREAKBEAT</span></div>
@@ -650,7 +685,7 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <nav class="ways" aria-label="CAMEL GROOVE project">
   <div class="card"><strong><a href="install/"><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 7v24m0 0-9-9m9 9 9-9M9 41h30"/></svg></span><span class="lang-en">Install v__VERSION____DRAFT_TAG__</span><span class="lang-el">Εγκατάσταση v__VERSION____DRAFT_TAG__</span></a> <a class="new" href="new/"><span class="lang-en">What's new?</span><span class="lang-el">Τι άλλαξε;</span></a></strong><span class="lang-en">Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span><span class="lang-el">Σύνδεσε το FM-1 με USB και εγκατάστησε από Chrome ή Edge. Δεν χρειάζεται να εγκαταστήσεις τίποτα στον υπολογιστή σου.</span></div>
   <div class="card donate"><strong><span style="color:#ffd24d"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="20" width="32" height="8"/><path d="M12 28v13h24V28M24 20v21M24 20c-6 0-9-2.5-9-6 0-3 2.5-5 5-4 3 1 4 6 4 10zm0 0c6 0 9-2.5 9-6 0-3-2.5-5-5-4-3 1-4 6-4 10z"/></svg></span><span class="lang-en">Support Camel Groove</span><span class="lang-el">Στήριξε το Camel Groove</span></strong><span class="lang-en">Camel Groove is free and open source, made with love. If it makes you smile, you can leave a small tip — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο και ανοιχτού κώδικα, φτιαγμένο με αγάπη. Αν σε κάνει να χαμογελάς, μπορείς να αφήσεις ένα μικρό φιλοδώρημα — ευχαριστώ.</span><span class="donate-links"><a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a><a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a></span></div>
-  <a href="manual/"><strong><span style="color:#39ff8e"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 13c-4-3.5-9-5-16-5v29c7 0 12 1.5 16 5 4-3.5 9-5 16-5V8c-7 0-12 1.5-16 5zm0 0v29"/></svg></span><span class="lang-en">User manuals · English / Ελληνικά</span><span class="lang-el">Οδηγοί χρήσης · English / Ελληνικά</span></strong><span class="lang-en">Choose the English or Greek beta manual, or open the current general user guide.</span><span class="lang-el">Διάλεξε τον αγγλικό ή τον ελληνικό οδηγό beta, ή άνοιξε τον τρέχοντα γενικό οδηγό χρήσης.</span></a> <a href="cheat-sheet.pdf"><span class="lang-en">Cheat sheet (PDF)</span><span class="lang-el">Σύντομος οδηγός (PDF)</span></a>
+  <a href="manual/"><strong><span style="color:#39ff8e"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 13c-4-3.5-9-5-16-5v29c7 0 12 1.5 16 5 4-3.5 9-5 16-5V8c-7 0-12 1.5-16 5zm0 0v29"/></svg></span><span class="lang-en">User manuals · English / Ελληνικά</span><span class="lang-el">Οδηγοί χρήσης · English / Ελληνικά</span></strong><span class="lang-en">Choose the English or Greek beta manual, or open the current general user guide.</span><span class="lang-el">Διάλεξε τον αγγλικό ή τον ελληνικό οδηγό beta, ή άνοιξε τον τρέχοντα γενικό οδηγό χρήσης.</span></a>
   <a class="press-banner" href="press/"><strong><span style="color:#ffb35c"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12h26v28H13a6 6 0 0 1-6-6z"/><path d="M7 34a6 6 0 0 1 6 6"/><path d="M33 18h6a2 2 0 0 1 2 2v14a6 6 0 0 1-6 6h-2"/><path d="M12 18h7M12 24h16M12 30h10"/><rect x="21" y="15" width="6" height="9" rx="3"/><path d="M19 21a5 5 0 0 0 10 0M24 26v4"/></svg></span><span class="lang-en">Press kit — writing about Camel Groove?</span><span class="lang-el">Press kit — γράφεις για το Camel Groove;</span></strong><span class="lang-en">Ready text, posters, videos and images for articles, videos and posts — copy, download, publish.</span><span class="lang-el">Έτοιμο κείμενο, αφίσες, βίντεο και εικόνες για άρθρα, βίντεο και αναρτήσεις — αντίγραψε, κατέβασε, δημοσίευσε.</span></a>
   <a href="backup/"><strong><span style="color:#4dd2ff"><svg class="card-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h19l7 7v29H12z"/><path d="M17 6v11h16V6M17 42V28h16v14"/></svg></span><span class="lang-en">Back up your project</span><span class="lang-el">Κράτα αντίγραφο του project σου</span></strong><span class="lang-en">Save your project to a file and load it back later. You can keep as many as you like.</span><span class="lang-el">Αποθήκευσε το project σου σε αρχείο και φόρτωσέ το ξανά αργότερα. Κράτα όσα θέλεις.</span></a>
   <a href="codes/"><strong><span style="color:#43e4ee"><svg class="card-icon card-icon-right" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="14" width="36" height="20" rx="4"/><path d="M13 24h.01M20 24h.01M27 24h.01M34 24h.01" stroke-width="5"/></svg></span><span class="lang-en">Song codes CG-xxxx</span><span class="lang-el">Κωδικοί κομματιών CG-xxxx</span></strong><span class="lang-en">Same code, same track. Play ready techno, techno rebetiko and breakbeat (CG-B) codes in the emulator, and share your own.</span><span class="lang-el">Ίδιος κωδικός, ίδιο κομμάτι. Παίξε έτοιμους κωδικούς techno, techno rebetiko και breakbeat (CG-B) στον emulator, και μοιράσου τους δικούς σου.</span></a>
@@ -692,7 +727,7 @@ h1{font-size:clamp(2.7rem,5vw,4.9rem);margin-bottom:12px}
 <details><summary><span class="lang-en">Can I try it without an FM-1?</span><span class="lang-el">Μπορώ να το δοκιμάσω χωρίς FM-1;</span></summary>
 <p><span class="lang-en">Yes — the <a href="emu/">browser emulator</a> runs the same code as the device. Play it with a mouse, a touch screen or the keyboard, and export your track as .x0b for a real FM-1 later.</span><span class="lang-el">Ναι — ο <a href="emu/">emulator στον browser</a> τρέχει τον ίδιο κώδικα με τη συσκευή. Παίξε με ποντίκι, οθόνη αφής ή πληκτρολόγιο, και εξήγαγε το κομμάτι σου ως .x0b για πραγματικό FM-1 αργότερα.</span></p></details>
 <details><summary><span class="lang-en">Techno, techno rebetiko or breakbeat — how do I generate a track?</span><span class="lang-el">Techno, techno rebetiko ή breakbeat — πώς φτιάχνω κομμάτι;</span></summary>
-<p><span class="lang-en">Go to the JAM page. Press the 14th white key for a techno track (acid, dub, ethnic or minimal style), the 15th white key for techno rebetiko — bouzouki and baglamas over a techno beat, zeibekiko 9/8 in a random world and dromos (PIRAEUS/SMYRNA/ZEIBEKIKO DUB/HASAPIKO ACID; HIJ/OUSAK/RAST/SABAH/HIJKAR) — or the 16th white key for breakbeat: broken drums with no four-on-the-floor, a Prodigy-style synth, aggressive or softer from press to press. Every generated track starts on the intro and holds it; call build, drop and break with the white keys, or press the 5th white key (AUTO) to let it run by itself.</span><span class="lang-el">Πήγαινε στη σελίδα JAM. Πάτα το 14ο άσπρο πλήκτρο για techno κομμάτι (acid, dub, ethnic ή minimal στυλ), το 15ο άσπρο πλήκτρο για techno rebetiko — μπουζούκι και μπαγλαμάς πάνω σε techno ρυθμό, ζεϊμπέκικο 9/8 σε τυχαίο κόσμο και δρόμο (PIRAEUS/SMYRNA/ZEIBEKIKO DUB/HASAPIKO ACID· HIJ/OUSAK/RAST/SABAH/HIJKAR) — ή το 16ο άσπρο πλήκτρο για breakbeat: σπασμένα τύμπανα χωρίς four-on-the-floor, synth σε στυλ Prodigy, επιθετικό ή πιο απαλό από πάτημα σε πάτημα. Κάθε φτιαγμένο κομμάτι ξεκινά στο intro και το κρατά· κάλεσε build, drop και break με τα άσπρα πλήκτρα, ή πάτα το 5ο άσπρο πλήκτρο (AUTO) να τρέξει μόνο του.</span></p></details>
+<p><span class="lang-en">Go to the JAM page. Press the 14th white key for a techno track (acid, dub, ethnic, minimal or modulation style), the 15th white key for techno rebetiko — bouzouki and baglamas over a techno beat, zeibekiko 9/8 in a random world and dromos (PIRAEUS/SMYRNA/ZEIBEKIKO DUB/HASAPIKO ACID; HIJ/OUSAK/RAST/SABAH/HIJKAR) — or the 16th white key for breakbeat: broken drums with no four-on-the-floor, a Prodigy-style synth, aggressive or softer from press to press. Every generated track starts on the intro and holds it; call build, drop and break with the white keys, or press the 5th white key (AUTO) to let it run by itself.</span><span class="lang-el">Πήγαινε στη σελίδα JAM. Πάτα το 14ο άσπρο πλήκτρο για techno κομμάτι (acid, dub, ethnic, minimal ή modulation στυλ), το 15ο άσπρο πλήκτρο για techno rebetiko — μπουζούκι και μπαγλαμάς πάνω σε techno ρυθμό, ζεϊμπέκικο 9/8 σε τυχαίο κόσμο και δρόμο (PIRAEUS/SMYRNA/ZEIBEKIKO DUB/HASAPIKO ACID· HIJ/OUSAK/RAST/SABAH/HIJKAR) — ή το 16ο άσπρο πλήκτρο για breakbeat: σπασμένα τύμπανα χωρίς four-on-the-floor, synth σε στυλ Prodigy, επιθετικό ή πιο απαλό από πάτημα σε πάτημα. Κάθε φτιαγμένο κομμάτι ξεκινά στο intro και το κρατά· κάλεσε build, drop και break με τα άσπρα πλήκτρα, ή πάτα το 5ο άσπρο πλήκτρο (AUTO) να τρέξει μόνο του.</span></p></details>
 <details><summary><span class="lang-en">Is it free? Can I support it?</span><span class="lang-el">Είναι δωρεάν; Μπορώ να το στηρίξω;</span></summary>
 <p><span class="lang-en">Camel Groove is free software under GPL-3.0-only. If it makes you smile, a small tip via <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> or <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> is very welcome — thank you.</span><span class="lang-el">Το Camel Groove είναι ελεύθερο λογισμικό με άδεια GPL-3.0-only. Αν σε κάνει να χαμογελάς, ένα μικρό φιλοδώρημα μέσω <a href="https://paypal.com/paypalme/jantonitsas" rel="noopener">PayPal</a> ή <a href="https://buymeacoffee.com/jianniscamel" rel="noopener">Buy Me a Coffee</a> είναι πολύ ευπρόσδεκτο — ευχαριστώ.</span></p></details>
 </section>
@@ -1059,8 +1094,8 @@ small { color:var(--muted); }
                                         .replace("__OG_META__", og_meta("CAMEL GROOVE by JiannisCamel · FM-1 Groovebox", "https://camel-groove.netlify.app/").rstrip()),
                                         encoding="utf-8")
         (stage / "img").mkdir(exist_ok=True)
-        shutil.copy2(SRC / "assets" / "jc-logo.png", stage / "img" / "jc-logo.png")
         shutil.copy2(SRC / "docs" / "img" / "camel-groove-logo.png", stage / "img" / "camel-groove-logo.png")
+        shutil.copy2(SRC / "docs" / "img" / "camel-groove-logo.png", stage / "img" / "camel-groove-logo-final.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-blue-hero.webp", stage / "img" / "fm1-blue-hero.webp")
         shutil.copy2(SRC / "docs" / "img" / "card.png", stage / "img" / "card.png")
         shutil.copy2(SRC / "docs" / "img" / "fm1-panel.svg", stage / "img" / "fm1-panel.svg")
