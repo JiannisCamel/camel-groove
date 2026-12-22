@@ -61,13 +61,39 @@ code { background:#1a2c47; border-radius:6px; padding:1px 7px; font-size:.95em; 
 a { color:var(--cyan); }
 footer { margin-top:48px; color:var(--muted); font-size:15px; }
 </style>
+
+<style>/* subpages header 2026-12-23 draft: final logo, tight top, tidy gaps */
+body{padding-top:14px!important}
+main{padding-top:14px!important}
+.cg-logo{display:block;text-align:center;margin:2px auto 12px;line-height:0}
+.cg-logo img{width:clamp(230px,44vw,350px);height:auto;max-width:100%}
+h1 .cg-logo{margin-bottom:4px}
+.lang-switch{margin-bottom:4px!important}
+</style>
+
+<style>/* subpages header v2 2026-12-23: tight top, mobile */
+body{padding-top:6px!important}
+main{padding-top:0!important;margin-top:0!important}
+.lang-switch{margin:0 0 2px!important}
+.lang-switch button{padding:4px 13px!important}
+.cg-logo{margin:0 auto 6px!important;padding:8px 8px 5px!important}
+.cg-logo img{width:clamp(200px,54vw,300px)!important}
+.kicker{margin:4px 0 4px!important}
+h1{margin-top:6px!important}
+@media(max-width:600px){
+ body{padding-top:4px!important}
+ .cg-logo img{width:205px!important}
+ .cg-logo{margin-bottom:4px!important}
+ h1{margin-top:4px!important}
+}
+</style>
 </head>
 <body>
 <main>
 <div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
 <button type="button" id="lang-en" aria-pressed="true">EN</button>
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
-</div>
+</div><a class="cg-logo" href="../" aria-label="Camel Groove home"><img src="../img/camel-groove-logo-final.png" alt="Camel Groove" width="1024" height="488"></a>
 
 <p class="kicker">CAMEL GROOVE · FM-1</p>
 <h1><span class="lang-en">Song codes</span><span class="lang-el">Κωδικοί κομματιών</span></h1>
@@ -164,6 +190,15 @@ footer { margin-top:48px; color:var(--muted); font-size:15px; }
     document.documentElement.lang = lang;
     document.getElementById("lang-en").setAttribute("aria-pressed", lang === "en");
     document.getElementById("lang-el").setAttribute("aria-pressed", lang === "el");
+    document.querySelectorAll("[aria-label]").forEach(function (el) {
+      if (!el.dataset.langOrigAria) el.dataset.langOrigAria = el.getAttribute("aria-label");
+      var v = el.dataset.langOrigAria;
+      if (!/[\u0370-\u03FF]/.test(v)) return;
+      var parts = v.split(/ · | \/ /);
+      var en = parts.filter(function (x) { return !/[\u0370-\u03FF]/.test(x); }).join(" · ");
+      var elx = parts.filter(function (x) { return /[\u0370-\u03FF]/.test(x); }).join(" · ");
+      if (en && elx) el.setAttribute("aria-label", lang === "el" ? elx : en);
+    });
     try { localStorage.setItem("camel-groove-lang", lang); } catch (e) {}
   }
   document.getElementById("lang-en").addEventListener("click", function () { set("en"); });

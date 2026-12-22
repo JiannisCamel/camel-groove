@@ -44,16 +44,41 @@ body.el .lang-en { display:none !important; }
 .lang-switch button { font:700 .9rem "Barlow",sans-serif; color:#b7c9dc; background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
 .lang-switch button[aria-pressed="true"] { color:#06202b; background:#43e4ee; border-color:#43e4ee; }
 </style>
+
+<style>/* subpages header 2026-12-23 draft: final logo, tight top, tidy gaps */
+body{padding-top:14px!important}
+main{padding-top:14px!important}
+.cg-logo{display:block;text-align:center;margin:2px auto 12px;line-height:0}
+.cg-logo img{width:clamp(230px,44vw,350px);height:auto;max-width:100%}
+h1 .cg-logo{margin-bottom:4px}
+.lang-switch{margin-bottom:4px!important}
+</style>
+
+<style>/* subpages header v2 2026-12-23: tight top, mobile */
+body{padding-top:6px!important}
+main{padding-top:0!important;margin-top:0!important}
+.lang-switch{margin:0 0 2px!important}
+.lang-switch button{padding:4px 13px!important}
+.cg-logo{margin:0 auto 6px!important;padding:8px 8px 5px!important}
+.cg-logo img{width:clamp(200px,54vw,300px)!important}
+.kicker{margin:4px 0 4px!important}
+h1{margin-top:6px!important}
+@media(max-width:600px){
+ body{padding-top:4px!important}
+ .cg-logo img{width:205px!important}
+ .cg-logo{margin-bottom:4px!important}
+ h1{margin-top:4px!important}
+}
+</style>
 </head>
 <body>
 <main>
 <div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
 <button type="button" id="lang-en" aria-pressed="true">EN</button>
 <button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
-</div>
+</div><a class="cg-logo" href="../" aria-label="Camel Groove home"><img src="../img/camel-groove-logo-final.png" alt="Camel Groove" width="1024" height="488"></a>
 
 <p class="kicker">Press Kit · 0.2.68-beta</p>
-<h1>CAMEL GROOVE</h1>
 <p><strong>Techno meets rebetiko — now with breakbeat.</strong> Free generative groovebox firmware for the M-VAVE FM-1, by JiannisCamel. Everything on this page may be used freely when writing about Camel Groove.</p>
 <img class="hero" src="../img/fm1-blue-hero.webp" alt="M-VAVE FM-1 running Camel Groove">
 

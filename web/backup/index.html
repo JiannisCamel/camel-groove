@@ -79,10 +79,65 @@ td { border-color:#34516c !important; }
   label.pick { position: relative; }
   a { color: inherit; }
 </style>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CAMEL GROOVE">
+<meta property="og:title" content="Back up · CAMEL GROOVE">
+<meta property="og:description" content="CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko.">
+<meta property="og:url" content="https://camel-groove.netlify.app/backup/">
+<meta property="og:image" content="https://camel-groove.netlify.app/img/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="CAMEL GROOVE — Techno meets rebetiko. One compact groovebox for the M-VAVE FM-1.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Back up · CAMEL GROOVE">
+<meta name="twitter:description" content="CAMEL GROOVE by JiannisCamel: techno and techno rebetiko groovebox firmware for the M-VAVE FM-1. Techno meets rebetiko.">
+<meta name="twitter:image" content="https://camel-groove.netlify.app/img/card.png">
+<style>
+/* EL/EN switch, same σηματάκι as homepage */
+.lang-el { display:none !important; }
+body.el .lang-el { display:revert !important; }
+body.el .lang-en { display:none !important; }
+.lang-switch { display:flex; justify-content:flex-end; gap:6px; margin:0 0 14px; }
+.lang-switch button { font:700 .9rem "Barlow",sans-serif; color:#b7c9dc; background:#101c35cc; border:1px solid #49627f; border-radius:999px; padding:6px 16px; cursor:pointer; }
+.lang-switch button[aria-pressed="true"] { color:#06202b; background:#43e4ee; border-color:#43e4ee; }
+</style>
+
+<style>/* subpages header 2026-12-23 draft: final logo, tight top, tidy gaps */
+body{padding-top:14px!important}
+main{padding-top:14px!important}
+.cg-logo{display:block;text-align:center;margin:2px auto 12px;line-height:0}
+.cg-logo img{width:clamp(230px,44vw,350px);height:auto;max-width:100%}
+h1 .cg-logo{margin-bottom:4px}
+.lang-switch{margin-bottom:4px!important}
+main{max-width:760px!important}
+</style>
+
+<style>/* subpages header v2 2026-12-23: tight top, mobile */
+body{padding-top:6px!important}
+main{padding-top:0!important;margin-top:0!important}
+.lang-switch{margin:0 0 2px!important}
+.lang-switch button{padding:4px 13px!important}
+.cg-logo{margin:0 auto 6px!important;padding:8px 8px 5px!important}
+.cg-logo img{width:clamp(200px,54vw,300px)!important}
+.kicker{margin:4px 0 4px!important}
+h1{margin-top:6px!important}
+@media(max-width:600px){
+ body{padding-top:4px!important}
+ .cg-logo img{width:205px!important}
+ .cg-logo{margin-bottom:4px!important}
+ h1{margin-top:4px!important}
+}
+</style>
 </head>
 <body>
 <main>
-  <a class="home" href="../">CAMEL GROOVE</a>
+<div class="lang-switch" role="group" aria-label="Language / Γλώσσα">
+<button type="button" id="lang-en" aria-pressed="true">EN</button>
+<button type="button" id="lang-el" aria-pressed="false">ΕΛ</button>
+</div>
+
+  <a class="cg-logo" href="../" aria-label="Camel Groove home"><img src="../img/camel-groove-logo-final.png" alt="Camel Groove" width="1024" height="488"></a>
   <h1>Back up your project</h1>
   <p>Save the project on your FM-1 to a file on this computer, and load it back later. Keep as many projects as you
     like this way, and keep your songs safe while you try other firmware.</p>
@@ -527,6 +582,137 @@ $("restore").addEventListener("click", async () => {
     setBusy(false);
   }
 });
+</script>
+<script>
+/* EL/EN language switch, same σηματάκι as the homepage.
+   Default English only; ΕΛ shows Greek only. Choice is remembered
+   in the same localStorage key as the homepage. */
+(function () {
+  var GREEK = /[\u0370-\u03FF]/;
+  function sideIsGreek(nodes) {
+    return nodes.some(function (n) { return GREEK.test(n.textContent || ""); });
+  }
+  function wrap(nodes, cls) {
+    var span = document.createElement("span");
+    span.className = cls;
+    nodes.forEach(function (n) { span.appendChild(n); });
+    return span;
+  }
+  /* Split an element whose children contain "EN · ΕΛ" (either order)
+     into lang-en / lang-el spans. */
+  function splitElement(el) {
+    if (!el || el.dataset.langSplit) return false;
+    if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return false;
+    if (el.querySelector && el.querySelector("input,select,textarea")) return false;
+    if (el.querySelector && el.querySelector(".lang-en,.lang-el")) return false;
+    var kids = Array.prototype.slice.call(el.childNodes);
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType !== 3) continue;
+      var seps = [], m, re = /\s·\s/g;
+      while ((m = re.exec(n.textContent))) seps.push([m.index, m[0].length]);
+      for (var s = 0; s < seps.length; s++) {
+      var idx = seps[s][0];
+      var before = kids.slice(0, i), after = kids.slice(i + 1);
+      var bTxt = n.textContent.slice(0, idx), aTxt = n.textContent.slice(idx + seps[s][1]);
+      if (bTxt) before.push(document.createTextNode(bTxt));
+      if (aTxt) after.unshift(document.createTextNode(aTxt));
+      if (sideIsGreek(before) === sideIsGreek(after)) continue;
+      var enNodes = sideIsGreek(before) ? after : before;
+      var elNodes = sideIsGreek(before) ? before : after;
+      el.textContent = "";
+      el.appendChild(wrap(enNodes, "lang-en"));
+      el.appendChild(wrap(elNodes, "lang-el"));
+      el.dataset.langSplit = "1";
+      return true;
+      }
+    }
+    return false;
+  }
+  function splitAttrs(el) {
+    ["title", "aria-label"].forEach(function (attr) {
+      var v = el.getAttribute && el.getAttribute(attr);
+      var sep = v && v.indexOf(" · ") >= 0 ? " · " : (v && v.indexOf(" / ") >= 0 ? " / " : null);
+      if (!v || !sep) return;
+      var parts = v.split(sep);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+      if (!en || !elx) return;
+      el.setAttribute("data-lang-en-" + attr, en);
+      el.setAttribute("data-lang-el-" + attr, elx);
+    });
+  }
+  function applyAttrs(lang) {
+    document.querySelectorAll("[data-lang-en-title],[data-lang-en-aria-label]").forEach(function (el) {
+      ["title", "aria-label"].forEach(function (attr) {
+        var v = el.getAttribute("data-lang-" + (lang === "el" ? "el-" : "en-") + attr);
+        if (v) el.setAttribute(attr, v);
+      });
+    });
+  }
+  function scan(root) {
+    var els = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll("*")) : [];
+    els.reverse().forEach(function (el) {
+      if (el.classList && el.classList.contains("lang-switch")) { splitAttrs(el); return; }
+      if (el.closest(".lang-switch")) return;
+      splitAttrs(el);
+      splitElement(el);
+    });
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("camel-groove-lang"); } catch (e) {}
+  var q = new URLSearchParams(location.search).get("lang");
+  var lang = (q === "el" || q === "en") ? q : (saved === "el" ? "el" : "en");
+  var origTitle = document.title;
+  function applyTitle(l) {
+    if (!GREEK.test(origTitle)) return;
+    var parts = origTitle.split(/ · | \/ /);
+    var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" · ");
+    var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" · ");
+    if (en && elx) document.title = l === "el" ? elx : en;
+  }
+  function set(l) {
+    lang = l;
+    applyTitle(l);
+    document.body.classList.toggle("el", l === "el");
+    document.documentElement.lang = l;
+    document.getElementById("lang-en").setAttribute("aria-pressed", l === "en");
+    document.getElementById("lang-el").setAttribute("aria-pressed", l === "el");
+    applyAttrs(l);
+    try { localStorage.setItem("camel-groove-lang", l); } catch (e) {}
+  }
+  document.getElementById("lang-en").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.enUrl; if(u){try{localStorage.setItem("camel-groove-lang","en");}catch(e){} location.href=u;} else set("en"); });
+  document.getElementById("lang-el").addEventListener("click", function () { var u=document.querySelector(".lang-switch").dataset.elUrl; if(u){try{localStorage.setItem("camel-groove-lang","el");}catch(e){} location.href=u;} else set("el"); });
+  scan(document.body);
+  set(lang);
+  /* Dynamic bilingual strings set by the page JS (status, hints):
+     split them the same way when they appear. */
+  var busy = false;
+  new MutationObserver(function (muts) {
+    if (busy) return;
+    busy = true;
+    try {
+      muts.forEach(function (m) {
+        var t = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+        if (t && t.closest && t.tagName !== "SCRIPT" && t.tagName !== "STYLE" && !t.closest(".lang-switch") && !t.closest("#device")) {
+          delete t.dataset.langSplit;
+          if (splitElement(t)) applyAttrs(lang);
+        }
+      });
+    } finally { busy = false; }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  /* confirm() dialogs are bilingual too: show only the chosen language */
+  var origConfirm = window.confirm.bind(window);
+  window.confirm = function (msg) {
+    if (typeof msg === "string" && GREEK.test(msg)) {
+      var parts = msg.split(/\n\n| · /);
+      var en = parts.filter(function (x) { return !GREEK.test(x); }).join(" ");
+      var elx = parts.filter(function (x) { return GREEK.test(x); }).join(" ");
+      if (en && elx) msg = lang === "el" ? elx : en;
+    }
+    return origConfirm(msg);
+  };
+})();
 </script>
 </body>
 </html>
