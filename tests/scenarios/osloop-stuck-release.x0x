@@ -17,10 +17,10 @@ expect osloop 1
 wait 1800
 expect osloop 2
 # hold white 7 (the techno generate key) as a one-shot, past the end
-key w6 down
+key w13 down
 wait 3000
 expect osloop 3
-key w6 up
+key w13 up
 wait 300
 # mute the loop: with the release delivered, nothing keeps repeating
 spin K3 -1
@@ -41,11 +41,11 @@ expect playing 0
 osmark
 wait 3000
 expect oneshotssince 0
-# generate works again: white 7 is techno, not a stuck one-shot
+# generate works again: white 14 is techno, not a stuck one-shot
 tap PLAY
 wait 500
 expect playing 1
-tapkey w6
+tapkey w13
 wait 800
 said TECHNO
 # CLEAR while still holding the key: the hold lets go too
@@ -82,7 +82,7 @@ expect oneshotssince 0
 tap PLAY
 wait 500
 expect playing 1
-tapkey w8
+tapkey w15
 wait 500
 tap SEL
 wait 800

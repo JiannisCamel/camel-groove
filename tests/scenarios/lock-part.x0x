@@ -16,13 +16,13 @@ tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w6
+tapkey w13
 wait 200
 said TECHNO ACID
 snapline 0
 snapdrum
 expect genroot0 11
-expect sound1.0.0 52
+expect sound1.0.0 64
 # SEL + black 2: lock the 303A
 press SEL
 tapkey b1
@@ -37,13 +37,13 @@ tapkey w1
 tapkey w2
 tapkey w3
 release SEL
-tapkey w6
+tapkey w13
 wait 200
 said LOCK 303A: NEW TRACK
 expect linechg0 0
 expect drumchg 1
 expect genroot0 11
-expect sound1.0.0 52
+expect sound1.0.0 64
 expect songgenre 0
 expect lockpart 1
 # the sections keep it: DROP and back to INTRO (stopped, so each
@@ -72,7 +72,7 @@ tapkey b0
 release SEL
 said LOCK 808
 expect lockpart 0
-tapkey w6
+tapkey w13
 wait 300
 said LOCK 808: NEW TRACK
 expect drumchg 0

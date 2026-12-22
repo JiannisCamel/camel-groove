@@ -1,9 +1,9 @@
 # Song code (0.2.57 draft): SEL + digits on JAM types CG-xxxx,
-# white 7 loads it as techno, white 8 as techno rebetiko. The same
+# white 14 loads it as techno, white 15 as techno rebetiko. The same
 # code must remake the same track (patterns identical after reload).
 wait 300
 listen
-# type 4821 (white 4,8,2,1), load techno (white 7)
+# type 4821 (white 4,8,2,1), load techno (white 14)
 press SEL
 tapkey w3
 tapkey w7
@@ -11,12 +11,12 @@ tapkey w1
 tapkey w0
 release SEL
 said CODE READY CG-4821
-tapkey w6
+tapkey w13
 wait 300
 said TECHNO ACID
 snapproj
 # change the track, then reload the same code: identical again
-tapkey w6
+tapkey w13
 wait 300
 press SEL
 tapkey w3
@@ -24,18 +24,18 @@ tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w6
+tapkey w13
 wait 300
 said TECHNO ACID
 expect projsame 1
-# same digits as rebetiko (white 8), twice
+# same digits as rebetiko (white 15), twice
 press SEL
 tapkey w3
 tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w7
+tapkey w14
 wait 300
 said PIRAEUS HIJ
 snapproj
@@ -45,7 +45,7 @@ tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w7
+tapkey w14
 wait 300
 said PIRAEUS HIJ
 expect projsame 1

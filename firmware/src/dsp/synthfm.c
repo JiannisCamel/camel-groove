@@ -142,6 +142,23 @@ int synthfm_active(const synthfm_t *s)
         if (s->voice[j].active) return 1;
     return 0;
 }
+/* Overload guard, draft6 part C: release tails are shed before any gated
+ * (approved) voice is touched. Only an ungated voice whose envelope has
+ * already fallen below env_max ends here; a gated voice never does, at
+ * any threshold. Called once a block while the guard is engaged, so a
+ * tail that crosses the floor mid-release stops costing CPU then. */
+int synthfm_shed_tails(synthfm_t *s, float env_max)
+{
+    int j, n = 0;
+    if (!s || env_max <= 0.0f) return 0;
+    for (j = 0; j < SYNTHFM_VOICES; j++) {
+        synthfm_voice_t *v = &s->voice[j];
+        if (v->active && !v->gate && v->env < env_max) {
+            v->env = 0.0f; v->active = 0; v->stage = 0; n++;
+        }
+    }
+    return n;
+}
 __attribute__((noinline)) static void synthfm_render_clean(synthfm_t *s, float *out, int n)
 {
     int i,j; float harm=(s->ratio-0.5f)/15.5f, bite=fm_sqrtf(s->index/7.0f), growl=s->feedback/0.8f;
@@ -165,17 +182,19 @@ __attribute__((noinline)) static void synthfm_render_clean(synthfm_t *s, float *
             if(v->gate) {
                 if(v->stage==1) { v->env+=(1.0f-v->env)*a_step; if(v->env>=0.9995f){v->env=1.0f;v->stage=2;} }
                 else if(v->stage==2) { v->env+=(s->sustain-v->env)*d_step; if(v->env<=s->sustain+0.0005f){v->env=s->sustain;v->stage=3;} }
-            } else { v->stage=4; v->env-=v->env*r_step; if(v->env<0.00008f){v->env=0.0f;v->active=0;v->stage=0;continue;} }
+            } else { v->stage=4; v->env-=v->env*r_step; if(v->env<0.001f /* CPU draft5: -60dB tail expiry, was -82dB stacked tails */){v->env=0.0f;v->active=0;v->stage=0;continue;} }
             inc=v_inc[j];
             th=v->carrier_phase*6.28318530718f;
-            if (s->bass_mode==1) {          /* Clean Sub */
-                x=fm_sinf(th) + harm*0.55f*fm_sinf(2.0f*th) + harm*harm*0.18f*fm_sinf(3.0f*th);
+            if (s->bass_mode==1) {          /* Clean Sub: harmonics by identity, 2 polys not 3 */
+                float sn=fm_sinf(th), cs=fm_cosf(th);
+                x=sn + harm*0.55f*(2.0f*sn*cs) + harm*harm*0.18f*(sn*(3.0f-4.0f*sn*sn));
                 x*=clean_gain;
                 v->lp += (x-v->lp)*clean_lp;
                 sample=v->lp*1.12f;
             } else if (s->bass_mode==2) {   /* Dub Round */
-                x=fm_sinf(th) + (0.10f+0.38f*harm)*v->env*fm_sinf(2.0f*th) + 0.05f*fm_sinf(3.0f*th);
-                x*=dub_d; x=x/(1.0f+0.55f*(x<0.0f?-x:x))*dub_g;
+                float sn=fm_sinf(th), cs=fm_cosf(th), rr;
+                x=sn + (0.10f+0.38f*harm)*v->env*(2.0f*sn*cs) + 0.05f*(sn*(3.0f-4.0f*sn*sn));
+                x*=dub_d; rr=fm_rsqrtf(1.0f+0.55f*(x<0.0f?-x:x)); x=x*rr*rr*dub_g;
                 v->lp += (x-v->lp)*dub_lp;
                 sample=v->lp*0.72f;
             } else {                        /* Analog Punch */
@@ -217,7 +236,7 @@ void synthfm_render(synthfm_t *s, float *out, int n)
             if(v->gate) {
                 if(v->stage==1) { v->env+=(1.0f-v->env)*a_step; if(v->env>=0.9995f){v->env=1.0f;v->stage=2;} }
                 else if(v->stage==2) { v->env+=(s->sustain-v->env)*d_step; if(v->env<=s->sustain+0.0005f){v->env=s->sustain;v->stage=3;} }
-            } else { v->stage=4; v->env-=v->env*r_step; if(v->env<0.00008f){v->env=0.0f;v->active=0;v->stage=0;continue;} }
+            } else { v->stage=4; v->env-=v->env*r_step; if(v->env<0.001f /* CPU draft5: -60dB tail expiry, was -82dB stacked tails */){v->env=0.0f;v->active=0;v->stage=0;continue;} }
             inc=v_inc[j];
             /* index envelope: the clang decays with the note instead of
              * sustaining at full brightness (0.2.36) */

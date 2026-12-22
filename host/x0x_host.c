@@ -1508,6 +1508,8 @@ int main(int argc, char **argv)
             pat_cast_seed[pat] = !strcmp(b, "none") ? 0
                 : !strcmp(b, "hybrid")
                 ? ~proj.pat[pat].bass[3].gen.seed
+                : !strcmp(b, "draft")
+                ? proj.pat[pat].bass[3].gen.seed ^ CAST_SEED_DRAFT_XOR
                 : proj.pat[pat].bass[3].gen.seed;
             run_ms(1);
         } else if (!strcmp(cmd, "master"))

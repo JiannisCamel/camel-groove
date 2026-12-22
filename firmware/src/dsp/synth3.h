@@ -38,4 +38,5 @@ void synth3_note_off(synth3_t *s, int note);
 void synth3_all_off(synth3_t *s);
 int synth3_active(const synth3_t *s);
 void synth3_voice_cap(synth3_t *s, int max_voices); /* guard: release oldest past the cap */
+int synth3_shed_tails(synth3_t *s, float env_max); /* guard: end ungated tails below env_max; gated voices untouched; returns count */
 void synth3_render(synth3_t *s, float *out, int n);   /* WRITES mono */

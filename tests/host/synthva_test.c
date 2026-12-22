@@ -42,7 +42,18 @@ int main(void) {
     synthva_note_on(&s,64,100);
     for(i=0;i<24;i++) synthva_render(&s,b,2048);
     if(s.voice[0].env_stage!=3 || fabsf(s.voice[0].env-(32.0f/127.0f))>0.01f) return 9;
-    synthva_note_off(&s,64); synthva_render(&s,b,2048);
-    if(s.voice[0].env_stage!=4) return 10;
+    /* Release stage must be entered promptly after note-off. Check
+     * shortly after it (64 samples): with RELEASE pot 0 (8 ms) and
+     * sustain 32/127, a whole 2048-sample block already decays env
+     * below the -60 dB tail-expiry threshold (0.001), so the voice
+     * has correctly expired (stage 0) by then -- checking stage 4
+     * only after 2048 samples was the stale pre-draft5 assumption. */
+    synthva_note_off(&s,64); synthva_render(&s,b,64);
+    if(s.voice[0].env_stage!=4 || !s.voice[0].active ||
+       s.voice[0].env<=0.001f || s.voice[0].env>=(32.0f/127.0f)) return 10;
+    /* Separately: the tail then expires cleanly at -60 dB instead of
+     * ringing on inaudibly (env/active/stage all cleared). */
+    for(i=0;i<10 && s.voice[0].active;i++) synthva_render(&s,b,2048);
+    if(s.voice[0].active || s.voice[0].env_stage!=0 || s.voice[0].env!=0.0f) return 13;
     puts("synthva: ok (presets, parameters, polyBLEP, voice stealing, ADSR, release, bounds)"); return 0;
 }

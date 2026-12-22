@@ -62,7 +62,7 @@ run pluck sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -I. -I
 run kompania sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/kompania_test tests/host/kompania_test.c firmware/src/dsp/kompania.c -lm && $OUT/kompania_test"
 run synth3 sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -Ifirmware/src -o $OUT/synth3_test tests/host/synth3_test.c firmware/src/dsp/synth3.c -lm && $OUT/synth3_test"
 run oneshot sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/oneshot_test tests/host/oneshot_test.c firmware/src/dsp/oneshot.c -lm && $OUT/oneshot_test"
-run cpu-opt sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/cpu_opt_test tests/host/cpu_opt_test.c firmware/src/dsp/synth3.c firmware/src/dsp/kompania.c firmware/src/dsp/oneshot.c -lm && $OUT/cpu_opt_test"
+run cpu-opt sh -c "$CC -std=c99 -O2 -ffp-contract=off -Wall -Wextra -Werror -Ifirmware/src/dsp -o $OUT/cpu_opt_test tests/host/cpu_opt_test.c firmware/src/dsp/synth3.c firmware/src/dsp/kompania.c firmware/src/dsp/oneshot.c firmware/src/dsp/synthfm.c firmware/src/dsp/pluck.c -lm && $OUT/cpu_opt_test"
 run synth-pair sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_pair_test tests/host/synth_pair_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_pair_test"
 run synth-preset-bank sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_preset_bank_test tests/host/synth_preset_bank_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_preset_bank_test"
 run synth-independence sh -c "$CC -std=c99 -O2 -Wall -Wextra -Werror -I. -Ifirmware/src/dsp -o $OUT/synth_independence_test tests/host/synth_independence_test.c firmware/src/dsp/synthva.c firmware/src/dsp/synthfm.c -lm && $OUT/synth_independence_test"
@@ -137,6 +137,7 @@ fi
 if command -v node >/dev/null 2>&1; then
     run emu-project-transfer node tests/host/emu_project_transfer_test.mjs
     run emu-first-visit node tests/host/emu_first_visit_test.mjs
+    run emu-play-refresh node tests/host/emu_play_refresh_test.mjs
     run audio-visual node tests/host/audio_visual_test.mjs
 else
     skip emu-project-transfer "no node"
@@ -223,7 +224,7 @@ run perf16_response sh -c "$CC -O1 -ffp-contract=off -std=c99 -Wall -Wextra -Wno
 run midicc sh -c "$CC -O0 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -DX0X_HOST -DX0X_SHARED_TABLES_EXTERNAL \
     -Ifirmware/src -Ifirmware/src/dsp -Ibuild/gen -o $OUT/midicc_test tests/host/midicc_test.c $ENG_U -lm && $OUT/midicc_test"
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # the browser build, when it can be built
-    printf 'wav emu_ref.wav\nwait 500\ntapkey b0\ntapkey w0\ntapkey w8\ntap PLAY\nwait 2960\nwavstop\n' > build/host/emu_ref.x0x
+    printf 'wav emu_ref.wav\nwait 500\ntap EDIT\ntapkey b0\ntapkey w0\ntapkey w8\ntap PLAY\nwait 2880\nwavstop\n' > build/host/emu_ref.x0x
     run emu sh -c "sh web/emu/build.sh >/dev/null 2>&1 && build/host/x0x_host build/host/emu_ref.x0x build/host >/dev/null && \
         node tests/host/emu_test.mjs build/emu/x0x.wasm build/host/emu_ref.wav"
 else

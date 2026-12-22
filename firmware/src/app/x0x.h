@@ -82,6 +82,13 @@ extern uint8_t pat_cast_ovr[NPAT][4];
  * never re-derived -- it keeps the saved sound, as before. Persisted
  * after pat_cast_ovr in the settings object's tail. */
 extern uint32_t pat_cast_seed[NPAT];
+/* Cast version in the marker itself (no new storage): record ==
+ * lane seed = pre-hybrid, == ~seed = live 0.2.65/0.2.66 hybrid,
+ * == seed ^ CAST_SEED_DRAFT_XOR = this draft (16-combo cast).
+ * Live firmware sees a draft record as a non-match, so a draft-born
+ * pattern downgraded to live keeps its saved sound, never a
+ * re-derived wrong cast. */
+#define CAST_SEED_DRAFT_XOR 0xC4572A11u
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);

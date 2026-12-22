@@ -65,8 +65,39 @@ void synth3_set(synth3_t *s, int param, int value)
     if (value < 0) value = 0;
     if (value > 127) value = 127;
     if (param == S3_PRESET) {
+        int old_preset;
         if (value >= SYNTH3_PRESETS) value = SYNTH3_PRESETS - 1;
+        old_preset = s->preset;
         s->preset = (uint8_t)value;       /* knobs: ui.c recalls the preset's set */
+        if (value != old_preset) {
+            /* Stack phases only advance on presets that read them
+             * (CPU draft5), so a held note switched into a chord
+             * preset (1/2/7) would resume ph3/ph4 from a stale,
+             * frozen phase unrelated to the sounding root -- and
+             * preset 0 reads ph3 as the hoover detune, a different
+             * role from the chord's minor third. Reset a newly
+             * activated (or role-changed) stack phase to the root
+             * phase of each sounding voice, the coherent relation
+             * a fresh note starts from. Chord->chord keeps ph3/ph4
+             * running (continuity), inactive voices are untouched. */
+            int old_ph3 = old_preset == 0 ? 1 :
+                (old_preset == 1 || old_preset == 2 || old_preset == 7) ? 2 : 0;
+            int new_ph3 = value == 0 ? 1 :
+                (value == 1 || value == 2 || value == 7) ? 2 : 0;
+            int old_ph4 = old_ph3 == 2, new_ph4 = new_ph3 == 2, i;
+            if (old_ph3 != new_ph3 || (!old_ph4 && new_ph4))
+                for (i = 0; i < SYNTH3_VOICES; i++) {
+                    synth3_voice_t *v = &s->voice[i];
+                    float root;
+                    if (!v->active)
+                        continue;
+                    root = v->ph1 - (float)(int)v->ph1;  /* ph1 keeps 2 turns for the sub */
+                    if (old_ph3 != new_ph3 && new_ph3)
+                        v->ph3 = root;
+                    if (!old_ph4 && new_ph4)
+                        v->ph4 = root;
+                }
+        }
     } else if (param >= S3_CUTOFF && param <= S3_MOD) {
         s->knob[param - S3_CUTOFF] = (uint8_t)value;
     } else if (param == S3_LEVEL) {
@@ -201,6 +232,27 @@ void synth3_voice_cap(synth3_t *s, int max_voices)
         sounding--;
     }
 }
+/* Overload guard, draft6 part C: release tails are shed before the voice
+ * cap ever touches a gated chord. Only an ungated voice whose envelope
+ * has already fallen below env_max ends here; a gated voice never does,
+ * at any threshold (the cap in synth3_voice_cap is a separate, later
+ * step). Called once a block while the guard is engaged. */
+int synth3_shed_tails(synth3_t *s, float env_max)
+{
+    int i, n = 0;
+    if (!s || env_max <= 0.0f)
+        return 0;
+    for (i = 0; i < SYNTH3_VOICES; i++) {
+        synth3_voice_t *v = &s->voice[i];
+        if (v->active && !v->gate && v->env < env_max) {
+            v->env = 0;
+            v->active = 0;
+            v->stage = 0;
+            n++;
+        }
+    }
+    return n;
+}
 
 /* 0.2.40: real PolyBLEP saw + pulse oscillators. The old additive
  * sine stack (partials 1-5, drawbar recipe) was the child-organ /
@@ -324,7 +376,7 @@ void synth3_render(synth3_t *s, float *out, int n)
                 /* amp ADSR (exponential approach, 1 A, 2 D, 3 S, 4 R, 5 guard) */
                 if (v->stage == 5) {
                     v->env -= v->env * 0.001f;      /* ~23 ms tau guard fade */
-                    if (v->env < 0.0001f) { v->env = 0; v->active = 0; v->stage = 0; continue; }
+                    if (v->env < 0.001f) { v->env = 0; v->active = 0; v->stage = 0; continue; }
                 } else if (v->gate) {
                     if (v->stage == 1) {
                         v->env += (1.0f - v->env) * a_step;
@@ -336,7 +388,7 @@ void synth3_render(synth3_t *s, float *out, int n)
                 } else {
                     v->stage = 4;
                     v->env -= v->env * r_step;
-                    if (v->env < 0.0001f) { v->env = 0; v->active = 0; v->stage = 0; continue; }
+                    if (v->env < 0.001f) { v->env = 0; v->active = 0; v->stage = 0; continue; }
                 }
                 v->fenv -= v->fenv * fenv_k;
                 v->freq += (v->tfreq - v->freq) * glide_a;
@@ -362,15 +414,24 @@ void synth3_render(synth3_t *s, float *out, int n)
                     x += 0.35f * (1.0f - v->age_s * 125.0f) *
                          ((float)((h >> 9) & 1023u) * (1.0f / 512.0f) - 1.0f);
                 }
-                x = x * 1.6f / (1.0f + fm_fabsf(x) * 0.9f);       /* drive */
+                { /* drive: reciprocal by rsqrt^2 (rel ~1e-5, golden-safe),
+                   * not a hardware divide per voice per sample (CPU draft5) */
+                    float rr = fm_rsqrtf(1.0f + fm_fabsf(x) * 0.9f);
+                    x = x * 1.6f * rr * rr;
+                }
                 v->ph1 += inc;
                 if (v->ph1 >= 2.0f) v->ph1 -= 2.0f;      /* sub reads ph1/2: keep 2 turns */
                 v->ph2 += inc * det;
                 if (v->ph2 >= 1.0f) v->ph2 -= (float)(int)v->ph2;
-                v->ph3 += inc * 1.1892f;
-                if (v->ph3 >= 1.0f) v->ph3 -= (float)(int)v->ph3;
-                v->ph4 += inc * 1.4983f;
-                if (v->ph4 >= 1.0f) v->ph4 -= (float)(int)v->ph4;
+                /* only advance the stack phases this preset reads */
+                if (s->preset == 0 || s->preset == 1 || s->preset == 2 || s->preset == 7) {
+                    v->ph3 += inc * 1.1892f;
+                    if (v->ph3 >= 1.0f) v->ph3 -= (float)(int)v->ph3;
+                }
+                if (s->preset == 1 || s->preset == 2 || s->preset == 7) {
+                    v->ph4 += inc * 1.4983f;
+                    if (v->ph4 >= 1.0f) v->ph4 -= (float)(int)v->ph4;
+                }
                 /* resonant lowpass (TPT state-variable, lowpass tap) */
                 v3 = x - v->ic2;
                 v1 = c_a1[j] * v->ic1 + c_a2[j] * v3;

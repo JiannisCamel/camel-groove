@@ -24,7 +24,7 @@ release SEL
 said CODE CG-0001
 # white 8 random world+dromos: banner names world + dromos
 # (the CG code stays in the footer, 0.2.59 draft)
-tapkey w7
+tapkey w14
 wait 300
 said PIRAEUS HIJ
 shot worlds.png

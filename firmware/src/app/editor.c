@@ -132,6 +132,13 @@ static int ed_debug(uint32_t cmd, const uint8_t *a, uint32_t na)
     ed_w35(fm1_dbg_rd(addr));
     fm1_dbg_wr(addr, ed_u35(a + 5));
     ed_w35(fm1_dbg_rd(addr));
+    {   /* a raw poke may have rewritten a playing window: capture
+         * on the next section change, never skip (debug builds) */
+        int pi;
+        for (pi = 0; pi < NPAT; pi++)
+            if (proj.pat[pi].komp & KOMP_ARRANGE)
+                pattern_window_mark_dirty(&proj.pat[pi]);
+    }
     return 1;
 }
 #endif

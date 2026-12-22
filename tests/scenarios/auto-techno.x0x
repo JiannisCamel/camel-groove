@@ -1,4 +1,4 @@
-# Ethnic techno (0.2.38): one press (JAM white 7) makes a whole
+# Ethnic techno (0.2.38): one press (JAM white 14) makes a whole
 # 0.2.26-base acid-techno track and plays its full INTRO loop -- it
 # stays in the intro, no automatic advance. The player calls build
 # by hand (white 2), then AUTO (white 5) if he wants the sequence.
@@ -12,9 +12,9 @@ tap ARP
 tap OCT+
 tap HOME
 wav auto-techno.wav
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 shot techno-ask.png
 tap SEL
 expect playing 1

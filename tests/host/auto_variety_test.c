@@ -60,7 +60,16 @@ int main(void)
             CHECK(v.root < 12 && v.form < 4 && v.s3_preset < 8 && v.s1_preset < 11,
                   "vary out of range tech=%d i=%d", tech, i);
             if (tech) {
-                CHECK(v.style < 4, "techno style range i=%d", i);
+                /* exact AUTO styles: Acid/Dub/Ethnic/Minimal/
+                 * Modulation, never Energy (or breakbeat) */
+                CHECK(v.style == TEC_ACID || v.style == TEC_DUB ||
+                      v.style == TEC_ETHNIC || v.style == TEC_MINIMAL ||
+                      v.style == TEC_MODULATION,
+                      "techno AUTO style %d not a techno style i=%d",
+                      v.style, i);
+                if (v.style == TEC_MINIMAL)
+                    CHECK(v.tempo >= 122 && v.tempo <= 128,
+                          "minimal tempo %d outside 122-128 i=%d", v.tempo, i);
                 CHECK(v.tempo >= 118 && v.tempo <= 140,
                       "techno tempo %d outside 118-140 i=%d", v.tempo, i);
                 CHECK(v.s2_engine == 0 && v.s2_preset != 4 && /* draft quality: Detuned Lead 6 in cast */
@@ -78,6 +87,10 @@ int main(void)
                 if (v.style == TEC_ETHNIC)
                     CHECK(v.s3_preset == 0 || v.s3_preset == 3 || v.s3_preset == 4,
                           "ethnic Synth 3 preset %d is a chord stack i=%d", v.s3_preset, i);
+                else if (v.style == TEC_MINIMAL ||
+                         v.style == TEC_MODULATION)
+                    CHECK(v.s3_preset == 1 || v.s3_preset == 7,
+                          "minimal/modulation Synth 3 preset %d not pad/chord i=%d", v.s3_preset, i);
                 else
                     CHECK(v.s3_preset == 1 || v.s3_preset == 2 || v.s3_preset == 7,
                           "techno Synth 3 preset %d not techno cast i=%d", v.s3_preset, i);
@@ -172,20 +185,19 @@ int main(void)
               pattern_world_dromos(2) == 7 && pattern_world_dromos(3) == 9,
               "canonical world dromoi");
     }
-    {   /* loop-length draw (0.2.43): 20/35/45 over 400 seeds; the old
-         * (h>>24)%100 roll biased it to roughly 9/38/53 */
-        int cnt[3] = {0, 0, 0}, k;
+    {   /* DRAFT3 longer melody: every new track, all genres, is the
+         * full 4-bar / 64-step cycle (72 zeibekiko) */
+        int k;
         static pattern_t q;
         for (k = 0; k < 400; k++) {
             pattern_init(&q, 1, 2);
             pattern_generate_techno(&q, 2, 0x9E3779B9u * (uint32_t)(k + 1), TEC_ACID);
-            cnt[(q.drum[0].rsv[1] & 3) - 1]++;   /* codes 1/2/3 = 1/2/4 bars */
+            CHECK((q.drum[0].rsv[1] & 3) == 3, "techno loop code %d", q.drum[0].rsv[1] & 3);
+            pattern_init(&q, 1, 2);
+            pattern_generate_techno(&q, 2, 0x9E3779B9u * (uint32_t)(k + 1), TEC_BREAK);
+            CHECK((q.drum[0].rsv[1] & 3) == 3, "breakbeat loop code %d", q.drum[0].rsv[1] & 3);
         }
-        printf("loop codes over 400 seeds: %d/%d/%d (target 80/140/180)\n",
-               cnt[0], cnt[1], cnt[2]);
-        CHECK(cnt[0] > 55 && cnt[0] < 105, "loop code 0 count %d", cnt[0]);
-        CHECK(cnt[1] > 110 && cnt[1] < 170, "loop code 1 count %d", cnt[1]);
-        CHECK(cnt[2] > 145 && cnt[2] < 215, "loop code 2 count %d", cnt[2]);
+        printf("loop code: always 4 bars / 64 steps (draft3)\n");
     }
     {   /* DRAFT pattern-cast: forcing the pattern's stored style
          * reproduces the exact cast generation drew (techno and
@@ -239,6 +251,387 @@ int main(void)
             }
         }
         printf("pattern-cast recall: exact cast, forced style/world OK\n");
+    }
+    {   /* exact style distribution over 10000 AUTO draws:
+         * acid 25 / dub 20 / ethnic 15 / minimal 20 / modulation 20,
+         * and about one Acid in five at 134-138 BPM */
+        int cnt[8] = {0,0,0,0,0,0,0,0}, k, acid_fast = 0;
+        for (k = 0; k < 10000; k++) {
+            auto_vary_t v;
+            pattern_auto_vary(0x9E3779B9u * (uint32_t)(k + 1) ^ 0x51EDu, 1, &v);
+            if (v.style < 8) cnt[v.style]++;
+            CHECK(v.style != TEC_ENERGY, "AUTO drew Energy k=%d", k);
+            if (v.style == TEC_ACID) {
+                CHECK(v.tempo >= 126 && v.tempo <= 138,
+                      "acid tempo %d outside 126-138 k=%d", v.tempo, k);
+                if (v.tempo >= 134) acid_fast++;
+            }
+            if (v.style == TEC_MODULATION)
+                CHECK(v.tempo >= 124 && v.tempo <= 131,
+                      "modulation tempo %d outside 124-131 k=%d",
+                      v.tempo, k);
+            /* 303 filter character per style, clean always */
+            CHECK(v.p303[9] == 1 && v.p303[8] <= 16,
+                  "303 not clean style=%d k=%d", v.style, k);
+            if (v.style == TEC_ACID)
+                CHECK(v.p303[0] >= 62 && v.p303[1] >= 44,
+                      "acid filter not bright k=%d", k);
+            if (v.style == TEC_DUB)
+                CHECK(v.p303[0] <= 54 && v.p303[1] <= 44,
+                      "dub filter not dark k=%d", k);
+            if (v.style == TEC_MINIMAL)
+                CHECK(v.p303[0] <= 50 && v.p303[1] <= 36,
+                      "minimal filter not darkest k=%d", k);
+            if (v.style == TEC_MODULATION)
+                CHECK(v.p303[1] >= 48 && v.p303[0] >= 52 &&
+                      v.p303[0] <= 66,
+                      "modulation filter not resonant-centred k=%d", k);
+        }
+        printf("AUTO styles/10000: Acid %d (fast %d) Dub %d Energy %d "
+               "Ethnic %d Break %d BreakSoft %d Minimal %d "
+               "Modulation %d\n",
+               cnt[0], acid_fast, cnt[1], cnt[2], cnt[3], cnt[4],
+               cnt[5], cnt[6], cnt[7]);
+        CHECK(cnt[TEC_ACID] > 2200 && cnt[TEC_ACID] < 2800 &&
+              cnt[TEC_DUB] > 1700 && cnt[TEC_DUB] < 2300 &&
+              cnt[TEC_ETHNIC] > 1200 && cnt[TEC_ETHNIC] < 1800 &&
+              cnt[TEC_MINIMAL] > 1700 && cnt[TEC_MINIMAL] < 2300 &&
+              cnt[TEC_MODULATION] > 1700 && cnt[TEC_MODULATION] < 2300 &&
+              cnt[TEC_ENERGY] == 0 && cnt[TEC_BREAK] == 0 &&
+              cnt[TEC_BREAK_SOFT] == 0, "AUTO style distribution off");
+        CHECK(acid_fast > cnt[TEC_ACID] / 7 &&
+              acid_fast < cnt[TEC_ACID] / 3,
+              "acid fast share off: %d/%d", acid_fast, cnt[TEC_ACID]);
+    }
+    {   /* cast algorithm versions (ChatGPT audit 2): live tuples
+         * preserved exactly. Golden hashes measured on the live
+         * 0.2.66 algorithm (2000 seeds, styles 0-5 + 4 worlds);
+         * breakbeat Prodigy shape offsets are live behaviour here
+         * (mixer-only is a separate pending decision). */
+        int ver, style, world, k;
+        static const uint32_t want_t[3] = {0x378da934u, 0xa8d00620u, 0xa8d00620u};
+        static const uint32_t want_r[3] = {0x1bfa483du, 0xea6933f1u, 0xea6933f1u};
+        for (ver = 0; ver < 3; ver++) {
+            uint32_t ht = 2166136261u, hr = 2166136261u;
+            pattern_cast_version(ver);
+            for (k = 0; k < 2000; k++) {
+                uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1) ^ 0xC0FFEEu;
+                auto_vary_t v;
+                for (style = 0; style < 6; style++) {
+                    unsigned char t[4]; int j;
+                    memset(&v, 0, sizeof v);
+                    pattern_auto_vary_style(seed, style, &v);
+                    t[0] = v.s1_preset; t[1] = v.s2_engine;
+                    t[2] = v.s2_preset; t[3] = v.s3_preset;
+                    for (j = 0; j < 4; j++) { ht ^= t[j]; ht *= 16777619u; }
+                }
+                for (world = 0; world < NWORLD; world++) {
+                    unsigned char t[4]; int j;
+                    memset(&v, 0, sizeof v);
+                    pattern_auto_vary_world(seed, world, &v);
+                    t[0] = v.s1_preset; t[1] = v.s2_engine;
+                    t[2] = v.s2_preset; t[3] = v.s3_preset;
+                    for (j = 0; j < 4; j++) { hr ^= t[j]; hr *= 16777619u; }
+                }
+            }
+            printf("cast version %d tuples techno=%08x reb=%08x\n", ver, ht, hr);
+            CHECK(ht == want_t[ver] && hr == want_r[ver],
+                  "cast version %d tuple hash moved", ver);
+        }
+        pattern_cast_version(0);
+    }
+    {   /* track-aware cast (ChatGPT 15): guardrails + variety */
+        int style, k, distinct[8] = {0,0,0,0,0,0,0,0};
+        static unsigned char seen[8][11][9][8];
+        memset(seen, 0, sizeof seen);
+        for (style = 0; style < 8; style++) {
+            for (k = 0; k < 300; k++) {
+                uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1) ^ (uint32_t)(style * 7919);
+                auto_vary_t v;
+                static pattern_t q;
+                pattern_auto_vary_style(seed, style, &v);
+                pattern_init(&q, 1, 2);
+                pattern_generate_techno(&q, v.root, seed, (uint8_t)style);
+                pattern_cast_track(&q, &v, 1, seed);
+                if (style == TEC_BREAK || style == TEC_BREAK_SOFT)
+                    CHECK(v.s2_engine == 2 && v.s2_preset == 4,
+                          "breakbeat cast not Prodigy style=%d k=%d", style, k);
+                else
+                    CHECK(v.s2_engine == 0,
+                          "techno cast has strings style=%d k=%d", style, k);
+                if (style == TEC_ETHNIC)
+                    CHECK(v.s3_preset == 0 || v.s3_preset == 3 || v.s3_preset == 4,
+                          "ethnic track cast chord S3 %d k=%d", v.s3_preset, k);
+                CHECK(v.p303[9] == 1 && v.p303[8] <= 16,
+                      "track cast 303 not clean style=%d k=%d", style, k);
+                CHECK(v.s2_shape[1] <= 12 && v.s2_filt >= -8 && v.s2_filt <= 6,
+                      "track cast filter over clean cap style=%d k=%d", style, k);
+                if (v.s1_preset < 11 && v.s2_preset < 9 && v.s3_preset < 8 &&
+                    !seen[style][v.s1_preset][v.s2_preset][v.s3_preset]) {
+                    seen[style][v.s1_preset][v.s2_preset][v.s3_preset] = 1;
+                    distinct[style]++;
+                }
+            }
+            printf("track cast style %d distinct combos %d/300\n",
+                   style, distinct[style]);
+            CHECK(distinct[style] >= 8,
+                  "track cast collapsed style=%d distinct=%d", style, distinct[style]);
+        }
+        /* rebetiko: strings only, bouzouki shape zero */
+        for (k = 0; k < 300; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+            auto_vary_t v;
+            static pattern_t q;
+            int j;
+            pattern_auto_vary(seed, 0, &v);
+            pattern_init(&q, 1, 2);
+            q.bass[2].gen.density = v.density;
+            pattern_generate_rebetiko_world(&q, v.root, v.dromos, seed, 0, 0, v.world);
+            pattern_cast_track(&q, &v, 0, seed);
+            CHECK(v.s2_engine == 2 && v.s2_preset <= 2,
+                  "rebetiko track cast not strings k=%d preset=%d", k, v.s2_preset);
+            if (v.s2_preset == 0)
+                for (j = 0; j < 8; j++)
+                    CHECK(v.s2_shape[j] == 0, "bouzouki shape moved k=%d", k);
+        }
+    }
+    {   /* rebetiko stairs families 1/2 (ChatGPT audit 3): fam from
+         * the same theme hash the firmware uses (replicated here),
+         * contour must ascend/descend and land on the root */
+        int k, n1 = 0, n2 = 0;
+        for (k = 0; k < 600; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1) ^ 0x57A125u;
+            auto_vary_t v;
+            static pattern_t q;
+            uint32_t h = 2166136261u, d;
+            int i, fam, len, prev = -1, root;
+            pattern_auto_vary(seed, 0, &v);
+            pattern_init(&q, 1, 2);
+            q.bass[2].gen.density = v.density;
+            pattern_generate_rebetiko_world(&q, v.root, v.dromos, seed, 0, 0, v.world);
+            for (i = 18; i < 36; i++) {
+                h = (h ^ q.bass[2].step[i].note) * 16777619u;
+                h = (h ^ q.bass[2].step[i].flags) * 16777619u;
+            }
+            d = h ^ (60u * 0x9E3779B9u);
+            d ^= d >> 16; d *= 0x7FEB352Du;
+            d ^= d >> 15; d *= 0x846CA68Bu;
+            d ^= d >> 16;
+            fam = (int)(d & 7u);
+            if (fam != 1 && fam != 2)
+                continue;
+            pattern_apply_section(&q, SEC_INTRO, 0);
+            len = pattern_is_hasapiko(&q) ? 16 : 18;
+            root = q.bass[2].gen.root % 12;
+            for (i = 0; i < len; i++) {
+                int nt;
+                if (bstep_gate(&q.bass[2].step[i]) != G_NOTE)
+                    continue;
+                nt = q.bass[2].step[i].note;
+                if (prev >= 0) {
+                    if (fam == 1)
+                        CHECK(nt >= prev, "stairs up descends k=%d step=%d %d->%d",
+                              k, i, prev, nt);
+                    else
+                        CHECK(nt <= prev, "stairs down ascends k=%d step=%d %d->%d",
+                              k, i, prev, nt);
+                }
+                prev = nt;
+            }
+            CHECK(bstep_gate(&q.bass[2].step[len - 2]) == G_NOTE &&
+                  q.bass[2].step[len - 2].note % 12 == root,
+                  "stairs cadence not root k=%d fam=%d", k, fam);
+            if (fam == 1) n1++; else n2++;
+        }
+        printf("stairs families checked: up %d down %d\n", n1, n2);
+        CHECK(n1 > 20 && n2 > 20, "stairs families too rare %d/%d", n1, n2);
+    }
+    {   /* draft3 style identities: acid families, modulation
+         * repeat + curve, density order, breakbeat support,
+         * rebetiko movement cast */
+        static pattern_t q;
+        int k, i;
+        double fam_d[3] = {0,0,0}, fam_off[3] = {0,0,0};
+        int fam_n[3] = {0,0,0};
+        double dens[8] = {0,0,0,0,0,0,0,0};
+        for (k = 0; k < 600; k++) {
+            uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1) ^ 0xAC1Du;
+            auto_vary_t v;
+            int f = pattern_acid_family(seed, TEC_ACID);
+            CHECK(f >= 0 && f < 3, "acid family %d", f);
+            pattern_auto_vary_style(seed, TEC_ACID, &v);
+            pattern_init(&q, 1, 2);
+            pattern_generate_techno(&q, v.root, seed, TEC_ACID);
+            fam_n[f]++;
+            for (i = 0; i < 32; i++)
+                if (bstep_gate(&q.bass[0].step[32 + i]) == G_NOTE) {
+                    fam_d[f]++;
+                    if ((i & 3) == 2) fam_off[f]++;
+                }
+        }
+        for (i = 0; i < 3; i++) {
+            fam_d[i] /= fam_n[i];
+            fam_off[i] /= fam_n[i];
+            printf("acid family %d n=%d 303 %.1f/32 offbeat %.1f\n",
+                   i, fam_n[i], fam_d[i], fam_off[i]);
+            CHECK(fam_n[i] > 120, "acid family %d too rare", i);
+        }
+        CHECK(fam_d[0] > fam_d[2] && fam_d[2] > fam_d[1],
+              "acid family density order rolling>driving>syncopated");
+        CHECK(fam_off[1] > fam_off[2],
+              "syncopated offbeats not above driving");
+        {   /* modulation: exact repeat, root/fifth, clean curve */
+            int rep = 0, n = 200;
+            for (k = 0; k < n; k++) {
+                uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+                auto_vary_t v;
+                uint8_t curve[32];
+                int lo = 255, hi = 0;
+                pattern_auto_vary_style(seed, TEC_MODULATION, &v);
+                pattern_init(&q, 1, 2);
+                pattern_generate_techno(&q, v.root, seed,
+                                        TEC_MODULATION);
+                if (!memcmp(&q.bass[0].step[32], &q.bass[0].step[48],
+                            16 * sizeof(bstep_t)))
+                    rep++;
+                for (i = 0; i < 32; i++)
+                    if (bstep_gate(&q.bass[0].step[32 + i]) == G_NOTE) {
+                        int rel = ((int)q.bass[0].step[32 + i].note -
+                                   v.root) % 12;
+                        if (rel < 0) rel += 12;
+                        CHECK(rel == 0 || rel == 7,
+                              "modulation note not root/fifth rel=%d",
+                              rel);
+                    }
+                pattern_modulation_curve(q.bass[0].gen.seed, curve);
+                for (i = 0; i < 32; i++) {
+                    if (curve[i] < lo) lo = curve[i];
+                    if (curve[i] > hi) hi = curve[i];
+                    CHECK(curve[i] >= 34 && curve[i] <= 96,
+                          "modulation curve %d outside clean range",
+                          curve[i]);
+                }
+                CHECK(hi - lo >= 30, "modulation curve too flat");
+            }
+            printf("modulation exact repeat %d/%d\n", rep, n);
+            CHECK(rep == n, "modulation phrase does not repeat");
+        }
+        {   /* density order: minimal/dub sparse, acid/modulation
+             * dense; synth roles present in every style */
+            int style;
+            for (style = 0; style < 8; style++) {
+                double s2 = 0;
+                for (k = 0; k < 200; k++) {
+                    uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1) ^
+                                    (uint32_t)(style * 7919);
+                    auto_vary_t v;
+                    pattern_auto_vary_style(seed, style, &v);
+                    pattern_init(&q, 1, 2);
+                    pattern_generate_techno(&q, v.root, seed,
+                                            (uint8_t)style);
+                    for (i = 0; i < 32; i++) {
+                        if (bstep_gate(&q.bass[0].step[32 + i]) ==
+                            G_NOTE)
+                            dens[style]++;
+                        if (bstep_gate(&q.bass[2].step[32 + i]) ==
+                            G_NOTE)
+                            s2++;
+                    }
+                }
+                dens[style] /= 200;
+                printf("style %d 303 %.1f/32 s2 %.1f/32\n",
+                       style, dens[style], s2 / 200);
+            }
+            CHECK(dens[TEC_MINIMAL] < dens[TEC_DUB] &&
+                  dens[TEC_DUB] < dens[TEC_ETHNIC] &&
+                  dens[TEC_ETHNIC] < dens[TEC_ACID],
+                  "303 density order minimal<dub<ethnic<acid");
+            CHECK(dens[TEC_MODULATION] > 16,
+                  "modulation phrase not complex/dense");
+        }
+        {   /* breakbeat: 303 never on an accented guitar move,
+             * riff bar 2 varies */
+            int under = 0, diff = 0, n = 300, bar, j;
+            for (k = 0; k < n; k++) {
+                uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+                auto_vary_t v;
+                int style = (k & 1) ? TEC_BREAK_SOFT : TEC_BREAK;
+                pattern_auto_vary_style(seed, style, &v);
+                pattern_init(&q, 1, 2);
+                pattern_generate_techno(&q, v.root, seed,
+                                        (uint8_t)style);
+                for (bar = 0; bar < 2; bar++)
+                    for (j = 0; j < 3; j++) {
+                        int at = 32 + bar * 16 +
+                                 (j == 0 ? 0 : j == 1 ? 8 : 10);
+                        if (bstep_gate(&q.bass[2].step[at]) == G_NOTE &&
+                            (q.bass[2].step[at].flags & 4) &&
+                            bstep_gate(&q.bass[0].step[at]) == G_NOTE)
+                            under++;
+                    }
+                if (memcmp(&q.bass[2].step[32], &q.bass[2].step[48],
+                           16 * sizeof(bstep_t)))
+                    diff++;
+            }
+            printf("breakbeat 303 under guitar moves %d, riff "
+                   "bar2 differs %d/%d\n", under, diff, n);
+            CHECK(under == 0, "303 fights the guitar move");
+            CHECK(diff > n / 2, "riff bar 2 rarely varies");
+        }
+        {   /* rebetiko movement cast: busy -> bouzouki (shape
+             * zero), strings only; answer opens near theme end */
+            int busy_n = 0, busy_b = 0, alt = 0, near = 0, ans = 0;
+            for (k = 0; k < 600; k++) {
+                uint32_t seed = 0x9E3779B9u * (uint32_t)(k + 1);
+                auto_vary_t v;
+                int n = 0, pv = -1, mv = 0, reg = 0, last = -1;
+                int first_ans = -1;
+                pattern_auto_vary(seed, 0, &v);
+                pattern_init(&q, 1, 2);
+                q.bass[2].gen.density = v.density;
+                pattern_generate_rebetiko_world(&q, v.root, v.dromos,
+                                                seed, 0, 0, v.world);
+                for (i = 18; i < 48; i++)
+                    if (bstep_gate(&q.bass[2].step[i]) == G_NOTE) {
+                        int nt = q.bass[2].step[i].note;
+                        n++; reg += nt;
+                        if (pv >= 0)
+                            mv += nt > pv ? nt - pv : pv - nt;
+                        pv = nt;
+                        if (i < 36) last = nt;
+                        else if (first_ans < 0) first_ans = nt;
+                    }
+                if (last >= 0 && first_ans >= 0) {
+                    int d = first_ans > last ? first_ans - last
+                                             : last - first_ans;
+                    ans++;
+                    if (d <= 5) near++;
+                }
+                {
+                    int busy = n * 2 >= 34 || reg / n >= 68 || mv >= 48;
+                    pattern_cast_track(&q, &v, 0, seed);
+                    CHECK(v.s2_engine == 2 && v.s2_preset <= 2,
+                          "rebetiko lead not strings preset=%d",
+                          v.s2_preset);
+                    if (v.s2_preset == 0)
+                        for (i = 0; i < 8; i++)
+                            CHECK(v.s2_shape[i] == 0,
+                                  "bouzouki shape touched");
+                    if (busy) {
+                        busy_n++;
+                        if (v.s2_preset == 0) busy_b++;
+                    } else if (v.s2_preset != 0)
+                        alt++;
+                }
+            }
+            printf("rebetiko busy->bouzouki %d/%d alt %d answer "
+                   "near theme end %d/%d\n", busy_b, busy_n, alt,
+                   near, ans);
+            CHECK(busy_b == busy_n, "busy theme not bouzouki");
+            CHECK(alt > 20, "tzouras/baglamas never cast");
+            CHECK(near > ans * 3 / 5,
+                  "answer rarely opens near theme end");
+        }
     }
     if (fails)
         printf("auto variety: %d FAILURES\n", fails);

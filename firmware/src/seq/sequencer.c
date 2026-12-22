@@ -481,6 +481,9 @@ static void auto_mutate(seq_t *s, int b)
     tr->bars++;
     if (bp->gen.mutate_bars && tr->bars % bp->gen.mutate_bars == 0) {
         tb3po_mutate(bp, &s->mut_rng[b]);
+        /* the window changed under the section: leaving it must
+         * capture, as it did before the dirty-flag skip */
+        pattern_window_mark_dirty(&s->pat[s->ppat[TRK_BASS0 + b]]);
         s->runtime_gen++;                 /* the ISR rewrote the line (undo: not a gesture) */
     }
 }

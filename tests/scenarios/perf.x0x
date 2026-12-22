@@ -31,7 +31,13 @@ expect perftest 0
 expect patptr 0
 wait 7000
 shot p02_running.png
-wait 9000
+# WORST+SECT (draft6): the worst case is a real rebetiko arrangement and
+# its measure calls a section change at a bar line (dirty window, so
+# edit_capture runs): by now THEME has landed inside the measure
+wait 4700
+expect perftest 2
+expect jamsection 1
+wait 4300
 expect perftest 3
 expect perfres0 >0
 expect perfres1 >0
@@ -48,6 +54,7 @@ expect tempo 120
 expect mute 4096
 expect hit0.0.8 1
 expect sound1.0.0 46
+expect jamsection 0
 # run it again and stop it halfway with HOME: everything back as well
 expect view 7
 tap SEL

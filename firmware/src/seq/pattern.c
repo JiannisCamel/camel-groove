@@ -64,9 +64,13 @@ static const uint16_t melodic_scales[11] = {
  * and cast drawn for a seed are exactly as before. */
 static uint8_t loop_draw_code(uint32_t seed)
 {
-    uint32_t h = (seed ^ 0x27D4EB2Fu) * 2654435761u;
-    int roll = (int)(((h >> 24) * 100u) >> 8);  /* 0.2.43: %100 biased 1-bar loops (256 = 2*100+56) */
-    return (uint8_t)(roll < 20 ? 1 : roll < 55 ? 2 : 3);
+    /* DRAFT3 longer melody (Jiannis): every NEW generated track, all
+     * genres, runs the full 4-bar cycle -- 64 steps techno/breakbeat/
+     * hasapiko, 72 zeibekiko -- and the lead walks a melodic arc over
+     * the four bars (loop_phase_overlay). Old saved patterns keep the
+     * code they were saved with and play exactly as before. */
+    (void)seed;
+    return 3;
 }
 int pattern_loop_bars(const pattern_t *p)
 {
@@ -781,9 +785,9 @@ void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uin
                         {{0,0},{1,2},{4,1},{3,4}},   /* HIJKAR */
                     };
                     if (c == route[mscale - 7][g][0])
-                        score += 5;
+                        score += (int[]){6, 5, 7, 8}[mscale - 7]; /* route holds under varied intros */
                     else if (g > 0 && c == route[mscale - 7][g][1])
-                        score += 3;
+                        score += 4;
                 } else if (nc == 5 && c == prog_cand[g])
                     score += 7;
             }
@@ -1041,7 +1045,7 @@ void pattern_mutate_rebetiko(pattern_t *p, uint32_t seed)
         mel->gen.seed ^= seed | 1u;    /* the drums/bass variation moves too */
         p->komp &= ~(KOMP_EDITSTORE | KOMP_FILLWIN | KOMP_WINOK);  /* mutate = new material */
         rebetiko_answer(p);
-        pattern_apply_section(p, p->rsv[0] < NSEC ? p->rsv[0] : SEC_THEME, 0);
+        pattern_apply_section(p, p->rsv[0] & 3u, 0);   /* rsv[0] bit 2 is PAT_WIN_DIRTY */
         return;
     }
     /* The melody is mutated in its own range, not with the 303's low notes:
@@ -1176,7 +1180,9 @@ static void hybrid_answer(pattern_t *p, int base)
     uint8_t deg[12], counts[9][9];
     int8_t theme_deg[18], old_deg[12];
     int ndeg = 0, i, j, prev_theme = 99, prev_iv = 0;
-    int prev_deg = 0, run = 0, diffs = 0, started = 0;
+    int prev_deg = 0, run = 0, diffs = 0, started = 0, notes_seen = 0;
+    int ph_dir = 0, ph_range = 0, ph_final = 0, ph_last = 99;
+    int motif_iv[4] = {0, 0, 0, 0};
     uint32_t r = reb_draw(p, 77) ^ mel->gen.seed;
     static const uint8_t prior[9] = {2, 6, 16, 30, 18, 30, 16, 6, 2};
     static const int8_t ch[5][2] = {{1,2},{2,4},{2,5},{2,3},{1,6}};
@@ -1202,12 +1208,41 @@ static void hybrid_answer(pattern_t *p, int base)
             int iv = d - prev_theme;
             if (iv < -4) iv = -4;
             if (iv > 4) iv = 4;
-            if (counts[prev_iv + 4][iv + 4] < 15)
-                counts[prev_iv + 4][iv + 4]++;
+            /* Jiannis: learn from the BUILD, not the sparse intro --
+             * the theme's denser second half counts double/triple */
+            counts[prev_iv + 4][iv + 4] = (uint8_t)(counts[prev_iv + 4][iv + 4] +
+                (i >= 12 ? 3 : i >= 6 ? 2 : 1) > 15 ? 15 :
+                counts[prev_iv + 4][iv + 4] + (i >= 12 ? 3 : i >= 6 ? 2 : 1));
             prev_iv = iv;
         }
         if (d < 90)
             prev_theme = d;
+    }
+    {   /* phrase-aware (ChatGPT 14): direction, range, opening motif
+         * and final gesture of the THEME phrase, from its own notes */
+        int first = 99, last = 99, lo = 99, hi = -99, pv = 99, nv = 0, up = 0, dn = 0;
+        for (i = 0; i < 18; i++) {
+            int d = theme_deg[i];
+            if (d > 90) continue;
+            if (first > 90) first = d;
+            if (d < lo) lo = d;
+            if (d > hi) hi = d;
+            if (pv < 90) {
+                int iv = d - pv;
+                if (iv > 4) iv = 4;
+                if (iv < -4) iv = -4;
+                if (nv >= 1 && nv <= 4) motif_iv[nv - 1] = iv;
+                if (iv > 0) up++; else if (iv < 0) dn++;
+                ph_final = iv;
+            }
+            pv = d; last = d; nv++;
+        }
+        ph_last = last;
+        if (nv >= 2) {
+            ph_range = hi - lo;
+            ph_dir = (last > first && up >= dn) ? 1 :
+                     (last < first && dn >= up) ? -1 : 0;
+        }
     }
     for (i = 0; i < 12; i++) {
         int d = 99;
@@ -1221,9 +1256,16 @@ static void hybrid_answer(pattern_t *p, int base)
         if (bstep_gate(dst) != G_NOTE)
             continue;
         if (!started) {
-            /* Keep the old answer's opening anchor; the learned
-             * continuation takes over from the second note. */
+            /* DRAFT3 theme-answer relation: the answer opens near
+             * where the THEME ended (its last note, turned by its
+             * final gesture), not on an unrelated mirror anchor --
+             * the ear hears one phrase handing over to the next.
+             * The old anchor still wins when it is already close. */
             chosen = old_deg[i] < 90 ? old_deg[i] : 0;
+            if (ph_last < 90 && (chosen - ph_last > 3 ||
+                                 ph_last - chosen > 3))
+                chosen = ph_last + (chosen > ph_last ? 2 : -2) +
+                         (ph_final > 0 ? 1 : ph_final < 0 ? -1 : 0);
             while (chosen > 10)
                 chosen -= ndeg;         /* fold, keep the pitch class */
             while (chosen < -4)
@@ -1263,6 +1305,31 @@ static void hybrid_answer(pattern_t *p, int base)
                     w /= 4;             /* no runaway leaps */
                 if (prev_deg > 4 && iv > 0) w /= 3;
                 if (prev_deg < -2 && iv < 0) w /= 3;
+                /* gradual answer by NOTE COUNT, not step index: a
+                 * sparse rhythm opens slowly, a dense one sooner
+                 * (Jiannis + ChatGPT 14). Close at first, freer as
+                 * the answer grows. */
+                if (notes_seen < 4 && (iv >= 2 || iv <= -2)) w /= 4;
+                if (notes_seen < 4 && iv >= -1 && iv <= 1) w += 10;
+                if (notes_seen >= 7 && (iv == 2 || iv == -2)) w += 8;
+                /* phrase direction: continue the theme's direction
+                 * early, turn back toward home late */
+                if (ph_dir && notes_seen < 5 &&
+                    ((ph_dir > 0 && iv > 0) || (ph_dir < 0 && iv < 0))) w += 6;
+                if (ph_dir && notes_seen >= 7 &&
+                    ((ph_dir > 0 && iv < 0) || (ph_dir < 0 && iv > 0))) w += 6;
+                /* range: a wide theme gets a calmer answer, a narrow
+                 * theme may open wider */
+                if (ph_range >= 7 && (iv >= 3 || iv <= -3)) w /= 2;
+                if (ph_range <= 3 && notes_seen >= 4 &&
+                    (iv == 2 || iv == -2)) w += 6;
+                /* motif: the theme's opening intervals, sequenced */
+                if (motif_iv[notes_seen & 3] &&
+                    iv == motif_iv[notes_seen & 3]) w += 10;
+                /* final gesture: answer it from the other side */
+                if (i >= 9 && ph_final &&
+                    ((ph_final > 0 && iv < 0) || (ph_final < 0 && iv > 0)))
+                    w += 8;
                 if (target >= 0 && target <= 4) w += 6;
                 if (mod == chr[0] || mod == chr[1]) w += 14;
                 if (mod == 0 || mod == 4) w += 8;
@@ -1297,6 +1364,7 @@ static void hybrid_answer(pattern_t *p, int base)
         }
         if (chosen != theme_deg[i] && chosen != old_deg[i])
             diffs++;
+        notes_seen++;
         prev_iv = chosen - prev_deg;
         if (prev_iv < -4) prev_iv = -4;
         if (prev_iv > 4) prev_iv = 4;
@@ -1328,6 +1396,8 @@ static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
     int8_t theme_deg[16], old_deg[16];
     int ndeg = 0, i, j, prev_theme = 99, prev_iv = 0;
     int prev_deg = 0, run = 0, diffs = 0, started = 0, last_note = -1, first_note = -1, second_last = -1;
+    int notes_seen = 0, ph_dir = 0, ph_range = 0, ph_final = 0;
+    int motif_iv[4] = {0, 0, 0, 0};
     uint32_t r = seed ^ 0x48544231u ^ ((uint32_t)style << 12);
     static const uint8_t prior[9] = {2, 6, 20, 38, 10, 38, 20, 6, 2};
     /* characteristic degree per melodic scale used here:
@@ -1350,8 +1420,9 @@ static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
             int iv = d - prev_theme;
             if (iv < -4) iv = -4;
             if (iv > 4) iv = 4;
-            if (counts[prev_iv + 4][iv + 4] < 15)
-                counts[prev_iv + 4][iv + 4]++;
+            counts[prev_iv + 4][iv + 4] = (uint8_t)(counts[prev_iv + 4][iv + 4] +
+                (i >= 10 ? 3 : i >= 5 ? 2 : 1) > 15 ? 15 :
+                counts[prev_iv + 4][iv + 4] + (i >= 10 ? 3 : i >= 5 ? 2 : 1));
             prev_iv = iv;
         }
         if (d < 90)
@@ -1365,6 +1436,30 @@ static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
             last_note = i;
         }
         old_deg[i] = (int8_t)(d > 90 ? 99 : d);
+    }
+    {   /* phrase-aware (ChatGPT 14), as the rebetiko ANSWER */
+        int first = 99, last = 99, lo = 99, hi = -99, pv = 99, nv = 0, up = 0, dn = 0;
+        for (i = 0; i < 16; i++) {
+            int d = theme_deg[i];
+            if (d > 90) continue;
+            if (first > 90) first = d;
+            if (d < lo) lo = d;
+            if (d > hi) hi = d;
+            if (pv < 90) {
+                int iv = d - pv;
+                if (iv > 4) iv = 4;
+                if (iv < -4) iv = -4;
+                if (nv >= 1 && nv <= 4) motif_iv[nv - 1] = iv;
+                if (iv > 0) up++; else if (iv < 0) dn++;
+                ph_final = iv;
+            }
+            pv = d; last = d; nv++;
+        }
+        if (nv >= 2) {
+            ph_range = hi - lo;
+            ph_dir = (last > first && up >= dn) ? 1 :
+                     (last < first && dn >= up) ? -1 : 0;
+        }
     }
     if (last_note < 2)
         return;                 /* too sparse to continue honestly */
@@ -1415,6 +1510,22 @@ static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
                     w /= 4;
                 if (prev_deg > 3 && iv > 0) w /= 3;
                 if (prev_deg < -2 && iv < 0) w /= 3;
+                /* gradual opening by note count (ChatGPT 14) */
+                if (notes_seen < 4 && (iv >= 2 || iv <= -2)) w /= 4;
+                if (notes_seen < 4 && iv >= -1 && iv <= 1) w += 10;
+                if (notes_seen >= 7 && (iv == 2 || iv == -2)) w += 8;
+                if (ph_dir && notes_seen < 5 &&
+                    ((ph_dir > 0 && iv > 0) || (ph_dir < 0 && iv < 0))) w += 6;
+                if (ph_dir && notes_seen >= 7 &&
+                    ((ph_dir > 0 && iv < 0) || (ph_dir < 0 && iv > 0))) w += 6;
+                if (ph_range >= 6 && (iv >= 3 || iv <= -3)) w /= 2;
+                if (ph_range <= 3 && notes_seen >= 4 &&
+                    (iv == 2 || iv == -2)) w += 6;
+                if (motif_iv[notes_seen & 3] &&
+                    iv == motif_iv[notes_seen & 3]) w += 10;
+                if (i == second_last && ph_final &&
+                    ((ph_final > 0 && iv < 0) || (ph_final < 0 && iv > 0)))
+                    w += 8;
                 if (target >= -1 && target <= 4) w += 6;
                 if (mod == chr) w += 14;
                 if (mod == 0 || mod == 4) w += 8;
@@ -1452,6 +1563,7 @@ static void hybrid_tb_303(pattern_t *p, int root, int scale, int style,
         }
         if (chosen != theme_deg[i] && chosen != old_deg[i])
             diffs++;
+        notes_seen++;
         if (started && i != first_note && old_deg[i] < 90) {
             int iv = chosen - prev_deg;
             if (iv < -4) iv = -4;
@@ -1477,7 +1589,9 @@ static void rebetiko_answer(pattern_t *p)
         {10, 8, -1, 7, 0, 12}, {5, 7, 8, -1, 0, 0},
         {12, 10, 8, 7, 0, -1}, {4, 5, 7, 8, 0, 0},
         {8, -1, 5, 7, 0, 7},  {7, 5, 4, 5, 0, -1}};
-    const int8_t *cd = cad[reb_draw(p, 21) & 7u];
+    int8_t cdb[6];
+    const int8_t *cd = cdb;
+    { int ci; for (ci = 0; ci < 6; ci++) cdb[ci] = cad[reb_draw(p, 21) & 7u][ci]; }
     int mode = (int)(reb_draw(p, 22) % 5u);
     base = 60 + root;
     if (base > 66)
@@ -1529,6 +1643,16 @@ static void rebetiko_answer(pattern_t *p)
         mel->step[52].flags = G_REST;
         mel->step[53].flags = G_REST;
         return;
+    }
+    {   /* cadence family: classic / sparse / tremolo home / ascending */
+        int cfam = (int)(reb_draw(p, 64) & 3u);
+        static const int8_t cf[4][6] = {
+            {0, 0, 0, 0, 0, 0}, {-1, 8, -1, 4, 0, -1},
+            {7, -1, 0, 0, 0, -1}, {4, 5, 7, 8, 0, 12}};
+        if (cfam)
+            for (i = 0; i < 6; i++)
+                if (cf[cfam][i] || cfam == 1)
+                    cdb[i] = cf[cfam][i];
     }
     for (i = 0; i < 6; i++) {
         bstep_t *dst = &mel->step[48 + i];
@@ -1694,51 +1818,118 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             }
         }
     } else if (section == SEC_INTRO) {
-        /* DRAFT TURNS: sparse, but the rhythm itself is drawn per
-         * song -- a group drops out, the tremolo echo lands at
-         * +1/+2/+3, one group may fold an octave, and the push home
-         * starts at a different step with a different contour */
-        static const int8_t push[6][3] = {
-            {7, 0, -1}, {5, 7, 0}, {8, 7, -1},
-            {10, 8, 7}, {4, 5, 7}, {12, 10, 0}};
-        static const uint8_t push_at[6][3] = {
-            {16, 17, 0}, {14, 16, 17}, {15, 17, 0},
-            {13, 15, 17}, {14, 15, 17}, {12, 14, 17}};
-        uint32_t d = reb_draw(p, 42);
-        int skip = 1 + (int)(d % 3u);   /* one group always breathes */
-        int echoes = 0;
-        int echo = 1 + (int)((d >> 4) % 3u);
-        int fold = (int)((d >> 6) % 5u);       /* 4 = no fold */
-        const int8_t *pu = push[(d >> 9) % 6u];
-        const uint8_t *pa = push_at[(d >> 12) % 6u];
+        /* INTRO FAMILIES (Jiannis: same intro every track is tiring):
+         * eight audibly different openings -- density, entry point,
+         * rhythm and contour all change, not just a few notes.
+         * 0 sparse root call, 1 stairs up, 2 stairs down from high,
+         * 3 tremolo groups, 4 syncopated offbeats (no step 0 melody),
+         * 5 octave call, 6 characteristic-note walk, 7 late push
+         * (silent start, dense arrival). Degrees snap into the dromos;
+         * one note may come from the theme head so it stays this song. */
+        static const int8_t fam_at[8][7] = {
+            {0, 12, 16, -1, -1, -1, -1}, {0, 4, 8, 12, 14, 16, -1},
+            {0, 4, 8, 12, 16, -1, -1},  {0, 1, 2, 8, 9, 10, 16},
+            {2, 6, 10, 14, 17, -1, -1}, {0, 8, 12, 16, -1, -1, -1},
+            {0, 3, 7, 11, 15, -1, -1},  {10, 12, 14, 15, 16, 17, -1}};
+        static const int8_t fam_deg[8][7] = {
+            {0, 7, 0, 0, 0, 0, 0},   {0, 4, 5, 7, 8, 12, 0},
+            {12, 10, 8, 7, 0, 0, 0}, {7, 7, 7, 5, 5, 5, 0},
+            {8, 7, 5, 4, 0, 0, 0},   {0, 12, 7, 0, 0, 0, 0},
+            {0, 1, 4, 5, 7, 0, 0},   {5, 7, 8, 7, 5, 0, 0}};
+        uint32_t d = reb_draw(p, 60);
+        int fam = (int)(d & 7u), k;
+        int shift = (int)((d >> 3) & 1u) ? 12 : 0;  /* register variant */
         for (i = 0; i < reb_len(p); i++) {
             mel->step[i].note = (uint8_t)base;
             mel->step[i].flags = G_REST;
         }
-        for (i = 0; i < 16; i += 4) {          /* group starts 0,4,8,12 */
-            bstep_t t;
-            if (i / 4 == skip)
+        for (k = 0; k < 7; k++) {
+            int at = fam_at[fam][k];
+            if (at < 0 || at >= reb_len(p))
                 continue;
-            t = mel->step[18 + i];
-            mel->step[i].note = bstep_gate(&t) == G_NOTE ? t.note : (uint8_t)base;
-            if (i / 4 == fold)
-                mel->step[i].note = (uint8_t)(
-                    mel->step[i].note >= 60 ? mel->step[i].note - 12
-                                            : mel->step[i].note + 12);
-            mel->step[i].flags = (uint8_t)(G_NOTE | (i == 0 ? BS_ACCENT : 0));
-            if (echoes < 2 && ((d >> (16 + i / 4)) & 1u)) {
-                mel->step[i + echo].note = mel->step[i].note;
-                mel->step[i + echo].flags = G_NOTE;
-                echoes++;
+            if (at > 8 && at < 12 && fam != 3)
+                continue;   /* group 3 harmony stays sparse (HIJKAR) */
+            /* Stairs families 1/2 (ChatGPT audit): actually play
+             * fam_deg -- ascending 0,4,5,7,8,12 / descending
+             * 12,10,8,7,0 -- snapped into the dromos, landing on
+             * the root (octave root going up) at the cadence step
+             * (16 zeibekiko, 14 hasapiko). The old code ignored
+             * fam_deg ((void) cast) and played arbitrary theme
+             * notes with a register shift, so the "stairs" neither
+             * ascended nor descended. No shift/variant may break
+             * the contour (guards below). */
+            if (fam == 1 || fam == 2) {
+                int deg = fam_deg[fam][k];
+                if (at == reb_len(p) - 2)
+                    deg = fam == 1 ? 12 : 0;   /* cadence home */
+                mel->step[at].note =
+                    (uint8_t)snap_scale(base + deg, root, mask);
+                mel->step[at].flags =
+                    (uint8_t)(G_NOTE | (k == 0 ? BS_ACCENT : 0));
+                continue;
+            }
+            /* theme's own notes, family rhythm: harmony stays the
+             * song's. */
+            {
+                int src = at, j;
+                if (bstep_gate(&mel->step[18 + src]) != G_NOTE) {
+                    if (at == 8) { mel->step[at].note = (uint8_t)base;
+                        mel->step[at].flags = G_NOTE; continue; }
+                    src = -1;
+                    for (j = (at & ~3); j < (at & ~3) + 4 && j < reb_len(p); j++)
+                        if (bstep_gate(&mel->step[18 + j]) == G_NOTE) { src = j; break; }
+                }
+                if (src >= 0)
+                    mel->step[at].note = mel->step[18 + src].note;
+                else if (at == 0 || at == 16)
+                    mel->step[at].note = (uint8_t)base;
+                else
+                    continue;   /* rest: rhythm varies with the theme */
+            }
+            if (shift && k > 0 && mel->step[at].note <= 72 &&
+                ((d >> (5 + k)) & 1u))
+                mel->step[at].note = (uint8_t)(mel->step[at].note + 12);
+            mel->step[at].flags =
+                (uint8_t)(G_NOTE | (k == 0 ? BS_ACCENT : 0));
+        }
+        if ((fam == 1 || fam == 2) &&
+            bstep_gate(&mel->step[reb_len(p) - 2]) != G_NOTE) {
+            /* hasapiko stairs-down has no fam_at step at 14: the
+             * cadence root still lands there */
+            mel->step[reb_len(p) - 2].note =
+                (uint8_t)(fam == 1 ? base + 12 : base);
+            mel->step[reb_len(p) - 2].flags = G_NOTE;
+        }
+        if (fam != 1 && fam != 2) {   /* stairs contour stays pure */
+            /* within-family rhythm variant: echo or drop a middle note */
+            uint32_t vd = reb_draw(p, 65);
+            if (vd & 1u) {
+                int at = 5 + (int)((vd >> 1) % 8u);
+                if (at > 8 && at < 12) at = 12;
+                if (at < reb_len(p) &&
+                    bstep_gate(&mel->step[at]) != G_NOTE &&
+                    bstep_gate(&mel->step[at - 1]) == G_NOTE) {
+                    mel->step[at].note = mel->step[at - 1].note;
+                    mel->step[at].flags = G_NOTE;
+                }
+            } else if ((vd & 6u) == 2u) {
+                int at = 4 + (int)((vd >> 3) % 8u);
+                if (at < reb_len(p) - 2)
+                    mel->step[at].flags = G_REST;
+            }
+            if ((vd >> 6) & 1u) {   /* extra theme note, family intact */
+                static const uint8_t extra_at[6] = {3, 5, 7, 13, 15, 17};
+                int at = extra_at[(vd >> 7) % 6u];
+                if (at < reb_len(p) &&
+                    bstep_gate(&mel->step[18 + at]) == G_NOTE) {
+                    mel->step[at].note = mel->step[18 + at].note;
+                    mel->step[at].flags = G_NOTE;
+                }
             }
         }
-        for (i = 0; i < 3; i++) {
-            int at = pa[i] >= reb_len(p) ? reb_len(p) - 1 : pa[i];
-            if (pu[i] < 0)
-                continue;
-            mel->step[at].note =
-                (uint8_t)snap_scale(base + pu[i], root, mask);
-            mel->step[at].flags = G_NOTE;
+        if (bstep_gate(&mel->step[0]) != G_NOTE && fam != 4 && fam != 7) {
+            mel->step[0].note = (uint8_t)base;
+            mel->step[0].flags = G_NOTE | BS_ACCENT;
         }
     } else {                                   /* ENDING: home, a new way */
         /* DRAFT TURNS: no fixed ending any more. The opening fragment
@@ -1815,6 +2006,66 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
         }
         mel->step[reb_len(p) - 2].note = (uint8_t)base;  /* home, accented */
         mel->step[reb_len(p) - 2].flags = G_NOTE | BS_ACCENT;
+        /* ENDING FAMILIES (Jiannis): eight different ways home --
+         * 0 classic cadence, 1 early home + echoes, 2 ascending,
+         * 3 tremolo home, 4 sparse single landing, 5 long descent,
+         * 6 call-response, 7 double home (octave). Step 16 (len-2)
+         * always lands on the root; everything before it differs. */
+        {
+            static const int8_t ef_at[8][7] = {
+                {0, 6, 12, 13, 14, 15, 16}, {0, 4, 8, 12, 16, -1, -1},
+                {0, 4, 8, 12, 14, 15, 16}, {0, 8, 12, 13, 14, 16, -1},
+                {4, 16, -1, -1, -1, -1, -1}, {0, 3, 6, 9, 12, 14, 16},
+                {0, 2, 6, 8, 12, 16, -1},  {0, 6, 12, 14, 16, -1, -1}};
+            static const int8_t ef_deg[8][7] = {
+                {0, 7, 8, 7, 5, 4, 0},  {7, 0, 5, 0, 12, 0, 0},
+                {0, 4, 5, 7, 8, 11, 0}, {0, 7, 0, 0, 0, 0, 0},
+                {10, 0, 0, 0, 0, 0, 0}, {12, 10, 8, 7, 5, 4, 0},
+                {7, 7, 5, 5, 4, 0, 0},  {0, 8, 0, 7, 12, 0, 0}};
+            uint32_t ed = reb_draw(p, 63);
+            int fam = (int)(ed & 7u), k;
+            for (i = 0; i < reb_len(p); i++) {
+                mel->step[i].note = (uint8_t)base;
+                mel->step[i].flags = G_REST;
+            }
+            for (k = 0; k < 7; k++) {
+                int at = ef_at[fam][k];
+                if (at < 0)
+                    continue;
+                if (at >= reb_len(p))
+                    at = reb_len(p) - 2;
+                if ((fam == 0 || fam == 2 || fam == 5 || fam == 6) &&
+                    at < reb_len(p) &&
+                    bstep_gate(&mel->step[36 + at]) == G_NOTE)
+                    mel->step[at].note = mel->step[36 + at].note;
+                else
+                    mel->step[at].note = (uint8_t)snap_scale(
+                        base + ef_deg[fam][k], root, mask);
+                mel->step[at].flags = (uint8_t)(G_NOTE |
+                    (at == reb_len(p) - 2 ? BS_ACCENT : 0));
+            }
+            mel->step[reb_len(p) - 2].note =
+                (uint8_t)(fam == 7 || fam == 1 ? base + 12 : base);
+            mel->step[reb_len(p) - 2].flags = G_NOTE | BS_ACCENT;
+            {   /* within-family variant: echo / drop / final echo */
+                uint32_t vd = reb_draw(p, 66);
+                if ((vd & 3u) == 0 && reb_len(p) == 18) {
+                    mel->step[17].note = (uint8_t)base;
+                    mel->step[17].flags = G_NOTE;
+                } else if ((vd & 3u) == 1) {
+                    int at = 5 + (int)((vd >> 2) % 7u);
+                    if (bstep_gate(&mel->step[at]) != G_NOTE &&
+                        bstep_gate(&mel->step[at - 1]) == G_NOTE) {
+                        mel->step[at].note = mel->step[at - 1].note;
+                        mel->step[at].flags = G_NOTE;
+                    }
+                } else if ((vd & 3u) == 2) {
+                    int at = 3 + (int)((vd >> 2) % 9u);
+                    if (at != reb_len(p) - 2)
+                        mel->step[at].flags = G_REST;
+                }
+            }
+        }
     }
     /* drums: zeibekiko 9/8 or hasapiko 2/4, thinned/filled per section */
     if (pattern_is_hasapiko(p))
@@ -1849,31 +2100,36 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
         }
     }
     if (section == SEC_INTRO) {
-        /* 0.2.36: INTRO is sparse in both modes -- kick on the group
-         * heads 0/12 and the push, 8th hats, no backbeat/toms/colour;
-         * THEME builds, ANSWER drops, ENDING breaks (same flow as
-         * ethnic INTRO-BUILD-DROP-BREAK). */
-        int row;
+        /* Intro drums follow the intro family: kick/hat density and
+         * entry change with the melody family, not one fixed groove. */
+        int row, fam = (int)(((mel->gen.seed * 2654435761u) >> 5) & 7u); /* drums follow groove seed: 808 lock holds */
+        static const uint8_t kick_at[8][4] = {
+            {0, 12, 255, 255}, {0, 8, 12, 16}, {0, 12, 16, 255},
+            {0, 8, 16, 255},   {2, 10, 14, 255}, {0, 12, 255, 255},
+            {0, 7, 11, 16},    {10, 12, 14, 16}};
         for (row = 0; row < NDRUM; row++)
             drum_clear_row(dr, row, 0, reb_len(p));
-        sm_set(dr->hit[D8_BD], 0);
-        sm_set(dr->hit[D8_BD], 12);
-        if (reb_len(p) == 18)
-            sm_set(dr->hit[D8_BD], 16);         /* zeibekiko push */
-        for (i = 0; i < reb_len(p); i += 2)
-            sm_set(dr->hit[D8_CH], i);
-        sm_set(dr->hit[D8_RS], 0);
-        /* sparse, but not identical every press: colour varies by seed */
-        if ((melodic_rng(&r) % 100u) < 45u)
-            sm_set(dr->hit[D8_BD], 8);
-        if ((melodic_rng(&r) % 100u) < 40u)
+        for (i = 0; i < 4; i++)
+            if (kick_at[fam][i] < reb_len(p))
+                sm_set(dr->hit[D8_BD], kick_at[fam][i]);
+        if (fam == 3 || fam == 7) {          /* dense hats */
+            for (i = 0; i < reb_len(p); i++)
+                sm_set(dr->hit[D8_CH], i);
+        } else if (fam == 0 || fam == 4) {   /* sparse hats */
+            for (i = 0; i < reb_len(p); i += 4)
+                sm_set(dr->hit[D8_CH], i);
+        } else {
+            for (i = (fam == 6 ? 1 : 0); i < reb_len(p); i += 2)
+                sm_set(dr->hit[D8_CH], i);
+        }
+        sm_set(dr->hit[D8_BD], reb_len(p) - 2);   /* push home always */
+        sm_set(dr->hit[D8_RS], fam == 4 ? 6 : fam == 7 ? 10 : 0);
+        if (fam == 1 || fam == 6)
+            sm_set(dr->hit[D8_CB], fam == 1 ? 8 : 11);
+        if (fam == 2 || fam == 5)
             sm_set(dr->hit[D8_OH], 14);
-        if ((melodic_rng(&r) % 100u) < 40u)
-            sm_set(dr->hit[D8_CB], 8);
-        if ((melodic_rng(&r) % 100u) < 35u)
-            drum_clear_row(dr, D8_CH, 6, 1);
-        if ((melodic_rng(&r) % 100u) < 35u)
-            sm_set(dr->hit[D8_RS], 11);
+        if (fam == 3)
+            sm_set(dr->hit[D8_SD], 8);
     } else if (section == SEC_ENDING) {
         /* DRAFT TURNS: the break's drums turn too -- extra kick,
          * snare/rim landing, hat parity and open-hat place per song */
@@ -1894,8 +2150,26 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             int oh = oh_at[(d >> 7) & 3u];
             sm_set(dr->hit[D8_OH], oh >= reb_len(p) ? 15 : oh);
         }
-        for (i = (int)((d >> 9) & 1u); i < reb_len(p); i += (d & 1024u) ? 3 : 2)
-            sm_set(dr->hit[D8_CH], i);
+        {   /* ending family sets hat density: sparse/tremolo/dense */
+            int efam = (int)(reb_draw(p, 63) & 7u);
+            if (efam == 4) {
+                sm_set(dr->hit[D8_CH], 0);
+                sm_set(dr->hit[D8_CH], reb_len(p) - 2);
+            } else if (efam == 3 || efam == 5) {
+                for (i = 0; i < reb_len(p); i++)
+                    sm_set(dr->hit[D8_CH], i);
+            } else {
+                for (i = (int)((d >> 9) & 1u); i < reb_len(p);
+                     i += (d & 1024u) ? 3 : 2)
+                    sm_set(dr->hit[D8_CH], i);
+            }
+            if (efam == 1)
+                sm_set(dr->hit[D8_BD], 8);
+            if (efam == 6) {
+                sm_set(dr->hit[D8_CP], 2);
+                sm_set(dr->hit[D8_CP], 8);
+            }
+        }
         if (d & 2048u)
             sm_set(dr->hit[D8_CB], 9);
     }
@@ -2121,6 +2395,104 @@ static void apply_techno(pattern_t *p, int section, int fill)
     p->bass[1].len = 16;
     p->bass[2].len = p->bass[0].len;
     p->bass[3].len = p->bass[0].len;
+    /* INTRO/BREAK FAMILIES (Jiannis, all genres): eight openings and
+     * eight breaks per track -- entry point, density and which lane
+     * leads all change. Window only; stored material intact, sounds
+     * and cast untouched. Breakbeat shares this section engine, so
+     * its intro/break vary the same way (Prodigy lane = bass[2]). */
+    if (section == SEC_INTRO || section == SEC_ENDING) {
+        uint32_t hv = p->bass[0].gen.seed * 2654435761u;
+        int fam = (int)((hv >> (section == SEC_INTRO ? 5 : 11)) & 7u);
+        if (section == SEC_INTRO) {
+            if (fam == 1) {            /* late entry: drums first */
+                for (i = 0; i < 16; i++) {
+                    p->bass[0].step[i].flags = G_REST;
+                    p->bass[2].step[i].flags = G_REST;
+                    p->bass[3].step[i].flags = G_REST;
+                }
+            } else if (fam == 2) {     /* sparse: quarters only */
+                for (i = 0; i < 32; i++) {
+                    if (i & 3) p->bass[0].step[i].flags = G_REST;
+                    if (i & 7) p->bass[2].step[i].flags = G_REST;
+                }
+            } else if (fam == 3) {     /* dense from the top */
+                for (i = 0; i < 32; i += 2)
+                    if (bstep_gate(&p->bass[0].step[32 + i]) == G_NOTE)
+                        p->bass[0].step[i] = p->bass[0].step[32 + i];
+
+            } else if (fam == 4) {     /* syncopated 303 */
+                for (i = 0; i < 32; i++) {
+                    p->bass[0].step[i].flags = G_REST;
+                    if ((i & 7) == 2 || (i & 7) == 6)
+                        if (bstep_gate(&p->bass[0].step[32 + i]) == G_NOTE)
+                            p->bass[0].step[i] = p->bass[0].step[32 + i];
+                }
+            } else if (fam == 5) {     /* pad-led */
+                for (i = 0; i < 32; i++) {
+                    if ((i & 3) == 0 &&
+                        bstep_gate(&p->bass[3].step[32 + i]) == G_NOTE)
+                        p->bass[3].step[i] = p->bass[3].step[32 + i];
+                    if (i & 7) p->bass[0].step[i].flags = G_REST;
+                }
+            } else if (fam == 6) {     /* stab/Prodigy-led, bass offbeat */
+                for (i = 0; i < 32; i++)
+                    if (i & 3) p->bass[0].step[i].flags = G_REST;
+                for (i = 0; i < 16; i++)
+                    p->bass[1].step[i].flags =
+                        (i & 3) == 2 ? p->bass[1].step[i].flags : G_REST;
+            } else if (fam == 7) {     /* build-up inside the intro */
+                for (i = 0; i < 8; i++) {
+                    p->bass[0].step[i].flags = G_REST;
+                    p->bass[2].step[i].flags = G_REST;
+                }
+                for (i = 16; i < 32; i += 2)
+                    if (bstep_gate(&p->bass[0].step[32 + i]) == G_NOTE)
+                        p->bass[0].step[i] = p->bass[0].step[32 + i];
+            }
+            /* fam 0 = classic intro, unchanged */
+        } else {                       /* BREAK / ENDING */
+            if (fam == 1) {            /* hats + one stab only */
+                for (i = 0; i < 32; i++) {
+                    p->bass[0].step[i].flags = G_REST;
+                    p->bass[3].step[i].flags = G_REST;
+                    if (i != 8) p->bass[2].step[i].flags = G_REST;
+                }
+            } else if (fam == 2) {     /* rim/clap call */
+                sm_set(dr->hit[D8_RS], 3); sm_set(dr->hit[D8_RS], 11);
+                sm_set(dr->hit[D8_CP], 7); sm_set(dr->hit[D8_CP], 15);
+            } else if (fam == 3) {     /* kick+bass return halfway */
+                sm_set(dr->hit[D8_BD], 10); sm_set(dr->hit[D8_BD], 12);
+                for (i = 8; i < 16; i += 4)
+                    if (bstep_gate(&p->bass[1].step[16 + i]) == G_NOTE)
+                        p->bass[1].step[i] = p->bass[1].step[16 + i];
+            } else if (fam == 4) {     /* tom descent */
+                sm_set(dr->hit[D8_HT], 8); sm_set(dr->hit[D8_MT], 10);
+                sm_set(dr->hit[D8_LT], 12); sm_set(dr->hit[D8_SD], 14);
+            } else if (fam == 5) {     /* sparse landing */
+                for (i = 0; i < 16; i++)
+                    if (i != 0 && i != 8)
+                        dr->hit[D8_CH][0] &= ~(1u << i);
+                sm_set(dr->hit[D8_OH], 15);
+            } else if (fam == 6) {     /* dense hats + figure */
+                for (i = 0; i < 16; i++)
+                    sm_set(dr->hit[D8_CH], i);
+                for (i = 0; i < 32; i++)
+                    if (bstep_gate(&p->bass[2].step[32 + i]) == G_NOTE)
+                        p->bass[2].step[i] = p->bass[2].step[32 + i];
+            } else if (fam == 7) {     /* early silence, final stab */
+                for (i = 8; i < 32; i++) {
+                    p->bass[0].step[i].flags = G_REST;
+                    p->bass[2].step[i].flags = G_REST;
+                    p->bass[3].step[i].flags = G_REST;
+                }
+                for (i = 8; i < 16; i++)
+                    dr->hit[D8_CH][0] &= ~(1u << i);
+                if (bstep_gate(&p->bass[2].step[32 + 15]) == G_NOTE)
+                    p->bass[2].step[15] = p->bass[2].step[32 + 15];
+                sm_set(dr->hit[D8_OH], 15);
+            }
+        }
+    }
 }
 
 
@@ -2189,6 +2561,98 @@ static void edit_init(pattern_t *p)
  * new section or a different harmony. Phase 0 is the plain section,
  * exactly as generated. User edits are applied over this (apply_raw),
  * and edit capture diffs against it, so edits survive every phase. */
+
+/* DRAFT3 longer melody: the lead lane walks a 64-step arc over the
+ * 4-bar cycle instead of repeating one bar. Phase 0 states the phrase,
+ * phase 1 answers it (second half moves in scale), phase 2 opens it
+ * (first half moves further, direction drawn per track), phase 3
+ * turns it home (descends, tail resolves to the root, turnaround
+ * notes in the rests when the section is not sparse). Pure function
+ * of the stored material + seed: no new storage, no per-sample cost,
+ * user edits still land over it (apply_raw). Each genre's own lead:
+ * bouzouki (rebetiko bass[2]), 303 (techno bass[0]), Prodigy riff
+ * (breakbeat bass[2], root chugs stay home, chord moves walk).
+ * MODULATION is exempt: its phrase repeats exactly by design and the
+ * generated filter lane is the movement. */
+static void melody_arc(pattern_t *p, int section, int phase)
+{
+    int techno = (p->komp & KOMP_TECHNO) != 0;
+    int style = techno ? pattern_ethnic_style(p) : -1;
+    int lane, n, root, lo, hi, i, ndeg = 0, dir;
+    uint8_t deg[12];
+    uint16_t mask;
+    bpart_t *b;
+    if (style == TEC_MODULATION)
+        return;
+    lane = (techno && style != TEC_BREAK && style != TEC_BREAK_SOFT) ? 0 : 2;
+    b = &p->bass[lane];
+    n = techno ? 32 : reb_len(p);
+    root = b->gen.root % 12;
+    if (techno && lane == 0) {
+        mask = melodic_scales[tb_to_melodic_scale(b->gen.scale)];
+        lo = 48; hi = 59;
+    } else if (techno) {                /* Prodigy riff: phrygian moves */
+        mask = melodic_scales[3];
+        lo = 36; hi = 67;
+    } else {                            /* bouzouki in its dromos */
+        mask = melodic_scales[tb_to_melodic_scale(b->gen.scale)];
+        lo = 48; hi = 88;
+    }
+    for (i = 0; i < 12; i++)
+        if (mask & (1u << i))
+            deg[ndeg++] = (uint8_t)i;
+    if (ndeg < 5)
+        return;
+    dir = ((b->gen.seed >> 13) & 1u) ? 1 : -1;  /* rise-first or fall-first */
+    for (i = 0; i < n; i++) {
+        int shift, d, note;
+        if (bstep_gate(&b->step[i]) != G_NOTE)
+            continue;
+        if (techno && lane == 2 && (b->step[i].note % 12) == root &&
+            b->step[i].note < 60) {
+            /* Prodigy root chugs stay home; bar 3 lifts the tail
+             * chugs an octave so an all-root riff still arcs */
+            if ((phase == 2 && i >= n - 8) ||
+                (phase == 1 && i >= n / 2 && (i & 3) == 2))
+                b->step[i].note = (uint8_t)(b->step[i].note + 12);
+            continue;
+        }
+        if (phase == 1)
+            shift = i >= n / 2 ? dir : 0;
+        else if (phase == 2)
+            shift = i < n / 2 ? 2 * dir : dir;
+        else
+            shift = i >= n - 4 ? 0 : -dir;
+        if (!shift)
+            continue;
+        d = hybrid_note_degree(b->step[i].note, 48 + root, deg, ndeg);
+        if (d >= 90)
+            continue;                   /* off-scale note: leave it */
+        note = hybrid_degree_note(d + shift, 48 + root, deg, ndeg);
+        while (note > hi) note -= 12;
+        while (note < lo) note += 12;
+        b->step[i].note = (uint8_t)note;
+    }
+    if (phase == 3 && section != SEC_INTRO && section != SEC_ENDING) {
+        /* turnaround: last steps walk home to the root */
+        int tail[3] = { n - 3, n - 2, n - 1 };
+        int home = techno && lane == 0 ? 48 + root :
+                   techno ? 48 + root : 60 + root;
+        if (home > hi) home -= 12;
+        for (i = 0; i < 3; i++) {
+            if (bstep_gate(&b->step[tail[i]]) == G_NOTE && i < 2)
+                continue;
+            b->step[tail[i]].note = (uint8_t)(i == 2 ? home :
+                hybrid_degree_note(dir > 0 ? 2 - i : 1 + i,
+                                   48 + root, deg, ndeg) +
+                (techno ? 0 : 12));
+            while (b->step[tail[i]].note > hi)
+                b->step[tail[i]].note = (uint8_t)(b->step[tail[i]].note - 12);
+            b->step[tail[i]].flags = (uint8_t)(G_NOTE |
+                (i == 2 ? BS_ACCENT : 0));
+        }
+    }
+}
 static void loop_phase_overlay(pattern_t *p, int section, int phase)
 {
     dpart_t *dr = &p->drum[0];
@@ -2199,6 +2663,7 @@ static void loop_phase_overlay(pattern_t *p, int section, int phase)
     int sparse = section == SEC_INTRO || section == SEC_ENDING;
     if (!phase)
         return;
+    melody_arc(p, section, phase);      /* DRAFT3: 64-step lead arc */
     if (p->komp & KOMP_TECHNO) {
         if (phase == 1) {
             if (!sparse)
@@ -2374,8 +2839,8 @@ static void edit_capture(pattern_t *p)
         no++;
     }
     {   /* merge fair: 18 this section, 6 each other, then the rest */
-        int sec, pass, taken[EDIT_MAX];
-        for (i = 0; i < EDIT_MAX; i++) taken[i] = 0;
+        int sec, pass;
+        uint32_t taken[(EDIT_MAX + 31) / 32] = {0};   /* bitset, not int[36]: 136 B less stack */
         for (i = 0; i < nd && n < 18; i++, n++) {
             ent[n][0] = dif[i][0]; ent[n][1] = dif[i][1]; ent[n][2] = dif[i][2];
         }
@@ -2385,9 +2850,10 @@ static void edit_capture(pattern_t *p)
                 if (sec == cur)
                     continue;
                 for (i = 0; i < no && n < EDIT_MAX && got < quota; i++) {
-                    if (taken[i] || ((oldent[i][0] >> 3) & 3) != sec)
+                    if ((taken[i >> 5] >> (i & 31)) & 1u ||
+                        ((oldent[i][0] >> 3) & 3) != sec)
                         continue;
-                    taken[i] = 1; got++;
+                    taken[i >> 5] |= 1u << (i & 31); got++;
                     ent[n][0] = oldent[i][0]; ent[n][1] = oldent[i][1];
                     ent[n][2] = oldent[i][2]; n++;
                 }
@@ -2408,11 +2874,26 @@ static void edit_capture(pattern_t *p)
         edit_put(p, 5 + i * 3, ent[i][1]);
         edit_put(p, 6 + i * 3, ent[i][2]);
     }
+    p->rsv[0] = (uint8_t)(p->rsv[0] & ~PAT_WIN_DIRTY);   /* window == derived + store now */
 }
 
+int pattern_section_edit_count(const pattern_t *p, int section)
+{
+    int n = p ? edit_count(p) : -1, i, c = 0;
+    if (n < 0)
+        return 0;
+    for (i = 0; i < n; i++)
+        if (((edit_byte(p, 4 + i * 3) >> 3) & 3) == (section & 3))
+            c++;
+    return c;
+}
 void pattern_capture_edits(pattern_t *p)
 {
-    if (p && (p->komp & KOMP_ARRANGE) && (p->komp & KOMP_WINOK))
+    /* A clean window is already the derived section plus the stored
+     * edits: capturing it again would only re-derive the same diff
+     * (a whole pattern copy + apply_raw) for nothing. */
+    if (p && (p->komp & KOMP_ARRANGE) && (p->komp & KOMP_WINOK) &&
+        pattern_window_dirty(p))
         edit_capture(p);
 }
 
@@ -2424,14 +2905,16 @@ void pattern_apply_section_phase(pattern_t *p, int section, int fill, int phase)
         section = 0;
     if (section >= NSEC)
         section = NSEC - 1;
-    if (p->komp & KOMP_WINOK)
+    if ((p->komp & KOMP_WINOK) && pattern_window_dirty(p))
         edit_capture(p);                /* the leaving section/phase's edits stay */
     else if (edit_count(p) < 0)
-        edit_init(p);                   /* generation/load: start the store */
+        edit_init(p);                   /* generation/load/corrupt store: start the store
+                                         * (also when clean: a lost store must restart,
+                                         * or no later edit could ever be captured) */
     loop_set_phase(p, phase);
     apply_raw(p, section, fill, 1);
     p->komp |= KOMP_WINOK;
-    p->rsv[0] = (uint8_t)section;
+    p->rsv[0] = (uint8_t)section;       /* derived just now: PAT_WIN_DIRTY clear */
     if (fill) p->komp |= KOMP_FILLWIN;
     else p->komp &= ~KOMP_FILLWIN;
 }
@@ -2523,6 +3006,159 @@ void pattern_follow_key(const pattern_t *song, const bpart_t *const lanes[NSEQ_B
     *scale_tb = 0;
 }
 
+/* DRAFT3 music identities. Each techno style now has its own 303
+ * density/complexity, phrase shaping, drum colour, synth roles and
+ * 303 filter window (auto_vary_ethnic below), instead of one line
+ * with five names. The 303 VOICE is untouched -- only the notes,
+ * accents, slides and pot seating the generator writes. */
+int pattern_acid_family(uint32_t seed, int style)
+{
+    uint32_t h;
+    if (style != TEC_ACID)
+        return -1;
+    h = (seed ^ 0xAC1DF00Du) * 2654435761u;
+    h ^= h >> 16;
+    return (int)(h % 3u);               /* rolling / syncopated / driving */
+}
+
+/* MODULATION filter curve: one generated motion lane sweeping the
+ * 303 cutoff over the 32-step window. Four shapes (slow swell,
+ * double swell, late opening, stepped plateaus), all inside the
+ * clean 34..96 pot range -- the filter sings, it never screams,
+ * and drive stays Soft/low in the cast. Pure function of the seed
+ * stored on the 303 lane, so ui.c recognises its own lane. */
+void pattern_modulation_curve(uint32_t seed, uint8_t val[32])
+{
+    uint32_t h = (seed ^ 0x40D0CA7Eu) * 2654435761u;
+    int shape, lo, hi, i;
+    h ^= h >> 16;
+    shape = (int)(h & 3u);
+    lo = 34 + (int)((h >> 4) % 12u);            /* 34..45 */
+    hi = 82 + (int)((h >> 9) % 15u);            /* 82..96 */
+    for (i = 0; i < 32; i++) {
+        int t;                                  /* 0..31 phase */
+        switch (shape) {
+        case 0:  t = i < 16 ? i * 2 : (31 - i) * 2; break;      /* swell */
+        case 1:  t = (i & 15) < 8 ? (i & 15) * 4
+                                   : (15 - (i & 15)) * 4; break; /* double */
+        case 2:  t = i; break;                                  /* late: opens all bar */
+        default: t = (i / 8) * 10; if (t > 31) t = 31; break;   /* steps */
+        }
+        if (t < 0) t = 0;
+        if (t > 31) t = 31;
+        val[i] = (uint8_t)(lo + (hi - lo) * t / 31);
+    }
+    if (shape == 3) {                   /* plateaus land back home */
+        for (i = 28; i < 32; i++)
+            val[i] = (uint8_t)(lo + (hi - lo) / 4);
+    }
+}
+
+/* Shape the generated 303 bar (steps 0..15; the echo/hybrid below
+ * carry it into bar 2) into the style's phrase identity. Notes stay
+ * in the stored 48..59 register and in scale (snapping only ever
+ * chooses root/fifth/octave or keeps the generated note). */
+static void techno_303_shape(bpart_t *a, int base, int root, int style,
+                             int fam, uint32_t seed)
+{
+    int i, root_note = 48 + root;
+    int fifth = root_note + 7 > 59 ? root_note - 5 : root_note + 7;
+    uint32_t r = seed ^ 0x3035A9Eu ^ ((uint32_t)style << 8);
+    if (style == TEC_ACID && fam == 0) {
+        /* rolling: a continuous line -- rests on even steps are
+         * filled with the previous note (slide into the next), so
+         * the phrase rolls over the kick instead of stopping. */
+        int prev = root_note;
+        for (i = 0; i < 16; i++) {
+            if (bstep_gate(&a->step[base + i]) == G_NOTE) {
+                prev = a->step[base + i].note;
+                if (i + 1 < 16 && bstep_gate(&a->step[base + i + 1]) != G_NOTE &&
+                    (drum_rng(&r) % 100u) < 55u)
+                    a->step[base + i].flags |= BS_SLIDE;
+            } else if (!(i & 1) || (drum_rng(&r) % 100u) < 45u) {
+                a->step[base + i].note = (uint8_t)prev;
+                a->step[base + i].flags = G_NOTE;
+            }
+        }
+    } else if (style == TEC_ACID && fam == 1) {
+        /* syncopated: downbeats (except the bar head) mostly rest,
+         * the offbeats carry accented notes. */
+        for (i = 1; i < 16; i++) {
+            if ((i & 3) == 0 && (drum_rng(&r) % 100u) < 65u)
+                a->step[base + i].flags = G_REST;
+            if ((i & 3) == 2) {
+                if (bstep_gate(&a->step[base + i]) != G_NOTE &&
+                    (drum_rng(&r) % 100u) < 70u) {
+                    a->step[base + i].note = (uint8_t)((i & 4) ? fifth : root_note);
+                    a->step[base + i].flags = G_NOTE;
+                }
+                if (bstep_gate(&a->step[base + i]) == G_NOTE)
+                    a->step[base + i].flags |= BS_ACCENT;
+            }
+        }
+        a->step[base].note = (uint8_t)root_note;
+        a->step[base].flags = G_NOTE | BS_ACCENT;
+    } else if (style == TEC_ACID) {
+        /* driving: root-heavy quarters, accented, an octave/fifth
+         * push at the bar tail. */
+        for (i = 0; i < 16; i += 4) {
+            a->step[base + i].note = (uint8_t)root_note;
+            a->step[base + i].flags = G_NOTE | BS_ACCENT;
+        }
+        if (bstep_gate(&a->step[base + 14]) != G_NOTE ||
+            (drum_rng(&r) % 100u) < 50u) {
+            a->step[base + 14].note = (uint8_t)fifth;
+            a->step[base + 14].flags = G_NOTE | BS_ACCENT;
+        }
+    } else if (style == TEC_DUB) {
+        /* dub: sparse and long -- odd 16ths mostly rest, slides
+         * carry what remains, accents rare. */
+        for (i = 0; i < 16; i++) {
+            if ((i & 1) && (drum_rng(&r) % 100u) < 50u)
+                a->step[base + i].flags = G_REST;
+            if (bstep_gate(&a->step[base + i]) == G_NOTE) {
+                if ((drum_rng(&r) % 100u) < 45u)
+                    a->step[base + i].flags |= BS_SLIDE;
+                if (i && (drum_rng(&r) % 100u) < 60u)
+                    a->step[base + i].flags &= (uint8_t)~BS_ACCENT;
+            }
+        }
+    } else if (style == TEC_MINIMAL || style == TEC_MODULATION) {
+        /* minimal/modulation: root and fifth only -- the movement
+         * is rhythm (minimal) or the filter lane (modulation),
+         * never a busy melody. Modulation keeps its density: the
+         * repeating complex phrase is rhythm + accent + filter. */
+        for (i = 0; i < 16; i++) {
+            int rel;
+            if (bstep_gate(&a->step[base + i]) != G_NOTE)
+                continue;
+            rel = ((int)a->step[base + i].note - root) % 12;
+            if (rel < 0) rel += 12;
+            if (rel != 0 && rel != 7)
+                a->step[base + i].note = (uint8_t)(rel >= 5 && rel <= 9
+                                            ? fifth : root_note);
+            if (style == TEC_MINIMAL && (i & 1) &&
+                (drum_rng(&r) % 100u) < 55u)
+                a->step[base + i].flags = G_REST;
+        }
+        a->step[base].note = (uint8_t)root_note;
+        a->step[base].flags = G_NOTE | BS_ACCENT;
+    } else if (style == TEC_ETHNIC) {
+        /* ethnic: Hijaz colour notes (flat-2 / major-3rd) get the
+         * accents, so the dromos speaks inside the techno grid. */
+        for (i = 0; i < 16; i++) {
+            int rel;
+            if (bstep_gate(&a->step[base + i]) != G_NOTE)
+                continue;
+            rel = ((int)a->step[base + i].note - root) % 12;
+            if (rel < 0) rel += 12;
+            if (rel == 1 || rel == 4)
+                a->step[base + i].flags |= BS_ACCENT;
+        }
+    }
+    /* breakbeat: shaped after the riff below (303 supports it) */
+}
+
 /* Ethnic techno (0.2.38): the 0.2.26/0.2.34 base the user liked,
  * restored -- Hijaz independent-note lines (303 density 48-77 in
  * front, Synth 2 22-49, Synth 3 30-59, both +12), zeibekiko
@@ -2568,7 +3204,18 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
      * figure, tom/crash colour, extra kick) changes per press. */
     {
         uint32_t vr = r ^ 0x3C6EF372u;
-        int hats = style == TEC_ENERGY ? 1 : style == TEC_DUB ? 0 : (int)(drum_rng(&vr) % 3u);
+        /* DRAFT3 drum identity: acid hats drive (rolling = 16ths),
+         * dub/minimal/modulation hats breathe on 8ths, ethnic
+         * offbeat open hats; the draw is kept for stream shape. */
+        int hats = style == TEC_ENERGY ? 1 :
+                   (style == TEC_DUB || style == TEC_MINIMAL ||
+                    style == TEC_MODULATION) ? 0 :
+                   style == TEC_ACID ? (pattern_acid_family(seed, style) == 0
+                                        ? 1 : 2) :
+                   (int)(drum_rng(&vr) % 3u);
+        if (style == TEC_ACID || style == TEC_DUB ||
+            style == TEC_MODULATION)
+            (void)(drum_rng(&vr) % 3u);  /* stream shape kept */
         (void)(drum_rng(&vr) % 3u);  /* draw kept, figure removed 0.2.41 */
         sm_set(dr->hit[D8_SD], 16 + 4);
         sm_set(dr->hit[D8_SD], 16 + 12);
@@ -2608,6 +3255,74 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
          * colour plus swing read as tsifteteli. One sparse rim push. */
         if ((drum_rng(&vr) % 100u) < 40u)
             sm_set(dr->hit[D8_RS], 16 + 14);
+    }
+    {   /* DRAFT3 style drum colour over the shared groove */
+        uint32_t cr = seed ^ 0xD20C010u ^ ((uint32_t)style << 8);
+        if (style == TEC_ACID) {
+            int fam = pattern_acid_family(seed, style);
+            if (fam == 2) {             /* driving: push + clap stack */
+                sm_set(dr->hit[D8_BD], 16 + 14);
+                sm_set(dr->hit[D8_CP], 16 + 4);
+                sm_set(dr->hit[D8_CP], 16 + 12);
+            } else if (fam == 1) {      /* syncopated: rim offbeats */
+                sm_set(dr->hit[D8_RS], 16 + 3);
+                sm_set(dr->hit[D8_RS], 16 + 11);
+                dr->hit[D8_BD][0] &= ~(1u << (16 + 7));
+            } else {                    /* rolling: open-hat offbeats */
+                sm_set(dr->hit[D8_OH], 16 + 6);
+                sm_set(dr->hit[D8_OH], 16 + 14);
+            }
+        } else if (style == TEC_DUB) {
+            /* dub: no tom/crash colour, one rim echo, long spaces */
+            for (i = 0; i < 16; i++) {
+                dr->hit[D8_LT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_MT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_HT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_CY][0] &= ~(1u << (16 + i));
+            }
+            dr->hit[D8_BD][0] &= ~(1u << (16 + 7));
+            if ((drum_rng(&cr) % 100u) < 60u)
+                sm_set(dr->hit[D8_RS], 16 + 11);
+        } else if (style == TEC_ETHNIC) {
+            /* ethnic: open hats on every offbeat, one sparse
+             * cowbell colour (never a zeibekiko figure) */
+            sm_set(dr->hit[D8_OH], 16 + 2);
+            sm_set(dr->hit[D8_OH], 16 + 6);
+            sm_set(dr->hit[D8_OH], 16 + 10);
+            sm_set(dr->hit[D8_OH], 16 + 14);
+            if ((drum_rng(&cr) % 100u) < 45u)
+                sm_set(dr->hit[D8_CB], 16 + 11);
+        } else if (style == TEC_MODULATION) {
+            /* modulation: steady floor, the filter is the movement
+             * -- no toms/crash/clap stack competing with it */
+            for (i = 0; i < 16; i++) {
+                dr->hit[D8_LT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_MT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_HT][0] &= ~(1u << (16 + i));
+                dr->hit[D8_CY][0] &= ~(1u << (16 + i));
+                dr->hit[D8_CP][0] &= ~(1u << (16 + i));
+            }
+            dr->hit[D8_BD][0] &= ~(1u << (16 + 7));
+            sm_set(dr->hit[D8_OH], 16 + 2);
+            sm_set(dr->hit[D8_OH], 16 + 10);
+        }
+    }
+    if (style == TEC_MINIMAL) {
+        /* minimal drums: four-floor, offbeat hats, one colour hit;
+         * no toms/crash/clap stack, clean and sparse */
+        for (row = 0; row < NDRUM; row++)
+            for (i = 0; i < 16; i++)
+                if (row != D8_BD && row != D8_CH && row != D8_SD)
+                    dr->hit[row][0] &= ~(1u << (16 + i));
+        for (i = 0; i < 16; i++)
+            if (!((i & 3) == 2))
+                dr->hit[D8_CH][0] &= ~(1u << (16 + i));
+        dr->hit[D8_BD][0] &= ~((1u << (16 + 7)) | (1u << (16 + 14)));
+        sm_set(dr->hit[D8_OH], 16 + 14);
+        if ((seed >> 7) & 1u)
+            sm_set(dr->hit[D8_RS], 16 + 11);
+        else
+            sm_set(dr->hit[D8_CP], 16 + 12);
     }
     if (style == TEC_BREAK || style == TEC_BREAK_SOFT) {
         /* DRAFT BREAKBEAT drums: broken, not four-on-the-floor.
@@ -2698,39 +3413,68 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         static const uint8_t tscale[5] = {1, 1, 1, 2, 3};
         static const uint8_t tlabel[5] = {0, 0, 0, 4, 1};  /* TB3PO MIN/DOR/PHRY */
         int tsc = (int)((seed >> 9) % 5u);
-        int dens = style == TEC_DUB ? 22 + (int)(drum_rng(&r) % 14u) :
+        int fam = pattern_acid_family(seed, style);
+        /* DRAFT3 density/complexity per style identity: acid
+         * families rolling dense / syncopated sparse-complex /
+         * driving firm; dub sparse-long; ethnic Hijaz mid;
+         * minimal very sparse; modulation dense-but-root/fifth
+         * (shaped below). Breakbeat density as approved. */
+        int dens = style == TEC_MINIMAL ? 12 + (int)(drum_rng(&r) % 11u) :
+                   style == TEC_DUB ? 24 + (int)(drum_rng(&r) % 13u) :
                    style == TEC_ENERGY ? 50 + (int)(drum_rng(&r) % 19u) :
-                   style == TEC_BREAK ? 32 + (int)(drum_rng(&r) % 15u) :   /* v8: v4 density restored */
+                   style == TEC_BREAK ? 32 + (int)(drum_rng(&r) % 15u) :
                    style == TEC_BREAK_SOFT ? 20 + (int)(drum_rng(&r) % 11u) :
-                   38 + (int)(drum_rng(&r) % 21u);
+                   style == TEC_MODULATION ? 52 + (int)(drum_rng(&r) % 15u) :
+                   style == TEC_ETHNIC ? 38 + (int)(drum_rng(&r) % 15u) :
+                   fam == 0 ? 55 + (int)(drum_rng(&r) % 14u) :
+                   fam == 1 ? 34 + (int)(drum_rng(&r) % 13u) :
+                              46 + (int)(drum_rng(&r) % 13u);
+        int cplx = style == TEC_MINIMAL ? 20 + (int)(drum_rng(&r) % 21u) :
+                   style == TEC_DUB ? 25 + (int)(drum_rng(&r) % 21u) :
+                   style == TEC_MODULATION ? 65 + (int)(drum_rng(&r) % 21u) :
+                   style == TEC_ETHNIC ? 45 + (int)(drum_rng(&r) % 21u) :
+                   fam == 0 ? 35 + (int)(drum_rng(&r) % 21u) :
+                   fam == 1 ? 70 + (int)(drum_rng(&r) % 21u) :
+                   fam == 2 ? 50 + (int)(drum_rng(&r) % 21u) :
+                              45 + (int)(drum_rng(&r) % 31u);
         ethnic_generate_melodic(a, root, style == TEC_ETHNIC ? 6 : tscale[tsc],
-                                (uint8_t)dens,
-                                 (uint8_t)(45 + drum_rng(&r) % 31u), 1, r); /* 0.2.41 one acid line, one octave */   /* Hijaz: ethnic techno, not acid; density/complexity drawn (0.2.23) */
+                                (uint8_t)dens, (uint8_t)cplx, 1, r);
+        techno_303_shape(a, 0, root, style, fam, seed);
         {   /* DRAFT QUALITY: bar 2 echoes bar 1's rhythm (a motif
              * the ear can follow) with octave turns, instead of 16
              * unrelated notes. Some tracks stay free (25%). */
             uint32_t er = seed ^ 0xEC40u;
-            if ((drum_rng(&er) % 100u) < 75u) {
+            /* acid families and modulation always repeat the
+             * phrase rhythm; modulation repeats it EXACTLY (no
+             * octave turns, no hybrid answer below) -- the filter
+             * lane is what moves. Others keep the 75% echo. */
+            if (style == TEC_ACID || style == TEC_MODULATION ||
+                (drum_rng(&er) % 100u) < 75u) {
                 for (i = 0; i < 16; i++) {
                     a->step[16 + i] = a->step[i];
-                    if (bstep_gate(&a->step[16 + i]) == G_NOTE &&
+                    if (style != TEC_MODULATION &&
+                        bstep_gate(&a->step[16 + i]) == G_NOTE &&
                         (drum_rng(&er) % 100u) < 25u)
                         a->step[16 + i].note = (uint8_t)(
                             a->step[16 + i].note > 53
                                 ? a->step[16 + i].note - 12
                                 : a->step[16 + i].note + 12);
                 }
-                a->step[31].note = (uint8_t)(48 + root);
-                a->step[31].flags = G_NOTE;
-            }
+                if (style != TEC_MODULATION) {
+                    a->step[31].note = (uint8_t)(48 + root);
+                    a->step[31].flags = G_NOTE;
+                }   /* modulation: bar 2 is bar 1, exactly */
+            } else
+                techno_303_shape(a, 16, root, style, fam, seed ^ 0xB2u);
         }
         for (i = 0; i < 32; i++) {
             a->step[32 + i] = a->step[i];
             if (bstep_gate(&a->step[32 + i]) == G_NOTE && a->step[32 + i].note > 59)
                 a->step[32 + i].note = (uint8_t)(a->step[32 + i].note - 12);
         }
-        hybrid_tb_303(p, root, style == TEC_ETHNIC ? 6 : tscale[tsc],
-                      style, seed);   /* hybrid 303, see above */
+        if (style != TEC_MODULATION)   /* modulation repeats exactly */
+            hybrid_tb_303(p, root, style == TEC_ETHNIC ? 6 : tscale[tsc],
+                          style, seed);   /* hybrid 303, see above */
         a->gen.root = root;
         a->gen.scale = style == TEC_ETHNIC ? 6 : tlabel[tsc];
         a->gen.seed = r;
@@ -2754,10 +3498,14 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             static const uint16_t s1fig[8] = {
                 0x5555u, 0xFFFFu, 0x4444u, 0x5549u,
                 0x4141u, 0x8545u, 0x4101u, 0x7777u};
-            static const uint8_t s1bag[6][8] = {
+            /* DRAFT3 S1 roles: acid rhythmic, dub/minimal/
+             * modulation sub (sparse figures), ethnic answer,
+             * breakbeat syncopated (rewritten below) */
+            static const uint8_t s1bag[8][8] = {
                 {0,3,4,5,0,3,7,4}, {2,6,3,4,6,2,5,6},
                 {1,7,0,5,7,1,3,7}, {0,4,3,6,0,5,4,3},
-                {1,7,3,5,1,7,5,3}, {2,6,4,2,6,0,4,6}};
+                {1,7,3,5,1,7,5,3}, {2,6,4,2,6,0,4,6}, {2,6,2,4,6,2,6,4},
+                {4,2,6,4,2,6,4,2}};
             uint32_t s1r = seed ^ 0x51BA5509u ^ ((uint32_t)style << 8);
             uint16_t s1m;
             (void)(style == TEC_ENERGY || style == TEC_DUB ? 0 : (int)(drum_rng(&r) % 3u));
@@ -2776,6 +3524,30 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
         if ((drum_rng(&r) % 100u) < 50u) {
             b->step[16 + 6].note = (uint8_t)(48 + root);
             b->step[16 + 6].flags = G_NOTE;
+        }
+        /* DRAFT3 S1 role seating: sub styles stay low and rooted
+         * (no octave pop, fifth push only sometimes); ethnic S1
+         * answers with a fourth/fifth move mid-bar; acid S1 is
+         * rhythmic (offbeat root guaranteed). Breakbeat S1 is
+         * rewritten with the riff below. */
+        if (style == TEC_DUB || style == TEC_MINIMAL ||
+            style == TEC_MODULATION) {
+            if (b->step[16 + 6].note == (uint8_t)(48 + root))
+                b->step[16 + 6].note = (uint8_t)(36 + root);
+            if (style != TEC_MODULATION &&
+                (seed >> 5 & 1u))
+                b->step[16 + 14].note = (uint8_t)(36 + root);
+        } else if (style == TEC_ETHNIC) {
+            int mv = (seed >> 6 & 1u) ? 5 : 7;
+            int nt = 36 + root + mv;
+            if (nt > 50) nt -= 12;
+            b->step[16 + 10].note = (uint8_t)nt;
+            b->step[16 + 10].flags = G_NOTE;
+        } else if (style == TEC_ACID) {
+            if (bstep_gate(&b->step[16 + 6]) != G_NOTE) {
+                b->step[16 + 6].note = (uint8_t)(36 + root);
+                b->step[16 + 6].flags = G_NOTE;
+            }
         }
         b->gen.root = root;
         b->gen.scale = 0;
@@ -2829,13 +3601,18 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
              (uint16_t)((1u << 0) | (1u << 6) | (1u << 10))}   /* bar-head stab */
         };
         /* weighted figure bags per style (TEC_ACID/DUB/ENERGY/ETHNIC) */
-        static const uint8_t bag[6][16] = {
-            {0, 2, 3, 11, 5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 4, 13},
+        /* DRAFT3 S2 stab role: acid answers often (no silent
+         * figure), dub/minimal sparse, modulation sparsest --
+         * the 303 and its filter lane lead there */
+        static const uint8_t bag[8][16] = {
+            {5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 13, 12, 8, 11, 6, 13},
             {0, 0, 1, 2, 3, 4, 11, 2, 4, 5, 7, 15, 3, 11, 6, 9},
             {12, 13, 8, 5, 6, 14, 12, 7, 10, 9, 13, 8, 5, 11, 12, 11},
             {0, 2, 11, 5, 6, 14, 7, 4, 9, 3, 8, 11, 6, 15, 10, 13},
             {12, 13, 8, 5, 6, 14, 12, 7, 10, 9, 13, 8, 5, 11, 12, 11},
-            {0, 2, 3, 11, 5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 4, 13}
+            {0, 2, 3, 11, 5, 6, 7, 8, 9, 10, 14, 7, 6, 11, 4, 13},
+            {0, 1, 2, 3, 4, 11, 0, 2, 4, 1, 3, 11, 0, 2, 4, 7},
+            {0, 1, 2, 4, 11, 0, 1, 3, 0, 2, 4, 11, 1, 0, 3, 2}
         };
         /* pitch schemes (semitones, cycled per hit); 0-3 are safe
          * over Hijaz, 4-7 add the minor third for the other styles */
@@ -2860,10 +3637,14 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             s2->step[i].flags = G_REST;
         }
         f = bag[style][drum_rng(&sr) & 15u];
-        sch = (int)(drum_rng(&sr) % (style == TEC_ETHNIC ? 4u : 8u));
-        thin = style == TEC_DUB ? 72 : style == TEC_ENERGY ? 96 :
+        sch = (int)(drum_rng(&sr) %
+                    (style == TEC_ETHNIC || style == TEC_MODULATION ||
+                     style == TEC_MINIMAL ? 4u : 8u));
+        thin = style == TEC_MODULATION ? 56 :
+               style == TEC_MINIMAL ? 64 : style == TEC_DUB ? 72 :
+               style == TEC_ENERGY ? 96 :
                style == TEC_BREAK ? 96 :
-               style == TEC_ACID ? 88 : 84;
+               style == TEC_ACID ? 92 : 84;
         for (bar = 0; bar < 2; bar++)
             for (step = 0; step < 16; step++) {
                 int note;
@@ -2922,10 +3703,13 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
                 {0x0101u,0x0101u},{0x0101u,0x4101u},{0x0041u,0x0101u},
                 {0x0401u,0x0041u},{0x0100u,0x4101u},{0x4041u,0x0101u},
                 {0x0041u,0x4041u},{0x0101u,0x0401u}};
-            static const uint8_t s3bag[6][8] = {
-                {0,1,3,5,2,6,1,4},{4,2,1,4,6,3,4,0},
+            /* DRAFT3 S3 role: acid chord-stab answers, dub/
+             * minimal/modulation pad (bar heads), ethnic answers */
+            static const uint8_t s3bag[8][8] = {
+                {5,3,1,6,2,5,3,6},{4,2,1,4,6,3,4,0},
                 {5,3,1,6,5,3,7,1},{2,4,6,0,3,2,7,4},
-                {1,3,5,6,1,3,5,6},{4,2,0,6,4,2,0,6}};
+                {1,3,5,6,1,3,5,6},{4,2,0,6,4,2,0,6},{4,0,2,4,6,0,4,2},
+                {0,4,0,7,4,0,2,4}};
             uint32_t s3r = seed ^ 0x53A35E09u ^ ((uint32_t)style << 8);
             int f3 = s3bag[style][drum_rng(&s3r) & 7u], st;
             (void)drum_rng(&r); (void)drum_rng(&r);
@@ -2933,8 +3717,15 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
                 for (st = 0; st < 16; st++) {
                     if (!(s3fig[f3][bar] & (uint16_t)(1u << st)))
                         continue;
+                    /* pad styles stay on the root; acid answers
+                     * with the fifth; ethnic answers in Hijaz
+                     * colour (flat-2 at the tail) */
                     s3->step[32 + bar * 16 + st].note =
-                        (uint8_t)(48 + root + (st == 8 && bar ? 7 : st == 10 ? 7 : 0));
+                        (uint8_t)(48 + root +
+                            (style == TEC_ETHNIC && st == 14 ? 1 :
+                             style == TEC_DUB || style == TEC_MINIMAL ||
+                             style == TEC_MODULATION ? 0 :
+                             (st == 8 && bar ? 7 : st == 10 ? 7 : 0)));
                     s3->step[32 + bar * 16 + st].flags = G_NOTE;
                 }
         }
@@ -2982,6 +3773,37 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             p->bass[2].step[32 + i].flags =
                 (uint8_t)(G_NOTE | (acc ? BS_ACCENT : 0));
         }
+        {   /* DRAFT3 riff variations: bar 1 is the approved riff
+             * exactly; bar 2 turns one of four ways per track --
+             * same, tail chug fill, gallop drop, or a different
+             * chord move at the 10 push. Prodigy preset, shape
+             * and mixer are untouched; only notes/rhythm turn. */
+            uint32_t vh = (seed ^ 0xB12FFu) * 2654435761u;
+            int vf;
+            vh ^= vh >> 16;
+            vf = (int)(vh & 3u);
+            if (vf == 1) {
+                for (i = 12; i < 16; i++) {
+                    if (soft && (i & 1))
+                        continue;
+                    p->bass[2].step[32 + 16 + i].note = (uint8_t)base;
+                    p->bass[2].step[32 + 16 + i].flags =
+                        (uint8_t)(G_NOTE | (i == 12 ? BS_ACCENT : 0));
+                }
+            } else if (vf == 2) {
+                p->bass[2].step[32 + 16 + 5].flags = G_REST;
+                p->bass[2].step[32 + 16 + 13].flags = G_REST;
+                p->bass[2].step[32 + 16 + 14].note =
+                    (uint8_t)(base + move_n[rn][1]);
+                p->bass[2].step[32 + 16 + 14].flags = G_NOTE | BS_ACCENT;
+            } else if (vf == 3) {
+                p->bass[2].step[32 + 16 + 8].note = (uint8_t)base;
+                p->bass[2].step[32 + 16 + 8].flags = G_NOTE | BS_ACCENT;
+                p->bass[2].step[32 + 16 + 10].note =
+                    (uint8_t)(base + move_n[(rn + 3) & 7][1]);
+                p->bass[2].step[32 + 16 + 10].flags = G_NOTE | BS_ACCENT;
+            }
+        }
         /* DRAFT8 Synth 1: four syncopated phrases (Prodigy lane
          * above untouched), soft thins the gallop steps */
         {
@@ -3001,7 +3823,11 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
             uint16_t m = soft ? b1s[drum_rng(&gr) % 7u] : b1[drum_rng(&gr) & 3u];
             for (i = 0; i < 16; i++) {
                 int on = (m & (uint16_t)(1u << i)) && !(soft && (i == 3 || i == 7));
-                int deg = i == 14 ? 7 : i == 11 ? 10 : i == 6 ? 7 : 0;
+                /* DRAFT3: S1's 10 push follows the riff's chord
+                 * move pitch class, so bass and guitar turn
+                 * together; other steps as before */
+                int deg = i == 14 ? 7 : i == 11 ? 10 : i == 6 ? 7 :
+                          i == 10 ? move_n[rn][1] % 12 : 0;
                 int note = 36 + root + deg;
                 if (note > 50) note -= 12;
                 p->bass[1].step[16 + i].note = (uint8_t)note;
@@ -3028,6 +3854,21 @@ void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t 
                     on ? (uint8_t)(G_NOTE | (step == 0 || step == 10 ? BS_ACCENT : 0)) : (uint8_t)G_REST;
             }
         }
+        {   /* DRAFT3 303 supporting: the acid line steps aside
+             * where the guitar's accented chord moves land
+             * (0/8/10, both bars) and answers in the gaps --
+             * breakbeat is guitar-led, 303 behind it (its pots
+             * are already capped in the cast). */
+            static const uint8_t mv_at[3] = {0, 8, 10};
+            int bar, k;
+            for (bar = 0; bar < 2; bar++)
+                for (k = 0; k < 3; k++) {
+                    int at = 32 + bar * 16 + mv_at[k];
+                    if (bstep_gate(&p->bass[2].step[at]) == G_NOTE &&
+                        (p->bass[2].step[at].flags & BS_ACCENT))
+                        p->bass[0].step[at].flags = G_REST;
+                }
+        }
     }
     p->komp = KOMP_ARRANGE | KOMP_TECHNO;
     p->swing = 0;
@@ -3050,16 +3891,37 @@ static int vary_range(uint32_t *r, int lo, int hi)   /* inclusive */
 {
     return lo + (int)(vary_rng(r) % (uint32_t)(hi - lo + 1));
 }
-/* Hybrid cast seating gate (ChatGPT audits 2026-12-20): ui.c
- * raises this only while re-deriving an OLD saved pattern's cast on
- * recall, so that pattern keeps the exact cast it was saved with.
- * Default 0 = generation or hybrid-born recall, approved seating
- * unchanged. */
-static int hybrid_cast_recall;
-void pattern_hybrid_cast_recall(int recall)
+/* Cast algorithm version (see pattern.h): 0 draft, 1 live hybrid,
+ * 2 pre-hybrid. ui.c sets it around recall derivation only;
+ * generation is always the draft algorithm. The first 8 combos of
+ * every style row below ARE the live table, in live order, so an
+ * old pattern's combo index (draw & 7) lands on its own cast. */
+static int cast_version;
+void pattern_cast_version(int version)
 {
-    hybrid_cast_recall = recall != 0;
+    cast_version = version < 0 ? 0 : version > 2 ? 2 : version;
 }
+static const uint8_t cast_combos[8][16][3] = {
+    {   /* acid */ {10,1,1},{8,2,7},{1,7,2},{10,0,1},{7,2,7},{5,1,7},{0,7,1},{9,3,2},
+        {8,1,2},{0,2,1},{10,7,7},{1,0,7},{9,7,1},{5,3,1},{7,1,2},{8,0,2} },
+    {   /* dub */ {9,8,1},{1,5,7},{0,8,7},{9,7,1},{7,5,1},{5,2,7},{0,7,7},{1,8,2},
+        {9,2,1},{8,8,7},{0,5,1},{1,7,1},{7,8,1},{9,5,7},{5,8,1},{0,2,7} },
+    {   /* energy (old saved patterns only) */ {10,0,2},{8,3,7},{10,1,2},{5,7,7},{10,6,2},{9,0,7},{1,2,2},{7,7,1},
+        {10,2,7},{8,6,1},{0,0,2},{5,0,7},{9,3,2},{1,3,7},{7,0,2},{10,7,2} },
+    {   /* ethnic: SYNTH 3 non-chord only */ {9,2,0},{8,5,3},{10,7,4},{0,3,0},{9,5,3},{8,2,4},{1,7,0},{10,6,3},
+        {7,2,3},{5,7,0},{0,5,4},{9,6,4},{8,3,3},{1,5,0},{10,2,4},{7,7,3} },
+    {   /* breakbeat aggressive: Prodigy 4 always */ {10,4,2},{8,4,7},{7,4,1},{5,4,2},{9,4,7},{8,4,2},{1,4,7},{0,4,2},
+        {10,4,1},{7,4,7},{5,4,1},{9,4,2},{8,4,1},{0,4,7},{1,4,2},{10,4,7} },
+    {   /* breakbeat soft */ {9,4,1},{8,4,7},{0,4,2},{7,4,7},{1,4,1},{8,4,2},{5,4,7},{0,4,1},
+        {9,4,2},{7,4,1},{10,4,1},{1,4,7},{5,4,2},{0,4,7},{9,4,7},{8,4,1} },
+    {   /* minimal: sub/round bass, dark short stab, pad behind */
+        {1,8,1},{9,5,1},{0,8,7},{7,7,1},{8,5,7},{1,2,1},{9,8,7},{0,7,1},
+        {7,5,1},{8,8,1},{1,7,7},{9,2,7},{0,5,1},{7,8,7},{8,7,1},{1,5,1} },
+    {   /* modulation: sub S1, short/dark S2 answer, pad/chord S3
+         * behind -- the 303 phrase + filter lane are the lead */
+        {1,7,1},{9,8,7},{0,5,1},{7,2,7},{8,7,1},{1,8,7},{9,5,1},{0,2,1},
+        {7,8,1},{8,5,7},{1,2,1},{9,7,7},{0,8,1},{7,5,7},{8,2,1},{1,7,7} }
+};
 /* Ethnic techno AUTO cast (0.2.39): the 0.2.26 draw order and ranges
  * (tempo 124-134, swing, form, Synth 3 knobs, Synth 1 cast, 303 pots,
  * kit character), with a techno cast only. Synth 2: VA Resonant
@@ -3094,35 +3956,6 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
      * The combo index reuses the old SYNTH 3 draw and the old
      * Synth 1 / Synth 2 draws are still taken, so tempo, 303, kit
      * and every other cast draw stay bit-identical to 0.2.41. */
-    static const uint8_t cast[6][8][3] = {
-        {   /* acid */
-            {10, 1, 1}, {8, 2, 7}, {1, 7, 2}, {10, 0, 1},
-            {7, 2, 7}, {5, 1, 7}, {0, 7, 1}, {9, 3, 2}
-        },
-        {   /* dub: dark stab, round bass, pad/chord on top */
-            {9, 8, 1}, {1, 5, 7}, {0, 8, 7}, {9, 7, 1},
-            {7, 5, 1}, {5, 2, 7}, {0, 7, 7}, {1, 8, 2}
-        },
-        {   /* energy: firm bass, bright stab, stab/chord top */
-            {10, 0, 2}, {8, 3, 7}, {10, 1, 2}, {5, 7, 7},
-            {10, 6, 2}, {9, 0, 7}, {1, 2, 2}, {7, 7, 1}
-        },
-        {   /* ethnic: Hijaz colour on the 303, electronic cast.
-             * 0.2.43: SYNTH 3 is a non-chord preset here (ACID LEAD 0 /
-             * ACID LINE 3 / TECHNO PLUCK 4): the PAD/STAB/CHORD minor
-             * stacks put a minor third against the Hijaz major third. */
-            {9, 2, 0}, {8, 5, 3}, {10, 7, 4}, {0, 3, 0},
-            {9, 5, 3}, {8, 2, 4}, {1, 7, 0}, {10, 6, 3}
-        },
-        {   /* breakbeat aggressive: firm bass, E-Guitar (4), stab top */
-            {10, 4, 2}, {8, 4, 7}, {7, 4, 1}, {5, 4, 2},
-            {9, 4, 7}, {8, 4, 2}, {1, 4, 7}, {0, 4, 2}
-        },
-        {   /* breakbeat soft: round bass, E-Guitar cleaner, pad/stab */
-            {9, 4, 1}, {8, 4, 7}, {0, 4, 2}, {7, 4, 7},
-            {1, 4, 1}, {8, 4, 2}, {5, 4, 7}, {0, 4, 1}
-        }
-    };
     static const uint8_t fm[3] = {2, 5, 2};      /* kept for draw shape, VA forced */
     int combo;
     (void)seed;
@@ -3130,27 +3963,62 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
          * DRAFT BREAKBEAT is its own genre (JAM white 9), forced
          * here; white 7 techno and its CG-T codes are untouched. */
         int roll = (int)(vary_rng(&r) % 100u);
-        o->style = (uint8_t)(roll < 35 ? TEC_ACID : roll < 60 ? TEC_DUB :
-                             roll < 85 ? TEC_ENERGY : TEC_ETHNIC);
+        if (cast_version) {
+            /* live algorithm exactly (old patterns recall as
+             * saved): acid 30 / dub 25 / ethnic 20 / minimal 25 */
+            o->style = (uint8_t)(roll < 30 ? TEC_ACID : roll < 55 ? TEC_DUB :
+                                 roll < 75 ? TEC_ETHNIC : TEC_MINIMAL);
+        } else {
+            /* DRAFT3 five techno styles: acid 25 / dub 20 /
+             * ethnic 15 / minimal 20 / modulation 20. Energy
+             * stays removed; old saved energy patterns recall. */
+            o->style = (uint8_t)(roll < 25 ? TEC_ACID : roll < 45 ? TEC_DUB :
+                                 roll < 60 ? TEC_ETHNIC :
+                                 roll < 80 ? TEC_MINIMAL : TEC_MODULATION);
+        }
         if (force_style >= 0)
             o->style = (uint8_t)force_style;
     }
-    o->tempo = (uint8_t)(o->style == TEC_DUB ? vary_range(&r, 118, 124) :
+    o->tempo = (uint8_t)(o->style == TEC_MINIMAL ? vary_range(&r, 122, 128) :
+                         o->style == TEC_DUB ? vary_range(&r, 118, 124) :
                          o->style == TEC_ENERGY ? vary_range(&r, 130, 136) :  /* cap: never psy-adjacent */
                          o->style == TEC_ETHNIC ? vary_range(&r, 124, 130) :
                          o->style == TEC_BREAK ? vary_range(&r, 132, 139) :
                          o->style == TEC_BREAK_SOFT ? vary_range(&r, 124, 131) :
+                         o->style == TEC_MODULATION ? vary_range(&r, 124, 131) :
                                                   vary_range(&r, 126, 132));
+    if (!cast_version && o->style == TEC_ACID) {
+        /* DRAFT3: about one Acid generation in five runs hot,
+         * 134-138 BPM (seed hash, no stream change; still never
+         * psy-adjacent -- the phrase families carry it). */
+        uint32_t th = (seed ^ 0xAC1D7E40u) * 2654435761u;
+        th ^= th >> 16;
+        if (th % 100u < 20u)
+            o->tempo = (uint8_t)(134 + (th >> 8) % 5u);
+    }
     o->swing = (uint8_t)vary_range(&r, 0, 4);   /* 0.2.41 techno grid */
     o->form = (uint8_t)(vary_rng(&r) & 3u);
-    combo = (int)(vary_rng(&r) & 7u);          /* matched cast (0.2.42) */
-    o->s3_preset = cast[o->style][combo][2];
+    if (cast_version) {
+        /* live algorithm exactly: the combo is this draw & 7, over
+         * the first 8 combos (the live table) */
+        combo = (int)(vary_rng(&r) & 7u);
+    } else {
+        (void)vary_rng(&r);   /* same draw count, stream unchanged */
+        /* draft: 16 curated combos/style by seed hash, then
+         * pattern_cast_track re-scores them against the track;
+         * guardrails in table (techno VA, no strings; ethnic S3
+         * non-chord; breakbeat Prodigy 4; minimal dark/clean) */
+        uint32_t ch = (seed ^ 0xCA57u) * 2654435761u;
+        ch ^= ch >> 16;
+        combo = (int)(ch & 15u);
+    }
+    o->s3_preset = cast_combos[o->style][combo][2];
     o->s3_knob[0] = (uint8_t)vary_range(&r, 60, 98);   /* DRAFT8 wider electronic shaping */
     o->s3_knob[1] = (uint8_t)vary_range(&r, 30, 78);
     o->s3_knob[2] = (uint8_t)vary_range(&r, 22, 72);
     o->s3_knob[3] = (uint8_t)vary_range(&r, 8, 64);
     (void)vary_rng(&r);                        /* old Synth 1 draw, kept */
-    o->s1_preset = cast[o->style][combo][0];
+    o->s1_preset = cast_combos[o->style][combo][0];
     (void)fm;
     if (vary_rng(&r) % 100u < 70u) {
         (void)vary_rng(&r);                    /* old Synth 2 draw, kept */
@@ -3159,7 +4027,7 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
         (void)vary_rng(&r);
     }
     o->s2_engine = 0;                          /* VA stab only */
-    o->s2_preset = cast[o->style][combo][1];
+    o->s2_preset = cast_combos[o->style][combo][1];
     o->komp[0] = 0;                            /* kompania silent in ethnic */
     (void)vary_range(&r, 48, 76);              /* keep the 0.2.26 draw order */
     o->komp[1] = (uint8_t)(vary_rng(&r) & 1u);
@@ -3173,12 +4041,18 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
     o->p303[5] = (uint8_t)(vary_rng(&r) % 100u < 30u); /* Wave: saw mostly */
     o->p303[6] = 64;                                   /* Tune centred */
     o->p303[7] = 104;                                  /* Volume seated */
-    if (vary_rng(&r) % 100u < 8u) {                    /* Drive: Soft almost always */
-        o->p303[9] = 2;                                /* RAT, rare and low */
-        o->p303[8] = (uint8_t)vary_range(&r, 4, 16);
+    if (cast_version) {   /* live: RAT rare and low, as saved */
+        if (vary_rng(&r) % 100u < 8u) {
+            o->p303[9] = 2;
+            o->p303[8] = (uint8_t)vary_range(&r, 4, 16);
+        } else {
+            o->p303[9] = 1;
+            o->p303[8] = (uint8_t)vary_range(&r, 0, 30);
+        }
     } else {
-        o->p303[9] = 1;                                /* Soft */
-        o->p303[8] = (uint8_t)vary_range(&r, 0, 30);
+        (void)vary_rng(&r);
+        o->p303[9] = 1;        /* Soft only: clean, no distortion */
+        o->p303[8] = (uint8_t)vary_range(&r, 0, o->style == TEC_MINIMAL ? 8 : 16);
     }
     o->p303[10] = (uint8_t)vary_range(&r, 10, 48);     /* Slide */
     o->p303[11] = (uint8_t)vary_range(&r, 2, 30);      /* AccDec */
@@ -3227,7 +4101,8 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
         o->s2_shape[0] = (int8_t)(dub ? vary_range(&sr2, -30, 4) :
                                   en ? vary_range(&sr2, -6, 18) :
                                        vary_range(&sr2, -18, 14));   /* cutoff */
-        o->s2_shape[1] = (int8_t)vary_range(&sr2, -16, 20);          /* reso */
+        o->s2_shape[1] = (int8_t)(cast_version ? vary_range(&sr2, -16, 20)
+                                       : vary_range(&sr2, -14, 12)); /* reso */
         o->s2_shape[2] = (int8_t)(dub ? vary_range(&sr2, 0, 14) : 0);/* attack */
         o->s2_shape[3] = (int8_t)(dub ? vary_range(&sr2, 0, 30) :
                                        vary_range(&sr2, -8, 18));    /* decay */
@@ -3236,7 +4111,8 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
         o->s2_shape[6] = (int8_t)vary_range(&sr2, 0, 14);            /* detune up */
         o->s2_shape[7] = (int8_t)vary_range(&sr2, -16, 16);          /* pulse width */
         o->s2_pan = (int8_t)vary_range(&sr2, -14, 14);
-        o->s2_filt = (int8_t)vary_range(&sr2, -10, 10);
+        o->s2_filt = (int8_t)(cast_version ? vary_range(&sr2, -10, 10)
+                                   : vary_range(&sr2, -8, 6)); /* DJ filter */
     }
     if (o->style == TEC_BREAK || o->style == TEC_BREAK_SOFT) {
         /* DRAFT BREAKBEAT cast: Synth 2 = E-Guitar pluck (preset 4).
@@ -3276,7 +4152,7 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
             o->kit[16] = (uint8_t)vary_range(&br2, 92, 108);
         }
     }
-    if (!hybrid_cast_recall) {   /* generation / hybrid-born recall, never old recall */
+    if (cast_version != 2) {   /* draft + live hybrid seating; pre-hybrid recall never */
         /* HYBRID CAST SEATING: the chosen sound brings
          * its shaping. SYNTH 3 knobs are seated per preset instead
          * of one random range for all (a PAD drawn bright/long and
@@ -3300,7 +4176,8 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
             if (o->s3_knob[k] > s3hi[o->s3_preset][k])
                 o->s3_knob[k] = s3hi[o->s3_preset][k];
         }
-        if (o->style < TEC_BREAK) {
+        if (o->style < TEC_BREAK || o->style == TEC_MINIMAL ||
+            o->style == TEC_MODULATION) {
             if ((o->s2_preset == 0 || o->s2_preset == 3) &&
                 o->s2_shape[0] > 6)
                 o->s2_shape[0] = 6;         /* bright stab: cap cutoff */
@@ -3312,6 +4189,63 @@ static void auto_vary_ethnic(uint32_t seed, auto_vary_t *o, uint32_t r, int forc
                 o->s2_shape[0] = -6;        /* dark stab: lift cutoff */
             if (o->s2_shape[4] > 0)
                 o->s2_shape[4] = 0;         /* sustain never up: no organ */
+            if (!cast_version) {  /* draft clean caps; live recall exact */
+                if (o->s2_shape[0] > 10) o->s2_shape[0] = 10;
+                if (o->s2_shape[1] > 12) o->s2_shape[1] = 12;
+                if (o->p303[8] > 16) o->p303[8] = 16;
+                o->p303[9] = 1;             /* Soft, clean, no RAT */
+            }
+            if (o->style == TEC_MINIMAL) {  /* minimal: darker, cleaner */
+                if (o->s2_shape[0] > 0) o->s2_shape[0] = 0;
+                if (o->p303[0] > 58) o->p303[0] = 58;
+                if (o->p303[1] > 36) o->p303[1] = 36;
+            }
+            if (!cast_version) {
+                /* DRAFT3 303 filter character per style (pots:
+                 * cutoff/reso/envmod/decay/accent/slide; clamps
+                 * only, no draw moves, voice untouched, drive
+                 * Soft and low -- clean, no distortion):
+                 * acid bright/biting, dub dark/long, ethnic mid,
+                 * minimal darkest, modulation resonant around
+                 * the lane's sweep. Breakbeat caps above stand. */
+                static const uint8_t fw[5][6][2] = {
+                    {{62,86},{44,68},{40,64},{42,78},{42,64},{24,48}}, /* acid */
+                    {{34,54},{28,44},{28,44},{52,78},{30,46},{18,40}}, /* dub */
+                    {{52,72},{36,56},{36,56},{40,68},{36,56},{16,42}}, /* ethnic */
+                    {{30,50},{28,36},{28,40},{36,58},{30,44},{10,32}}, /* minimal */
+                    {{52,66},{48,68},{34,52},{44,70},{38,58},{28,48}}  /* modulation */
+                };
+                static const uint8_t fidx[6] = {0, 1, 2, 3, 4, 10};
+                /* the generic draw ranges above, remapped into
+                 * the style window (a clamp alone could never
+                 * seat dub below the generic cutoff floor) */
+                static const uint8_t gen[6][2] = {
+                    {48,86},{28,68},{28,64},{36,78},{30,64},{10,48}};
+                int row = o->style == TEC_ACID ? 0 :
+                          o->style == TEC_DUB ? 1 :
+                          o->style == TEC_ETHNIC ? 2 :
+                          o->style == TEC_MINIMAL ? 3 :
+                          o->style == TEC_MODULATION ? 4 : -1;
+                if (row >= 0) {
+                    int k2;
+                    for (k2 = 0; k2 < 6; k2++) {
+                        uint8_t *pot = &o->p303[fidx[k2]];
+                        int v = *pot;
+                        if (v < gen[k2][0]) v = gen[k2][0];
+                        if (v > gen[k2][1]) v = gen[k2][1];
+                        *pot = (uint8_t)(fw[row][k2][0] +
+                            (v - gen[k2][0]) *
+                            (fw[row][k2][1] - fw[row][k2][0]) /
+                            (gen[k2][1] - gen[k2][0]));
+                    }
+                    if (o->p303[8] > 12) o->p303[8] = 12;
+                }
+                if (o->style == TEC_MODULATION ||
+                    o->style == TEC_MINIMAL) {  /* dry answers */
+                    if (o->s2_rev > 4) o->s2_rev = 4;
+                    if (o->s2_dly > 6) o->s2_dly = 6;
+                }
+            }
             o->p303[7] = 112;               /* 303 forward in techno */
             o->p303[6] = 64;                /* tune centred, in tune */
         }
@@ -3388,12 +4322,14 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
      * clean/round basses and mild lead/stab voices; the harsh presets
      * stay in the banks for hand-picking. Variety still comes from
      * tempo, root, kit, groove, form and the pattern itself. */
-    static const uint8_t s3_reb[6] = {4, 4, 1, 4, 3, 1};        /* reb S3 behind strings: TECHNO PLUCK/PAD/ACID LINE, no rival lead */
+    static const uint8_t s3_reb[8] = {4, 4, 1, 3, 4, 1, 3, 4};        /* draft reb S3 behind strings */
+    static const uint8_t s3_reb_old[6] = {4, 4, 1, 4, 3, 1};        /* live table, old recall */
     /* Synth 1: Analog Punch/Clean Sub/Dub Round/Deep Round/Pure Sub/
      * Long Sub/Pluck Bass only -- never Acid Bite(2), Reese Drive(4),
      * Dark Growl(6) or Rubber FM(3) from AUTO. */
     static const uint8_t s1_cast[10] = {10, 8, 9, 0, 8, 9, 1, 7, 5, 10};
-    static const uint8_t pluck_reb[8] = {0, 0, 0, 0, 0, 0, 0, 1};  /* reb lead: bouzouki 87.5% + tzouras 12.5% */
+    static const uint8_t pluck_reb[16] = {0,0,0,0,0,0,0,0,0,0,1,1,1,1,2,2}; /* draft bouzouki 62.5/tzouras 25/baglamas 12.5 */
+    static const uint8_t pluck_reb_old[8] = {0,0,0,0,0,0,0,1};      /* live bouzouki 87.5/tzouras 12.5 */
     uint32_t r = seed ^ (techno ? 0x51ED270Bu : 0x9E3779B9u);
     int i;
     if (!o)
@@ -3409,7 +4345,8 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
     o->tempo = (uint8_t)vary_range(&r, 120, 128);
     o->swing = (uint8_t)(vary_rng(&r) % 4u == 0 ? vary_range(&r, 8, 22) : vary_range(&r, 0, 8));
     o->form = (uint8_t)(vary_rng(&r) & 3u);
-    o->s3_preset = (uint8_t)vary_pick(&r, s3_reb, 6);
+    o->s3_preset = (uint8_t)(cast_version ? vary_pick(&r, s3_reb_old, 6)
+                                          : vary_pick(&r, s3_reb, 8));
     o->s3_knob[0] = (uint8_t)(techno ? vary_range(&r, 48, 82) : vary_range(&r, 38, 72)); /* reb S3 behind strings */
     o->s3_knob[1] = (uint8_t)(techno ? vary_range(&r, 18, 58) : vary_range(&r, 12, 52));
     o->s3_knob[2] = (uint8_t)vary_range(&r, 30, 68);   /* ENV    (was 38-92) */
@@ -3417,7 +4354,8 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
     o->s1_preset = (uint8_t)vary_pick(&r, s1_cast, 10);
     /* rebetiko: the strings lead (ethnic techno returned above) */
     o->s2_engine = 2;
-    o->s2_preset = (uint8_t)vary_pick(&r, pluck_reb, 8);
+    o->s2_preset = (uint8_t)(cast_version ? vary_pick(&r, pluck_reb_old, 8)
+                                          : vary_pick(&r, pluck_reb, 16));
     if (o->s2_preset > 3) o->s2_preset = 0;  /* rebetiko strings only, never E-Guitar */
     o->komp[0] = (uint8_t)vary_range(&r, 48, 76);      /* kompania level, capped (was 58-102) */
     o->komp[1] = (uint8_t)(vary_rng(&r) % 100u < (techno ? 50u : 75u)); /* reb kompania baglamas 75% */
@@ -3433,12 +4371,18 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
     o->p303[5] = (uint8_t)(vary_rng(&r) % 100u < (techno ? 30u : 15u)); /* Wave: saw mostly */
     o->p303[6] = 64;                                   /* Tune: centred, in tune with strings (0.2.35) */
     o->p303[7] = 104;                                  /* Volume: deterministic AUTO level */
-    if (vary_rng(&r) % 100u < (techno ? 8u : 3u)) {    /* Drive: Soft almost always */
-        o->p303[9] = 2;                                /* RAT, rare and low */
-        o->p303[8] = (uint8_t)vary_range(&r, 4, 16);
+    if (cast_version) {   /* live rebetiko drive draw, as saved */
+        if (vary_rng(&r) % 100u < 3u) {
+            o->p303[9] = 2;
+            o->p303[8] = (uint8_t)vary_range(&r, 4, 16);
+        } else {
+            o->p303[9] = 1;
+            o->p303[8] = (uint8_t)vary_range(&r, 0, 30);
+        }
     } else {
-        o->p303[9] = 1;                                /* Soft */
-        o->p303[8] = (uint8_t)vary_range(&r, 0, 30);
+        (void)vary_rng(&r);
+        o->p303[9] = 1;        /* Soft only, clean */
+        o->p303[8] = (uint8_t)vary_range(&r, 0, 12);
     }
     o->p303[10] = (uint8_t)vary_range(&r, 10, 48);     /* Slide */
     o->p303[11] = (uint8_t)vary_range(&r, 2, 30);      /* AccDec */
@@ -3485,10 +4429,17 @@ void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *o)
         uint32_t fr = seed ^ 0xF17E5u;
         o->s2_rev = (uint8_t)vary_range(&fr, 2, 8);
         o->s2_dly = (uint8_t)vary_range(&fr, 0, 6);  /* draft7 dry bouzouki: no audible echo while playing */
-        o->s2_pan = (int8_t)vary_range(&fr, -8, 8);
-        o->s2_filt = 0;
+        o->s2_pan = (int8_t)(cast_version ? vary_range(&fr, -8, 8)
+                                          : vary_range(&fr, -10, 10));
+        o->s2_filt = (int8_t)(cast_version ? 0 : vary_range(&fr, -6, 4));
         for (i = 0; i < 8; i++)
-            o->s2_shape[i] = 0;         /* strings: no VA shaping */
+            o->s2_shape[i] = 0;
+        if (!cast_version && (o->s2_preset == 1 || o->s2_preset == 2)) {
+            /* tzouras/baglamas shaped; bouzouki 0 approved, untouched */
+            o->s2_shape[0] = (int8_t)vary_range(&fr, -10, 10);
+            o->s2_shape[1] = (int8_t)vary_range(&fr, -8, 12);
+            o->s2_shape[3] = (int8_t)vary_range(&fr, -10, 10);
+        }
     }
     (void)i;
 }
@@ -3537,4 +4488,166 @@ void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *o)
     pattern_auto_vary(seed, 0, o);
     if (world >= 0 && world < NWORLD && o->world != (uint8_t)world)
         pattern_world_apply(o, world, seed);
+}
+
+/* Track-aware cast scoring (ChatGPT 15, draft only). Features come
+ * from the STORED lanes (techno: drums/Synth1 steps 16-31, 303/
+ * Synth2/SYNTH3 steps 32-63; rebetiko: theme+answer steps 18-47),
+ * never the section window, so generation and recall of the same
+ * draft-born pattern score identically. Dense / high / busy tracks
+ * get darker, shorter casts; sparse / low tracks may shine. The
+ * seed is only a tie-break jitter, so variety survives. */
+static int cast_feat(const pattern_t *p, int techno, int *density,
+                     int *reg, int *move, int *drum_e)
+{
+    int i, n = 0, nreg = 0, sum = 0, mv = 0, pv = -1, hits = 0;
+    if (techno) {
+        int row;
+        for (row = 0; row < NDRUM; row++)
+            for (i = 16; i < 32; i++)
+                if (sm_get(p->drum[0].hit[row], i))
+                    hits++;
+        for (i = 32; i < 64; i++) {
+            if (bstep_gate(&p->bass[0].step[i]) == G_NOTE) {
+                int nt = p->bass[0].step[i].note;
+                n++; nreg++; sum += nt;
+                if (pv >= 0) mv += nt > pv ? nt - pv : pv - nt;
+                pv = nt;
+            }
+            if (bstep_gate(&p->bass[2].step[i]) == G_NOTE)
+                n++;
+        }
+        *density = n;                    /* of 64 possible */
+        *drum_e = hits;                  /* stored groove hits */
+    } else {
+        for (i = 18; i < 48; i++) {
+            if (bstep_gate(&p->bass[2].step[i]) == G_NOTE) {
+                int nt = p->bass[2].step[i].note;
+                n++; nreg++; sum += nt;
+                if (pv >= 0) mv += nt > pv ? nt - pv : pv - nt;
+                pv = nt;
+            }
+        }
+        *density = n * 2;                /* scale to techno-ish */
+        *drum_e = 40;                    /* zeibekiko groove: fixed */
+    }
+    *reg = nreg ? sum / nreg : 54;
+    *move = mv;
+    return n;
+}
+void pattern_cast_track(const pattern_t *p, auto_vary_t *v, int techno,
+                        uint32_t seed)
+{
+    int density, reg, move, drum_e, c, best = -100000, best_c = -1;
+    /* brightness/firmness character per preset (0 dark .. 3 bright) */
+    static const int8_t s1_ch[11] = {1,0,-1,-1,-1,2,-1,0,1,1,2};
+    static const int8_t s2_ch[9] = {3,2,1,3,0,0,2,1,0};  /* VA; 4=Prodigy */
+    static const int8_t s3_ch[8] = {2,0,1,2,1,1,1,1};
+    if (!p || !v || cast_version)
+        return;                          /* old patterns: untouched */
+    cast_feat(p, techno, &density, &reg, &move, &drum_e);
+    if (!techno) {
+        /* rebetiko: strings only, never an electronic lead.
+         * DRAFT3 movement input: the theme+answer movement the
+         * generator (or the player's seed notes) actually wrote
+         * chooses the string cast -- a busy, leaping theme keeps
+         * the approved bouzouki in front with the kompania
+         * chopping less behind it; a sparse, still theme may hand
+         * the lead to tzouras/baglamas with livelier chops.
+         * World seating (SYNTH3/Synth1) is not undone here. */
+        int sparse = density <= 28 && reg <= 63;
+        int busy = density >= 34 || reg >= 68 || move >= 48;
+        uint32_t h = (seed ^ 0x57A1u) * 2654435761u;
+        h ^= h >> 16;
+        if (busy)
+            v->s2_preset = 0;            /* bouzouki carries it */
+        else if (sparse && move <= 33 && (h % 100u) < 65u)
+            v->s2_preset = (uint8_t)((h >> 8) % 3u == 0 ? 2 : 1);
+        else if (move <= 26 && (h % 100u) < 40u)
+            v->s2_preset = 1;            /* still theme: tzouras */
+        if (v->s2_preset == 0) {         /* approved sound untouched */
+            int k;
+            for (k = 0; k < 8; k++)
+                v->s2_shape[k] = 0;
+        }
+        /* kompania follows the movement too: busy melody, fewer
+         * chops and guitar behind; still melody, baglamas chops
+         * may lift (inside the drawn caps) */
+        if (busy) {
+            if (v->komp[2] > 30) v->komp[2] = 30;
+            v->komp[1] = 0;              /* kithara behind */
+            if (v->s3_knob[0] > 56) v->s3_knob[0] = 56;
+        } else if (sparse && move <= 33) {
+            v->komp[1] = 1;              /* baglamas chops */
+            if (v->komp[2] < 32) v->komp[2] = 32;
+            if (v->komp[2] > 44) v->komp[2] = 44;
+        }
+        if (density >= 34 && v->s2_filt > 0)
+            v->s2_filt = 0;              /* clean, no extra edge */
+        return;
+    }
+    {
+        /* target brightness: busy/high/energetic -> darker cast */
+        int target = 4;
+        if (density >= 34) target--;
+        if (density >= 44) target--;
+        if (density <= 20) target++;
+        if (reg >= 56) target--;
+        if (reg <= 50) target++;
+        if (move >= 90) target--;
+        if (drum_e >= 70) target--;
+        if (drum_e <= 40) target++;
+        if (v->style == TEC_MINIMAL && target > 2) target = 2;
+        if (v->style == TEC_MODULATION && target > 3) target = 3;
+        if (v->style == TEC_DUB && target > 3) target = 3;
+        if (v->style == TEC_ACID && target < 3) target = 3;
+        if (target < 0) target = 0;
+        if (target > 6) target = 6;
+        for (c = 0; c < 16; c++) {
+            const uint8_t *cb = cast_combos[v->style][c];
+            int bright = s1_ch[cb[0]] + s3_ch[cb[2]] +
+                         ((v->style == TEC_BREAK || v->style == TEC_BREAK_SOFT)
+                              ? 1 : s2_ch[cb[1]]);
+            int d = bright > target ? bright - target : target - bright;
+            uint32_t h = (seed ^ (0xCA57u + (uint32_t)c * 0x9E37u)) *
+                         2654435761u;
+            int score;
+            h ^= h >> 16;
+            score = -d * 6 + (int)(h % 29u);    /* seed tie-break: variety survives */
+            if (score > best) { best = score; best_c = c; }
+        }
+        if (best_c >= 0) {
+            v->s1_preset = cast_combos[v->style][best_c][0];
+            v->s3_preset = cast_combos[v->style][best_c][2];
+            if ((v->style == TEC_BREAK || v->style == TEC_BREAK_SOFT)) {
+                v->s2_engine = 2;        /* Prodigy, always */
+                v->s2_preset = 4;        /* shape/mixer untouched */
+            } else {
+                v->s2_engine = 0;        /* VA only: no strings */
+                v->s2_preset = cast_combos[v->style][best_c][1];
+            }
+        }
+        /* filter shaping follows the track, inside clean caps */
+        if (!((v->style == TEC_BREAK || v->style == TEC_BREAK_SOFT))) {
+            int cut = (int)v->s2_shape[0];
+            if (density >= 38) cut -= 6;
+            else if (density <= 20) cut += 5;
+            if (reg >= 57) cut -= 4;
+            else if (reg <= 49) cut += 4;
+            if (cut > 10) cut = 10;
+            if (cut < -18) cut = -18;
+            if ((v->s2_preset == 0 || v->s2_preset == 3) && cut > 6)
+                cut = 6;                 /* bright stab cap */
+            if ((v->style == TEC_MINIMAL ||
+                 v->style == TEC_MODULATION) && cut > 0)
+                cut = 0;
+            v->s2_shape[0] = (int8_t)cut;
+            if (v->s2_shape[1] > 12) v->s2_shape[1] = 12;
+            if (v->s2_shape[4] > 0) v->s2_shape[4] = 0;
+            if (v->s2_filt > 6) v->s2_filt = 6;
+            if (v->s2_filt < -8) v->s2_filt = -8;
+        }
+        v->p303[9] = 1;                  /* 303 Soft, clean, always */
+        if (v->p303[8] > 16) v->p303[8] = 16;
+    }
 }

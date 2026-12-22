@@ -43,7 +43,7 @@ wait 300
 expect view 0
 expect page 0
 # --- JAM favourite: generate a techno track (white 7)
-tapkey w6
+tapkey w13
 said TECHNO
 wait 500
 expect playing 1

@@ -66,7 +66,9 @@ typedef struct {
     uint8_t komp;                     /* bit 0: a rebetiko song (the kompania may accompany it);
                                        * bit 1: a section arrangement is stored in the lanes'
                                        * spare steps (pattern_apply_section); bit 2: techno */
-    uint8_t rsv[2];                   /* rsv[0]: the section in the playing window (0..3) */
+    uint8_t rsv[2];                   /* rsv[0]: bits 0-1 the section in the playing window
+                                       * (0..3), bit 2 PAT_WIN_DIRTY (below); rsv[1]: the
+                                       * AUTO stage/bars (sequencer.c) */
 } pattern_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
@@ -157,7 +159,30 @@ enum { SEC_INTRO, SEC_THEME, SEC_ANSWER, SEC_ENDING, NSEC };   /* techno: INTRO 
 #define KOMP_FILLWIN   64u            /* bit 6: the window currently shows a fill bar */
 #define KOMP_WINOK    128u            /* bit 7: the window is a derived section
                                        * (edits in it may be captured on leaving) */
+#define PAT_WIN_DIRTY 4u              /* rsv[0] bit 2: the playing window may differ from
+                                       * the derived section + stored edits, so leaving it
+                                       * must run edit_capture (pattern.c). Clear only when
+                                       * pattern_apply_section_phase has just derived the
+                                       * window, or edit_capture has just stored it; every
+                                       * other write path marks it (ui.c mark_dirty covers
+                                       * all UI/knob/note/drum/MIDI-CC edits, sequencer.c
+                                       * auto-mutate, project.c load/sanitize, editor.c
+                                       * debug POKE) -- when in doubt, mark it: a needless
+                                       * capture costs a bar-line burst, a missed one
+                                       * loses the player's section edits. Saved with the
+                                       * pattern, so a dirty window stays dirty over a
+                                       * save/reload; old projects read clear (rsv[0] was
+                                       * the plain section) and load marks them anyway. */
 void pattern_apply_section(pattern_t *p, int section, int fill);
+static inline void pattern_window_mark_dirty(pattern_t *p)
+{
+    if (p)
+        p->rsv[0] = (uint8_t)(p->rsv[0] | PAT_WIN_DIRTY);
+}
+static inline int pattern_window_dirty(const pattern_t *p)
+{
+    return p && (p->rsv[0] & PAT_WIN_DIRTY) != 0;
+}
 /* Long loop (0.2.38): a generated track draws its loop length --
  * 1, 2 or 4 bars (ethnic 16/32/64 steps, rebetiko 18/36/72 zeibekiko
  * steps), larger preferred (20/35/45%). The stored material, cast and
@@ -175,6 +200,11 @@ void pattern_apply_section_phase(pattern_t *p, int section, int fill, int phase)
  * (project_save calls this: an edit saved without a section change
  * must survive stop/save/reload too) */
 void pattern_capture_edits(pattern_t *p);
+/* Own sections, safe form (draft3): user edits per section are MIDI/
+ * note events in the existing delta store (max 36 events total across
+ * the four sections, saved with the pattern/project, no audio, no new
+ * storage). This counts one section's stored events for the JAM mark. */
+int pattern_section_edit_count(const pattern_t *p, int section);
 /* Ethnic techno (0.2.38): the 0.2.26/0.2.34 acid-techno base restored
  * (Hijaz independent-note lines, 303 in front, zeibekiko rim/cowbell
  * figures, full INTRO masks) with an electronic cast only -- no
@@ -188,7 +218,12 @@ void pattern_capture_edits(pattern_t *p);
  * (moderate tempo, sparser, cleaner guitar), so it is not always
  * fast/aggressive. Stored like the other styles in drum[0].rsv[0]. */
 enum { TEC_ACID, TEC_DUB, TEC_ENERGY, TEC_ETHNIC, TEC_BREAK,
-       TEC_BREAK_SOFT, NTEC_STYLE };
+       TEC_BREAK_SOFT, TEC_MINIMAL, TEC_MODULATION, NTEC_STYLE };
+/* DRAFT3 music: MODULATION is the fifth techno style (value 7, the
+ * last free style code in drum[0].rsv[0] bits 0-2): a complex 303
+ * phrase that repeats exactly while one generated filter-motion
+ * lane (motion.c, 72 B in the existing lane pool) sweeps its
+ * cutoff. Energy (2) stays only so old saved patterns recall. */
 #define ETH_DUB TEC_ACID
 #define NETH_STYLE NTEC_STYLE
 /* One press, a whole ethnic-techno track in this pattern (808 groove,
@@ -197,6 +232,14 @@ enum { TEC_ACID, TEC_DUB, TEC_ENERGY, TEC_ETHNIC, TEC_BREAK,
  * and held). The UI asks first when the pattern has notes. */
 void pattern_generate_techno(pattern_t *p, uint8_t root, uint32_t seed, uint8_t style);
 int pattern_ethnic_style(const pattern_t *p);   /* ETH_* stored in the pattern */
+/* DRAFT3: the Acid phrase family a seed draws (0 rolling,
+ * 1 syncopated, 2 driving; -1 for other styles) and the MODULATION
+ * filter curve: 32 cutoff-pot values (clean range, never a scream)
+ * for the 303 window steps, a pure function of the seed the lane
+ * was generated from, so ui.c can tell its own generated lane from
+ * a lane the player recorded. */
+int pattern_acid_family(uint32_t seed, int style);
+void pattern_modulation_curve(uint32_t seed, uint8_t val[32]);
 
 /* The playing song's key for the one-shot loops (0.2.44): root pitch
  * class 0..11 and scale in TB-3PO numbering (gen.scale: 0 MIN 1 PHRY
@@ -267,14 +310,27 @@ void pattern_auto_vary_style(uint32_t seed, int style, auto_vary_t *out);
  * 10,000 codes recalled a different Synth 3 than they generated
  * with (Jiannis 2026-12-19: the sound changed on pattern return). */
 void pattern_auto_vary_world(uint32_t seed, int world, auto_vary_t *out);
-/* Hybrid cast seating (ChatGPT audits 2026-12-20): ui.c sets
- * recall=1 only while re-deriving an OLD saved pattern's cast, so
- * the hybrid SYNTH 3 knob clamps / Synth 2 shape caps / 303 volume
- * seating in pattern.c do not re-apply to a pattern saved without
- * them. Generation and recall of a hybrid-born pattern (complement
- * seed marker in ui.c) run with recall=0, so both seat exactly the
- * approved generation cast. */
-void pattern_hybrid_cast_recall(int recall);
+/* Cast algorithm version (ChatGPT audit of the intro/ending draft):
+ * the draft widened the cast from 8 to 16 combos/style, so recall
+ * must know which algorithm GENERATED a saved pattern, or a live
+ * pattern would come back with different instruments. ui.c encodes
+ * the version in the existing pat_cast_seed marker (no new storage)
+ * and sets it here around derivation:
+ *   0 = this draft (16 combos, track-aware scoring, clean filters)
+ *   1 = live 0.2.65/0.2.66 hybrid-born (8 combos, hybrid seating)
+ *   2 = pre-hybrid (8 combos, no hybrid seating)
+ * Generation always runs version 0. */
+void pattern_cast_version(int version);
+/* Track-aware cast (draft): after generation (and identically on
+ * recall of a draft-born pattern, from its stored lanes) score the
+ * 16 curated combos against this track's density / register /
+ * movement / drum energy and seat the best fit, seed as tie-break.
+ * Guardrails: 303 untouched, breakbeat Prodigy preset 4 and its
+ * shape untouched, bouzouki shape zero, techno VA only (no
+ * strings), rebetiko strings only (no electronic lead), clean
+ * filter caps. No-op for old cast versions. */
+void pattern_cast_track(const pattern_t *p, auto_vary_t *v, int techno,
+                        uint32_t seed);
 /* Factory worlds (draft): setting tables only, no new sound engine.
  * 0 PIRAEUS/Hijaz, 1 SMYRNA/Rast, 2 ZEIBEKIKO DUB/Ousak,
  * 3 HASAPIKO ACID/Sabah. pattern_world_apply seats tempo/density/

@@ -214,6 +214,12 @@ static void excite_ex(kompania_t *s, komp_voice_t *v, float vel,
     v->body_x1 = v->body_x2 = v->body_y1 = v->body_y2 = 0.0f;
     {
         float burst_step = 6.28318530718f / (float)ni;   /* no divide per sample */
+        /* CPU draft5: sine burst by recurrence (see pluck.c) -- a chop
+         * excites 3 strings on the step, exactly the build spike. */
+        float burst_sin = 0.0f, burst_sin_prev = -fm_sinf(burst_step);
+        float burst_k = 2.0f * fm_cosf(burst_step);
+        float burst_amp = s->instrument == 2 ? 0.06f : 0.15f;
+        float gain = vel * 0.55f;
         float sm = 0.0f;            /* E-Guitar excitation smoothing */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
@@ -221,7 +227,9 @@ static void excite_ex(kompania_t *s, komp_voice_t *v, float vel,
         float x = e * (1.0f - blend) + d * blend;
         /* guitar: less sine burst (the amp's intermodulation supplies
          * the body; a strong fundamental read as organ, not string) */
-        x += (s->instrument == 2 ? 0.06f : 0.15f) * fm_sinf(burst_step * (float)i);
+        x += burst_amp * burst_sin;
+        { float ns = burst_k * burst_sin - burst_sin_prev;
+          burst_sin_prev = burst_sin; burst_sin = ns; }
         prev = e;
         if (s->instrument == 2) {   /* wound-string pick: smoothed
                                      * excitation, attack without the
@@ -233,11 +241,12 @@ static void excite_ex(kompania_t *s, komp_voice_t *v, float vel,
         /* 0.2.25: a little excitation headroom (0.90); the seated level
          * comes from the preset gains + AUTO caps. Solo peak at the
          * default level was 0.63/0.76 (kithara/baglamas). */
-        v->line[i] = (int16_t)(fm_clampf(x * vel * 0.55f /* 0.2.35: no int16 excitation clipping */, -1.0f, 1.0f) * 32767.0f);
+        v->line[i] = (int16_t)(fm_clampf(x * gain, -1.0f, 1.0f) * 32767.0f);
     }
     }
-    for (; i < KOMP_LINE; i++)
-        v->line[i] = 0;
+    /* CPU draft5: no tail zeroing -- write pointer leads read by ni,
+     * tail is overwritten before it is read; no slide in kompania.
+     * Bit-exact, removes up to ~300 writes per string at the chop. */
     {
         float t60 = pr->t60 * (1.0f - 0.55f * s->damp) * (1.0f - 0.3f * pr->damp) * t60_scale;
         if (t60 < 0.15f)

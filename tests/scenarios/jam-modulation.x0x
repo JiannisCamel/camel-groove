@@ -1,0 +1,53 @@
+# MODULATION (draft3): fifth techno style. CG-1003 draws it: a
+# repeating complex 303 phrase with one generated cutoff motion
+# lane. The same code remakes the identical project, lane included.
+wait 300
+listen
+press SEL
+tapkey w0
+tapkey w9
+tapkey w9
+tapkey w2
+release SEL
+said CODE READY CG-1003
+tapkey w13
+wait 300
+said TECHNO MODULATION
+expect playing 1
+expect jamsection 0
+expect tempo_ge 124
+expect tempo_le 131
+snapproj
+# reload the same code over it: identical again, lane and all
+press SEL
+tapkey w0
+tapkey w9
+tapkey w9
+tapkey w2
+release SEL
+tapkey w13
+wait 300
+said TECHNO MODULATION
+expect projsame 1
+# an acid code over it clears the generated lane (no stale sweep),
+# then modulation again regenerates cleanly
+press SEL
+tapkey w3
+tapkey w7
+tapkey w1
+tapkey w0
+release SEL
+tapkey w13
+wait 300
+said TECHNO ACID
+press SEL
+tapkey w0
+tapkey w9
+tapkey w9
+tapkey w2
+release SEL
+tapkey w13
+wait 300
+said TECHNO MODULATION
+expect projsame 1
+tap PLAY

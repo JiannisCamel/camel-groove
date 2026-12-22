@@ -1,11 +1,11 @@
 # The 16 effects over a techno pattern (four on the floor, hats, clap, a
 # generated 303 line): the same PERFX page as perf-fx.x0x, for the WAV demos.
 # Audio: build/scenarios/perf-fx-techno/perf-fx-techno.wav
-# Setup: JAM white 7 generates the techno track (the old tap sequence
+# Setup: JAM white 14 generates the techno track (the old tap sequence
 # relied on JAM genre keys clearing each other silently; since the
 # genre-change confirmation is consistent, it asked and blocked).
 wait 300
-tapkey w6
+tapkey w13
 wait 500
 tap FX
 wav perf-fx-techno.wav

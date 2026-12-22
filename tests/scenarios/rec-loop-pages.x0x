@@ -1,0 +1,51 @@
+# REC LOOP on other pages + SYNTH 3 FILTER page (Jiannis 2026-12-22).
+# REC arms the loop away from JAM (here MIXER), white keys play
+# one-shots into the take there, REC ends it; on a part page REC
+# is still pattern recording. SYNTH 3 EDIT has a second FILTER
+# page (DJ filter / MOD / REV / DLY, existing parameters only).
+wait 300
+listen
+tap HOME
+wait 300
+said MIXER
+tap PLAY
+wait 500
+tap REC
+wait 200
+expect osloop 1
+said REC LOOP ARMED
+wait 1800
+expect osloop 2
+said REC LOOP RECORDING
+tapkey w0
+wait 300
+tapkey w8
+wait 300
+tap REC
+wait 200
+expect osloop 3
+expect osloopcount >1
+tap PLAY
+wait 300
+# part page: REC is pattern recording again
+turn ALGO 4
+expect part 4
+tap EDIT
+wait 300
+said SYNTH
+tap REC
+wait 200
+said RECORD ON: KEYS + KNOBS
+tap REC
+wait 200
+said RECORD OFF
+# SYNTH 3 second page: FILTER (EDIT again)
+tap EDIT
+wait 300
+said FILTER
+turn K1 -40
+expect sound4.4.4 <60
+turn K1 80
+expect sound4.4.4 >68
+turn K1 -40
+shot synth3_filter.png

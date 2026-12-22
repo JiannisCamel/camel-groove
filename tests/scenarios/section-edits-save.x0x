@@ -8,9 +8,9 @@ tap ARP
 tap ARP
 tap OCT+
 tap HOME
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap SEL
 expect playing 1
 tap PLAY

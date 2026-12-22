@@ -1,18 +1,20 @@
 # One-shot root/scale follow (0.2.44): over a generated TECHNO track
 # and over a generated techno rebetiko track, the white-key loops and
-# black-key throws fire on the grid, and a REC LOOP recorded over one
-# mode keeps replaying (in the new key) after the other mode is
-# generated. Pitch-in-scale itself is proved in tests/host/
+# black-key throws fire on the grid. A REC LOOP recorded over one
+# track belongs to that track (draft4, Jiannis 2026-12-22): generating
+# the other mode clears it -- it does not replay over the new track --
+# while fresh one-shots still fire, following the new key.
+# Pitch-in-scale itself is proved in tests/host/
 # oneshot_test.c (all roots/scales) and pattern_follow_key in
 # pattern_generator_test.c; this scenario proves the wiring.
 wait 300
 listen
 # JAM page: HOME's first page, the boot page
 wav oneshot-follow.wav
-# 7th white key: a whole TECHNO track, intro held, playing
-key w6 down
+# 14th white key: a whole TECHNO track, intro held, playing
+key w13 down
 wait 200
-key w6 up
+key w13 up
 wait 500
 expect playing 1
 said TECHNO
@@ -52,21 +54,27 @@ expect osloopcount >1
 osmark
 wait 6000
 expect oneshotssince >5
-# generate techno rebetiko (JAM 8th white key): the REC LOOP keeps
-# replaying, now following the Hijaz key; one-shots still fire
+# generate techno rebetiko (JAM 15th white key, SEL confirms the
+# genre change): the REC LOOP from the techno track clears on the
+# new track/genre and does not replay; fresh one-shots still fire,
+# now following the Hijaz key
 # HOME back to the JAM page
 tap HOME
-key w7 down
+key w14 down
 wait 200
-key w7 up
+key w14 up
 wait 200
 tap SEL
 wait 500
 expect playing 1
 said TECHNO REBETIKO
+expect osloop 0
+expect osloopcount 0
 osmark
 wait 8000
-expect oneshotssince >3
+expect oneshotssince 0
+expect osloop 0
+expect osloopcount 0
 turn SELECT 4
 wait 200
 expect page 4

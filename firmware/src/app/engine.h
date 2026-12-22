@@ -56,6 +56,15 @@ int engine_host_perf16_capture(float freq, unsigned held, float vol, float secon
                                float *out_l, float *out_r, int max);
 /* host-test only: the guard's PERF16 stack budget at a level (0..3) */
 unsigned engine_host_guard_held(unsigned held, int level);
+/* host-test only: the guard table row at a level (0..3): one-shot /
+ * SYNTH 3 / kompania voice caps, 303-lite on/off, PERF16 cost budget,
+ * and the ungated-tail envelope floor shed at that level */
+void engine_host_guard_caps(int level, int *os_cap, int *s3_cap,
+                            int *komp_cap, int *lite303, int *perf_budget,
+                            float *tail_env);
+/* host-test only: predictive pre-arm policy (draft6 part C): the
+ * effective low-priority shedding level near an arrangement barline */
+int engine_host_guard_prearm(int level, int near_barline, int derivation);
 #endif
 /* render stages (the PERF screen): 808, 303 A, Synth 1, Synth 2, Synth 3, FX, MASTER, SEQ */
 enum { PR_808, PR_303A, PR_303B, PR_SYNTH2, PR_SYNTH3, PR_FX, PR_MST, PR_SEQ, PR_MIX, ENG_PROF_N };

@@ -1,6 +1,13 @@
-# The overload guard (engine.c, graded 0.2.26): L1 caps voices, L2 adds
-# the 303-lite/808-tail step and the PERF16 cost budget, L3 tightens
-# further; GUARD shows at L2+. Downgrades step one level at a time
+# The overload guard (engine.c, graded 0.2.26; draft5 thresholds,
+# draft6 part C shedding order): L1 (avg>70/block>82) sheds only
+# low-priority voices (one-shots 4->2, PERF16 budget 18, tails) --
+# kompania stays 3 strings, SYNTH 3 stays 4; L2 (avg>80/block>88)
+# one-shots 1, PERF16 budget 10, SYNTH 3 chord cap 3, kompania
+# still 3 and the 303 still full; L3 (avg>86/block>94) is the
+# emergency row (303 lite, SYNTH 3 1, kompania 1). The exact caps
+# are asserted in tests/host/perf16_test.c (guard table) and
+# cpu_opt_test.c (tail shed); here the levels/hysteresis play.
+# GUARD shows at L2+. Downgrades step one level at a time
 # (L3->L2 after 2 s calm, L2->L1 after 3 s under 65%, L1->L0 after
 # 3 s under 70% avg): full calm never jumps L3/L2 straight to L0, so a
 # short break before a dense drop cannot flap the audible step.
@@ -23,7 +30,15 @@ tap OCT+
 tap PLAY
 wait 1500
 expect guard 0
-# a block over 92%: on at once, and the music plays on
+expect guardlevel 0
+# 75% sustained crosses only the L1 average: level 1, no GUARD step,
+# no count -- low-priority shedding only, approved sounds untouched
+load 75
+wait 1000
+expect guardlevel 1
+expect guard 0
+expect guardcount 0
+# a block over 94%: L3 at once, and the music plays on
 load 95
 wait 100
 expect guard 1
@@ -44,15 +59,17 @@ expect guard 1
 wait 2000
 expect guardlevel 1
 expect guard 0
-# 80% sustained is under both thresholds; 90% sustained crosses the average one
+# 80% sustained is L1 only (avg not over 80, block not over 82);
+# 90% sustained crosses into L2
 load 80
 wait 2000
+expect guardlevel 1
 expect guard 0
 load 90
 wait 2000
 expect guard 1
 expect guardcount 2
-# a load that comes back between 65 and 92 keeps it on
+# a load that comes back between 65 and 88 keeps L2 on (hysteresis)
 load 70
 wait 5000
 expect guard 1

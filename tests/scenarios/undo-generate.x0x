@@ -7,32 +7,32 @@
 # and HOME + PLAY redoes it.
 wait 300
 listen
-# CG-4821 techno (SEL + digits, white 7): tempo 127
+# CG-4821 techno (SEL + digits, white 14): acid, tempo 136 (fast acid)
 press SEL
 tapkey w3
 tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w6
+tapkey w13
 wait 200
 said TECHNO ACID
-expect tempo 127
+expect tempo 136
 expect undon 1
 expect undoused >0
 expect undoused <4096
 snapproj
-# CG-1234 techno at once (tempo 132): no quiet moment between them
+# CG-1234 techno at once (minimal, tempo 124): no quiet moment between them
 press SEL
 tapkey w0
 tapkey w1
 tapkey w2
 tapkey w3
 release SEL
-tapkey w6
+tapkey w13
 wait 200
-said TECHNO ENERGY
-expect tempo 132
+said TECHNO MINIMAL
+expect tempo 124
 expect undon 2
 # HOME + REC: the previous track back, whole
 press HOME
@@ -40,7 +40,7 @@ tap REC
 release HOME
 said UNDO CG-4821
 expect projsame 1
-expect tempo 127
+expect tempo 136
 expect songgenre 1
 expect jamsection 0
 # HOME + PLAY: redo the newer track
@@ -48,7 +48,7 @@ press HOME
 tap PLAY
 release HOME
 said REDO CG-1234
-expect tempo 132
+expect tempo 124
 # undo again, then a rebetiko track over it (white 8 asks, SEL yes),
 # and undo that: the techno track returns from its intro
 press HOME
@@ -56,7 +56,7 @@ tap REC
 release HOME
 said UNDO CG-4821
 expect projsame 1
-tapkey w7
+tapkey w14
 wait 200
 tap SEL
 wait 300
@@ -66,13 +66,13 @@ tap REC
 release HOME
 said UNDO CG-4821
 expect projsame 1
-expect tempo 127
+expect tempo 136
 # AUTO evolving the new track (sections rewrite the window) does
 # not break the undo either: no hybrid window comes back
-tapkey w6
+tapkey w13
 wait 300
 snapproj
-tapkey w6
+tapkey w13
 wait 300
 tapkey w4
 wait 9000

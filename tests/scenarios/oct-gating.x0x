@@ -9,9 +9,9 @@ tap ARP
 tap OCT-
 said NO SONG YET
 tap HOME
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap SEL
 said TECHNO
 expect playing 1

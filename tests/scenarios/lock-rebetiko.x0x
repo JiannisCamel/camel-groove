@@ -12,7 +12,7 @@ tapkey w7
 tapkey w1
 tapkey w0
 release SEL
-tapkey w7
+tapkey w14
 wait 200
 said CG-4821
 snapline 2
@@ -31,7 +31,7 @@ tapkey w1
 tapkey w2
 tapkey w3
 release SEL
-tapkey w7
+tapkey w14
 wait 200
 said LOCK SYNTH 2: NEW TRACK
 expect linechg2 0
@@ -53,7 +53,7 @@ tapkey b3
 release SEL
 said LOCK OFF
 expect lockpart -1
-tapkey w7
+tapkey w14
 wait 300
 snapdrum
 snapline 2
@@ -75,14 +75,14 @@ tapkey w8
 tapkey w8
 tapkey w8
 release SEL
-tapkey w7
+tapkey w14
 wait 200
 said LOCK 808: NEW TRACK
 expect drumchg 0
 expect linechg2 1
-# white 7 (techno) over a rebetiko lock: asked first, then the
+# white 14 (techno) over a rebetiko lock: asked first, then the
 # lock is dropped with a message and the techno track is whole
-tapkey w6
+tapkey w13
 wait 200
 tap SEL
 wait 300

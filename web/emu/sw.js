@@ -3,15 +3,16 @@
 // Scope is /emu/ only: it caches the emulator shell so the installed
 // home-screen app opens fast and keeps working offline. Bump CACHE on
 // every emulator release so old shells are dropped on activate.
-const CACHE = 'camel-groove-emu-v2-0.2.64-logo';
+const CACHE = 'camel-groove-emu-v3-__VERSION__-logo-v2-playfix1';
 const SHELL = [
   './',
   './index.html',
-  './manifest.webmanifest',
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
+  './manifest.webmanifest?v=cg-logo-v2',
+  './apple-touch-icon-camel-groove-v2.png',
+  './favicon-camel-groove-v2.png',
+  './icon-192-camel-groove-v2.png',
+  './icon-512-camel-groove-v2.png',
+  './icon-maskable-512-camel-groove-v2.png',
   './fm1-blue.webp',
   './x0x.wasm',
   './worklet.js',
@@ -62,11 +63,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // The firmware WASM is network first: a new release must play at
-  // once, never the previous version from cache (2026-12-18:
-  // a new visit still played the old version). Cache is
-  // only the offline fallback.
-  if (url.pathname.endsWith('/x0x.wasm')) {
+  // The firmware WASM and the emulator's own JS are network first: a new
+  // release must play at once, never the previous version from cache
+  // (2026-12-18: a new visit still played the old version), and index,
+  // worklet and WASM must stay the same generation -- a cache-first
+  // worklet.js beside a fresh index/WASM after a refresh can leave Play
+  // dead. Cache is only the offline fallback.
+  if (url.pathname.endsWith('/x0x.wasm') || url.pathname.endsWith('.js')) {
     event.respondWith(
       fetch(req)
         .then((res) => {

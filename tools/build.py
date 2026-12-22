@@ -428,9 +428,9 @@ def main():
         # FM-1_9000244 inside X0X's FM-1_90xxxxx range. A fixed three-digit identity also makes
         # the plain M-UPGRADE handshake and the full identity identical. Builds of older
         # versions keep their historical FM-1_9XXYYZZ identity so old packages stay reproducible.
-        m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(-[A-Za-z0-9]+)?", a.release)
+        m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?", a.release)
         if not m:
-            raise SystemExit(f"--release {a.release}: use X.Y[.Z][-suffix], up to two digits each")
+            raise SystemExit(f"--release {a.release}: use X.Y[.Z][-suffix[-suffix...]], up to two digits each")
         version_tuple = (int(m[1]), int(m[2]), int(m[3] or 0))
         PRODUCT = "FM-1_302" if version_tuple >= (0, 2, 45) else "FM-1_9%02d%02d%02d" % version_tuple
         VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"

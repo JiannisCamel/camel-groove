@@ -1,4 +1,4 @@
-# Genre-switch confirmation (0.2.38 regression): JAM white 8 on an
+# Genre-switch confirmation (0.2.38 regression): JAM white 15 on an
 # ethnic track must ask "CLEARS THIS PATTERN" even when the 303 lane
 # is empty (was: only a used 303A line asked, so an ethnic track
 # could be cleared silently). HOME cancels and changes nothing, SEL
@@ -12,17 +12,17 @@ tap ARP
 tap OCT+
 tap HOME
 # rebetiko pattern: white 7 (ethnic) asks, HOME cancels
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap HOME
 said CANCELLED
 expect tempo_ge 110
 expect tempo_le 140
 # white 7 again, SEL generates ethnic
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap SEL
 said TECHNO
 expect playing 1
@@ -30,18 +30,18 @@ expect jamauto 0
 expect jamsection 0
 expect tempo_ge 118
 expect tempo_le 140
-# ethnic pattern: white 8 (rebetiko) asks, HOME cancels, still ethnic
-key w7 down
+# ethnic pattern: white 15 (rebetiko) asks, HOME cancels, still ethnic
+key w14 down
 wait 200
-key w7 up
+key w14 up
 tap HOME
 said CANCELLED
 expect tempo_ge 118
 expect tempo_le 140
 # white 8 again, SEL generates rebetiko
-key w7 down
+key w14 down
 wait 200
-key w7 up
+key w14 up
 tap SEL
 said PIRAEUS SABAH
 expect jamauto 0
@@ -49,24 +49,24 @@ expect jamsection 0
 expect tempo_ge 110
 expect tempo_le 140
 # same genre: white 8 on rebetiko generates at once, no question
-key w7 down
+key w14 down
 wait 200
-key w7 up
+key w14 up
 said ZEIBEKIKO DUB SABAH
 expect tempo_ge 110
 expect tempo_le 140
 # opposite direction again: white 7 asks, SEL generates ethnic
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap SEL
 said TECHNO
 expect tempo_ge 118
 expect tempo_le 140
 # same genre: white 7 on ethnic generates at once, no question
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 said TECHNO
 expect tempo_ge 118
 expect tempo_le 140

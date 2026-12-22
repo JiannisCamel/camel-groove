@@ -26,6 +26,7 @@ void synthfm_note_off(synthfm_t *s, uint8_t note);
 void synthfm_all_off(synthfm_t *s);
 void synthfm_render(synthfm_t *s, float *out, int n);
 int synthfm_active(const synthfm_t *s);   /* any voice sounding (mixer skip, 0.2.26) */
+int synthfm_shed_tails(synthfm_t *s, float env_max); /* guard: end ungated tails below env_max; gated voices untouched; returns count */
 void synthfm_set(synthfm_t *s, int param, uint8_t value);
 uint8_t synthfm_get(const synthfm_t *s, int param);
 int synthfm_preset_count(void);

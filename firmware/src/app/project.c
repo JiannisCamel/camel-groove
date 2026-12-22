@@ -605,6 +605,13 @@ static void sanitize_patterns(void)
         if (!(p->komp & 1u) && p->drum[0].len == 18 && p->bass[2].len == 18 &&
             p->bass[1].len == 18)
             p->komp |= 1u;
+        /* A loaded window is not trusted clean (PAT_WIN_DIRTY): the
+         * clamps above, format conversions and sound-revision lane
+         * touches may have changed it under its stored edits, and an
+         * old project has no dirty bit at all. The first section
+         * change after a load captures once; then it is clean. */
+        if (p->komp & KOMP_ARRANGE)
+            pattern_window_mark_dirty(p);
     }
     if (proj.arr.song.len > NSONG)
         proj.arr.song.len = NSONG;

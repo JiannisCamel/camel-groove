@@ -210,6 +210,8 @@ SOCIAL_EMU = (
 
 
 def _replace_once(page, rel, old, new):
+    if page.count(new) == 1 and old not in page:
+        return page                     # already applied in the source
     count = page.count(old)
     if count != 1:
         raise SystemExit(

@@ -7,9 +7,9 @@ tap ARP
 tap ARP
 tap OCT+
 tap HOME
-key w7 down
+key w14 down
 wait 200
-key w7 up
+key w14 up
 tap SEL
 said PIRAEUS RAST
 wait 500

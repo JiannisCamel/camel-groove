@@ -437,6 +437,21 @@ body.fs .bar #alert { display:none !important; }
   .bar { position:fixed; left:auto; right:max(8px, env(safe-area-inset-right));
     bottom:max(8px, env(safe-area-inset-bottom)); z-index:50; margin:0; }
 }
+.social-emu{display:flex;gap:7px;align-items:center;justify-content:flex-start;flex-wrap:wrap}
+/* Exact old live spacing: logo/social are taken out of flow, so every
+   old row height, gap, margin and banner height stays identical.
+   h1 keeps an invisible CAMEL GROOVE text box (same width/height/
+   baseline as live); the logo image is centred on that box. */
+header h1{position:relative}
+header h1 .emu-logo-text{visibility:hidden}
+header .emu-logo{position:absolute;left:0;top:50%;transform:translateY(-50%);display:block;width:150px;height:auto;max-width:none}
+.guided{position:relative}
+.guided .social-emu{position:absolute;left:8px;bottom:4px;margin:0}
+@media (pointer:coarse) and (max-width:1024px),(any-pointer:coarse) and (max-width:1024px){header .emu-logo{width:110px}}
+@media (max-width:700px){.guided .social-emu{position:static;margin:6px 0 2px}}
+.social-emu a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:1px solid #7df3ff88;background:#0a1428aa;color:#eafcff;box-shadow:0 4px 10px #0006;transition:transform .15s,box-shadow .15s,border-color .15s}
+.social-emu a:hover,.social-emu a:focus-visible{transform:translateY(-2px);border-color:#7df3ff;box-shadow:0 6px 16px #43d9e855;outline:none}
+.social-emu svg{width:16px;height:16px;fill:currentColor}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CAMEL GROOVE">
@@ -456,7 +471,7 @@ body.fs .bar #alert { display:none !important; }
 <body>
 <main>
 <header>
-  <h1><a href="../" style="color:inherit;text-decoration:none" title="CAMEL GROOVE home">CAMEL GROOVE</a></h1>
+  <h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1>
   <p>in the browser: the same code the FM-1 runs · στον browser: ο ίδιος κώδικας που τρέχει το FM-1 · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p>
   <nav aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav>
 </header>
@@ -499,6 +514,12 @@ body.fs .bar #alert { display:none !important; }
     <button id="guided-rebetiko" class="reb" type="button">▶ Play techno rebetiko</button>
     <button id="guided-breakbeat" type="button">▶ Play breakbeat</button>
   </div>
+<nav class="social-emu" aria-label="JiannisCamel social media">
+<a href="https://www.facebook.com/CamelGrooveFM1" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a>
+<a href="https://www.instagram.com/jiannis_camel/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z"/></svg></a>
+<a href="https://www.tiktok.com/@jianniscamel1" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2 1.8 3.4 3.9 3.6v3c-1.5 0-2.8-.5-3.9-1.3v6.2c0 3.4-2.4 5.5-5.4 5.5A5.2 5.2 0 0 1 6 14.8c0-3 2.3-5.2 5.4-5.1v3.1c-1.3-.3-2.4.6-2.4 2 0 1.2.9 2.1 2.1 2.1 1.4 0 2.4-1 2.4-2.7V3h3.1z"/></svg></a>
+<a href="https://www.youtube.com/@Jiannis-Camel" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15.2V8.8L15.5 12z"/></svg></a>
+</nav>
   <p class="hint" id="guided-hint" aria-live="polite"></p>
 </section>
 
@@ -544,13 +565,15 @@ body.fs .bar #alert { display:none !important; }
 <section class="jamcard" aria-label="JAM page help">
  <h2>JAM page · Η σελίδα JAM, με απλά λόγια</h2>
  <ul>
-  <li><strong>7th white key</strong> = new techno track · <strong>7ο άσπρο πλήκτρο</strong> = καινούργιο techno κομμάτι</li>
-  <li><strong>8th white key</strong> = new techno rebetiko track · <strong>8ο άσπρο πλήκτρο</strong> = καινούργιο techno rebetiko κομμάτι</li>
-  <li><strong>9th white key</strong> = new breakbeat track (broken drums, Prodigy synth) · <strong>9ο άσπρο πλήκτρο</strong> = καινούργιο breakbeat κομμάτι (σπασμένα τύμπανα, Prodigy synth)</li>
-  <li><strong>White keys 10–16 + black keys 6–11</strong> = performance effects (hold = on, release = off, tap once = latch on, tap again = off) · <strong>Άσπρα 10–16 + μαύρα 6–11</strong> = εφέ (κράτα = ανοιχτό, άφησε = κλείνει, ένα πάτημα = κλειδώνει, πάτημα ξανά = κλείνει)</li>
+  <li><strong>14th white key</strong> (far right, lit orange) = new techno track · <strong>14ο άσπρο πλήκτρο</strong> (τερμα δεξιά, φωτισμένο πορτοκαλί) = καινούργιο techno κομμάτι</li>
+  <li><strong>15th white key</strong> (far right, lit orange) = new techno rebetiko track · <strong>15ο άσπρο πλήκτρο</strong> (τερμα δεξιά, φωτισμένο πορτοκαλί) = καινούργιο techno rebetiko κομμάτι</li>
+  <li><strong>16th white key</strong> (far right, lit orange) = new breakbeat track (broken drums, Prodigy synth) · <strong>16ο άσπρο πλήκτρο</strong> (τερμα δεξιά, φωτισμένο πορτοκαλί) = καινούργιο breakbeat κομμάτι (σπασμένα τύμπανα, Prodigy synth)</li>
+  <li><strong>White keys 7–13 + black keys 6–11</strong> = performance effects (white 7 ECHO, 8 DUB, 9 DRIVE, 10 CRUSH, 11 LOW, 12 HIGH, 13 SUB; hold = on, release = off, tap once = latch on, tap again = off) · <strong>Άσπρα 7–13 + μαύρα 6–11</strong> = εφέ (κράτα = ανοιχτό, άφησε = κλείνει, ένα πάτημα = κλειδώνει, πάτημα ξανά = κλείνει)</li>
   <li><strong>White keys 1–4</strong> = intro / build / drop / break · <strong>Άσπρα 1–4</strong> = οι ενότητες του κομματιού</li>
   <li><strong>5th white key</strong> = AUTO on/off, sections by itself · <strong>5ο άσπρο πλήκτρο</strong> = AUTO ανοιχτό/κλειστό, ενότητες μόνες τους</li>
+  <li><strong>6th white key</strong> = FILL, a fill bar at the next bar line · <strong>6ο άσπρο πλήκτρο</strong> = FILL, γέμισμα στο επόμενο μέτρο</li>
   <li><strong>Black keys 1–5</strong> = open / close channels (808, 303A, SYNTH 1, SYNTH 2, SYNTH 3) · <strong>Μαύρα 1–5</strong> = ανοίγουν / κλείνουν τα κανάλια</li>
+  <li><strong>REC LOOP</strong> works on every page — press <strong>REC</strong> where you are to arm it; the loop keeps playing when you change page · <strong>REC LOOP</strong> σε κάθε σελίδα — πάτα <strong>REC</strong> εκεί που βρίσκεσαι για οπλισμό· το loop συνεχίζει όταν αλλάζεις σελίδα</li>
   <li><strong>HOME</strong> changes page — check the screen title each time · Το <strong>HOME</strong> αλλάζει σελίδα — κοίτα τον τίτλο της οθόνης κάθε φορά</li>
  </ul>
 </section>
@@ -893,7 +916,7 @@ async function grooveAction(octBit) {
   gen.disabled = mut.disabled = true;
   const genLabel = gen.textContent, mutLabel = mut.textContent;
   (octBit === BTN["OCT+"] ? gen : mut).textContent = "Working\u2026 \u00b7 \u0394\u03bf\u03c5\u03bb\u03b5\u03cd\u03b5\u03b9\u2026";
-  if (!node) await switchOn();                     // never a silent dead press: open the emulator first
+  await switchOn();                                // never a silent dead press: open (or un-pause) first
   if (!node) { grooveBusy = false; gen.disabled = mut.disabled = false;
                gen.textContent = genLabel; mut.textContent = mutLabel; return false; }
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -1438,9 +1461,11 @@ function heard(bytes) {
     } else if (f[4] === R_SAY && (rmode() !== "off" || readerProbe)) {
       saidAny = true;
       const flags = f[5], text = body.replace(/\0/g, "");
-      if (rmode() === "off") {          // probe only: capture, never speak
-        lastScreen = text; lastFlags = flags; continue;
-      }
+      // Capture at once, speak after the words file loads: guided Play's
+      // probe must not time out waiting for words (refresh, slow network).
+      // Capturing is not speaking: Nobody still hears nothing.
+      lastScreen = text; lastFlags = flags;
+      if (rmode() === "off") continue;  // probe only: capture, never speak
       const forced = !!pendingWhere; pendingWhere = 0;
       (wordsReady || Promise.resolve()).then(() => speak(text, flags, forced));
     }
@@ -1616,6 +1641,18 @@ $("mute").addEventListener("click", () => {
 // their saved browser project by their own choice.
 const DEMO_VERSION = 4;
 const DEMO_CURRENT_HASH = "badc1366e469a455f980a1cbb081c93d7a93b080efc0b536c80c4896bc0faf57";
+// The demo as firstVisitDemo's SAVE actually stores it: the firmware
+// re-serializes settings/patterns, so the saved bytes are NOT the embedded
+// DEMO_STORE_B64 and hash differently. Without this, the untouched demo
+// was classified as a personal project: same-session guided Play hid it
+// (guidedMadeTrack), but after a refresh Play of another genre stopped at
+// the replace-confirm and looked dead (Jiannis, 2026-12-22). Recompute
+// when the demo track or the store format changes; a stale entry only
+// means the confirm is asked again, never a silent replace. It is NOT in
+// DEMO_REPLACEABLE_HASHES: the saved demo is kept, not re-seeded.
+const DEMO_SAVED_HASHES = new Set([
+  "a55ce6f4b3fe9e42dce5872232552dee9f7face523d8c42b2ce2648ca5a2f164", // demo after firstVisitDemo SAVE (0.2.67-beta wasm; same generation as intro6)
+]);
 const DEMO_REPLACEABLE_HASHES = new Set([
   "0a61e5775ace0c6e9a96742dc253b9ed13ba9c9042bbd0f30df26907acd54dbe", // untouched factory save
   "d7974c4debed12ee2553e83c8f7d8cb49a3217c35a73e75795b6c337672c5e94", // demo pick 1
@@ -1644,7 +1681,7 @@ async function demoSeedDecision() {
   return "keep";
 }
 // One specific, fixed techno track for a first visit (Jiannis, 2026-12-15):
-// generated once by the firmware's own TECHNO generator (JAM white 7) and
+// generated once by the firmware's own TECHNO generator (JAM white 14) and
 // saved; every part plays -- 808, 303, Synth 1 bass, Synth 2, Synth 3 --
 // opening on the intro, sections on white 1-4. It is the saved project
 // below, byte for byte, so PLAY always plays this same track. Existing
@@ -1686,18 +1723,43 @@ async function firstVisitDemo() {
   await tap(BTN.HOME);          // -> SONG
   await tap(BTN.HOME);          // -> back to JAM
 }
+// Audio is created and resumed inside the press itself, before any await:
+// Safari (and Chrome's autoplay policy) may leave a context created after
+// awaits (demo hash, fetch, worklet load) suspended, and a suspended
+// context never runs the worklet -- probeScreen times out and Play looks
+// dead. Every press also re-attempts resume when the node already exists:
+// the context can be suspended/interrupted after switch-on (tab switch,
+// OS audio change, modal dialog), and the old `if (node) return` never
+// tried again, so Play stayed silent until reload (Jiannis, 2026-12-22).
+function ensureAudioContext() {
+  if (!audioCtx || audioCtx.state === "closed")
+    audioCtx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+  if (audioCtx.state !== "running")
+    audioCtx.resume().catch(() => {});   // in-gesture attempt; checked again below
+  return audioCtx;
+}
+async function resumeAudio() {
+  if (!audioCtx || audioCtx.state === "running") return true;
+  try {
+    // Some browsers leave resume() pending when it is not allowed yet:
+    // race a timeout so Play is never wedged on it; the next press retries.
+    await Promise.race([audioCtx.resume(),
+                        new Promise((r) => setTimeout(r, 1200))]);
+  } catch (_) {}
+  return audioCtx.state === "running";
+}
 // One start at a time: a double press (or Record/guided racing Switch on)
 // joins the same attempt instead of building a second AudioContext/node.
 let switchOnPromise = null;
 function switchOn() {
-  if (node) return Promise.resolve();
+  const ac = ensureAudioContext();       // synchronous, still inside the click
+  if (node) return resumeAudio();        // already on: a press must also un-pause the sound
   if (!switchOnPromise)
-    switchOnPromise = switchOnOnce().finally(() => { switchOnPromise = null; });
+    switchOnPromise = switchOnOnce(ac).finally(() => { switchOnPromise = null; });
   return switchOnPromise;
 }
-async function switchOnOnce() {
+async function switchOnOnce(ac) {
   const go = $("go");
-  let ac;
   const demoDecision = await demoSeedDecision();
   const needsDemo = demoDecision === "seed"
     || (demoDecision === "confirm"
@@ -1708,8 +1770,7 @@ async function switchOnOnce() {
   go.textContent = "Starting... · Ξεκινά...";
   $("alert").textContent = "";
   try {
-    ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
-    audioCtx = ac;
+    audioCtx = ac;   // created in the press (ensureAudioContext), not after the awaits above
     const [wasm] = await Promise.all([fetch("x0x.wasm").then((r) => { if (!r.ok) throw new Error(`x0x.wasm: ${r.status}`); return r.arrayBuffer(); }),
                                       ac.audioWorklet.addModule("worklet.js")]);
     node = new AudioWorkletNode(ac, "x0x", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -1763,7 +1824,7 @@ async function switchOnOnce() {
     // Start the AudioWorklet before sending timed firmware button presses. A newly
     // created AudioContext may still be suspended; otherwise the demo's press/release
     // sequence can collapse before web_render() gets a chance to process it.
-    await ac.resume();
+    await resumeAudio();   // timeout-raced: a pending resume must not wedge switch-on
     // Song code link: ?seed=CG-T4821 (techno) or ?seed=CG-R4821
     // (techno rebetiko) remakes that exact track. Draft 0.2.57.
     const seedParam = new URLSearchParams(location.search).get("seed");
@@ -1778,7 +1839,9 @@ async function switchOnOnce() {
     $("start").hidden = true;
     controls.inert = false;
     device.focus({ preventScroll: true });          // the Switch on button is gone: the FM-1 has the focus
-    status.textContent = ac.sampleRate === 44100 ? "On. · Ανοιχτό." : `On (the browser runs audio at ${ac.sampleRate} Hz). · Ανοιχτό (ο browser τρέχει ήχο στα ${ac.sampleRate} Hz).`;
+    status.textContent = ac.state !== "running"
+      ? "On, but the browser paused the sound. Press a Play button above again to start it. · Ανοιχτό, αλλά ο browser πάγωσε τον ήχο. Πάτα ξανά ένα κουμπί Play από πάνω για να ξεκινήσει."
+      : ac.sampleRate === 44100 ? "On. · Ανοιχτό." : `On (the browser runs audio at ${ac.sampleRate} Hz). · Ανοιχτό (ο browser τρέχει ήχο στα ${ac.sampleRate} Hz).`;
     syncButtons(); syncKeys();
     readerOn();
   } catch (err) {
@@ -1795,16 +1858,26 @@ async function switchOnOnce() {
   }
 }
 $("go").addEventListener("click", switchOn);
+// A press on the device itself also un-pauses a suspended context, so the
+// FM-1's own PLAY key is never a silent dead press either.
+device.addEventListener("pointerdown", () => { if (node) ensureAudioContext(); }, true);
 
 // Guided first play: switch on if needed, then the JAM white key that makes
-// the track (7 techno, 8 techno rebetiko). The firmware asks
-// "CLEARS THIS PATTERN" before replacing a pattern: answer yes with SEL
-// only for the untouched demo/factory project, or a track this guided
-// button itself just made. A personal project is NEVER silently replaced
-// (ChatGPT audit 0.2.57): ask first, and on "no" answer HOME on the
-// firmware prompt so nothing is cleared.
+// the track (14 techno, 15 techno rebetiko, 16 breakbeat). A personal
+// project is NEVER silently replaced (ChatGPT audit 0.2.57): ask with one
+// clear confirm BEFORE the genre tap (Cancel touches nothing), then answer
+// the firmware's "CLEARS THIS PATTERN" question yes with SEL. The untouched
+// demo (embedded or as firstVisitDemo saved it) and a track this guided
+// button made -- this page, or before a refresh with the store unchanged
+// since -- proceed without asking.
 let guidedBusy = false;
 let guidedMadeTrack = false;
+// guidedMadeTrack is page memory: a refresh loses it, and the saved
+// project then looked personal again. Remember the store hash at the
+// moment guided Play made its track; after a refresh, an unchanged store
+// is still that same guided/demo state, while any later SAVE of the
+// visitor's own work changes the hash and the confirm returns.
+const GUIDED_STORE_HASH_KEY = "camel-guided-store-hash";
 let guidedAutoDone = false;   // AUTO only on the first guided Play of this page
 async function guidedProjectIsPersonal() {
   if (guidedMadeTrack) return false;
@@ -1815,8 +1888,19 @@ async function guidedProjectIsPersonal() {
     const raw = safePlainObject(rawText);
     if (!raw) return true;
     const hash = await storeHash(raw);
-    return hash !== DEMO_CURRENT_HASH && !DEMO_REPLACEABLE_HASHES.has(hash);
+    if (hash === DEMO_CURRENT_HASH || DEMO_REPLACEABLE_HASHES.has(hash)
+        || DEMO_SAVED_HASHES.has(hash)) return false;   // untouched demo, as saved
+    try { if (localStorage.getItem(GUIDED_STORE_HASH_KEY) === hash) return false; } catch (_) {}
+    return true;
   } catch (_) { return true; }
+}
+async function rememberGuidedTrack() {
+  guidedMadeTrack = true;
+  try {
+    const rawText = localStorage.getItem(STORE_KEY);
+    const raw = rawText && safePlainObject(rawText);
+    if (raw) localStorage.setItem(GUIDED_STORE_HASH_KEY, await storeHash(raw));
+  } catch (_) {}
 }
 // Ask the firmware what is on its screen right now (HELLO + WHERE) and
 // wait for the answer. Works with every reader choice, Nobody included:
@@ -1830,22 +1914,30 @@ async function probeScreen() {
   await wait(120);
   sendReader(R_WHERE);
   for (let i = 0; i < 24 && !lastScreen; i++) await wait(50);
-  if (!lastScreen) lastScreen = before;
-  return lastScreen;
+  const found = lastScreen;
+  if (!found) lastScreen = before;   // keep the "Say it again" text, but
+  return found;                      // never pass a stale screen off as fresh
 }
 const onJamPage = (screen) => /(^|\. )JAM([:.]|$)/.test(screen);
 
 async function guidedPlay(whiteIndex, label) {
   if (guidedBusy) return;
   guidedBusy = true;
-  const btns = [$("guided-techno"), $("guided-rebetiko")];
+  const btns = [$("guided-techno"), $("guided-rebetiko"), $("guided-breakbeat")];
   btns.forEach((b) => b.disabled = true);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const hint = (s) => { $("guided-hint").textContent = s; };
   try {
-    if (!node) await switchOn();
+    await switchOn();   // also re-resumes a paused context when already on
     if (!node) {
       hint("The emulator did not switch on, so nothing is playing. Press Switch on and try again. · Ο emulator δεν άνοιξε, οπότε τίποτα δεν παίζει. Πάτα «Άνοιξέ το» και ξαναδοκίμασε.");
+      return;
+    }
+    if (audioCtx && audioCtx.state !== "running") {
+      // Do not tap keys into a paused worklet and then blame the page
+      // check: say what happened; the next press retries resume inside
+      // the click, which is what the browser wants.
+      hint("The browser paused the sound, so nothing is playing yet. Press this Play button once more. · Ο browser πάγωσε τον ήχο, οπότε τίποτα δεν παίζει ακόμη. Πάτα αυτό το κουμπί Play άλλη μία φορά.");
       return;
     }
     readerProbe = true;                 // check state even if Nobody is chosen
@@ -1868,6 +1960,17 @@ async function guidedPlay(whiteIndex, label) {
       return;
     }
     const personal = await guidedProjectIsPersonal();
+    // Ask BEFORE generating, not buried in the CLEARS poll after the
+    // genre tap: the visitor sees one clear question, Cancel touches
+    // nothing at all, and a personal pattern is never silently replaced
+    // -- including same-genre generation, where the firmware itself asks
+    // nothing. After OK, the firmware's CLEARS question (other genre) is
+    // answered SEL below without a second dialog.
+    if (personal && !confirm("Make a new track? It replaces the current pattern in your saved browser project. Cancel keeps your pattern untouched.\n\nΝα φτιαχτεί καινούργιο κομμάτι; Αντικαθιστά το τωρινό pattern στο αποθηκευμένο project σου. Με Άκυρο το pattern σου μένει όπως είναι.")) {
+      hint("Kept your pattern — nothing was replaced. · Κράτησα το pattern σου — τίποτα δεν αντικαταστάθηκε.");
+      return;
+    }
+    if (personal) await resumeAudio();   // a modal dialog can pause audio in some browsers
     hint("Making your track... \u00b7 \u03a6\u03c4\u03b9\u03ac\u03c7\u03bd\u03c9 \u03c4\u03bf \u03ba\u03bf\u03bc\u03bc\u03ac\u03c4\u03b9 \u03c3\u03bf\u03c5...");
     const genAt = performance.now();
     await tapKey(WHITE_K[whiteIndex]);
@@ -1878,15 +1981,11 @@ async function guidedPlay(whiteIndex, label) {
     for (let i = 0; i < 20 && !playing; i++) {
       await wait(300);
       screen = await probeScreen();
-      const prompt = screen.includes("CLEARS THIS PATTERN") || lastScreen.includes("CLEARS THIS PATTERN");
+      const prompt = screen.includes("CLEARS THIS PATTERN");
       if (!answered && prompt) {
+        // Already approved above (or untouched demo/guided track): answer
+        // the firmware's question yes, no second dialog.
         answered = true;
-        const ok = !personal || confirm("Make a new track? It replaces the current pattern in your saved browser project. Cancel keeps your pattern untouched.\n\nΝα φτιαχτεί καινούργιο κομμάτι; Αντικαθιστά το τωρινό pattern στο αποθηκευμένο project σου. Με Άκυρο το pattern σου μένει όπως είναι.");
-        if (!ok) {
-          await tapBtn(BTN.HOME); await wait(400);
-          hint("Kept your pattern — nothing was replaced. · Κράτησα το pattern σου — τίποτα δεν αντικαταστάθηκε.");
-          return;
-        }
         await tapBtn(BTN.SEL);
         continue;
       }
@@ -1930,7 +2029,7 @@ async function guidedPlay(whiteIndex, label) {
       }
       if (autoOn) guidedAutoDone = true;
     }
-    guidedMadeTrack = true;
+    await rememberGuidedTrack();   // survives a refresh via the store hash
     hint(firstPlay && !autoOn
       ? label + " \u2014 AUTO did not switch on by itself; press white key 5 for AUTO, or white keys 1\u20134 for the sections. PLAY stops. \u00b7 \u03a4\u03bf AUTO \u03b4\u03b5\u03bd \u03ac\u03bd\u03bf\u03b9\u03be\u03b5 \u03bc\u03cc\u03bd\u03bf \u03c4\u03bf\u03c5\u00b7 \u03c0\u03ac\u03c4\u03b1 \u03c4\u03bf 5\u03bf \u03ac\u03c3\u03c0\u03c1\u03bf \u03b3\u03b9\u03b1 AUTO, \u03ae \u03c4\u03b1 \u03ac\u03c3\u03c0\u03c1\u03b1 1\u20134 \u03b3\u03b9\u03b1 \u03c4\u03b9\u03c2 \u03b5\u03bd\u03cc\u03c4\u03b7\u03c4\u03b5\u03c2. \u03a4\u03bf PLAY \u03c3\u03c4\u03b1\u03bc\u03b1\u03c4\u03ac\u03b5\u03b9."
       : firstPlay
@@ -1946,9 +2045,9 @@ async function guidedPlay(whiteIndex, label) {
     btns.forEach((b) => b.disabled = false);
   }
 }
-$("guided-techno").addEventListener("click", () => guidedPlay(6, "Techno playing"));
-$("guided-rebetiko").addEventListener("click", () => guidedPlay(7, "Techno rebetiko playing · zeibekiko 9/8"));
-$("guided-breakbeat").addEventListener("click", () => guidedPlay(8, "Breakbeat playing"));
+$("guided-techno").addEventListener("click", () => guidedPlay(13, "Techno playing"));
+$("guided-rebetiko").addEventListener("click", () => guidedPlay(14, "Techno rebetiko playing · zeibekiko 9/8"));
+$("guided-breakbeat").addEventListener("click", () => guidedPlay(15, "Breakbeat playing"));
 /* preset browser panel removed (Jiannis: presets live on the synthesizer itself) */
 
 // ---------------------------------------------------------------- record & download (WAV + MIDI, export.js)
@@ -1982,7 +2081,7 @@ async function recStartTake() {
   recStarting = true;
   $("rec-toggle").disabled = true;
   try {
-    if (!node) await switchOn();
+    await switchOn();   // also re-resumes a paused context when already on
     if (!node || !audioCtx) { recStatus("Switch the emulator on first. · Άνοιξε πρώτα τον emulator."); return; }
     await recStartTakeInner();
   } finally {

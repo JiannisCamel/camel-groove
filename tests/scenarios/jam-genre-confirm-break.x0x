@@ -7,54 +7,54 @@
 wait 300
 listen
 # white 7: a whole techno track
-tapkey w6
+tapkey w13
 wait 500
 said TECHNO
 expect songgenre 1
 # white 9 on techno asks, HOME cancels, still techno
-key w8 down
+key w15 down
 wait 200
-key w8 up
+key w15 up
 tap HOME
 said CANCELLED
 expect songgenre 1
 # white 9 again, SEL generates breakbeat
-key w8 down
+key w15 down
 wait 200
-key w8 up
+key w15 up
 tap SEL
 wait 500
 said BREAKBEAT
 expect songgenre 3
 # white 7 on breakbeat asks, HOME cancels, still breakbeat
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap HOME
 said CANCELLED
 expect songgenre 3
 # white 7 again, SEL generates techno
-key w6 down
+key w13 down
 wait 200
-key w6 up
+key w13 up
 tap SEL
 wait 500
 said TECHNO
 expect songgenre 1
 # same genre: white 7 on techno generates at once, no question
-tapkey w6
+tapkey w13
 wait 500
 said TECHNO
 expect songgenre 1
 # white 9 asks again, SEL breakbeat; same genre white 9 no question
-key w8 down
+key w15 down
 wait 200
-key w8 up
+key w15 up
 tap SEL
 wait 500
 said BREAKBEAT
 expect songgenre 3
-tapkey w8
+tapkey w15
 wait 500
 said BREAKBEAT
 expect songgenre 3

@@ -75,10 +75,14 @@ ok(await guidedPersonal(JSON.stringify({ 0: "AQID", 1: "BAUG" })) === true,
 ok(await guidedPersonal("not-json") === true, "guided: unreadable store asks first");
 ok(await guidedPersonal(JSON.stringify({ 0: "AQID" }), true) === false,
    "guided: track it just made may be replaced without asking");
-ok(/CLEARS THIS PATTERN[\s\S]*?!personal \|\| confirm\(/.test(html),
-   "guided: confirm gate before SEL yes");
-ok(/if \(!ok\)[\s\S]*?tapBtn\(BTN\.HOME\)/.test(html),
-   "guided: cancel answers HOME, pattern kept");
+// Play-after-refresh fix (2026-12-22): the confirm moved BEFORE the genre
+// tap (Cancel touches nothing; same-genre generation, where the firmware
+// asks nothing, is covered too), and the firmware CLEARS question is then
+// answered SEL with no second dialog. Detail: emu_play_refresh_test.mjs.
+ok(/personal && !confirm\([\s\S]*?await tapKey\(WHITE_K\[whiteIndex\]\)/.test(html),
+   "guided: confirm gate before generating");
+ok(/personal && !confirm\([\s\S]*?Kept your pattern — nothing was replaced/.test(html),
+   "guided: cancel keeps the pattern, nothing touched");
 // Reader/guided/record fixes (audit 2026-12-16): visible why, voice pref
 // fallback, guided state check, double-press guards, Safari fullscreen,
 // visible save failure.

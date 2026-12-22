@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.66-beta** (20 December 2026); **0.2.65-beta was the previous production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
+The newest version first. **0.2.67-beta** (22 December 2026); **0.2.66-beta was the previous production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -13,6 +13,39 @@ The newest version first. **0.2.66-beta** (20 December 2026); **0.2.65-beta was 
 (16 December 2026). Install with the
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
+
+## 0.2.67-beta · 22 December 2026
+
+- Your own sections (safe form): edit/record notes per section
+  (INTRO/THEME/ANSWER/ENDING), stored as MIDI/note events with
+  the pattern, marked `*` on JAM, AUTO plays them in order.
+  Limit: 36 note events total across the four sections — no extra
+  RAM and no pattern-format change, by design.
+- Longer melody in all genres: every new generated track runs the
+  full 4 bars (64 steps; 72 zeibekiko) and the lead — bouzouki in
+  techno-rebetiko, 303 in techno, Prodigy riff in breakbeat —
+  walks a melodic arc over the bars instead of repeating one bar.
+  Techno styles are acid / dub / ethnic / minimal / modulation;
+  Energy is no longer generated (old Energy patterns still play —
+  the Energy entries below are history of their versions). REC
+  LOOP arms on every page with the white one-shots while armed,
+  and SYNTH 3 gains a `FILTER` page (`EDIT` again: knob 1
+  `FILTER`, 2 `MOD`, 3 `REV`, 4 `DLY`).
+- REC LOOP belongs to its track: generating a new track or
+  changing genre (white 14/15/16, a song code, `OCT+`, or an
+  `OCT-` variation) clears it by itself, so it never plays over
+  the next track; on the same track (sections, fills, effects,
+  page changes) it stays. Session-only, forgotten at power-off.
+
+- Intro/ending differ every time in all three genres: the hybrid
+  reads the build, not the sparse intro, and answers gradually;
+  sounds/filters are chosen and seated at generation, mixer levels
+  balanced. Genre keys are far right and lit orange (white 14
+  TECHNO, 15 REBETIKO, 16 BREAKBEAT; white 7–13 JAM effects).
+- Please note: the same CG code will not sound exactly as it did
+  in 0.2.66 — the longer melody, new intro/ending sections and the
+  minimal/modulation styles change the track the code remakes.
+  Saved patterns keep their sound.
 
 ## Site address · 18 December 2026
 

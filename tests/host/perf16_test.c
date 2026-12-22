@@ -48,9 +48,9 @@ int main(void)
         printf("SUB peak vol1 %.3f vol0.1 %.3f\n", full, peak);
         CHECK(peak < full - 0.1f, "SUB ignores master volume (%.3f vs %.3f)", peak, full);
     }
-    /* guard stack budget (0.2.28, cost-weighted): cheap stacks survive
-     * L2 whole, heavy stacks shed, L3 keeps a musical core and never
-     * silences a lone heavy effect */
+    /* guard stack budget (0.2.28 cost-weighted; draft6 part C starts
+     * it at L1): cheap stacks survive L2 whole, heavy stacks shed,
+     * L3 keeps a musical core and never silences a lone heavy effect */
     {
         unsigned cheap = FX16_LOW | FX16_HIGH | FX16_BAND | FX16_TREMOLO |
                          FX16_PAN | FX16_SUB | FX16_CRUSH;
@@ -63,13 +63,48 @@ int main(void)
               "L3 all-held core %04x", engine_host_guard_held(0xFFFFu, 3));
         CHECK(engine_host_guard_held(FX16_PITCH, 3) == FX16_PITCH,
               "L3 silenced lone PITCH");
-        CHECK(engine_host_guard_held(0xFFFFu, 1) == 0xFFFFu,
-              "L1 touched the stack");
+        /* L1 (budget 18): heavy extras shed, the musical core and the
+         * cheap movers stay -- this is shed before any approved voice */
+        CHECK(engine_host_guard_held(0xFFFFu, 1) ==
+              (FX16_LOW | FX16_ECHO | FX16_DUB | FX16_HIGH | FX16_DRIVE |
+               FX16_BAND | FX16_CHORUS | FX16_TREMOLO | FX16_PAN | FX16_SUB),
+              "L1 all-held core %04x", engine_host_guard_held(0xFFFFu, 1));
+        CHECK(engine_host_guard_held(cheap, 1) == cheap,
+              "L1 shed cheap stack %04x", engine_host_guard_held(cheap, 1));
         CHECK((engine_host_guard_held(0xFFFFu, 2) &
                (FX16_LOW | FX16_ECHO | FX16_DUB)) ==
               (FX16_LOW | FX16_ECHO | FX16_DUB),
               "L2 all-held lost filter/echo/dub %04x",
               engine_host_guard_held(0xFFFFu, 2));
+    }
+    /* guard table (draft6 part C): approved sounds are protected --
+     * L1 cuts neither kompania (3) nor SYNTH 3 (4), kompania holds 3
+     * through L2, and 303 lite exists only at emergency L3; the
+     * shedding before that is one-shots, PERF16 budget and tails */
+    {
+        static const int want[4][5] = {  /* os, s3, komp, lite, perf */
+            {4, 4, 3, 0, 99}, {2, 4, 3, 0, 18},
+            {1, 3, 3, 0, 10}, {1, 1, 1, 1, 4}};
+        static const float want_tail[4] = {0.0f, 0.010f, 0.032f, 0.056f};
+        int lv;
+        for (lv = 0; lv < 4; lv++) {
+            int os, s3, komp, lite, perf;
+            float tail;
+            engine_host_guard_caps(lv, &os, &s3, &komp, &lite, &perf, &tail);
+            CHECK(os == want[lv][0] && s3 == want[lv][1] &&
+                  komp == want[lv][2] && lite == want[lv][3] &&
+                  perf == want[lv][4] && tail == want_tail[lv],
+                  "guard table L%d os%d s3%d komp%d lite%d perf%d tail%g",
+                  lv, os, s3, komp, lite, perf, (double)tail);
+        }
+        /* pre-arm: only L1 -> L2 low-priority shedding near a deriving
+         * barline; never from L0, never into L3, never mid-bar */
+        CHECK(engine_host_guard_prearm(1, 1, 1) == 2, "prearm L1 barline");
+        CHECK(engine_host_guard_prearm(1, 0, 1) == 1, "prearm L1 mid-bar");
+        CHECK(engine_host_guard_prearm(1, 1, 0) == 1, "prearm no derivation");
+        CHECK(engine_host_guard_prearm(0, 1, 1) == 0, "prearm from L0");
+        CHECK(engine_host_guard_prearm(2, 1, 1) == 2, "prearm into L3");
+        CHECK(engine_host_guard_prearm(3, 1, 1) == 3, "prearm at L3");
     }
     /* DRIVE at DEPTH 0 is unity, not a 5 dB drop */
     engine_perf_cfg(127, 64, 0, 127);

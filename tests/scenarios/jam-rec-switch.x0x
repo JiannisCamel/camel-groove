@@ -1,6 +1,7 @@
 # Red REC switch on JAM (0.2.54): arms/cancels the REC LOOP exactly
-# like knob 1 (which keeps working); on other pages REC still toggles
-# pattern recording. HOME + REC undo and SAVE + REC clear are covered
+# like knob 1 (which keeps working); since 2026-12-22 REC arms the
+# loop on HOME/MIX/FX/SONG pages too (pattern recording stays on
+# part/seq/gen pages). HOME + REC undo and SAVE + REC clear are covered
 # by pingwidth and clear-copy-komp.
 wait 300
 listen
@@ -57,14 +58,16 @@ said LOOP CLEARED
 tap PLAY
 wait 300
 expect playing 0
-# away from JAM the red REC is pattern recording again: HOME once
-# more is MIXER, REC toggles RECORD ON / OFF there
+# away from JAM the red REC arms the loop too (2026-12-22): HOME
+# once more is MIXER, REC arms/cancels the REC LOOP there
 tap HOME
 wait 300
 said MIXER
 tap REC
 wait 200
-said RECORD ON: KEYS + KNOBS
+expect osloop 1
+said REC LOOP ARMED
 tap REC
 wait 200
-said RECORD OFF
+expect osloop 0
+said REC LOOP OFF

@@ -341,7 +341,7 @@ int main(void)
             }
             for (i = 0; i < 16; i++)
                 if (bstep_gate(&p.bass[1].step[i]) == G_NOTE) nb++;
-            assert(n303 >= 10 && ns3 >= 2 && ns3 <= 4 && n2 <= 9 && nb >= 5);
+            assert(n303 >= 10 && ns3 >= 2 && ns3 <= 6 && n2 <= 9 && nb >= 5); /* draft3: acid S3 chord answers */
             {
                 int colour = 0;
                 for (i = 0; i < 16; i++)
@@ -435,8 +435,7 @@ int main(void)
                 assert(pattern_loop_bars(&p) == 1 || pattern_loop_bars(&p) == 2 ||
                        pattern_loop_bars(&p) == 4);
             }
-            assert(counts[1] > 20 && counts[2] > 50 && counts[4] > 80);
-            assert(counts[4] > counts[1] && counts[2] + counts[4] > counts[1] * 2);
+            assert(counts[4] == 300 && counts[1] == 0 && counts[2] == 0); /* draft3: always 64 steps */
             /* phase 1 differs from phase 0, phase 0 is plain again, and
              * an edit made in phase 1 is still there in phase 0/2 */
             memset(&p, 0, sizeof p);
@@ -448,6 +447,7 @@ int main(void)
             assert(memcmp(&p, &base, sizeof p) != 0);
             p.bass[2].step[0].note = 71;
             p.bass[2].step[0].flags = G_NOTE | BS_ACCENT;
+            pattern_window_mark_dirty(&p);   /* as ui.c mark_dirty does for a hand edit */
             pattern_apply_section_phase(&p, SEC_ANSWER, 0, 2);
             assert(p.bass[2].step[0].note == 71);
             pattern_apply_section_phase(&p, SEC_ANSWER, 0, 0);
@@ -551,6 +551,7 @@ int main(void)
         /* INTRO edit: add a snare + a stab note */
         sm_set(p.drum[0].hit[1], 4);
         p.bass[2].step[5].note = 69; p.bass[2].step[5].flags = G_NOTE;
+        pattern_window_mark_dirty(&p);
         pattern_apply_section(&p, SEC_ANSWER, 0);          /* DROP */
         assert(!sm_get(p.drum[0].hit[1], 4) || 1);         /* drop has its own */
         /* DROP edits: delete kick 0, add rim 3, change lead note, delete bass 2 */
@@ -558,12 +559,14 @@ int main(void)
         sm_set(p.drum[0].hit[5], 3);
         p.bass[2].step[0].note = 71; p.bass[2].step[0].flags = G_NOTE | BS_ACCENT;
         p.bass[1].step[2].flags = G_REST;
+        pattern_window_mark_dirty(&p);
         pattern_apply_section(&p, SEC_ENDING, 0);          /* BREAK */
         assert(sm_get(p.drum[0].hit[0], 0) == 0);          /* break: no kick anyway */
         /* BREAK edits: add kick 8, add 303 note, delete a hat */
         sm_set(p.drum[0].hit[0], 8);
         p.bass[0].step[7].note = 50; p.bass[0].step[7].flags = G_NOTE;
         p.drum[0].hit[10][0] &= ~(1u << 2);
+        pattern_window_mark_dirty(&p);
         pattern_apply_section(&p, SEC_THEME, 0);           /* BUILD */
         pattern_apply_section(&p, SEC_ANSWER, 0);          /* back to DROP */
         assert(!sm_get(p.drum[0].hit[0], 0));              /* kick delete kept */
@@ -592,9 +595,11 @@ int main(void)
         sm_set(p.drum[0].hit[7], 9);                       /* add cowbell 9 */
         p.bass[2].step[3].note = 70; p.bass[2].step[3].flags = G_NOTE;
         p.bass[1].step[6].flags = G_REST;
+        pattern_window_mark_dirty(&p);
         pattern_apply_section(&p, SEC_ENDING, 0);          /* ENDING = break */
         sm_set(p.drum[0].hit[1], 8);                       /* add snare 8 */
         p.bass[3].step[5].note = 65; p.bass[3].step[5].flags = G_NOTE;
+        pattern_window_mark_dirty(&p);
         pattern_apply_section(&p, SEC_THEME, 0);
         pattern_apply_section(&p, SEC_ANSWER, 0);
         assert(!sm_get(p.drum[0].hit[0], 4));
@@ -607,6 +612,80 @@ int main(void)
                bstep_gate(&p.bass[3].step[5]) == G_NOTE);
     }
     puts("section edits: drop/break + answer/ending edits persist per section OK");
+
+    /* Dirty-flag capture skip (draft6 part A): an unedited section
+     * transition must not run edit_capture, an edited one must, and
+     * the edit must survive the round trip. Capture rewrites edit
+     * store byte 3 to 0 (pattern.c edit_capture); apply_raw never
+     * touches it, so a sentinel there proves whether capture ran --
+     * no production counter needed. Byte 3 is bass[1].step[33].flags
+     * (edit store layout, pattern.c). */
+    {
+        pattern_t p, q;
+        int sec;
+        memset(&p, 0, sizeof p);
+        p.bass[2].gen.density = 62;
+        pattern_generate_rebetiko(&p, 2, 6, 0x5EED1234u, NULL, 0);
+        assert(!pattern_window_dirty(&p));          /* generation derives clean */
+        /* unedited: THEME -> ANSWER -> ENDING -> INTRO, capture skipped */
+        for (sec = SEC_THEME; sec <= SEC_ENDING; sec++) {
+            p.bass[1].step[33].flags = 0xA5;        /* sentinel */
+            pattern_capture_edits(&p);              /* the save path: also skipped */
+            assert(p.bass[1].step[33].flags == 0xA5);
+            pattern_apply_section(&p, sec, 0);
+            assert(p.bass[1].step[33].flags == 0xA5);   /* capture did not run */
+            assert((p.rsv[0] & 3) == sec && !pattern_window_dirty(&p));
+            assert(pattern_section_edit_count(&p, sec) == 0);
+        }
+        p.bass[1].step[33].flags = 0xA5;
+        pattern_apply_section(&p, SEC_INTRO, 0);
+        assert(p.bass[1].step[33].flags == 0xA5);
+        /* the skipped window is exactly the derived one: a twin forced
+         * through capture lands on identical window material */
+        q = p;
+        pattern_window_mark_dirty(&q);
+        pattern_apply_section(&q, SEC_THEME, 0);
+        pattern_apply_section(&p, SEC_THEME, 0);
+        assert(memcmp(p.bass[2].step, q.bass[2].step, 18 * sizeof(bstep_t)) == 0);
+        assert(memcmp(p.drum[0].hit, q.drum[0].hit, sizeof p.drum[0].hit) == 0);
+        /* edited THEME (note + drum + bass delete), marked as the UI
+         * marks it: capture runs, edits survive THEME->ANSWER->THEME */
+        p.bass[2].step[3].note = 70; p.bass[2].step[3].flags = G_NOTE;
+        sm_set(p.drum[0].hit[7], 9);
+        p.bass[1].step[6].flags = G_REST;
+        pattern_window_mark_dirty(&p);
+        p.bass[1].step[33].flags = 0xA5;
+        pattern_apply_section(&p, SEC_ANSWER, 0);
+        assert(p.bass[1].step[33].flags == 0);      /* capture ran */
+        assert(!pattern_window_dirty(&p));
+        assert(pattern_section_edit_count(&p, SEC_THEME) >= 3);
+        pattern_apply_section(&p, SEC_THEME, 0);    /* clean leaving ANSWER */
+        assert(p.bass[2].step[3].note == 70 &&
+               bstep_gate(&p.bass[2].step[3]) == G_NOTE);
+        assert(sm_get(p.drum[0].hit[7], 9));
+        assert(bstep_gate(&p.bass[1].step[6]) == G_REST);
+        /* save-path capture: edit, capture_edits, leave and return */
+        p.bass[2].step[4].note = 72; p.bass[2].step[4].flags = G_NOTE;
+        pattern_window_mark_dirty(&p);
+        pattern_capture_edits(&p);
+        assert(!pattern_window_dirty(&p));
+        pattern_apply_section(&p, SEC_ENDING, 0);
+        pattern_apply_section(&p, SEC_THEME, 0);
+        assert(p.bass[2].step[4].note == 72 && p.bass[2].step[3].note == 70);
+        /* techno: same contract on DROP */
+        memset(&p, 0, sizeof p);
+        pattern_generate_techno(&p, 2, 0xABCDEF01u, ETH_DUB);
+        assert(!pattern_window_dirty(&p));
+        p.bass[1].step[33].flags = 0xA5;
+        pattern_apply_section(&p, SEC_ANSWER, 0);   /* DROP, unedited */
+        assert(p.bass[1].step[33].flags == 0xA5);
+        p.drum[0].hit[0][0] &= ~1u;                 /* delete kick 0 */
+        pattern_window_mark_dirty(&p);
+        pattern_apply_section(&p, SEC_ENDING, 0);   /* BREAK */
+        pattern_apply_section(&p, SEC_ANSWER, 0);   /* back to DROP */
+        assert(!sm_get(p.drum[0].hit[0], 0));
+    }
+    puts("dirty-flag capture skip: unedited skips, edited captured/restored OK");
     /* 0.2.44 one-shot root/scale follow (pattern_follow_key): a techno
      * track's key comes off the 303 lane (root+scale; bass[2].gen.scale
      * is always 0 there), techno rebetiko off the melody lane (Hijaz),

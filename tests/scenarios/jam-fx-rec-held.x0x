@@ -1,0 +1,54 @@
+# FX held ownership (ChatGPT audit 1): white FX 7-13 pressed BEFORE
+# REC LOOP is armed, released while armed/recording. The release
+# used to route to a one-shot, so the effect stuck on. Key w6 is
+# white 7 (zero-indexed) = ECHO. The release must reach the effect.
+wait 300
+listen
+tapkey w13
+wait 500
+said TECHNO
+expect playing 1
+# long-hold ECHO (momentary), arm REC LOOP while still holding,
+# release: ECHO must go off, not stick
+key w6 down
+wait 600
+said ECHO
+expect perf16 1
+tap REC
+wait 300
+expect osloop 1
+key w6 up
+wait 400
+expect perf16 0
+# cancel REC LOOP, then the same with black 6 = PHASER (b5):
+# pressed before arming, released while armed
+tap REC
+wait 300
+expect osloop 0
+key b5 down
+wait 600
+said PHASER
+expect perf16 4
+tap REC
+wait 300
+expect osloop 1
+key b5 up
+wait 400
+expect perf16 0
+tap REC
+wait 300
+expect osloop 0
+# and a normal tap still latches after all that
+key w6 down
+wait 200
+key w6 up
+wait 400
+said LATCH ECHO
+expect perf16 1
+key w6 down
+wait 200
+said OFF ECHO
+key w6 up
+wait 400
+expect perf16 0
+tap PLAY

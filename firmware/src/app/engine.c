@@ -424,44 +424,97 @@ void engine_motion_enable(int on) { mot_on = (uint8_t)(on != 0); }   /* the ISR 
 static volatile uint8_t mot_release_req;
 void engine_motion_reset(void) { mot_release_req = 1; }   /* lanes changed under it (undo): knobs back */
 
-/* Overload guard, graded (0.2.26; was one late step). Dense AUTO tracks
- * on the real FM-1 sat at ~75-95% of a core and crossed 100% with a
- * PERF16 stack / one-shots on top, so the old single step (303 lite +
- * 808 tails at avg 85% / block 92%) arrived after the distortion. Now
- * three levels with hysteresis, cheapest shedding first:
- *   L1 (avg >76% or a block >88%): one-shots 4->3 voices, SYNTH 3
- *      4->3, kompania 3->2 strings. Inaudible on a mono lane; only
- *      stacked live chords / dense throws ever notice.
- *   L2 (avg >85% or a block >92%): the old step (303 A drops its
- *      oversampling, 808 tails end at -50 dB) + one-shots ->2,
- *      SYNTH 3 ->2, kompania stays 2, PERF16 stack on a cost budget
- *      (pf_guard_held_at: musical priority, heavy effects shed first).
- *   L3 (avg >90% or a block >97%): one-shots ->1, kompania ->1 string,
- *      PERF16 budget tightened to a filter + echo class of stack.
+/* Overload guard, graded (0.2.26; thresholds as CPU draft5/intro5;
+ * shedding order reworked draft6 part C, ChatGPT audit: protect the
+ * approved sounds). Dense AUTO tracks on the real FM-1 sat at
+ * ~75-95% of a core and crossed 100% with a PERF16 stack / one-shots
+ * on top. Three levels with hysteresis; the order is now strictly
+ * lower-priority first -- one-shot voices, ungated release tails
+ * (808 + the mono FM/SYNTH 3 lanes), PERF16 extras -- and only then
+ * the approved 303 / Prodigy (Synth 2 VA, never shed here at all) /
+ * bouzouki-kompania:
+ *   L1 (avg >70% or a block >82%): one-shots 4->2 voices, PERF16
+ *      cost budget 18 (heavy extras SPRING/SHIMMER/PITCH/PHASER/
+ *      FLANGE shed; filter/echo/dub/drive/cheap movers stay), 808
+ *      tails end at -70 dB, ungated FM/SYNTH 3 tails below -40 dB
+ *      end. SYNTH 3 stays 4 voices and kompania stays 3 strings:
+ *      L1 must not thin a stacked chord or a chop (the old L1 cut
+ *      both, audibly, at a level a healthy dense track can sit in).
+ *   L2 (avg >80% or a block >88%): one-shots ->1, PERF16 budget
+ *      10, 808 tails -50 dB, ungated tails below -30 dB end,
+ *      SYNTH 3 ->3 (stacked live chords only; the mono lane never
+ *      notices). Kompania stays 3 strings and the 303 keeps its
+ *      full oversampling: the old L2 303-lite step is gone.
+ *   L3 (avg >86% or a block >94%): genuine emergency, the old
+ *      last resort whole -- 303 lite (no oversampling), SYNTH 3
+ *      ->1, kompania ->1 string, one-shots 1, PERF16 budget 4
+ *      (filter + echo class), 808 tails -40 dB, ungated tails
+ *      below -25 dB end. If L1/L2 shedding is not enough the load
+ *      crosses into L3 on the next block and this row applies;
+ *      that escalation, not an early cut, is the safety net.
+ * Predictive pre-arm (draft6 part C): the section derivation at an
+ * arrangement barline (jam_bar/pattern_apply_section_phase in
+ * sequencer.c, every bar under AUTO) spikes inside the downbeat
+ * block, after guard_apply has already run for that block. When
+ * the guard is already at L1 (load proven high) and the clock
+ * track is on its last or first step of an arrangement bar whose
+ * barline will derive (AUTO, a queued section/fill, a fill
+ * restoring, or a long-loop phase advance), the low-priority
+ * shedding alone steps up to the L2 row for those two steps and
+ * restores after. It never pre-arms from L0 (a healthy track
+ * would dip its one-shots/PERF stack every bar for nothing) and
+ * never into L3 (no 303-lite/kompania/SYNTH 3 cap change is ever
+ * predictive; those follow the measured level only). It reads
+ * sequencer state only -- no edit, timing or pattern write -- so
+ * it cannot disturb edits or the grid; a wrong guess costs two
+ * steps of thinner one-shots/PERF extras, nothing musical.
  * Upgrades are immediate; downgrades always step down one level at a
  * time after a calm stretch (L3->L2: 2 s under 84% avg / 90% block;
  * L2->L1: 3 s under 65% avg and block; L1->L0: 3 s under 70% avg).
  * Full calm does not jump L3/L2 straight to L0: a short break before a
  * dense drop would otherwise restore every voice and the full 303,
  * then shed them again on the first overloaded block. Stepping down
- * keeps the audible L2 protection through that return; sustained calm
+ * keeps the L2 protection through that return; sustained calm
  * still reaches L0 (about 8 s from L3, 6 s from L2).
- * engine_guard_active() keeps its old meaning (L2+, the audible step,
- * GUARD on the PERF screen); engine_guard_level() shows L1 too.
+ * engine_guard_active() keeps its old meaning (L2+, GUARD on the
+ * PERF screen); engine_guard_level() shows L1 too. The pre-arm
+ * does not move either: they report the measured level.
  * Off during the PERF test, which measures the full cost. The platform
  * reports each block's load after rendering it (engine_load, same
  * context as engine_render); changes apply at the next block. */
-#define GUARD_L1_AVG 76u
-#define GUARD_L1_LAST 88u
-#define GUARD_ON_LAST 92u
-#define GUARD_ON_AVG 85u
-#define GUARD_L3_AVG 90u
-#define GUARD_L3_LAST 97u
+/* CPU draft5 (Jiannis device rebetiko build overload, PERF worst
+ * 88.5% avg / 173% peak with guard off in test): engage earlier.
+ * A build turnaround spikes inside one block; waiting for avg 85 /
+ * block 92 meant the interference was already heard. L1 sheds only
+ * low-priority voices now, so it can start at 70/82. Thresholds
+ * unchanged in draft6 part C. */
+#define GUARD_L1_AVG 70u
+#define GUARD_L1_LAST 82u
+#define GUARD_ON_LAST 88u
+#define GUARD_ON_AVG 80u
+#define GUARD_L3_AVG 86u
+#define GUARD_L3_LAST 94u
 #define GUARD_OFF 65u
 #define GUARD_CALM_FRAMES (3u * 44100u)
 #define GUARD_L3_CALM_FRAMES (2u * 44100u)
 extern float drum808_quiet;
-static uint8_t guard_level, guard_applied, guard_enabled = 1;
+/* one row per level: os/s3/komp voice caps, 303-lite, PERF16 cost
+ * budget (pf_guard_held_at), 808 tail floor, ungated-tail envelope
+ * floor. The single source for guard_apply, the PERF budget and
+ * the host test -- keep the table in the comment above in sync. */
+typedef struct {
+    uint8_t os_cap, s3_cap, komp_cap, lite303, perf_budget;
+    float quiet808, tail_env;
+} guard_row_t;
+static const guard_row_t GUARD_TABLE[4] = {
+    {4, 4, 3, 0, 99, 3.2e-5f, 0.0f},    /* L0: full quality */
+    {2, 4, 3, 0, 18, 3.2e-4f, 0.010f},  /* L1: low-priority only */
+    {1, 3, 3, 0, 10, 3.2e-3f, 0.032f},  /* L2: + SYNTH 3 chord cap */
+    {1, 1, 1, 1, 4,  1.0e-2f, 0.056f},  /* L3: emergency, 303 lite */
+};
+static uint8_t guard_level, guard_applied, guard_applied_eff;
+static uint8_t guard_eff_level;         /* low-priority row in force (pre-arm) */
+static uint8_t guard_enabled = 1;
 static uint32_t guard_avg_q8, guard_calm;
 volatile uint32_t eng_guard_count;
 void engine_guard_enable(int on) { guard_enabled = (uint8_t)(on != 0); }
@@ -469,6 +522,53 @@ int engine_guard_active(void) { return guard_level >= 2; }
 int engine_guard_level(void) { return guard_level; }
 float engine_fx_dl_wb(void) { return fx.dl_wb; }
 int engine_fx_dl_ping(void) { return fx.dl_ping; }
+#ifdef X0X_HOST
+void engine_host_guard_caps(int level, int *os_cap, int *s3_cap,
+                            int *komp_cap, int *lite303, int *perf_budget,
+                            float *tail_env)
+{
+    const guard_row_t *r = &GUARD_TABLE[level < 0 ? 0 : level > 3 ? 3 : level];
+    *os_cap = r->os_cap; *s3_cap = r->s3_cap; *komp_cap = r->komp_cap;
+    *lite303 = r->lite303; *perf_budget = r->perf_budget;
+    *tail_env = r->tail_env;
+}
+#endif
+/* pre-arm policy, pure: only L1 steps its low-priority shedding up
+ * to L2, only near a deriving arrangement barline (see above) */
+static int guard_prearm_at(int level, int near_barline, int derivation)
+{
+    return (level == 1 && near_barline && derivation) ? 2 : level;
+}
+#ifdef X0X_HOST
+int engine_host_guard_prearm(int level, int near_barline, int derivation)
+{
+    return guard_prearm_at(level, near_barline, derivation);
+}
+#endif
+static int guard_effective_level(void)
+{
+    const pattern_t *p;
+    int len, pos, derivation;
+    if (!guard_enabled || guard_level != 1)
+        return guard_level;
+    if (!seq.playing || seq.song_on || !seq.t[TRK_CLOCK].started)
+        return guard_level;             /* song bars derive nothing here */
+    p = &seq.pat[seq.ppat[TRK_CLOCK]];
+    if (!(p->komp & KOMP_ARRANGE))
+        return guard_level;
+    /* will jam_bar derive at this barline? AUTO (0x20) derives every
+     * bar, a queued section/fill (0x10) and a fill restoring (0x40)
+     * derive once, a hand-held long loop derives per phase */
+    derivation = (seq.jam & 0x70u) != 0 || pattern_loop_bars(p) > 1;
+    len = seq_part_len(&seq, TRK_CLOCK);
+    pos = seq.t[TRK_CLOCK].pos;
+    /* last step before the barline + first step after it (the
+     * derivation and the downbeat notes land in that step); a very
+     * short clock pattern would make the window most of the bar */
+    return guard_prearm_at(guard_level,
+                           len >= 8 && (pos == 0 || pos >= len - 1),
+                           derivation);
+}
 void engine_load(uint32_t pct, uint32_t frames)
 {
     int want = 0;
@@ -486,7 +586,7 @@ void engine_load(uint32_t pct, uint32_t frames)
         want = 1;
     if (want > guard_level) {
         if (guard_level < 2 && want >= 2)
-            eng_guard_count++;            /* the audible step, as counted before */
+            eng_guard_count++;            /* the L2 step, as counted before */
         guard_level = (uint8_t)want;
         guard_calm = 0;
     } else if (guard_level == 3 && pct < 90u && guard_avg_q8 < 84u * 256u) {
@@ -511,17 +611,32 @@ void engine_load(uint32_t pct, uint32_t frames)
 }
 static void guard_apply(void)
 {
-    static const uint8_t os_cap[4] = {4, 3, 2, 1};
-    static const uint8_t s3_cap[4] = {4, 3, 2, 2};
-    static const uint8_t komp_cap[4] = {3, 2, 2, 1};
-    if (guard_level == guard_applied)
-        return;
-    guard_applied = guard_level;
-    bass303_set_lite(&b303[0], guard_level >= 2);
-    drum808_quiet = guard_level >= 2 ? 3.2e-3f : 3.2e-5f;
-    oneshot_voice_cap(&oneshot, os_cap[guard_level]);
-    synth3_voice_cap(&camel3, s3_cap[guard_level]);
-    kompania_voice_cap(&komp, komp_cap[guard_level]);
+    const guard_row_t *real = &GUARD_TABLE[guard_level];
+    const guard_row_t *low;
+    guard_eff_level = (uint8_t)guard_effective_level();
+    low = &GUARD_TABLE[guard_eff_level];
+    if (guard_level != guard_applied || guard_eff_level != guard_applied_eff) {
+        guard_applied = guard_level;
+        guard_applied_eff = guard_eff_level;
+        /* approved sounds follow the measured level only, never the
+         * pre-arm: 303 lite at L3, kompania 3 strings through L2,
+         * SYNTH 3 cap 4 at L1 / 3 at L2 (chords only) */
+        bass303_set_lite(&b303[0], real->lite303);
+        synth3_voice_cap(&camel3, real->s3_cap);
+        kompania_voice_cap(&komp, real->komp_cap);
+        /* low-priority shedding follows the effective (pre-armed) row */
+        oneshot_voice_cap(&oneshot, low->os_cap);
+        drum808_quiet = low->quiet808;
+    }
+    /* tails cross the floor as they decay, so shed every block while
+     * engaged, not only on a level change; gated voices never shed,
+     * and the Synth 2 VA (Prodigy) / pluck (bouzouki) lanes are not
+     * touched here at all */
+    if (low->tail_env > 0.0f) {
+        synthfm_shed_tails(&camel_fm, low->tail_env);
+        synthfm_shed_tails(&camel2_fm, low->tail_env);
+        synth3_shed_tails(&camel3, low->tail_env);
+    }
 }
 
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
@@ -916,7 +1031,10 @@ static void perf_delay_control(float depth, float space)
  * held effect always sounds, so holding only PITCH at L3 keeps PITCH
  * instead of silence. The held/latched state is untouched; amounts
  * glide out/in smoothly as the level moves, and the full stack returns
- * when the guard steps down (hysteresis). */
+ * when the guard steps down (hysteresis). Draft6 part C: the budget
+ * comes from GUARD_TABLE and now starts at L1 (18: heavy extras shed
+ * before any approved voice is touched; L2 10, L3 4 as before), and
+ * the live call uses the effective (pre-armed) level. */
 static uint16_t pf_guard_held_at(uint16_t held, int level)
 {
     /* priority: LOW ECHO DUB HIGH DRIVE BAND CHORUS TREMOLO PAN SUB
@@ -927,7 +1045,7 @@ static uint16_t pf_guard_held_at(uint16_t held, int level)
      * BAND SHIMMER DRIVE CRUSH DUB TREMOLO PAN PITCH SUB */
     static const uint8_t cost[16] = {3, 5, 4, 4, 1, 1, 4, 1,
                                      6, 2, 1, 3, 1, 1, 6, 1};
-    int budget = level >= 3 ? 4 : level >= 2 ? 10 : 99;
+    int budget = GUARD_TABLE[level < 0 ? 0 : level > 3 ? 3 : level].perf_budget;
     int i, spent = 0, kept = 0;
     uint16_t out = 0;
     if (budget >= 99)
@@ -946,7 +1064,8 @@ static uint16_t pf_guard_held_at(uint16_t held, int level)
 }
 static uint16_t pf_guard_held(uint16_t held)
 {
-    return pf_guard_held_at(held, guard_level);
+    /* effective level: the barline pre-arm sheds PERF16 extras early */
+    return pf_guard_held_at(held, guard_eff_level);
 }
 #ifdef X0X_HOST
 unsigned engine_host_guard_held(unsigned held, int level)
@@ -1010,10 +1129,13 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
          * and the corner itself sweeps with the amount (the filter
          * closes/opens as the key lands, ~120 ms, instead of only
          * crossfading to a fixed corner). */
-        float a_low = (0.034f + 0.034f * tone) *
-                      (1.6f - 0.6f * (perf16.low_amt > 1.0f ? 1.0f : perf16.low_amt));
-        float a_high = (0.075f + 0.075f * tone) *
-                       (0.45f + 0.55f * (perf16.high_amt > 1.0f ? 1.0f : perf16.high_amt));
+        /* draft-filters (Jiannis ear: HIGH/LOW too abrupt): corners sit
+         * higher/gentler and sweep only a little with the amount; the
+         * smoothstep mix below does the musical move, not a corner jump. */
+        float a_low = (0.046f + 0.046f * tone) *
+                      (1.22f - 0.22f * (perf16.low_amt > 1.0f ? 1.0f : perf16.low_amt));
+        float a_high = (0.052f + 0.052f * tone) *
+                       (0.72f + 0.28f * (perf16.high_amt > 1.0f ? 1.0f : perf16.high_amt));
         float a_band = 0.071f + 0.071f * tone;
         float crush_step = 8.0f + (1.0f - tone) * 56.0f;    /* quantize levels */
         float crush_inv = 1.0f / crush_step;
@@ -1037,13 +1159,16 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
             if (perf16.amt[k] < 0.0005f && !((held >> k) & 1u))
                 perf16.amt[k] = 0.0f;
         }
-        perf16.fl_mix = pf_ramp(perf16.fl_mix, (held & FX16_FLANGE) ? wet : 0.0f, 0.004f);
+        perf16.fl_mix += (((held & FX16_FLANGE) ? wet : 0.0f) - perf16.fl_mix) *
+                         ((held & FX16_FLANGE) ? 0.0030357f : 0.0039925f); /* was linear 0.004/16: full in ~23 ms, abrupt */
+        /* filters glide slower than the rest (~200/150 ms tau) and the
+         * mix is smoothstepped below: no sudden bite on press/release */
         perf16.low_amt += (((held & FX16_LOW) ? wet : 0.0f) - perf16.low_amt) *
-                          ((held & FX16_LOW) ? 0.0030357f : 0.0039925f);
+                          ((held & FX16_LOW) ? 0.00182f : 0.00242f);
         perf16.high_amt += (((held & FX16_HIGH) ? wet : 0.0f) - perf16.high_amt) *
-                           ((held & FX16_HIGH) ? 0.0030357f : 0.0039925f);
+                           ((held & FX16_HIGH) ? 0.00182f : 0.00242f);
         perf16.band_amt += (((held & FX16_BAND) ? wet : 0.0f) - perf16.band_amt) *
-                           ((held & FX16_BAND) ? 0.0030357f : 0.0039925f);
+                           ((held & FX16_BAND) ? 0.00182f : 0.00242f);
         if (!held) {                      /* snap tails so the idle path can engage */
             if (perf16.low_amt < 0.0005f) perf16.low_amt = 0.0f;
             if (perf16.high_amt < 0.0005f) perf16.high_amt = 0.0f;
@@ -1126,8 +1251,8 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
         /* ---- CHORUS: slow modulated taps, opposite phase, gentle width ---- */
         if (perf16.amt[3] > 0.001f) {
             float m = perf16.amt[3], dly = pf_ch_dly;
-            l += (perf16_tap(dly) * 0.85f - l * 0.15f) * m * 0.55f;
-            r += (perf16_tap(1900.0f - dly) * 0.85f - r * 0.15f) * m * 0.55f;
+            l += (perf16_tap(dly) * 0.85f - l * 0.15f) * m * 0.72f;   /* was 0.55: measured only +0.2 dB, barely there */
+            r += (perf16_tap(1900.0f - dly) * 0.85f - r * 0.15f) * m * 0.72f;
         }
         /* ---- FLANGE: as 0.2.16 (modulated interpolated tap, smooth) ---- */
         if (perf16.fl_mix > 0.001f) {
@@ -1166,8 +1291,8 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
                 perf16.lp2_l += a * (perf16.lp1_l - perf16.lp2_l);
                 perf16.lp1_r += a * (fr - perf16.lp1_r);
                 perf16.lp2_r += a * (perf16.lp1_r - perf16.lp2_r);
-                fl = perf16.lp2_l * 1.15f + (perf16.lp1_l - perf16.lp2_l) * 0.52f;  /* 0.2.43 makeup down */
-                fr = perf16.lp2_r * 1.15f + (perf16.lp1_r - perf16.lp2_r) * 0.52f;
+                fl = perf16.lp2_l * 1.05f + (perf16.lp1_l - perf16.lp2_l) * 0.30f;  /* gentler resonance bump */
+                fr = perf16.lp2_r * 1.05f + (perf16.lp1_r - perf16.lp2_r) * 0.30f;
             }
             if (perf16.high_amt > 0.001f) {   /* makeup 1.3: passband ~+2 dB (1.8 jumped +5) */
                 float a = a_high;
@@ -1175,14 +1300,15 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
                 perf16.hp2_l += a * ((fl - perf16.hp_l) - perf16.hp2_l);
                 perf16.hp_r += a * (fr - perf16.hp_r);
                 perf16.hp2_r += a * ((fr - perf16.hp_r) - perf16.hp2_r);
-                fl = ((fl - perf16.hp_l) - perf16.hp2_l) * 1.8f;  /* 0.2.43 makeup up */
-                fr = ((fr - perf16.hp_r) - perf16.hp2_r) * 1.8f;
+                fl = ((fl - perf16.hp_l) - perf16.hp2_l) * 1.25f;  /* was 1.8: passband jumped +4 dB, abrupt */
+                fr = ((fr - perf16.hp_r) - perf16.hp2_r) * 1.25f;
             }
             /* 0.2.43: LOW+HIGH together left ~-24 dB (near silence);
              * keep a dry residue scaled by the smaller amount. */
             if (perf16.low_amt > 0.001f && perf16.high_amt > 0.001f)
                 m -= 0.18f * (perf16.low_amt < perf16.high_amt
                                   ? perf16.low_amt : perf16.high_amt);
+            m = m * m * (3.0f - 2.0f * m);    /* smoothstep: soft start/end */
             l = dl0 + (fl - dl0) * m;         /* the common LOW/HIGH mix */
             r = dr0 + (fr - dr0) * m;
             if (perf16.band_amt > 0.001f) {   /* bp2 0.045: lows cut ~9 dB at 100 Hz (0.018 let them through) */
@@ -1191,12 +1317,14 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
                 perf16.bp2_l += 0.045f * (l - perf16.bp2_l);
                 perf16.bp_r += a * (r - perf16.bp_r);
                 perf16.bp2_r += 0.045f * (r - perf16.bp2_r);
-                bl = (perf16.bp_l - perf16.bp2_l) * 2.6f;  /* 0.2.43 makeup up */
-                br = (perf16.bp_r - perf16.bp2_r) * 2.6f;
+                bl = (perf16.bp_l - perf16.bp2_l) * 1.9f;  /* was 2.6: peak +3.7..5.5 dB, shouted */
+                br = (perf16.bp_r - perf16.bp2_r) * 1.9f;
                 bl = bl > 1.0f ? 1.0f : bl < -1.0f ? -1.0f : bl * (1.5f - 0.5f * bl * bl);
                 br = br > 1.0f ? 1.0f : br < -1.0f ? -1.0f : br * (1.5f - 0.5f * br * br);
-                l += (bl - l) * perf16.band_amt;
-                r += (br - r) * perf16.band_amt;
+                { float bm = perf16.band_amt * perf16.band_amt *
+                             (3.0f - 2.0f * perf16.band_amt);
+                  l += (bl - l) * bm;
+                  r += (br - r) * bm; }
             }
         }
         /* ---- ECHO: a true dotted eighth from the fxbus send delay
@@ -1246,13 +1374,13 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
             oct = perf16_octave();
             if (perf16.amt[14] > 0.001f) {   /* 0.2.36: stronger octave, dry body kept under it */
                 float m = perf16.amt[14] * (0.55f + 0.45f * depth);
-                l = l * (1.0f - m * 0.8f) + oct * 1.5f * m;
-                r = r * (1.0f - m * 0.8f) + oct * 1.5f * m;
+                l = l * (1.0f - m * 0.8f) + oct * 1.15f * m;  /* was 1.5: peak 0.68 vs dry 0.40 */
+                r = r * (1.0f - m * 0.8f) + oct * 1.15f * m;
             }
             if (perf16.amt[8] > 0.001f) {
                 float add;
                 perf16.shim_lp += 0.06f * (oct - perf16.shim_lp);
-                add = ((oct - perf16.shim_lp) * 0.64f +  /* 0.2.43 level down */
+                add = ((oct - perf16.shim_lp) * 0.50f +  /* was 0.64: peak 0.64-0.69 */
                        perf16_at(perf16.wpos - (echo_dly > 3800u ? 3800u : echo_dly)) * 0.18f) *
                       perf16.amt[8] * (0.30f + 0.70f * space);   /* SPACE floor, as SPRING */
                 l += add;
@@ -1304,7 +1432,7 @@ __attribute__((noinline)) static void perf16_process(float *out_l, float *out_r,
                             1.0f - 0.55f * perf16.sub_t * (1.0f / 0.7f) : 0.45f;
                 float duck = 1.0f - 0.30f * perf16.sub_env * dec * wet;
                 add = fm_sinf(perf16.sub_ph * 6.2831853f) * perf16.sub_env *
-                      (0.12f + 0.26f * depth) * wet * vol * dec;  /* 0.2.43: -2.5 dB */
+                      (0.10f + 0.20f * depth) * wet * vol * dec;  /* was 0.12+0.26: peak 0.66 */
                 l = l * duck + add;
                 r = r * duck + add;
             }
@@ -2372,7 +2500,7 @@ static void __attribute__((noinline)) dj_filter(int p, int chan, float *buf, uin
      * length (tau ~120 ms): chan 0 is each part's first buffer. The 808
      * runs four buffers (L, R, two sends) -- advancing in each made its
      * sweep four times too fast and put L and R at different corners. */
-    if (chan == 0) {
+    if (chan == 0 && cur != tgt) {   /* CPU draft5: no expf when settled */
         cur += (tgt - cur) * (1.0f - fm_expf(-(float)n * (1.0f / (0.120f * 44100.0f))));
         if (fm_fabsf(tgt - cur) < 0.05f)
             cur = tgt;

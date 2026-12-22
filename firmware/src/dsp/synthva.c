@@ -171,7 +171,7 @@ void synthva_render(synthva_t *s, float *out, int n)
             } else {
                 v->env_stage=4;
                 v->env -= v->env*r_step;
-                if (v->env<0.00008f) { v->env=0.0f; v->active=0; v->env_stage=0; continue; }
+                if (v->env<0.001f) { v->env=0.0f; v->active=0; v->env_stage=0; continue; }
             }
             inc=v_inc[j];
             a=v->phase_a; b=v->phase_b;

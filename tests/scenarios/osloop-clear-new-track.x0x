@@ -1,0 +1,68 @@
+# REC LOOP clears on a new track / genre change (Jiannis 2026-12-22):
+# the loop belongs to the track it was played over. Same track
+# (section change) keeps it; confirming another genre clears it;
+# a same-genre new track clears it too. Held one-shots release
+# with the clear (engine action 0), nothing sticks.
+wait 300
+listen
+expect view 0
+expect page 0
+# new techno track (white 14), playing from the intro
+tapkey w13
+wait 500
+expect playing 1
+said TECHNO
+expect osloop 0
+# record a 1-bar loop over it
+spin K2 -1
+wait 200
+spin K1 1
+wait 200
+expect osloop 1
+wait 1800
+expect osloop 2
+tapkey w0
+wait 300
+tapkey w8
+wait 2500
+expect osloop 3
+expect osloopcount >1
+# same track: section change (white 3, DROP) keeps the loop
+tapkey w2
+wait 500
+expect osloop 3
+expect osloopcount >1
+# genre change: white 15 asks, HOME cancels -- loop still there
+tapkey w14
+wait 300
+tap HOME
+said CANCELLED
+expect osloop 3
+expect osloopcount >1
+# white 15 again, SEL confirms: new genre, loop cleared
+tapkey w14
+wait 300
+tap SEL
+wait 500
+expect osloop 0
+expect osloopcount 0
+# record again over the rebetiko track
+spin K1 1
+wait 200
+expect osloop 1
+wait 2200
+expect osloop 2
+tapkey w0
+wait 300
+tapkey w8
+wait 3000
+expect osloop 3
+expect osloopcount >1
+# same genre, new track (white 15, no question): loop cleared
+tapkey w14
+wait 500
+expect osloop 0
+expect osloopcount 0
+tap PLAY
+wait 300
+expect playing 0

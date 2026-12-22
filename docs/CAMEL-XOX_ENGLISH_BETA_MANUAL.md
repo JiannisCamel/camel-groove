@@ -2,7 +2,7 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.66-beta
+**Version:** 0.2.67-beta
 **Device:** M-VAVE FM-1
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -193,6 +193,16 @@ and `LEVEL` are in the `SEL` list (**MORE**). Centre (64) is the preset
 as designed. Knob values are **remembered per preset** and saved with
 the project.
 
+**SYNTH 3 second page — `FILTER`.** On the SYNTH 3 part, press
+`EDIT` again to open its second page, titled `FILTER`: knob 1
+`FILTER` (the channel DJ filter, centre off), knob 2 `MOD`, knob 3
+`REV` (reverb send), knob 4 `DLY` (delay send) — so you can open
+the sound up or push it into the effects without leaving the part.
+The first page keeps `PRESET` / `CUTOFF` / `RESO` / `ENV`. Turn a
+knob and you hear the change at once (preview note, below); the
+values are saved with the project and are global — never written
+as a p-lock or motion lane.
+
 **You hear every turn at once (0.2.61).** Turning the SYNTH 3 preset,
 `CUTOFF`, `RESO`, `ENV` or `MOD` plays a short **preview note**
 (about 0.35 s) with the new setting, so the change is audible even
@@ -231,7 +241,7 @@ The panel labels are:
 - **GLO:** opens or closes GLOBAL.
 - **SEQ:** opens SEQ settings or advances to the next page.
 - **PLAY:** starts or stops playback.
-- **REC:** on the **JAM** page, arms/cancels the REC LOOP (section 10A; knob 1 does the same). On every other page it toggles pattern recording.
+- **REC:** arms/cancels the REC LOOP **on every page** (section 10A; on JAM, knob 1 does the same). Pattern recording is unchanged where it already lived.
 - **SAVE:** on the **JAM** page, tap `SAVE` once to keep a favourite copy of the track in the next empty pattern and save the project (section 5.2); it never overwrites a pattern. On every other page `SAVE` saves normally. It also acts as a modifier for pattern-copy and editing commands. `GLOBAL → PROJECT` includes `SAVE PROJECT`.
 - **OCT+ / OCT-:** their function depends on the current screen. They can change octave, move through step pages, or trigger Generate/Mutate in TB-3PO.
 
@@ -379,7 +389,7 @@ The approximately 25% figure describes internal algorithm behaviour; it is not a
 REBETIKO writes a complete song by itself, or continues from notes you play. Since 0.2.19 it is **techno rebetiko**, not plain rebetiko: the rebetiko melody, kompania and bouzouki play over a techno groove, the sounds intermingled, while the zeibekiko feel stays. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` once and check the title (**808 GROOVE**), press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
 - **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **110–140 BPM by world (PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, dum on every beat, tek on beat 2, tek-a lift on the offbeats; melody, bass and kompania follow the 2/4. The other worlds stay zeibekiko 9/8.
-- **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 8th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
+- **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 15th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
 - **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, rolling with breathing gaps (group starts only in the INTRO/ENDING) and following the harmony — each group's chord root, the fifth at the tail/push (step 17); **techno layers:** 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 - **OCT+:** new song. If the pattern has notes and is not already a techno-rebetiko song (for example an techno track), `OCT+` asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. With an empty pattern, or on a techno-rebetiko song, `OCT+` writes a new song immediately.
 - **OCT-:** continue/mutate — never asks; the 303A/SYNTH 3 techno layers are re-derived from the mutated harmony. The first two steps stay as the phrase's anchor; some melody notes move within the scale (the rhythm stays), the drums change a little, and the Synth 1 bass is retuned to the new harmony, keeping its rhythm.
@@ -389,7 +399,7 @@ REBETIKO writes a complete song by itself, or continues from notes you play. Sin
 
 **Notes:**
 
-- Since 0.2.30, `OCT+` on the REBETIKO page **respects your knobs** — `ROOT`, `DENS`, tempo, your chosen instruments, kompania and mixer stay as you set them. Since 0.2.37 the song **opens on the INTRO and stays there** (AUTO off): press `PLAY`, it loops the intro, and you call THEME/ANSWER/ENDING from JAM when you are ready — or switch AUTO on (the 5th white key) and it advances by itself. Only the very first song on an empty melody switches Synth 2 to `PLUCK` / Bouzouki for you. The one-press track (the 8th white key on the JAM page) draws root, tempo and instruments itself and seats the mixer, and likewise opens and holds the intro.
+- Since 0.2.30, `OCT+` on the REBETIKO page **respects your knobs** — `ROOT`, `DENS`, tempo, your chosen instruments, kompania and mixer stay as you set them. Since 0.2.37 the song **opens on the INTRO and stays there** (AUTO off): press `PLAY`, it loops the intro, and you call THEME/ANSWER/ENDING from JAM when you are ready — or switch AUTO on (the 5th white key) and it advances by itself. Only the very first song on an empty melody switches Synth 2 to `PLUCK` / Bouzouki for you. The one-press track (the 15th white key on the JAM page) draws root, tempo and instruments itself and seats the mixer, and likewise opens and holds the intro.
 - The **303A and SYNTH 3 lanes are rewritten** when a new techno-rebetiko song is generated (after confirmation, see above). If you change your mind after generating, `HOME + REC` (Undo) brings the old lines back.
 - Generation changes the open pattern. Press `SAVE` to keep it.
 
@@ -421,7 +431,7 @@ stored in the melody lane's steps 19–36 and its **ANSWER** in steps 37–54
 section you call. Nothing plays a fixed song by itself unless you switch
 AUTO on.
 
-1. Generate a song (`OCT+` on REBETIKO), or press the **8th white key** on JAM for a
+1. Generate a song (`OCT+` on REBETIKO), or press the **15th white key** on JAM for a
    whole **techno rebetiko** track (it asks first — `CLEARS THIS
    PATTERN` — if the pattern has notes and is not already rebetiko).
 2. Press `PLAY`.
@@ -436,32 +446,35 @@ AUTO on.
    you are in charge again at once. A generated track does **not**
    switch AUTO on by itself (0.2.37): it opens on the intro and
    holds it until you move.
-5. the **7th white key** makes a whole **techno** track in this pattern
+5. the **14th white key** makes a whole **techno** track in this pattern
    and plays its **intro loop** (it asks first if the pattern has
    notes and is not already techno). Each press draws a style —
-   **acid, dub, energy or ethnic** (ethnic is only a Hijaz colour on
-   the 303) — and the whole cast: drums, the acid 303 line, Synth 1
+   **acid, dub, ethnic, minimal or modulation** (ethnic is only a
+   Hijaz colour on the 303; minimal is sparser and more repetitive,
+   and in modulation the movement of the filters and modulation
+   carries the track — the notes stay sparse while the sound keeps
+   evolving) — and the whole cast: drums, the acid 303 line, Synth 1
    bass, the Synth 2 stab and the SYNTH 3 pad/chord layer, with no
    string sounds and no kompania. Since 0.2.42 the Synth 2 stab
    changes on every track: it draws a rhythmic figure (16 two-bar
    figures, silent and sparse ones included; dub sparse and dark,
-   energy denser), a pitch scheme in a lower register and a sound
+   minimal and modulation sparser), a pitch scheme in a lower register and a sound
    (Hard Saw, Acid Pulse, Resonant Stab, Rave PWM, Sub Square, Short
    Pluck, and Dub Stab in dub), with low per-track reverb/delay
    sends — a dry techno stab, not the same echo tail everywhere.
    The three synthesizers (Synth 1 + Synth 2 + SYNTH 3) are drawn
-   as one of 32 matched cast combinations (8 per style), so all
+   as one of 16 matched cast combinations per style, so all
    three play and fit each other. The INTRO holds until you call
    BUILD/DROP/BREAK by hand (the 2nd, 3rd and 4th white keys), or switch AUTO on with the
    5th white key for the sequence. On a techno track the 1st to 4th white keys are
    INTRO/BUILD/DROP/BREAK. `OCT+` on JAM regenerates the current
    kind: a new techno track on a techno track, a new rebetiko
    song on a rebetiko song, a new breakbeat track on a breakbeat
-   track (asking first before clearing another genre, as the 7th,
-   8th and 9th white keys do). `OCT-` makes a variation of the
+   track (asking first before clearing another genre, as the 14th,
+   15th and 16th white keys do). `OCT-` makes a variation of the
    current kind: a new techno or breakbeat variation, or
    continue/mutate the rebetiko theme as before.
-6. the **9th white key** makes a whole **breakbeat** track in this
+6. the **16th white key** makes a whole **breakbeat** track in this
    pattern (new in 0.2.61) and plays its **intro loop** (it asks
    first — `NEW BREAKBEAT TRACK? / CLEARS THIS PATTERN` — if the
    pattern has notes and is not already breakbeat). The
@@ -490,17 +503,36 @@ AUTO on.
    instrument, and its filter on the **STRING page, knob 4
    (`FILTER`, the DJ low/high-pass)**; every turn plays a preview
    note and the playing pattern follows at once (sections 1.5 and 6).
-7. **Loop length (0.2.38):** every generated track — techno,
-   breakbeat or rebetiko — draws a loop of **1, 2 or 4 bars**
-   (techno and breakbeat 16/32/64 steps, rebetiko 18/36/72
-   zeibekiko steps), larger preferred, so
-   it is not always the same. Bars after the first carry a small
-   turnaround variation inside the same section (drum colour/fill,
-   accents, an octave colour); the exact loop only turns around
-   after the drawn length. Your section edits play over every phase.
+7. **Your own sections (draft, safe form):** call a section on JAM
+   (white 1–4: INTRO / THEME / ANSWER / ENDING in rebetiko, INTRO /
+   BUILD / DROP / BREAK in techno/breakbeat), then edit or record
+   notes/drums on the part pages while it plays. Your changes are
+   stored per section as MIDI/note events — never audio — saved
+   with the pattern and the project, and they come back every time
+   you call that section; a `*` on the JAM section box marks a
+   section that carries your notes. AUTO plays them in order
+   INTRO → THEME → ANSWER → ENDING (techno: INTRO → BUILD → DROP →
+   BREAK). Honest limit: the pattern holds **36 note events total**
+   across the four sections in its existing spare bytes — enough
+   to make each section yours, not four whole new patterns; beyond
+   that the oldest other-section edits drop first. This limit is
+   deliberate: no extra RAM, no pattern-format change, old patterns
+   untouched.
+8. **Longer melody (draft):** every new generated track — techno,
+   breakbeat or rebetiko — runs the full **4 bars** (64 steps;
+   72 zeibekiko steps in rebetiko), and the lead melody walks a
+   longer arc over the four bars instead of repeating one bar:
+   bar 1 states the phrase, bar 2 answers it, bar 3 opens it,
+   bar 4 turns it home to the root. Each genre's own lead carries
+   it — bouzouki in techno-rebetiko, the 303 in techno, the
+   Prodigy riff in breakbeat (no bouzouki outside rebetiko).
+   MODULATION is the exception: its phrase repeats exactly while
+   the generated filter lane moves. Old saved patterns keep the
+   loop length they were saved with. Your section edits play over
+   every bar of the arc.
 
 **Effects on the JAM keys (0.2.61).** The one-shots have left the JAM
-page: the **white keys 10–16** and the **black keys 6–11** are now
+page: the **white keys 7–13** and the **black keys 6–11** are
 performance effects. **Your choice: tap a key once and the effect latches on, tap it
 again and it goes off — or hold the key down and the effect is
 on while you hold it, let go and it is off.** (The FX `PERFX`
@@ -508,13 +540,13 @@ page keeps hold + double-tap latch, section 10.) Leaving the JAM page switches t
 
 | Key | Effect |
 |---|---|
-| White 10 | `ECHO` |
-| White 11 | `DUB` |
-| White 12 | `DRIVE` |
-| White 13 | `CRUSH` |
-| White 14 | `LOW` |
-| White 15 | `HIGH` |
-| White 16 | `SUB` |
+| White 7 | `ECHO` |
+| White 8 | `DUB` |
+| White 9 | `DRIVE` |
+| White 10 | `CRUSH` |
+| White 11 | `LOW` |
+| White 12 | `HIGH` |
+| White 13 | `SUB` |
 | Black 6 | `PHASER` |
 | Black 7 | `FLANGE` |
 | Black 8 | `CHORUS` |
@@ -530,13 +562,13 @@ again so they can be recorded, black 6–8 throw the last sound and
 black 9–11 stay effects (section 10A).
 
 **Song code (0.2.57; breakbeat codes in 0.2.61).** A track made with
-the 7th (TECHNO), 8th (REBETIKO) or 9th (BREAKBEAT) white key shows
+the 14th (TECHNO), 15th (REBETIKO) or 16th (BREAKBEAT) white key shows
 its code at the bottom of the JAM page, e.g. `CG-4821 TECHNO` or
 `CG-B4821 BREAKBEAT`. The same code makes the same track again. On
 the device: go to the JAM page, hold `SEL`, press the four digits on
 the white keys (the 1st white key is 1, the 10th white key is 0),
-let go of `SEL`, then press the **7th white key for techno**, the
-**8th white key for techno rebetiko** or the **9th white key for
+let go of `SEL`, then press the **14th white key for techno**, the
+**15th white key for techno rebetiko** or the **16th white key for
 breakbeat**. In the emulator, open `emu/?seed=CG-T4821` for techno,
 `emu/?seed=CG-R4821` for techno rebetiko or `emu/?seed=CG-B4821` for
 breakbeat. A variation (`OCT-`), a song from your seed notes, or your
@@ -544,8 +576,8 @@ own edits are not in the code.
 
 **Every generate press is a different track.** Generating draws the
 whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 124–128, SMYRNA 116–121, ZEIBEKIKO DUB 110–116, HASAPIKO ACID 132–140 BPM; techno
-by style — dub 118–124, acid 126–132, energy 130–136, ethnic
-124–130 BPM; breakbeat aggressive 132–139, soft 124–131 BPM),
+by style — dub 118–124, acid 126–132, minimal 122–128, ethnic
+124–130 BPM, modulation 124–131 BPM (Energy is no longer generated; old Energy patterns still play); breakbeat aggressive 132–139, soft 124–131 BPM),
 root/key, SYNTH 3, Synth 1 and Synth 2 presets
 (rebetiko stays on the plucked strings — bouzouki, tzouras, baglamas
 or kithara; techno is electronic VA/FM + SYNTH 3 TECHNO
@@ -553,7 +585,7 @@ STAB/ACID LEAD/ACID LINE/TECHNO PAD/CHORD STAB, with no strings
 and no kompania),
 kompania (rebetiko only), 303 knob settings,
 the 808 kit's character, drum groove, swing, the section form and
-the loop length (1/2/4 bars, larger preferred). Two
+the loop length (always the full 4 bars — 64 steps, 72 in zeibekiko — with the lead melody walking a longer arc over the four bars instead of repeating one bar; old saved patterns keep their saved length). Two
 presses in a row no longer sound like the same track. Seed notes still
 set the root when you play them.
 
@@ -577,7 +609,7 @@ in total** across the four sections; beyond that the store keeps a
 fair share from every section (the section you are editing keeps
 the largest share), so no section can silently eat the others.
 
-**Worlds and a random dromos (0.2.58).** The 8th white key on JAM no
+**Worlds and a random dromos (0.2.58).** The 15th white key on JAM no
 longer makes Hijaz every time: each press draws a random **world** and
 a random **dromos** (HIJ, OUSAK, RAST, SABAH, HIJKAR). The screen shows
 both with the song code, for example `SMYRNA HIJKAR CG-8563`, and the
@@ -615,7 +647,7 @@ at the same level as the playing track, not louder and not quieter.
 **Variety, banner and protections (0.2.59).** Generated tracks vary
 more: worlds and dromoi really change from track to track, and each
 dromos phrases, harmonises and cadences in its own voice. When you
-generate, the blue banner shows the kind — TECHNO ACID, DUB, ENERGY
+generate, the blue banner shows the kind — TECHNO ACID, DUB, MINIMAL
 or ETHNIC, `BREAKBEAT` or `BREAKBEAT SOFT` (0.2.61), or the world
 and dromos for techno rebetiko (for example `SMYRNA HIJKAR`) — and
 stays about 2.6 seconds; the song code stays in the footer. Note: a song code from 0.2.58 now makes a different
@@ -631,6 +663,19 @@ their voice limit.
 3. Read the screen: `FAVOURITE SAVED -> P<n>` means the whole track was copied into the next empty pattern `P<n>` and the project was saved. If the save has to wait until playback stops, the screen says `FAVOURITE -> P<n> AT STOP`. Every tap takes the next empty pattern after the current one, so tapping SAVE again copies into the following empty pattern. If every pattern is full, it says `SAVED (NO EMPTY PATTERN)` (or `NO EMPTY: SAVES AT STOP` while playing) and only saves the project.
 
 A favourite copy never overwrites anything: it only ever goes into an empty pattern. On every other page, tapping `SAVE` saves the project normally, exactly as before.
+
+**Techno styles (draft).** TECHNO now draws five styles, each with
+its own 303 filter character and density: ACID (bright, biting;
+rolling, syncopated or driving phrases; about one in five runs
+faster, 134–138 BPM), DUB (dark, sparse, long slides), ETHNIC
+(Hijaz colour), MINIMAL (darkest, sparsest) and the new MODULATION:
+a complex 303 phrase that repeats exactly while its filter sweeps
+by itself over two bars. The sweep is one generated motion lane on
+the 303 cutoff, saved and copied with the pattern; a lane you
+recorded yourself is never overwritten, and if the motion pool is
+full the banner says `MODULATION: MOTION FULL` and the track plays
+without the sweep. Breakbeat riffs vary in their second bar and the
+303 steps aside under the guitar's chord moves.
 
 **Hybrid generation (0.2.65).** Hybrid generation in all three genres — TECHNO, TECHNO-REBETIKO, BREAKBEAT. A small mechanism of our own learns the movements of each track's own theme at generation time and answers them: the ANSWER melody in techno-rebetiko, and the second bar of the 303 in techno and breakbeat. Sounds and levels are also seated at generation, so a new track starts balanced. Honestly stated: this is AI-assisted hybrid procedural generation — not a neural network trained on songs, and no model or code from anyone else; everything runs on the device itself, with no samples. Boot recall is fixed: at switch-on the first pattern plays with its own instruments, and the final Camel Groove logo now shows on the device screen. Saved patterns keep their sound — older patterns play as before, and patterns born with the new generation remember their own sound seating when you come back to them. Please note: the same CG code will not sound exactly as it did in 0.2.64 — theme, drums and rhythm stay, but the answer and the sound/level seating change.
 
@@ -679,8 +724,8 @@ those two instruments' pots changed.
 ## 7. HOME: JAM, MIXER, SONG
 
 HOME gathers the live pages. Press `HOME` once: **JAM** (sections, AUTO,
-TECHNO on the 7th white key, REBETIKO on the 8th, BREAKBEAT on the
-9th; white 10–16 and black 6–11 are tap/hold effects (one tap latches); black
+TECHNO on the 14th white key, REBETIKO on the 15th, BREAKBEAT on the 16th (far right, lit);
+white 7–13 and black 6–11 are tap/hold effects (one tap latches); black
 keys 1–5 open/close the channels — section 5.2). Press `HOME`
 again: **MIXER**, the whole mixer. Press `HOME` again: **808 MIX**,
 the 808 faders (ALGO picks the drum track; knob 1 is its volume,
@@ -842,7 +887,7 @@ latched effect blinks.
 | 13–16 | `TREMOLO` pulsing volume on the tempo, `PAN` auto-pan left/right, `PITCH` octave-up blend, `SUB` (SUB DROP) a sine falling 120 → 38 Hz, retriggered every beat while held |
 
 **The same effects on JAM (0.2.61):** thirteen of these effects also
-live on the JAM page — white keys 10–16 (`ECHO`, `DUB`, `DRIVE`,
+live on the JAM page — white keys 7–13 (`ECHO`, `DUB`, `DRIVE`,
 `CRUSH`, `LOW`, `HIGH`, `SUB`) and black keys 6–11 (`PHASER`,
 `FLANGE`, `CHORUS`, `TREMOLO`, `PAN`, `PITCH`) — but there they are
 with the same behaviour as here: **hold the key and the effect
@@ -885,7 +930,7 @@ RhinoTiger's one-shots; the sounds are our own.)
 | FX `PERFX` | the 16 effects (section 10) | one-shot drums, as before |
 | HOME `MIXER` | patterns, as before | 1–5 pick/mute the channel (section 7) |
 | HOME `808 MIX` | sounds 1–16 | 1–11 throw the last sound (TRIPLET…STUTTER, BOUNCE, WAVE, ROLL); tap `OCT+` alone patterns 17–32 (ALGO picks the fader track) |
-| HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7 TECHNO, 8 REBETIKO, 9 BREAKBEAT, 10–16 tap/hold effects ECHO/DUB/DRIVE/CRUSH/LOW/HIGH/SUB (section 5.2); knobs REC/BARS/PLAY/CLEAR (REC LOOP). While REC LOOP is armed/recording the white keys are the one-shots again | 1–5 open/close the channels; 6–11 tap/hold effects PHASER/FLANGE/CHORUS/TREMOLO/PAN/PITCH (while REC LOOP records: 6–8 throw, 9–11 effects) |
+| HOME `JAM` | 1–4 sections, 5 AUTO, 6 FILL, 7–13 tap/hold effects ECHO/DUB/DRIVE/CRUSH/LOW/HIGH/SUB, 14 TECHNO, 15 REBETIKO, 16 BREAKBEAT (far right, lit; section 5.2); knobs REC/BARS/PLAY/CLEAR (REC LOOP). While REC LOOP is armed/recording the white keys are the one-shots again | 1–5 open/close the channels; 6–11 tap/hold effects PHASER/FLANGE/CHORUS/TREMOLO/PAN/PITCH (while REC LOOP records: 6–8 throw, 9–11 effects) |
 | HOME `PERFORM`, SONG, part/SEQ/REBETIKO/KOMPANIA pages | patterns / steps / seed notes, as before | mutes / tracks / seed notes, as before |
 
 **The loops** (each a half-bar or one-bar loop with its own waveform,
@@ -960,13 +1005,29 @@ times from JAM; the same four knobs work there.) Since 0.2.54 the red
 `REC` switch does the same job on JAM: press it once to arm, press it
 again to cancel the arm — or, while recording, to end the take early
 and keep what you played. Knob 1 keeps working and shows the same
-state. On every other page `REC` still toggles pattern recording, and
-`HOME + REC` (Undo) and `SAVE + REC` (clear part) are unchanged
-everywhere.
+state. **The REC LOOP now works on every page:** press `REC` on the
+page you are on to arm it there — you no longer have to go back to
+JAM first — and the loop keeps playing when you change page. The
+`BARS` / `PLAY` / `CLEAR` knobs stay on JAM (and on the `1-SHOT REC`
+page). `HOME + REC` (Undo) and `SAVE + REC` (clear part) are
+unchanged everywhere.
+While the loop is armed or recording, the white keys are the
+one-shots on **every** page (black 6–8 throw), wherever you are;
+the key release always goes back to the one-shot that took the
+press, even after the take ends or you change page. On part/seq/gen
+pages `REC` keeps its pattern-recording job, unless a take is
+running — then it ends the take. `HOME`/`SAVE` combinations keep
+their jobs. The loop belongs to the track you played it over:
+generating a new track or changing genre (white 14/15/16, a song
+code, `OCT+`, or an `OCT-` variation) clears it by itself, so it
+never plays over the next track. On the same track — sections,
+fills, effects, page changes — it stays. It is session-only:
+power off and it is gone.
 
 1. Press `PLAY` once. Check: the sequencer is playing.
-2. Press `HOME` once. Check the title: **JAM**.
-3. Turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
+2. Stay on the page you are on, or press `HOME` once and check the
+   title: **JAM** (the `BARS` knob is there).
+3. On JAM, turn knob 2 (`BARS`) to the loop length you want: 1, 2, 3 or 4 bars
    (2 is the start value).
 4. Press the red `REC` switch once — or turn knob 1 (`REC`) right once, to `ARM`. Check: the screen says
    `REC ARMED`, and a screen reader says it too. Recording starts by

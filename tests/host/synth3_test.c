@@ -99,6 +99,56 @@ int main(void)
         peak = render_peak(&s, 11025, 0);
         CHECK(peak > 0.03f, "slide went silent (%f)", peak);
     }
-    printf(fails ? "synth3: %d FAIL\n" : "synth3: ok\n", fails);
+    /* preset change while a note is held: stack phases ph3/ph4 only
+     * advance on presets that read them (CPU draft5), so switching a
+     * held note into a chord preset must not resume them from a stale
+     * frozen phase -- newly activated phases reset to the root phase.
+     * Chord->chord keeps them running; same-preset set is a no-op. */
+    {
+        float root, ph3_before, ph4_before;
+        synth3_init(&s);
+        synth3_set(&s, S3_PRESET, 3);          /* ACID LINE: no ph3/ph4 */
+        synth3_note_on(&s, 57, 1, 0);
+        render_peak(&s, 24576, 0);
+        root = s.voice[0].ph1 - (float)(int)s.voice[0].ph1;
+        CHECK(s.voice[0].active && s.voice[0].gate, "held note not sounding");
+        CHECK(root > 0.05f && root < 0.95f, "root phase too near 0 to prove reset (%f)", root);
+        CHECK(s.voice[0].ph3 == 0.0f && s.voice[0].ph4 == 0.0f,
+              "ph3/ph4 advanced on a preset that never reads them");
+        synth3_set(&s, S3_PRESET, 1);          /* TECHNO PAD: chord stack */
+        CHECK(fabsf(s.voice[0].ph3 - root) < 1e-6f && fabsf(s.voice[0].ph4 - root) < 1e-6f,
+              "newly activated ph3/ph4 not reset to root (ph3 %f ph4 %f root %f)",
+              s.voice[0].ph3, s.voice[0].ph4, root);
+        render_peak(&s, 8192, 0);
+        ph3_before = s.voice[0].ph3; ph4_before = s.voice[0].ph4;
+        synth3_set(&s, S3_PRESET, 1);          /* same preset: no reset */
+        CHECK(s.voice[0].ph3 == ph3_before && s.voice[0].ph4 == ph4_before,
+              "same-preset set reset stack phases");
+        synth3_set(&s, S3_PRESET, 7);          /* chord -> chord: continuity */
+        CHECK(s.voice[0].ph3 == ph3_before && s.voice[0].ph4 == ph4_before,
+              "chord->chord reset running stack phases");
+        synth3_set(&s, S3_PRESET, 3);          /* back to no-stack, held */
+        render_peak(&s, 24576, 0);
+        CHECK(s.voice[0].ph3 == ph3_before && s.voice[0].ph4 == ph4_before,
+              "ph3/ph4 not frozen while unread");
+        root = s.voice[0].ph1 - (float)(int)s.voice[0].ph1;
+        synth3_set(&s, S3_PRESET, 2);          /* TECHNO STAB: chord again */
+        CHECK(fabsf(s.voice[0].ph3 - root) < 1e-6f && fabsf(s.voice[0].ph4 - root) < 1e-6f,
+              "stale frozen ph3/ph4 resumed on chord re-entry (ph3 %f ph4 %f root %f)",
+              s.voice[0].ph3, s.voice[0].ph4, root);
+        render_peak(&s, 8192, 0);              /* ph3 runs as minor third */
+        synth3_set(&s, S3_PRESET, 0);          /* ACID LEAD: ph3 = hoover, new role */
+        root = s.voice[0].ph1 - (float)(int)s.voice[0].ph1;
+        CHECK(fabsf(s.voice[0].ph3 - root) < 1e-6f,
+              "ph3 role change chord->hoover not reset (ph3 %f root %f)",
+              s.voice[0].ph3, root);
+        /* inactive voices are not touched by a preset change */
+        synth3_init(&s);
+        s.voice[1].ph3 = 0.123f; s.voice[1].ph4 = 0.456f;
+        synth3_set(&s, S3_PRESET, 1);
+        CHECK(s.voice[1].ph3 == 0.123f && s.voice[1].ph4 == 0.456f,
+              "preset change touched an inactive voice");
+    }
+    printf(fails ? "synth3: %d FAIL\n" : "synth3: ok (presets, knobs, chord, slide, preset-change stack phases)\n", fails);
     return fails != 0;
 }

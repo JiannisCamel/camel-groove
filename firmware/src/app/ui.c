@@ -116,7 +116,37 @@ static int part_muted(int p);           /* defined with the mixer channels, belo
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
 static uint8_t undo_user_edit;         /* a user edit is waiting for its undo commit:
                                         * runtime (AUTO) changes alone resync instead */
-static void mark_dirty(void) { ui.dirty = 1; undo_user_edit = 1; }
+#define UNDO_OFF __builtin_offsetof(project_t, sound)
+static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
+static void mark_dirty(void)
+{
+    int i;
+    ui.dirty = 1;
+    undo_user_edit = 1;
+    /* Section-edit capture skip (pattern.h PAT_WIN_DIRTY): every UI
+     * write path funnels through here -- step/drum toggles, note
+     * entry and REC writing, held-step knobs, p-locks/probability,
+     * pref_set (knobs, GEN root/scale/len/rate/transpose/swing,
+     * presets; MIDI CC in arrives as pref_set too, midicc.c),
+     * generate/mutate/clear/copy/lock-restore/undo. Which pattern a
+     * given call touched is not tracked, so mark every arrangement
+     * pattern dirty: the next section change captures once, then the
+     * window is clean again. Motion playback and PERFX/one-shot
+     * knobs write only sound parameters (engine.c mot_apply), never
+     * pattern steps, and do not come through here. Main loop only. */
+    for (i = 0; i < NPAT; i++)
+        if (proj.pat[i].komp & KOMP_ARRANGE) {
+            pattern_window_mark_dirty(&proj.pat[i]);
+            /* The dirty bit is runtime state, not a user edit: keep
+             * the undo shadow in step, or the bit flip alone would
+             * commit as a spurious undo step and drop the redo
+             * history (undo-generate scenario). */
+            undo_shadow[__builtin_offsetof(project_t, pat) +
+                        (uint32_t)i * sizeof(pattern_t) +
+                        __builtin_offsetof(pattern_t, rsv) - UNDO_OFF] =
+                proj.pat[i].rsv[0];
+        }
+}
 
 /* the encoders, read for the UI: a turn counts as being touched (the autosave waits for quiet) */
 static int32_t enc(int role)
@@ -317,15 +347,15 @@ static char *put_hex(char *b, uint32_t v, int digits)
 
 /* SONG CODE (0.2.57 draft): a JAM AUTO track is drawn from a 4-digit
  * code, CG-4821, so the same code makes the same track again -- on
- * this device (SEL + digits on JAM, then white 7 techno / white 8
+ * this device (SEL + digits on JAM, then white 14 techno / white 15
  * rebetiko) or in the emulator (?seed=CG-T4821 / CG-R4821).
  * song_genre: 0 none, 1 techno, 2 rebetiko, 3 breakbeat (CG-B); digits
- * being typed; code_ready: 4 digits typed, white 7/8 loads it. */
+ * being typed; code_ready: 4 digits typed, white 14/15/16 loads it. */
 static uint16_t song_code X0X_POOL;
 static uint8_t song_genre X0X_POOL, code_in_n X0X_POOL, code_ready X0X_POOL;
 static uint16_t code_in X0X_POOL;
 static char code_txt[24] X0X_POOL;      /* footer: CG-4821 TECHNO */
-/* DRAFT WORLDS: world_next -1 = random world+dromos on AUTO white 8;
+/* DRAFT WORLDS: world_next -1 = random world+dromos on AUTO white 15;
  * 0..3 = forced world (JAM: hold SEL + hold white 1-4, canonical
  * dromos). A SEL+white 1-4 TAP still types the song-code digit, so
  * the code entry is untouched: the digit lands on release, a hold
@@ -356,7 +386,7 @@ static char *put_code(char *b, uint16_t code)   /* CG-4821, always 4 digits */
     return b;
 }
 /* LOCK PART (0.2.57 draft): SEL + black 1-5 on JAM locks one part;
- * the next JAM generate (white 7/8, a song code, OCT+ on a techno
+ * the next JAM generate (white 14/15/16, a song code, OCT+ on a techno
  * track) redraws everything else and puts the locked part back --
  * its lane and its sound -- then re-derives the intro from it, so
  * the sections keep it too. One part at a time; the same keys again
@@ -367,7 +397,7 @@ static char *put_code(char *b, uint16_t code)   /* CG-4821, always 4 digits */
  * Synth 1 / Synth 3 lanes there are derived from the melody every
  * section, so they cannot be held); a pitched lock keeps the
  * track's root, so the new parts are drawn in its key. A lock is
- * only taken on a generated track (white 7/8 first), and generating
+ * only taken on a generated track (white 14/15 first), and generating
  * the other genre drops it with a message. Runtime only, never
  * saved: lock_part 0 = none, else PART_* + 1 (the pool is
  * zero-initialised). The lane+sound copy is the only new buffer:
@@ -1142,7 +1172,7 @@ static void build_pages(void)
     switch (ui.view) {
     case V_HOME:                                       /* HOME gathers the live pages (0.2.52) */
         /* JAM first (HOME once, and the boot page): sections + AUTO, TECHNO
-         * white 7, REBETIKO white 8; black 1-5 open/close the channels.
+         * white 14, REBETIKO white 15, BREAKBEAT white 16; black 1-5 open/close the channels.
          * The knobs are the REC LOOP's (0.2.53, Jiannis: no SELECT walk to
          * record): REC arms, BARS the length, PLAY the loop, CLEAR wipes
          * it -- the same four as the 1-SHOT REC page, which stays. The
@@ -1222,7 +1252,13 @@ static void build_pages(void)
                  * White keys keep their normal step job. */
                 add_page("SYNTH", PR(R_ENG, T_S3, 0, S3_PRESET), PR(R_ENG, T_S3, 0, S3_CUTOFF),
                          PR(R_ENG, T_S3, 0, S3_RESO), PR(R_ENG, T_S3, 0, S3_ENV));
-                more(PR(R_ENG, T_S3, 0, S3_MOD));
+                /* second page (Jiannis 2026-12-22: SYNTH 3 had no
+                 * filter/effects page): the channel DJ filter, MOD
+                 * and the reverb/delay sends -- all existing
+                 * parameters, no new DSP, no extra CPU per sample */
+                add_page("FILTER", PR(R_ENG, T_MIX, PART_SYNTH3, MX_FILTER),
+                         PR(R_ENG, T_S3, 0, S3_MOD), PR(R_ENG, T_MIX, PART_SYNTH3, MX_REV),
+                         PR(R_ENG, T_MIX, PART_SYNTH3, MX_DLY));
                 more(PR(R_ENG, T_S3, 0, S3_LEVEL));
             } else if (proj.sound.v[T_303][b][SYNTHVA_NPARAMS] == 2) {
                 /* Synth 2 plucked strings: the instrument, and its body, pick
@@ -1529,6 +1565,62 @@ static int copy_part(int dst, int src, int part)
     return rc;
 }
 
+/* DRAFT3 MODULATION lane: one generated 303 cutoff motion lane
+ * (72 B of the existing NLANE pool, saved with the project, copied
+ * and undone with the pattern like any lane). The curve is a pure
+ * function of the seed stored on the 303 lane, so a lane the
+ * player recorded (values differ) is never overwritten or cleared
+ * here -- it stays theirs. Pool full and no lane to reuse: fail
+ * safe, the track still generates, the banner says MOTION FULL. */
+static int modulation_lane_ours(const lane_t *l, uint32_t seed)
+{
+    uint8_t curve[32];
+    int i;
+    pattern_modulation_curve(seed, curve);
+    for (i = 0; i < 32; i++)
+        if (l->val[i] != curve[i])
+            return 0;
+    for (i = 32; i < NSTEPS; i++)
+        if (l->val[i] != MOT_NONE)
+            return 0;
+    return 1;
+}
+static int modulation_lane_sync(int pat, int style, int old_style,
+                                uint32_t old_seed, uint32_t new_seed,
+                                int locked303)
+{
+    int k = motion_find(proj.arr.lane, pat, PART_303A,
+                        T_303, 0, BASS303_CUTOFF);
+    int ours = k >= 0 && old_style == TEC_MODULATION &&
+               modulation_lane_ours(&proj.arr.lane[k], old_seed);
+    if (locked303)
+        return 1;                       /* locked 303 keeps its sound */
+    if (style == TEC_MODULATION) {
+        uint8_t curve[32];
+        int i;
+        if (k >= 0 && !ours)
+            return 1;                   /* the player's own lane stays */
+        if (k < 0 &&
+            (k = motion_alloc(proj.arr.lane, pat, PART_303A,
+                              T_303, 0, BASS303_CUTOFF)) < 0)
+            return 0;                   /* pool full: fail safe */
+        pattern_modulation_curve(new_seed, curve);
+        for (i = 0; i < 32; i++)
+            proj.arr.lane[k].val[i] = curve[i];
+        for (i = 32; i < NSTEPS; i++)
+            proj.arr.lane[k].val[i] = MOT_NONE;
+        proj.arr.lane[k].rsv = 0;
+        return 1;
+    }
+    if (ours) {                         /* leaving modulation: our
+                                         * lane goes, knob back */
+        motion_clear(proj.arr.lane, k);
+        engine_set(T_303, 0, BASS303_CUTOFF,
+                   proj.sound.v[T_303][0][BASS303_CUTOFF]);
+    }
+    return 1;
+}
+
 static void clear_part(pattern_t *p, int part)
 {
     int i;
@@ -1605,9 +1697,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
         if (jam_page()) {
-            L("JAM: SECTIONS LIVE"); L("WHITE 1-4: SECTION  5: AUTO  6: FILL");
-            L("WHITE 7: TECHNO  8: REBETIKO  9: BREAKBEAT");
-            L("WHITE 10-16 + BLACK 6-11: FX");
+            L("JAM: SECTIONS LIVE"); L("WHITE 1-4 SECTION 5 AUTO 6 FILL"); L("14 TECHNO 15 REBETIKO 16 BREAK"); L("WHITE 7-13 + BLACK 6-11: FX"); L("EDIT A SECTION: * = YOUR NOTES"); L("AUTO: INTRO-THEME-ANSWER-END");
             L("SEL+BLACK 1-5: LOCK A PART");
             L("HOME+REC: PREVIOUS TRACK");
             L("SEL+DIGITS: SONG CODE CG-XXXX");
@@ -1742,15 +1832,15 @@ static void help_tick(uint32_t btn, uint32_t keys)
  * sound, the patterns, the song and the knob motion. A step is one gesture: what changed between
  * two quiet moments (UNDO_QUIET ms with nothing touched or held), or a whole recording pass. */
 #define UNDO_QUIET 400u
-#define UNDO_OFF __builtin_offsetof(project_t, sound)
 static undo_t undo X0X_POOL;
 static int8_t cast_pat X0X_POOL;           /* DRAFT pattern-cast: aligned pattern whose cast is seated; -1 none, -2 parts split */
 static uint8_t cast_applied[4] X0X_POOL;   /* s1, s2 engine, s2 preset, s3 preset as seated */
 static int cast_aligned(void);
 static void cast_note_applied(void);
-static uint8_t undo_shadow[sizeof(project_t) - UNDO_OFF] X0X_POOL;
 static uint8_t undo_lanes;             /* the last undo / redo touched the knob motion */
 static uint8_t undo_sound;             /* ... or the sound (re-applied whole, below) */
+static int8_t undo_pat;                /* pattern a changed run touched, -1 none (a generate
+                                        * that also moved a motion lane ends past the patterns) */
 
 static uint32_t undo_gen_seen;         /* seq.runtime_gen at the last commit/resync */
 static void undo_start(void)
@@ -1799,6 +1889,12 @@ static void lock_capture(int genre);     /* LOCK PART, below */
 static void gen_begin(int genre, int lock_ok)
 {
     int bpm;
+    /* REC LOOP belongs to the track it was played over (Jiannis
+     * 2026-12-22): a whole-track generate -- new track or genre
+     * change, JAM keys, song code or OCT+ -- clears it, held
+     * one-shots included. Same track: sections, fills, FX and
+     * part edits never come through here, so the loop stays. */
+    engine_oneshot_loop(0, 0);
     undo_commit_maybe();                 /* what came before is its own step */
     bpm = (int)(seq.bpm * 10.0f + 0.5f);
     gen_prev_bpm = (uint16_t)(bpm < 200 ? 200 : bpm > 3000 ? 3000 : bpm);
@@ -1966,6 +2062,7 @@ static void undo_tick(void)
 static void undo_changed(uint32_t off, uint32_t len)
 {
     const uint32_t s0 = __builtin_offsetof(project_t, sound), s1 = s0 + sizeof(sound_t);
+    const uint32_t p0 = __builtin_offsetof(project_t, pat);
     const uint32_t l0 = __builtin_offsetof(project_t, arr) + __builtin_offsetof(arrange_t, lane);
     uint32_t a = off + UNDO_OFF, k;
     for (k = a; k < a + len; k++) {
@@ -1973,6 +2070,8 @@ static void undo_changed(uint32_t off, uint32_t len)
             undo_sound = 1;
         else if (k >= l0)
             undo_lanes = 1;
+        else if (k >= p0 && k < p0 + NPAT * sizeof(pattern_t))
+            undo_pat = (int8_t)((k - p0) / sizeof(pattern_t));
     }
 }
 
@@ -2013,6 +2112,7 @@ static void do_undo(int redo)
     undo_commit_maybe();                             /* what was just done is a step too */
     undo_lanes = 0;
     undo_sound = 0;
+    undo_pat = -1;
     /* a generate step carries the tempo/code of its other side in
      * the entry's pad/code (gen_begin/gen_end): offer this side's */
     {
@@ -2026,9 +2126,8 @@ static void do_undo(int redo)
         return;
     }
     if (undo.swap_pad & 0x8000u) {                   /* a generate step: the whole track back */
-        const uint32_t p0 = __builtin_offsetof(project_t, pat);
-        uint32_t a = hi + UNDO_OFF;
         int bpm = undo.swap_pad & 0x0FFFu;
+        (void)hi;
         gen_step = 1;
         if (bpm >= 200) {
             proj.set.bpm_x10 = (uint16_t)bpm;
@@ -2036,8 +2135,8 @@ static void do_undo(int redo)
         }
         song_genre = (uint8_t)((undo.swap_pad >> 12) & 3u);
         song_code = undo.swap_code;
-        if (a >= p0 && a < p0 + NPAT * sizeof(pattern_t)) {
-            int pi = (int)((a - p0) / sizeof(pattern_t)), part;
+        if (undo_pat >= 0) {
+            int pi = undo_pat, part;
             pattern_t *p = &proj.pat[pi];
             if (p->komp & KOMP_ARRANGE) {
                 /* the intro, derived clean from the restored stored
@@ -2108,8 +2207,9 @@ static void save_project(void) { save_project_say(0, 0); }
  * three patterns of its own (the factory loop, all five parts, a dense worst case) on the factory
  * sound, 1 s to settle and 3 s measured each, and keeps the table; then it puts back the project's
  * patterns, sound, tempo, mutes, chain and song mode. The project itself is never written. */
-static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST CASE"};
+static const char *const PT_N[3] = {"FACTORY LOOP", "ALL FIVE", "WORST+SECT"};
 static pattern_t perf_bench[3] X0X_POOL;  /* PERF-only patterns live in the large pool, not the tight 96 KiB .bss. */
+static uint8_t perf_jam_saved X0X_POOL;   /* the player's section/AUTO state, put back after the test */
 static sound_t perf_snd X0X_POOL;   /* likewise: 1,152 B out of the tight .bss (RAM headroom) */
 
 static void perf_window(int force)
@@ -2171,10 +2271,23 @@ static void perf_build(void)
         pattern_t *p = &perf_bench[i];
         dpart_t *d = &p->drum[0];
         pattern_init(p, 0x3B0u + 977u * (uint32_t)i, 0x5A1u + 613u * (uint32_t)i);
-        tb3po_generate(&p->bass[0]);
-        if (i) tb3po_generate(&p->bass[1]);
-        if (i == 2) tb3po_generate(&p->bass[2]);
-        if (i) tb3po_generate(&p->bass[3]);   /* Synth 3 sounds in ALL FIVE + WORST */
+        if (i == 2) {
+            /* WORST+SECT: a real techno-rebetiko arrangement
+             * (KOMP_REBETIKO|KOMP_ARRANGE, zeibekiko window, stored
+             * THEME/ANSWER), not a hand-densified loop: the measure
+             * calls real section changes at bar lines (perf_test_tick),
+             * so the edit_capture + section derivation burst the
+             * device hit in a rebetiko build is inside the measured
+             * peak, kompania and all. The dense drum overlay below
+             * lands on the intro window; the tick marks the window
+             * dirty before each call, as a player's edit would, so
+             * capture really runs instead of being skipped clean. */
+            pattern_generate_rebetiko(p, 2, 6, 0xC0FFEE11u, 0, 0);
+        } else {
+            tb3po_generate(&p->bass[0]);
+            if (i) tb3po_generate(&p->bass[1]);
+            if (i) tb3po_generate(&p->bass[3]);   /* Synth 3 sounds in ALL FIVE */
+        }
         d->hit[D8_BD][0] = 0x1111u;
         d->hit[D8_CP][0] = 0x1010u;
         d->hit[D8_OH][0] = 0x4444u;
@@ -2184,11 +2297,9 @@ static void perf_build(void)
             d->hit[D8_CB][0] = 0x0808u;
         }
         if (i == 2) {
-            /* WORST CASE (0.2.26) is a dense AUTO-like load, not just
-             * drums: a rebetiko melody lane so the kompania chops, on
-             * top of all five parts (sound/extras in perf_test_tick) */
-            p->komp = 1;
-            p->bass[2].len = 18;
+            /* dense overlay on the generated intro window (the
+             * arrangement and kompania come from the generation
+             * above; sound/extras in perf_test_tick) */
             d->hit[D8_SD][0] = 0x1010u;
             d->hit[D8_CH][0] = 0xFFFFu;
             d->hit[D8_CY][0] = 0x0101u;
@@ -2222,6 +2333,7 @@ static void perf_restore(void)
     seq.song_on = perf.song_on;
     seq_chain(&seq, perf.ca, perf.cb);
     seq.bpm = perf.bpm;
+    seq.jam = perf_jam_saved;           /* section/AUTO as the player left it (stopped here) */
     engine_apply_sound(&proj.sound);
     engine_motion_enable(1);
     engine_guard_enable(1);
@@ -2240,6 +2352,7 @@ static void perf_test_start(void)
     perf.ca = seq.chain_a;
     perf.cb = seq.chain_b;
     perf.bpm = seq.bpm;
+    perf_jam_saved = seq.jam;
     perf_build();
     if (seq.playing)
         seq_stop(&seq);
@@ -2328,6 +2441,16 @@ static void perf_test_tick(void)
             perf_test_abort();
             return;
         }
+        if (perf.test == 2 && seq.ppat[PART_808] == 2 &&
+            seq_jam_pending(&seq) < 0) {
+            /* WORST+SECT: queue the next section; it lands at the
+             * next bar line (<= one zeibekiko bar, inside the 3 s
+             * measure), running the real transition -- edit_capture
+             * of the dirty window, then the section derivation --
+             * in the audio path being measured. */
+            pattern_window_mark_dirty(&perf_bench[2]);
+            seq_jam_call(&seq, (seq_jam_section(&seq) + 1) & 3);
+        }
         if (now - perf.test_t0 >= 3000u) {
             int k;
             uint32_t sum = 0;
@@ -2372,9 +2495,9 @@ static void perf_test_tick(void)
 
 static void set_view(int v);
 static void perf_apply_fx(void);
-static void rebetiko_generate(int auto_mode);  /* OCT+ on the REBETIKO page (0), JAM white 8 AUTO (1) */
-static void techno_generate(void);      /* JAM white 7: a whole techno track, AUTO, playing */
-static void breakbeat_generate(void);   /* JAM white 9: breakbeat/industrial + E-Guitar */
+static void rebetiko_generate(int auto_mode);  /* OCT+ on the REBETIKO page (0), JAM white 15 AUTO (1) */
+static void techno_generate(void);      /* JAM white 14: a whole techno track, AUTO, playing */
+static void breakbeat_generate(void);   /* JAM white 16: breakbeat/industrial + E-Guitar */
 static void breakbeat_generate_code(uint16_t code);
 static void perf_jam_toggle(int w, int down); /* JAM FX: tap once = latch on/off, hold = momentary */
 static void techno_generate_code(uint16_t code);
@@ -3105,14 +3228,17 @@ static void reb_key(int k, int down);
 static void os_key_event(int down, int w, int bl);
 /* the JAM page, HOME's first page since 0.2.52 (was beside KOMPANIA):
  * white 1-4 call the sections live (they land at the next bar line), 5 is
- * AUTO on/off, 6 the fill bar, 7 a whole techno track, 8 a whole rebetiko
- * track, 9 a whole breakbeat track (draft); black 1-5 open/close the
- * five channels, SEL + black 1-5 locks a part (LOCK PART).
- * DRAFT JAM FX: the one-shots left JAM -- white 10-16 and the empty
- * black 6-11 are PERFX performance effects, user's choice
- * (Jiannis): tap once = latched on, tap again = off; or hold
- * the key = on while held, release = off:
- *   white 10 ECHO 11 DUB 12 DRIVE 13 CRUSH 14 LOW 15 HIGH 16 SUB
+ * AUTO on/off, 6 the fill bar; the three genre generators sit far
+ * right on the last three white keys, lit (Jiannis 2026-12-21):
+ * 14 a whole techno track, 15 a whole techno rebetiko track, 16 a
+ * whole breakbeat track; black 1-5 open/close the five channels,
+ * SEL + black 1-5 locks a part (LOCK PART). The black middle keys
+ * stay as they were.
+ * DRAFT JAM FX: the one-shots left JAM -- white 7-13 (the keys the
+ * genres vacated, plus 10-13) and the empty black 6-11 are PERFX
+ * performance effects, user's choice (Jiannis): tap once = latched
+ * on, tap again = off; or hold the key = on while held, release = off:
+ *   white 7 ECHO 8 DUB 9 DRIVE 10 CRUSH 11 LOW 12 HIGH 13 SUB
  *   black 6 PHASER 7 FLANGE 8 CHORUS 9 TREMOLO 10 PAN 11 PITCH
  * (SPRING/BAND/SHIMMER stay on the FX PERFX page only.)
  * REC LOOP: while armed/recording the white keys are still the
@@ -3137,7 +3263,7 @@ static void jam_section_call(int section)
         return;
     }
     if (!(cur_pat()->komp & KOMP_ARRANGE)) {
-        warn("NO SONG YET: OCT+ OR 7/8", 0);
+        warn("NO SONG YET: PRESS 14-16", 0);
         return;
     }
     rebetiko_align_parts();                /* every part on the arrangement pattern */
@@ -3182,10 +3308,40 @@ static void world_tick(void)
  * at release time lost it, and the held one-shot repeated forever over
  * CLEAR, STOP and every later generate (Jiannis, 0.2.65 emulator) */
 static uint16_t jam_os_held X0X_POOL;
+/* FX held ownership (ChatGPT audit 1): a white FX key (7-13) pressed
+ * BEFORE REC LOOP is armed, then released while armed/recording,
+ * had its release routed to a one-shot -- the effect never got its
+ * key-up and stuck on. Same ownership rule as jam_os_held: the
+ * release goes back to the effect that took the press, whatever
+ * REC LOOP did in between. Bits 6-12 = white 7-13 (w index);
+ * bits 0-5 = black 6-11 (bl-5), which has the same hole on black
+ * 6-8 (throw keys while recording). Scenario key w6 = white 7
+ * (zero-indexed, as jam-breakbeat.x0x already uses). */
+static uint16_t jam_fx_held;   /* plain .bss: pool stays byte-identical */
 static void jam_key(int k, int down, int w, int bl)
 {
     int st = engine_oneshot_loop_state();
     (void)k;
+    if (w >= 6 && w <= 12) {
+        static const uint8_t fxw[7] = {0, 11, 9, 10, 4, 5, 15};
+        if (!down && (jam_fx_held & (1u << w))) {
+            jam_fx_held = (uint16_t)(jam_fx_held & ~(1u << w));
+            perf_jam_toggle(fxw[w - 6], 0); /* release reaches its owner */
+            return;
+        }
+        if (down)
+            jam_fx_held = (uint16_t)(jam_fx_held & ~(1u << w));
+    }
+    if (w < 0 && bl >= NPARTS && bl < 11) {
+        static const uint8_t fxb[6] = {2, 6, 3, 12, 13, 14};
+        if (!down && (jam_fx_held & (1u << (bl - NPARTS)))) {
+            jam_fx_held = (uint16_t)(jam_fx_held & ~(1u << (bl - NPARTS)));
+            perf_jam_toggle(fxb[bl - NPARTS], 0);
+            return;
+        }
+        if (down)
+            jam_fx_held = (uint16_t)(jam_fx_held & ~(1u << (bl - NPARTS)));
+    }
     if (w >= 0 && w < 16) {
         if (!down && (jam_os_held & (1u << w))) {
             jam_os_held = (uint16_t)(jam_os_held & ~(1u << w));
@@ -3208,6 +3364,8 @@ static void jam_key(int k, int down, int w, int bl)
         else if (bl >= NPARTS && bl < 11) {
             /* DRAFT JAM FX black 6-11: PHASER FLANGE CHORUS TREMOLO PAN PITCH */
             static const uint8_t jam_fx_black[6] = {2, 6, 3, 12, 13, 14};
+            if (down)
+                jam_fx_held = (uint16_t)(jam_fx_held | (1u << (bl - NPARTS)));
             perf_jam_toggle(jam_fx_black[bl - NPARTS], down);
         }
         return;
@@ -3249,22 +3407,24 @@ static void jam_key(int k, int down, int w, int bl)
         os_key_event(down, w, -1);         /* REC armed: white 1-16 one-shots */
         return;
     }
-    if (w > 8) {
-        /* DRAFT JAM FX white 10-16: ECHO DUB DRIVE CRUSH LOW HIGH SUB */
+    if (w >= 6 && w <= 12) {
+        /* DRAFT JAM FX white 7-13: ECHO DUB DRIVE CRUSH LOW HIGH SUB */
         static const uint8_t jam_fx_white[7] = {0, 11, 9, 10, 4, 5, 15};
-        perf_jam_toggle(jam_fx_white[w - 9], down);
+        if (down)
+            jam_fx_held = (uint16_t)(jam_fx_held | (1u << w));
+        perf_jam_toggle(jam_fx_white[w - 6], down);
         return;
     }
     if (!down)
         return;
-    if (code_ready && (w == 6 || w == 7 || w == 8)) {
-        /* 4 digits typed: white 7 techno, 8 techno rebetiko,
-         * 9 breakbeat -- the same track the code made before */
+    if (code_ready && w >= 13) {
+        /* 4 digits typed: white 14 techno, 15 techno rebetiko,
+         * 16 breakbeat -- the same track the code made before */
         uint16_t code = code_in;
         code_ready = 0; code_in_n = 0; code_in = 0;
-        if (w == 6)
+        if (w == 13)
             techno_generate_code(code);
-        else if (w == 8)
+        else if (w == 15)
             breakbeat_generate_code(code);
         else {
             rebetiko_generate_code(code);
@@ -3278,7 +3438,7 @@ static void jam_key(int k, int down, int w, int bl)
         jam_section_call(w);
     } else if (w == 4) {                   /* AUTO on/off: it evolves, you can stop it */
         if (!(cur_pat()->komp & KOMP_ARRANGE)) {
-            warn("NO SONG YET: OCT+ OR 7/8", 0);
+            warn("NO SONG YET: PRESS 14-16", 0);
             return;
         }
         if (seq.song_on) {
@@ -3290,20 +3450,20 @@ static void jam_key(int k, int down, int w, int bl)
         say(seq_jam_auto_on(&seq) ? "AUTO ON" : "AUTO OFF", 0);
     } else if (w == 5) {                   /* white 6: the fill bar, next bar */
         jam_section_call(seq_jam_section(&seq));
-    } else if (w == 6) {                   /* white 7: a whole techno track */
+    } else if (w == 13) {                  /* white 14: a whole techno track */
         /* genre change asks first, consistently: techno and breakbeat
          * share KOMP_TECHNO, so the style tells them apart -- a
          * breakbeat pattern (style >= TEC_BREAK) is a different genre
          * here, exactly like rebetiko (Jiannis 2026-12-19) */
         if (pattern_used(cur_pat()) &&
             (!(cur_pat()->komp & KOMP_TECHNO) ||
-             pattern_ethnic_style(cur_pat()) >= TEC_BREAK))
+             (pattern_ethnic_style(cur_pat()) == TEC_BREAK || pattern_ethnic_style(cur_pat()) == TEC_BREAK_SOFT)))
             ask(ACT_TECHNO, 0, "NEW TECHNO TRACK?", "CLEARS THIS PATTERN");
         else {
             techno_generate();
             mark_dirty();
         }
-    } else if (w == 7) {                   /* white 8: a whole rebetiko track */
+    } else if (w == 14) {                  /* white 15: a whole rebetiko track */
         if (pattern_used(cur_pat()) && !(cur_pat()->komp & KOMP_REBETIKO))
             ask(ACT_REBETIKO, 1, "NEW TECHNO REBETIKO?", "CLEARS THIS PATTERN");
         else {
@@ -3311,10 +3471,10 @@ static void jam_key(int k, int down, int w, int bl)
             jam_intro_start("TECHNO REBETIKO INTRO");
             mark_dirty();
         }
-    } else if (w == 8) {                   /* white 9: a whole breakbeat track */
+    } else if (w == 15) {                  /* white 16: a whole breakbeat track */
         if (pattern_used(cur_pat()) &&
             (!(cur_pat()->komp & KOMP_TECHNO) ||
-             pattern_ethnic_style(cur_pat()) < TEC_BREAK))
+             !(pattern_ethnic_style(cur_pat()) == TEC_BREAK || pattern_ethnic_style(cur_pat()) == TEC_BREAK_SOFT)))
             ask(ACT_BREAK, 0, "NEW BREAKBEAT TRACK?", "CLEARS THIS PATTERN");
         else {
             breakbeat_generate();
@@ -3352,6 +3512,7 @@ static void perf_clear(void)
     seq.perf16 = 0;
     pf_latched = 0;
     pf_suppress = 0;
+    jam_fx_held = 0;
     pf_last_key = -1;
     perf_apply_fx();
 }
@@ -3368,6 +3529,8 @@ static void page_transition_cleanup(void)
 {
     int perf = perf_fx_page() || jam_page();   /* DRAFT JAM FX share PERFX */
     int os = oneshot_page() || home_808mix_page() || jam_page() ||
+             engine_oneshot_loop_state() == OSL_ARMED ||
+             engine_oneshot_loop_state() == OSL_RECORDING ||
              ((ui.view == V_MIX || ui.view == V_FX) && !perf_fx_page());
     /* the context a preview note's key-up is routed by: view, page, part,
      * overlay, keyboard on/off, step/pattern bank. Any change while a
@@ -3560,6 +3723,32 @@ static void key_event(int k, int down)
     int w = KEY_WHITE[k], bl = KEY_BLACK[k], wp = w >= 0 ? ui.pbank * 16 + w : -1;   /* wp: a white key's pattern */
     if (ui.overlay == O_ASK || ui.view == V_PERF || perf_testing())
         return;
+    /* REC LOOP take on any page (Jiannis 2026-12-22): while armed/
+     * recording the white keys are the one-shots and black 6-8
+     * throw, wherever you are; the release goes back to the
+     * one-shot that took the press (jam_os_held), even after the
+     * take ends or the page changes. HOME/SAVE combos keep their
+     * jobs. Other black keys keep their page job (mutes etc.). */
+    if (ui.overlay == O_NONE && !(ui.btn & ((1u << B_HOME) | (1u << B_SAVE)))) {
+        int ost = engine_oneshot_loop_state();
+        if (w >= 0 && !down && (jam_os_held & (1u << w))) {
+            jam_os_held = (uint16_t)(jam_os_held & ~(1u << w));
+            os_key_event(0, w, -1);
+            return;
+        }
+        if ((ost == OSL_ARMED || ost == OSL_RECORDING) && !jam_page()) {
+            if (w >= 0) {
+                if (down)
+                    jam_os_held = (uint16_t)(jam_os_held | (1u << w));
+                os_key_event(down, w, -1);
+                return;
+            }
+            if (bl >= NPARTS && bl < OS_NTHROW) {
+                os_key_event(down, -1, bl);
+                return;
+            }
+        }
+    }
     if (down && w >= 0 && (ui.btn & (1u << B_SAVE))) {     /* SAVE held + white key: paste the pattern here */
         ui.btn_used |= 1u << B_SAVE;
         if (all_on(wp))
@@ -3933,7 +4122,8 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
              * levels stay exactly; on recall of a HYBRID-BORN pattern
              * (restore=2, cast marker below) its generation seating
              * comes back exactly. Generation itself is restore=0. */
-            if (restore != 1 && techno && v->style < 4) {
+            if (restore != 1 && techno && (v->style < 4 || v->style == 6 ||
+                                       v->style == 7)) {
                 /* HYBRID CAST SEATING: level for the
                  * instrument actually drawn, every lane audible.
                  * Sub/round basses sit quieter raw, so they come
@@ -3967,7 +4157,12 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         }
         pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_PAN),
                  pan_[PART_SYNTH2] + v->s2_pan);
-        pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127); /* v4: SYNTH 3 present in every generator */
+        /* SYNTH 3 level seating by cast version: live-generated
+         * patterns recall at 127 exactly as saved; this draft
+         * seats 112 (present, not too loud). Breakbeat below
+         * overrides to 127 in every version, as live. */
+        pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL),
+                 restore == 1 || restore == 2 ? 127 : 112);
         if (techno && (v->style == 4 || v->style == 5)) {
             /* DRAFT BREAKBEAT v3 seating, AFTER the cast trim (the
              * trim used to overwrite SYNTH 3 back to the techno
@@ -3998,6 +4193,18 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         if (v->s2_filt)
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_FILTER),
                      64 + v->s2_filt);
+        if (!techno && v->s2_engine == 2 &&
+            (v->s2_preset == 1 || v->s2_preset == 2)) {
+            static const uint8_t pp[3] = {PLUCK_BODY, PLUCK_PICK, PLUCK_DAMP};
+            static const uint8_t sh[3] = {0, 1, 3};
+            int k;
+            for (k = 0; k < 3; k++) {
+                int val = pluck_preset_value(v->s2_preset, pp[k]) + v->s2_shape[sh[k]];
+                if (val < 0) val = 0;
+                if (val > 127) val = 127;
+                pref_set(PR(R_ENG, T_303, 2, pp[k]), val);
+            }
+        }
         if (techno && v->s2_engine == 2 && v->s2_preset == 4) {
             /* DRAFT BREAKBEAT E-Guitar pots: shape[0] = distortion
              * drive over the BODY pot, shape[3] = palm-mute DAMP */
@@ -4113,29 +4320,41 @@ static int cast_aligned(void)
             return -1;
     return p;
 }
-/* HYBRID-BORN MARKER (from 0.2.65; draft round 3): a pattern generated by
- * the hybrid draft records the COMPLEMENT of its cast seed in
- * pat_cast_seed, while the Synth 3 lane keeps the seed itself. A
- * pattern generated by live 0.2.64 (or earlier pattern-cast builds)
- * records the seed exactly. So recall can tell them apart with no
- * format change and no new storage: exact record = old pattern,
- * recall its base cast; complement record = hybrid-born, recall its
- * generation seating. Downgrade is safe too: live firmware sees a
- * record that does not match the lane, so it never re-derives a
- * hybrid-born pattern -- it keeps the saved/global sound. Copy and
- * favourite already copy the record with the pattern; undo/redo
- * restore the lane, so the record matches again exactly when the
- * hybrid-born pattern itself is back. */
-static int cast_hybrid_born(int pat)
+/* CAST VERSION MARKER: pat_cast_seed encodes which algorithm
+ * generated the pattern, the Synth 3 lane keeping the seed itself:
+ * exact record = pre-hybrid, complement = live 0.2.65/0.2.66
+ * hybrid (8 combos, SYNTH 3 level 127), seed^CAST_SEED_DRAFT_XOR =
+ * this draft (16 combos, track-aware, SYNTH 3 level 112). No format
+ * change, no new storage. Downgrade is safe: live firmware sees a
+ * draft record as a non-match and keeps the saved sound. Copy and
+ * favourite copy the record; undo/redo restore the lane, so the
+ * record matches again exactly when that pattern itself is back.
+ * Patterns from the previous intro/ending draft carry the live
+ * complement marker, so they recall with the live algorithm here --
+ * that draft was never live or on a device. */
+/* 0 none, 1 pre-hybrid (exact record), 2 live hybrid (complement),
+ * 3 this draft (seed ^ CAST_SEED_DRAFT_XOR). The draft widened the
+ * cast 8 -> 16 combos; without the version, recalling a live
+ * pattern here re-derived a different cast (ChatGPT audit 2). */
+static int cast_version_of(int pat)
 {
-    return pat_cast_seed[pat] != 0 &&
-           pat_cast_seed[pat] == ~proj.pat[pat].bass[3].gen.seed;
+    uint32_t rec = pat_cast_seed[pat];
+    uint32_t lane = proj.pat[pat].bass[3].gen.seed;
+    if (!rec || !lane)
+        return 0;
+    if (rec == lane)
+        return 1;
+    if (rec == ~lane)
+        return 2;
+    if (rec == (lane ^ CAST_SEED_DRAFT_XOR))
+        return 3;
+    return 0;
 }
 static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
 {   /* the seed itself, from either record form (manual regen /
      * variation keep the cast: the lane must get the seed back,
      * never the complement marker) */
-    if (record == ~lane)
+    if (record == ~lane || record == (lane ^ CAST_SEED_DRAFT_XOR))
         return lane;
     return record;
 }
@@ -4144,9 +4363,7 @@ static int cast_has_cast(int pat)
     const pattern_t *p = &proj.pat[pat];
     return (p->komp & KOMP_ARRANGE) &&
            (p->komp & (KOMP_REBETIKO | KOMP_TECHNO)) &&
-           pat_cast_seed[pat] != 0 &&
-           (pat_cast_seed[pat] == p->bass[3].gen.seed ||
-            cast_hybrid_born(pat));
+           cast_version_of(pat) != 0;
 }
 static void cast_note_applied(void)
 {
@@ -4162,7 +4379,7 @@ static void cast_generated(int pat, uint32_t seed)
 {
     int k;
     cast_pat = (int8_t)pat;
-    pat_cast_seed[pat] = ~seed;   /* hybrid-born marker (above) */
+    pat_cast_seed[pat] = seed ^ CAST_SEED_DRAFT_XOR; /* draft cast marker */
     for (k = 0; k < 4; k++)
         pat_cast_ovr[pat][k] = 0;
     if (lock_applied) {
@@ -4186,7 +4403,8 @@ static void cast_apply(int pat)
     pattern_t *p = &proj.pat[pat];
     auto_vary_t v;
     uint32_t seed = p->bass[3].gen.seed;  /* the lane seed itself */
-    int hybrid = cast_hybrid_born(pat);
+    int version = cast_version_of(pat);   /* 1 pre, 2 live, 3 draft */
+    int hybrid = version >= 2;
     int techno = (p->komp & KOMP_TECHNO) != 0;
     if (!seed)
         return;
@@ -4195,7 +4413,7 @@ static void cast_apply(int pat)
      * mixer trims restore-guarded in auto_apply_vary. A HYBRID-BORN
      * pattern (complement marker) re-derives with the seating it
      * was generated with, exactly (ChatGPT audits 2026-12-20). */
-    pattern_hybrid_cast_recall(hybrid ? 0 : 1);
+    pattern_cast_version(version == 3 ? 0 : version == 2 ? 1 : 2);
     if (techno) {
         int style = p->drum[0].rsv[0];
         if (style >= NTEC_STYLE)
@@ -4203,19 +4421,22 @@ static void cast_apply(int pat)
         pattern_auto_vary_style(seed, style, &v);
     } else
         pattern_auto_vary_world(seed, pattern_reb_world(p), &v);
-    pattern_hybrid_cast_recall(0);
+    if (version == 3)
+        pattern_cast_track(p, &v, techno, seed); /* same scoring as gen */
+    pattern_cast_version(0);
     undo_commit_maybe();                   /* what came before is its own step */
     {
         uint8_t dirty = ui.dirty;          /* a recall is not an edit: it must not
                                             * trigger the autosave (pref_set marks
                                             * dirty) and overwrite the saved project */
-        auto_apply_vary(&v, techno, hybrid ? 2 : 1);
+        auto_apply_vary(&v, techno, version); /* restore=version */
         if (pat_cast_ovr[pat][0]) {        /* the player's own preset tweaks */
             pref_set(PR(R_ENG, T_303, 1, SYNTHFM_NPARAMS), pat_cast_ovr[pat][0] - 1);
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), pat_cast_ovr[pat][1] - 1);
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS + 1), pat_cast_ovr[pat][2] - 1);
             pref_set(PR(R_ENG, T_S3, 0, S3_PRESET), pat_cast_ovr[pat][3] - 1);
-            if (hybrid && techno && v.style < 4) {
+            if (hybrid && techno && (v.style < 4 || v.style == 6 ||
+                                     v.style == 7)) {
                 /* Round 4: the hybrid mixer trims in auto_apply_vary
                  * were seated for the cast's drawn presets; when the
                  * final preset is an override (a locked part kept its
@@ -4293,13 +4514,16 @@ static void rebetiko_generate(int auto_mode)
     uint8_t scale = mel->gen.scale;
     int32_t code = reb_code_set ? reb_code_next : -1;
     uint32_t seed = plat_ms() ^ (ui.frame << 7) ^ ((uint32_t)seq.ppat[PART_808] << 19);
+    int old_style = (p->komp & KOMP_TECHNO)
+                        ? pattern_ethnic_style(p) : -1;
+    uint32_t old_seed = p->bass[0].gen.seed;
     reb_code_set = 0;
     /* one undo step (gen_begin/gen_end); LOCK PART only on the JAM
      * AUTO press, and seed notes win over a melody lock that once */
     gen_begin(2, auto_mode && !ui.reb_nseed);
     if (auto_mode && !ui.reb_nseed) {
         /* AUTO draws its code first: the track is the code's, so
-         * typing CG-xxxx + white 8 (or ?seed=CG-Rxxxx) remakes it.
+         * typing CG-xxxx + white 15 (or ?seed=CG-Rxxxx) remakes it.
          * Seed notes override the root, so a seeded song has no code. */
         if (code < 0) {
             code = song_code_draw();
@@ -4331,7 +4555,7 @@ static void rebetiko_generate(int auto_mode)
     if (empty && scale < 6)
         scale = 6;                    /* the first song: Hijaz (a chosen dromos 7-10 stays) */
     if (auto_mode) {
-        /* AUTO (JAM white 8): a drawn root/tempo/cast each press;
+        /* AUTO (JAM white 15): a drawn root/tempo/cast each press;
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
         int lroot;
@@ -4350,6 +4574,7 @@ static void rebetiko_generate(int auto_mode)
         pattern_generate_rebetiko_world(p, ui.reb_nseed ? mel->gen.root
                                                   : lroot >= 0 ? (uint8_t)lroot : v.root,
                                   scale, seed, seed_notes, ui.reb_nseed, v.world);
+        pattern_cast_track(p, &v, 0, seed); /* cast fits this track */
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
@@ -4357,6 +4582,8 @@ static void rebetiko_generate(int auto_mode)
         p->bass[3].gen.seed = seed; /* pattern-cast: its instruments come back with it */
         lock_restore(p, 2);
         cast_generated(seq.ppat[PART_808], seed);
+        modulation_lane_sync(seq.ppat[PART_808], -1, old_style,
+                             old_seed, 0, 0);  /* leaving techno */
         gen_end(2);
         if (lock_applied) {
             char t[24];
@@ -4381,7 +4608,7 @@ static void rebetiko_generate(int auto_mode)
          * never survived a generation). 0.2.37: the song opens on the
          * INTRO and stays there, AUTO off (was: the THEME at once) --
          * the player calls theme/answer/ending by hand on the JAM
-         * page. Only the JAM white 8 AUTO track advances by itself
+         * page. Only the JAM white 15 AUTO track advances by itself
          * (intro 4 bars, then the sequence). The generation and
          * sound are unchanged. */
         if (empty)   /* the first song: the strings lead (a set cast is respected after) */
@@ -4404,12 +4631,14 @@ static void rebetiko_generate(int auto_mode)
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);   /* INTRO, and stay: AUTO off */
         ui.reb_nseed = 0;
+        modulation_lane_sync(seq.ppat[PART_808], -1, old_style,
+                             old_seed, 0, 0);  /* leaving techno */
         gen_end(2);
     }
     say("TECHNO REBETIKO", 0);
 }
 
-/* PLAY the intro loop: the one-press tracks (JAM white 7/8) open on
+/* PLAY the intro loop: the one-press tracks (JAM white 14/15/16) open on
  * the INTRO and stay there (0.2.37, the user's call) -- no automatic
  * section advance after generation. The player moves build -> drop
  * -> break by hand (white 1-4), or switches AUTO on himself (white
@@ -4426,7 +4655,7 @@ static void jam_intro_start(const char *what)
         say_long(what);
 }
 
-/* JAM white 7: a whole ethnic-techno track in this pattern -- 808
+/* JAM white 14: a whole techno track in this pattern -- 808
  * groove, acid 303 in front, Synth 1 bass, electronic Synth 2/3,
  * sections stored -- opening on the intro loop; the player calls
  * build/drop/break by hand or switches AUTO on (white 5). */
@@ -4438,6 +4667,10 @@ static void techno_generate_genre(int genre)
     uint16_t code = tec_code_set ? tec_code_next : song_code_draw();
     uint32_t seed = song_seed(code, genre);
     auto_vary_t v;
+    int old_style = (p->komp & KOMP_TECHNO)
+                        ? pattern_ethnic_style(p) : -1;
+    uint32_t old_seed = p->bass[0].gen.seed;
+    int lane_ok = 1;
     tec_code_set = 0;
     gen_begin(genre, 1);              /* one undo step; LOCK PART captured */
     song_code = code;
@@ -4449,16 +4682,24 @@ static void techno_generate_genre(int genre)
     if (lock_root() >= 0)
         v.root = (uint8_t)lock_root();   /* a locked pitched part keeps the key */
     pattern_generate_techno(p, v.root, seed, v.style);
+    pattern_cast_track(p, &v, 1, seed);     /* cast fits this track */
     rebetiko_align_parts();
     seq_jam_restart_intro(&seq, 0);   /* intro from the downbeat, and stay */
     auto_apply_vary(&v, 1, 0);
     p->bass[3].gen.seed = seed;     /* pattern-cast: its instruments come back with it */
     lock_restore(p, genre);
     cast_generated(seq.ppat[PART_808], seed);
+    lane_ok = modulation_lane_sync(seq.ppat[PART_808], v.style,
+                                   old_style, old_seed,
+                                   p->bass[0].gen.seed,
+                                   lock_applied &&
+                                   lock_part == PART_303A + 1);
     gen_end(genre);
-    put_s(gen_banner, v.style == 1 ? "TECHNO DUB" :
+    put_s(gen_banner, !lane_ok ? "MODULATION: MOTION FULL" :
+          v.style == 1 ? "TECHNO DUB" :
           v.style == 2 ? "TECHNO ENERGY" :
-          v.style == 3 ? "TECHNO ETHNIC" :
+          v.style == 3 ? "TECHNO ETHNIC" : v.style == 6 ? "TECHNO MINIMAL" :
+          v.style == 7 ? "TECHNO MODULATION" :
           v.style == 4 ? "BREAKBEAT" :
           v.style == 5 ? "BREAKBEAT SOFT" : "TECHNO ACID");
     jam_intro_start(gen_banner);
@@ -4469,7 +4710,7 @@ static void techno_generate_genre(int genre)
     } else if (lock_dropped)
         say_long("LOCK OFF: NEW GENRE");
 }
-/* load a song code (JAM SEL+digits then white 7/8, or the emulator's
+/* load a song code (JAM SEL+digits then white 14/15/16, or the emulator's
  * ?seed=CG-T4821): the same track, drawn again from the code alone */
 static void techno_generate(void) { techno_generate_genre(1); }
 static void breakbeat_generate(void) { techno_generate_genre(3); }
@@ -4617,14 +4858,16 @@ static void button_tap(int b)
             ask(ACT_CLEAR_PART, ui.part, t, "IN THIS PATTERN?");
             break;
         }
-        if (jam_page() && ui.overlay == O_NONE) {
-            /* JAM (0.2.54, Jiannis): the red REC switch arms/cancels the
-             * REC LOOP, exactly knob 1's ARM/OFF -- armed: cancel;
-             * recording: end the take early, keeping it; else arm
-             * (overdub over a playing loop). Knob 1 keeps working and
-             * shows the same state. HOME + REC undo and SAVE + REC
-             * clear above are untouched, and on every other page REC
-             * still toggles pattern recording below. */
+        if (ui.overlay == O_NONE && (!part_view() ||
+            engine_oneshot_loop_state() == OSL_ARMED ||
+            engine_oneshot_loop_state() == OSL_RECORDING)) {
+            /* REC LOOP everywhere (Jiannis 2026-12-22: it only worked
+             * on JAM): the red REC switch arms/cancels the loop on
+             * HOME/MIX/FX/SONG/GLOBAL pages too, and ends a take from
+             * any page. On part/seq/gen pages REC keeps its pattern
+             * recording job below, unless a take is running.
+             * Armed: cancel; recording: end the take early, keeping
+             * it; else arm (overdub over a playing loop). */
             int st = engine_oneshot_loop_state();
             pref_set(PR(R_ONESHOT, 4, 0, 0),
                      !(st == OSL_ARMED || st == OSL_RECORDING));
@@ -4726,9 +4969,9 @@ static void button_tap(int b)
                         if (up) {
                             /* JAM OCT+ on a techno track: a NEW track of
                              * the same genre (breakbeat stays breakbeat),
-                             * like white 7/9. No question. */
+                             * like white 14/16. No question. */
                             if (song_genre == 3 ||
-                                pattern_ethnic_style(p) >= TEC_BREAK)
+                                (pattern_ethnic_style(p) == TEC_BREAK || pattern_ethnic_style(p) == TEC_BREAK_SOFT))
                                 breakbeat_generate();
                             else
                                 techno_generate();
@@ -4746,8 +4989,15 @@ static void button_tap(int b)
                                 uint32_t keep_lane = cast_lane_seed(
                                     pat_cast_seed[seq.ppat[PART_808]],
                                     p->bass[3].gen.seed);
+                                int var_style = pattern_ethnic_style(p);
+                                uint32_t var_old_seed = p->bass[0].gen.seed;
+                                engine_oneshot_loop(0, 0);  /* new variation: REC LOOP clears */
                                 pattern_generate_techno(p, p->bass[2].gen.root, seed,
-                                                        (uint8_t)pattern_ethnic_style(p));
+                                                        (uint8_t)var_style);
+                                modulation_lane_sync(seq.ppat[PART_808],
+                                                     var_style, var_style,
+                                                     var_old_seed,
+                                                     p->bass[0].gen.seed, 0);
                                 /* pattern-cast: a variation keeps its cast, so
                                  * the recorded seed goes back in the lane */
                                 if (pat_cast_seed[seq.ppat[PART_808]])
@@ -4760,14 +5010,14 @@ static void button_tap(int b)
                             rebetiko_align_parts();
                             pattern_apply_section(p, sec, 0);
                             /* 0.2.30: a variation keeps its cast/tempo --
-                             * only OCT+ / white 7 draw a new track */
+                             * only OCT+ / white 14 draw a new track */
                             seq.bpm = bpm;
                             proj.set.bpm_x10 = (uint16_t)(bpm * 10.0f + 0.5f);
                             seq_jam_reset(&seq, sec);
                             if (aut)
                                 seq_jam_auto(&seq, 1);
                             song_genre = 0;
-                            say(pattern_ethnic_style(p) >= TEC_BREAK ? "BREAKBEAT VARIATION" : "TECHNO VARIATION", 0);
+                            say((pattern_ethnic_style(p) == TEC_BREAK || pattern_ethnic_style(p) == TEC_BREAK_SOFT) ? "BREAKBEAT VARIATION" : "TECHNO VARIATION", 0);
                         }
                     } else if (up) {
                         if (pattern_used(p) && !(p->komp & KOMP_REBETIKO)) {
@@ -4793,6 +5043,7 @@ static void button_tap(int b)
                         warn("NO SONG YET: OCT+ MAKES ONE", 0);
                         break;
                     } else {
+                        engine_oneshot_loop(0, 0);  /* mutated song: REC LOOP clears */
                         pattern_mutate_rebetiko(p, seed);
                         rebetiko_align_parts();
                         song_genre = 0;
@@ -5577,13 +5828,14 @@ static int step_of(int col) { return ui.spage * 16 + col; }
 static int32_t col_x(int c) { return GX + c * 13 + (c >> 2); }   /* a pixel between beats */
 
 #define DROW 11                                    /* drum rows: 12 of them over both bands, a gap under */
-/* JAM (0.2.17): the four sections big, the one playing lit, the queued one
- * blinking; below, AUTO / FILL / TECHNO / REBETIKO as the white keys 5-8. */
+/* JAM: the four sections big, the one playing lit, the queued one
+ * blinking; below, AUTO 5 / FILL 6 / TECHNO 14 / REBETIKO 15 / BREAK 16. */
 static void draw_jam(int band)
 {
     int i, cur = seq_jam_section(&seq), pend = seq_jam_pending(&seq);
     int blink = (ui.frame & 8u) != 0;
     static const char *const row2[5] = {"AUTO", "FILL", "TECHNO", "REBETIKO", "BREAK"};
+    static const char *const row2n[5] = {"5", "6", "14", "15", "16"};
     for (i = 0; i < 4; i++) {
         int x = 4 + (i & 1) * 118, y = (i >> 1) * 46 + 2 - band * BAND_H;
         int on = i == cur && (cur_pat()->komp & KOMP_ARRANGE);
@@ -5592,12 +5844,14 @@ static void draw_jam(int band)
             continue;
         box(x, y, 114, 42, on ? C_AMB : (i == pend && blink) ? dim(C_AMB, 4) : C_LINE);
         text_c(x + 57, y + 8, &FONT_B, sec_name(i), on ? C_BLACK : C_WHITE);
+        if (pattern_section_edit_count(cur_pat(), i) > 0)
+            text_c(x + 106, y + 4, &FONT_B, "*", on ? C_BLACK : C_AMB);
         text_c(x + 57, y + 28, &FONT_XS, num, on ? C_BLACK : C_GRAY);
     }
     for (i = 0; i < 5; i++) {
         int x = 4 + i * 47, y = 94 - band * BAND_H;
         int on = i == 0 && seq_jam_auto_on(&seq);
-        char num[2] = {(char)('5' + i), 0};
+        const char *num = row2n[i];
         if (y < -40 || y >= BAND_H)
             continue;
         box(x, y, 44, 40, on ? C_AMB : C_LINE);
@@ -6479,19 +6733,20 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
             *c = "LOOP REPEATS";
             return C_AMB;
         }
-        *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4: SECTION, NEXT BAR";
-        *b = "5 AUTO 6 FILL 7 TEC 8 REB";
+        *a = seq_jam_auto_on(&seq) ? "AUTO ON: 5 STOPS IT" : "1-4 SEC 5 AUTO 6 FILL";
+        *b = "14 TEC 15 REB 16 BRK";
         if (lock_part && !code_ready && !code_in_n) {
-            *a = "1-4: SECTION";
-            *b = "7 TEC 8 REB";
+            *a = "1-4 SEC 5 AUTO 6 FILL";
+            *b = "14 TEC 15 REB 16 BRK";
             put_s(put_s(lock_txt, "LOCK "), PART_N[lock_part - 1]);
             *c = lock_txt;
         } else if (code_ready || code_in_n || song_genre) {
             char *ct = code_txt;
-            *a = "1-4: SECTION";
-            *b = "7 TEC 8 REB";
+            *a = "1-4 SEC 5 AUTO 6 FILL";
+            *b = "14 TEC 15 REB 16 BRK";
             if (code_ready || code_in_n)
-                put_s(put_code(ct, code_in), code_ready ? " 7=TEC 8=REB" : " ...");
+                put_s(put_code(ct, code_in),
+                      code_ready ? " 14/15/16" : " ...");
             else
                 put_s(put_code(ct, song_code), song_genre == 1 ? " TECHNO" : song_genre == 3 ? " BREAKBEAT" : " REBETIKO");
             *c = ct;
@@ -6798,9 +7053,9 @@ static void leds(void)
     int blink = (ui.frame & 8u) != 0;
     if (seq.playing && eng_step[TRK_DRUM] % 4 == 0)
         b |= 1u << B_PLAY;
-    if (ui.rec || (jam_page() && (engine_oneshot_loop_state() == OSL_ARMED ||
-                                  (engine_oneshot_loop_state() == OSL_RECORDING && blink))))
-        b |= 1u << B_REC;   /* JAM: the red REC lights for the loop too */
+    if (ui.rec || engine_oneshot_loop_state() == OSL_ARMED ||
+        (engine_oneshot_loop_state() == OSL_RECORDING && blink))
+        b |= 1u << B_REC;   /* red REC lights for the loop on every page */
     if (ui.view == V_HOME || ui.view == V_SONG || (seq.song_on && blink))
         b |= 1u << B_HOME;
     if (ui.view == V_SEQ)
@@ -6851,22 +7106,26 @@ static void leds(void)
             } else {
             static const uint8_t jam_fx_white[7] = {0, 11, 9, 10, 4, 5, 15};
             static const uint8_t jam_fx_black[6] = {2, 6, 3, 12, 13, 14};
-            /* Jiannis 2026-12-17: white 1-9 lit (sections/AUTO/
-             * FILL/genres), white 10-16 and black FX keys dark
-             * unless their effect is active. Pending section
-             * blinks dim so the cue still reads. */
-            for (i = 0; i < 9; i++) {
+            /* Jiannis 2026-12-21: white 1-6 lit (sections/AUTO/
+             * FILL) and the genre keys white 14-16 lit far right;
+             * white 7-13 and black FX keys dark unless their
+             * effect is active. Pending section blinks dim so
+             * the cue still reads. On the emulator the lit white
+             * keys already glow orange. */
+            for (i = 0; i < 6; i++) {
                 if (i < 4 && (int)i == pend && (int)i != cur && !blink)
                     d |= 1u << WHITE_KEY[i];
                 else
                     k |= 1u << WHITE_KEY[i];
             }
+            for (i = 13; i < 16; i++)     /* genres: TECHNO/REBETIKO/BREAKBEAT */
+                k |= 1u << WHITE_KEY[i];
             (void)cur;
-            for (i = 0; i < 7; i++) {      /* white 10-16: FX, dark unless active */
+            for (i = 0; i < 7; i++) {      /* white 7-13: FX, dark unless active */
                 int fx = jam_fx_white[i];
                 if (((seq.perf16 >> fx) & 1u) &&
                     (!((pf_latched >> fx) & 1u) || blink))
-                    k |= 1u << WHITE_KEY[9 + i];
+                    k |= 1u << WHITE_KEY[6 + i];
             }
             for (i = 0; i < 6; i++) {      /* black 6-11: FX, dark unless active */
                 int fx = jam_fx_black[i];

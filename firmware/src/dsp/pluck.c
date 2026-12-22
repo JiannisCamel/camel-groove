@@ -194,6 +194,16 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
     v->ap_len = -1.0f;              /* allpass coeff recomputed on first render */
     {
         float burst_step = 6.28318530718f / (float)ni;   /* 0.2.26: no divide per sample */
+        /* CPU draft5: sine burst by recurrence, not fm_sinf per sample.
+         * Same burst within the recurrence's sine error (up to ~0.0012
+         * on the longest line, scaled by burst_amp/gain to a couple of
+         * int16 LSB in the buffer; cpu_opt_test checks it against the
+         * old fm_sinf formula); note-on is the spike that lands on a
+         * step boundary in a dense rebetiko build. */
+        float burst_sin = 0.0f, burst_sin_prev = -fm_sinf(burst_step);
+        float burst_k = 2.0f * fm_cosf(burst_step);
+        float burst_amp = s->instrument == 4 ? 0.07f : s->instrument == 0 ? 0.10f : 0.15f;
+        float gain = vel * 0.55f * (ni < 90 ? 1.35f : ni < 140 ? 1.18f : 1.0f);
         float sm = 0.0f;            /* E-Guitar excitation smoothing */
     for (i = 0; i < ni; i++) {
         float e = (float)(((int32_t)(rng_next(&s->rng) >> 17) & 0x7FFF) - 16384) * (1.0f / 16384.0f);
@@ -203,7 +213,9 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
          * over every harmonic, so the fundamental comes out ~16% of the noise.
          * The burst puts the string's body under the pick (a real plucked
          * string's fundamental is strong); the noise still gives the attack. */
-        x += (s->instrument == 4 ? 0.07f : s->instrument == 0 ? 0.10f : 0.15f) /* v8: less organ fundamental, pick speaks */ * fm_sinf(burst_step * (float)i); /* guitar: fundamental body under the crunch */  /* 0.2.36: was 0.6 -- the burst drowned the pick harmonics */
+        x += burst_amp * burst_sin; /* v8: less organ fundamental, pick speaks */
+        { float ns = burst_k * burst_sin - burst_sin_prev;
+          burst_sin_prev = burst_sin; burst_sin = ns; }
         prev = e;
         if (s->instrument == 4) {   /* wound-string pick: smoothed
                                      * excitation, attack without
@@ -214,7 +226,7 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
         }
         /* 0.2.25: a little excitation headroom (0.90) + softer pick and
          * volume 84; solo peak was 0.66-0.74, RMS 0.20-0.29. */
-        v->line[i] = (int16_t)(fm_clampf(x * vel * 0.55f * (ni < 90 ? 1.35f : ni < 140 ? 1.18f : 1.0f) /* 0.2.36: high strings died (A5 peak 0.037); headroom kept by clamp */, -1.0f, 1.0f) * 32767.0f);
+        v->line[i] = (int16_t)(fm_clampf(x * gain, -1.0f, 1.0f) * 32767.0f);
     }
     }
     for (; i < PLUCK_LINE; i++)
@@ -225,7 +237,7 @@ static void excite(pluck_t *s, pluck_voice_t *v, float vel, float detune)
      * the highs first (the pluck's character). */
     {
         float t60 = PRESETS[s->instrument].t60 * (0.5f + s->sustain) * (1.0f - 0.4f * s->damp);
-        float f = pluck_line_hz(v->note) * detune;
+        /* f from above: same note/detune, no second exp2 at note-on */
         if (t60 < 0.2f)
             t60 = 0.2f;
         v->g = fm_expf(-6.907755279f / (f * t60));

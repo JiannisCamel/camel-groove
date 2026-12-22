@@ -44,7 +44,7 @@ tapkey w2
 tapkey w2
 tapkey w2
 release SEL
-tapkey w8
+tapkey w15
 wait 400
 expect pattern 2
 expect songgenre 3
