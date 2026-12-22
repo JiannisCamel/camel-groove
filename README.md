@@ -1,4 +1,6 @@
-<p align="center"><img src="https://camel-groove.netlify.app/img/camel-groove-logo-square.png" alt="Camel Groove logo" width="420"></p>
+<p align="center"><img src="https://camel-groove.netlify.app/press/assets/camel-groove-logo-square.png" alt="Camel Groove logo" width="420"></p>
+
+<p align="center"><img src="https://camel-groove.netlify.app/img/card.png" alt="CAMEL GROOVE — TECHNO, TECHNO-REBETIKO, BREAKBEAT. One compact groovebox for the M-VAVE FM-1, by JiannisCamel" width="720"></p>
 
 # CAMEL GROOVE by JiannisCamel
 
