@@ -43,7 +43,7 @@ key w14 down
 wait 200
 key w14 up
 tap SEL
-said PIRAEUS SABAH
+said PIRAEUS HIJ
 expect jamauto 0
 expect jamsection 0
 expect tempo_ge 106
@@ -52,7 +52,7 @@ expect tempo_le 140
 key w14 down
 wait 200
 key w14 up
-said ZEIBEKIKO DUB SABAH
+said ZEIBEKIKO DUB OUSAK
 expect tempo_ge 106
 expect tempo_le 140
 # opposite direction again: white 7 asks, SEL generates ethnic

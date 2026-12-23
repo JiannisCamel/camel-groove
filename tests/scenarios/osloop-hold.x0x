@@ -1,12 +1,12 @@
 # REC LOOP hold ownership (0.2.22): the same sound held by the loop and
-# by the player's key at once. ARP (white 7, sound 6, held bit 64)
+# by the player's key at once. DARKARP (white 2, sound 1, held bit 2)
 # is recorded as a hold over steps 6..14 of a 1-bar loop, then:
 #  A) live key pressed and released OVER the loop's hold: the loop's
 #     repeats must continue after the live release;
 #  B) live key held BEFORE the loop's down, through its up: the live
 #     repeats must continue after the loop lets go.
 # Before the fix either release killed the shared schedule. 0.2.28:
-# ARP hits every 16th, so >1 hit in the window proves repeats continue.
+# DARKARP hits every 16th, so >1 hit in the window proves repeats continue.
 wait 300
 listen
 expect view 0
@@ -28,25 +28,25 @@ tap PLAY
 wait 300
 expect playing 1
 expect osloop 2
-# record the ARP hold: down just after clock step 5 (recorded at
+# record the DARKARP hold: down just after clock step 5 (recorded at
 # loop step 5), up just after step 13 (recorded at step 13)
 waitclockpos 5
-key w6 down
+key w1 down
 waitclockpos 13
-key w6 up
+key w1 up
 wait 2500
 expect osloop 3
 expect osloopcount 2
 # --- A) live over loop: press and release while the loop holds
 waitoslooppos 6
-expect osplayheld 64
+expect osplayheld 2
 expect osliveheld 0
-key w6 down
+key w1 down
 wait 200
-expect osliveheld 64
-expect osplayheld 64
+expect osliveheld 2
+expect osplayheld 2
 osmark
-key w6 up
+key w1 up
 wait 800
 expect osliveheld 0
 expect oneshotssince >1
@@ -54,35 +54,35 @@ expect oneshotssince >1
 # down (step 5) and up (step 13); repeats must survive the loop's up
 waitoslooppos 15
 expect osplayheld 0
-key w6 down
+key w1 down
 wait 200
-expect osliveheld 64
+expect osliveheld 2
 waitoslooppos 8
-expect osplayheld 64
-expect osliveheld 64
+expect osplayheld 2
+expect osliveheld 2
 waitoslooppos 15
 expect osplayheld 0
-expect osliveheld 64
+expect osliveheld 2
 osmark
 wait 400
 expect oneshotssince >1
-key w6 up
+key w1 up
 wait 300
 expect osliveheld 0
 # mute releases the loop's hold but not a live one; clear wipes it
 waitoslooppos 8
-expect osplayheld 64
-key w6 down
+expect osplayheld 2
+key w1 down
 wait 100
 spin K3 -1
 wait 200
 expect osloop 4
 expect osplayheld 0
-expect osliveheld 64
+expect osliveheld 2
 osmark
 wait 400
 expect oneshotssince >1
-key w6 up
+key w1 up
 spin K3 1
 wait 200
 expect osloop 3

@@ -1,0 +1,75 @@
+# SOLO tracks (draft, Jiannis 2026-12-23): double-press a black
+# track key 1-5 = only that track plays; ONE press of the same key
+# = the exact mutes from before the solo come back. Single press
+# otherwise = mute as before. Runtime only, nothing saved.
+wait 300
+listen
+expect view 0
+expect mute 0
+# single press unchanged: mute, wait, unmute
+tapkey b2
+expect mute 4096
+wait 500
+tapkey b2
+expect mute 0
+wait 500
+# double black 4: SOLO SYNTH 2 (only it plays)
+tapkey b3
+tapkey b3
+expect mute 24575
+said SOLO SYNTH 2
+leds
+shot solo-synth2.png
+# ONE press again (no wait): SOLO OFF, everything back
+tapkey b3
+expect mute 0
+said SOLO OFF
+wait 500
+# exact prior mutes: Synth 1 closed before the solo stays closed after
+tapkey b2
+expect mute 4096
+wait 500
+tapkey b3
+tapkey b3
+expect mute 24575
+wait 500
+tapkey b3
+expect mute 4096
+wait 500
+tapkey b2
+expect mute 0
+wait 500
+# switch solo: double black 5 while Synth 2 solo -> SOLO SYNTH 3,
+# unsolo still returns to the original mutes
+tapkey b3
+tapkey b3
+expect mute 24575
+wait 500
+tapkey b4
+tapkey b4
+expect mute 16383
+said SOLO SYNTH 3
+wait 500
+tapkey b4
+expect mute 0
+wait 500
+# MIXER: double black 5 picks then solos Synth 3; one press unsolo
+tap HOME
+expect page 1
+tapkey b4
+tapkey b4
+expect mute 16383
+said SOLO SYNTH 3
+wait 500
+tapkey b4
+expect mute 0
+said SOLO OFF
+wait 500
+# pattern change while solo: pre-solo mutes restored (ChatGPT bug)
+tapkey b3
+tapkey b3
+expect mute 24575
+tapkey w1
+wait 300
+expect pattern 2
+expect mute 0

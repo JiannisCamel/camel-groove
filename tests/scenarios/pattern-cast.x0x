@@ -35,7 +35,6 @@ wait 200
 expect pattern 2
 tap HOME
 tap HOME
-tap HOME
 expect page 0
 # P2: breakbeat CG-B3333 (9th white key) -- Prodigy preset 4
 press SEL

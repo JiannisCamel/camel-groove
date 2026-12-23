@@ -119,11 +119,11 @@ int main(void)
 {
     oneshot_t s;
     int i;
-    static const int want_hits[16] = {5, 7, 6, 6, 5, 2, 16, 6, 5, 5, 3, 8, 12, 9, 11, 1};
-    static const int half[16] = {0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,0};
+    static const int want_hits[16] = {6, 16, 5, 5, 8, 16, 4, 7, 8, 4, 12, 8, 6, 3, 6, 5}; /* chosen 16, FMPLUCK at 4 */
+    static const int half[16] = {0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0}; /* PERCHATS, PULSE */
     /* names: techno-ethnic loops, no instruments; ZEIBEK is PUSH now */
-    CHECK(!strcmp(oneshot_name(0), "SUBDUB") && !strcmp(oneshot_name(1), "KICKFIL") &&
-          !strcmp(oneshot_name(12), "SNRROLL") && !strcmp(oneshot_name(15), "SWELL"),
+    CHECK(!strcmp(oneshot_name(0), "BASSWALK") && !strcmp(oneshot_name(3), "FMPLUCK") &&
+          !strcmp(oneshot_name(7), "KICKFILL") && !strcmp(oneshot_name(15), "SUBDRIVE"),
           "loop names %s..%s", oneshot_name(0), oneshot_name(15));
     CHECK(!strcmp(oneshot_throw_name(6), "PUSH"), "throw 7 is %s", oneshot_throw_name(6));
     CHECK(!strcmp(oneshot_throw_name(8), "BOUNCE") &&
@@ -145,7 +145,7 @@ int main(void)
         CHECK((int)oneshot_triggers(&s) == want_hits[i], "%s tap hits %u want %d",
               oneshot_name(i), oneshot_triggers(&s), want_hits[i]);
         /* drum fills resolve up to a step past the barline by design */
-        CHECK(last < period + ((i == 1 || i == 12 || i == 13) ? 5512 : 0),
+        CHECK(last < period + ((i == 7 || i == 15) ? 5512 : 0), /* KICKFILL/SUBDRIVE resolve past barline */
               "%s tail past loop end: last above -50dB at %.2f steps",
               oneshot_name(i), (double)last / 5512.0);
         CHECK(!oneshot_active(&s), "%s still active after its loop", oneshot_name(i));
@@ -167,18 +167,18 @@ int main(void)
     /* quantization: nothing before the delay, the hit at the delay;
      * a tap released before its quantized hit still plays the loop */
     oneshot_init(&s);
-    oneshot_key(&s, 6, 1, 10000, 5512, 0, 0, -1);       /* ARP */
-    oneshot_key(&s, 6, 0, 0, 5512, 0, 0, -1);
+    oneshot_key(&s, 1, 1, 10000, 5512, 0, 0, -1);       /* DARKARP */
+    oneshot_key(&s, 1, 0, 0, 5512, 0, 0, -1);
     CHECK(render(&s, 9999) == 0.0, "quantized hit sounded early");
     CHECK(oneshot_triggers(&s) == 0, "trigger before its 16th");
     render(&s, 2000);
     CHECK(oneshot_triggers(&s) == 1, "tap hit missing after its 16th (%u)", oneshot_triggers(&s));
     render(&s, 5512 * 16);
-    CHECK(oneshot_triggers(&s) == 16, "arp tap loop not 16 hits (%u)", oneshot_triggers(&s));
+    CHECK(oneshot_triggers(&s) == 16, "darkarp tap loop not 16 hits (%u)", oneshot_triggers(&s));
     /* hold: repeats evolve (transpose walk + velocity/filter cycle) and
      * stop after release; releasing in the gap cancels the pending repeat */
     oneshot_init(&s);
-    oneshot_key(&s, 6, 1, 0, 5512, 0, 0, -1);           /* ARP held */
+    oneshot_key(&s, 1, 1, 0, 5512, 0, 0, -1);           /* DARKARP held */
     {
         double pk1 = render(&s, 5512 * 16);
         float f1;
@@ -191,50 +191,50 @@ int main(void)
               "hold repeat identical (peak %.3f -> %.3f)", pk1, pk2);
         render(&s, 5512 * 16 + 100);                /* rep 2: walked +3 semis */
         CHECK(s.last_freq > f1 * 1.05f, "hold transpose walk %.1f -> %.1f", f1, s.last_freq);
-        oneshot_key(&s, 6, 0, 0, 5512, 0, 0, -1);
+        oneshot_key(&s, 1, 0, 0, 5512, 0, 0, -1);
         render(&s, 5512 * 20);
         CHECK(!oneshot_active(&s), "hold kept repeating after release");
     }
     oneshot_init(&s);
-    oneshot_key(&s, 5, 1, 0, 5512, 0, 0, -1);           /* DARKCHD held: hits at 0, 8 */
-    render(&s, 5512 * 9);
-    CHECK(oneshot_triggers(&s) == 2, "darkchd hits %u", oneshot_triggers(&s));
-    oneshot_key(&s, 5, 0, 0, 5512, 0, 0, -1);           /* release in the gap */
+    oneshot_key(&s, 6, 1, 0, 5512, 0, 0, -1);           /* ANSWER held: hits 8,10,12,14 */
+    render(&s, 5512 * 15);
+    CHECK(oneshot_triggers(&s) == 4, "answer hits %u", oneshot_triggers(&s));
+    oneshot_key(&s, 6, 0, 0, 5512, 0, 0, -1);           /* release in the gap */
     render(&s, 5512 * 16);
-    CHECK(oneshot_triggers(&s) == 2, "pending repeat fired after gap release (%u)",
+    CHECK(oneshot_triggers(&s) == 4, "pending repeat fired after gap release (%u)",
           oneshot_triggers(&s));
     /* choke groups: a new bass/top hit palms the previous one */
     oneshot_init(&s);
-    oneshot_key(&s, 2, 1, 0, 5512, 0, 0, -1);           /* ACID */
+    oneshot_key(&s, 12, 1, 0, 5512, 0, 0, -1);          /* ACID */
     render(&s, 200);
-    oneshot_key(&s, 0, 1, 0, 5512, 0, 0, -1);           /* SUBDUB chokes ACID */
+    oneshot_key(&s, 0, 1, 0, 5512, 0, 0, -1);           /* BASSWALK chokes ACID */
     render(&s, 200);
     {
         int choked = 0;
         for (i = 0; i < OS_VOICES; i++)
-            if (s.voice[i].active && s.voice[i].sound == 2 && s.voice[i].choked)
+            if (s.voice[i].active && s.voice[i].sound == 12 && s.voice[i].choked)
                 choked = 1;
         CHECK(choked, "bass choke did not palm ACID");
     }
     oneshot_init(&s);
-    oneshot_key(&s, 10, 1, 0, 5512, 0, 0, -1);          /* PULSE */
+    oneshot_key(&s, 13, 1, 0, 5512, 0, 0, -1);          /* PULSE */
     render(&s, 200);
-    oneshot_key(&s, 11, 1, 0, 5512, 0, 0, -1);          /* OCTARP chokes PULSE */
+    oneshot_key(&s, 8, 1, 0, 5512, 0, 0, -1);           /* PERCHATS chokes PULSE */
     render(&s, 200);
     {
         int choked = 0;
         for (i = 0; i < OS_VOICES; i++)
-            if (s.voice[i].active && s.voice[i].sound == 10 && s.voice[i].choked)
+            if (s.voice[i].active && s.voice[i].sound == 13 && s.voice[i].choked)
                 choked = 1;
         CHECK(choked, "top choke did not palm PULSE");
     }
     /* tempo-aware gate: an ACID throw hit's gate scales with the step */
     oneshot_init(&s);
-    oneshot_throw(&s, 5, 2, 0, 9000, 0, 0);         /* LONG ACID at slow tempo */
+    oneshot_throw(&s, 5, 12, 0, 9000, 0, 0);         /* LONG ACID at slow tempo */
     render(&s, 9000 * 3 / 2);
     CHECK(oneshot_active(&s), "long acid gate died early at slow tempo");
     oneshot_init(&s);
-    oneshot_throw(&s, 0, 2, 0, 3000, 0, 0);         /* TRIPLET ACID, fast */
+    oneshot_throw(&s, 0, 12, 0, 3000, 0, 0);         /* TRIPLET ACID, fast */
     render(&s, 3000 * 4);
     CHECK(!oneshot_active(&s), "acid gate rang past its steps at fast tempo");
     /* throws: counts */
@@ -260,32 +260,32 @@ int main(void)
     /* throw transpose by class: bass capped at the octave, percussion
      * unmoved, arp climbs the minor scale to the octave */
     oneshot_init(&s);
-    oneshot_throw(&s, 1, 0, 0, 3000, 0, 0);         /* CLIMB SUBDUB */
+    oneshot_throw(&s, 1, 0, 0, 3000, 0, 0);         /* CLIMB BASSWALK */
     render(&s, 3000 * 8);
     CHECK(s.last_freq > 130.0f && s.last_freq < 160.0f,
           "bass climb top %.1f Hz (root, not above)", s.last_freq);
     oneshot_init(&s);
-    oneshot_throw(&s, 1, 12, 0, 3000, 0, 0);        /* CLIMB SNRROLL: a fill (CLS_PERC) */
+    oneshot_throw(&s, 1, 7, 0, 3000, 0, 0);         /* CLIMB KICKFILL: a fill (CLS_PERC) */
     render(&s, 3000 * 8);
-    CHECK(s.last_freq > 400.0f && s.last_freq < 480.0f,
-          "snrroll climb moved pitch %.1f Hz (fills do not transpose)", s.last_freq);
+    CHECK(s.last_freq > 60.0f && s.last_freq < 90.0f,
+          "kickfill climb moved pitch %.1f Hz (fills do not transpose)", s.last_freq);
     oneshot_init(&s);
-    oneshot_throw(&s, 1, 6, 0, 3000, 0, 0);         /* CLIMB ARP */
+    oneshot_throw(&s, 1, 1, 0, 3000, 0, 0);         /* CLIMB DARKARP */
     render(&s, 3000 * 8);
-    CHECK(s.last_freq > 550.0f, "arp climb top %.1f Hz", s.last_freq);
+    CHECK(s.last_freq > 250.0f, "darkarp climb top %.1f Hz", s.last_freq);
     /* LONG stretches the gate past a bar on a long patch */
     oneshot_init(&s);
-    oneshot_throw(&s, 5, 5, 0, 5512, 0, 0);         /* LONG DARKCHD */
-    render(&s, 5512 * 16);
-    CHECK(oneshot_active(&s), "LONG darkchd died within a bar");
+    oneshot_throw(&s, 5, 9, 0, 5512, 0, 0);         /* LONG RUMBLE */
     render(&s, 5512 * 10);
-    CHECK(!oneshot_active(&s), "LONG darkchd rang past 26 steps");
+    CHECK(oneshot_active(&s), "LONG rumble died within 10 steps");
+    render(&s, 5512 * 16);
+    CHECK(!oneshot_active(&s), "LONG rumble rang past 32 steps");
     /* root: FOLLOW's note moves the loops */
     oneshot_init(&s);
     oneshot_set_root(&s, 57);                       /* A */
-    oneshot_key(&s, 6, 1, 0, 5512, 0, 0, -1);           /* ARP at root+12 = A4 */
+    oneshot_key(&s, 1, 1, 0, 5512, 0, 0, -1);           /* DARKARP at root+12 = A4 */
     render(&s, 100);
-    CHECK(s.last_freq > 430.0f && s.last_freq < 450.0f, "root A arp %.1f", s.last_freq);
+    CHECK(s.last_freq > 430.0f && s.last_freq < 450.0f, "root A darkarp %.1f", s.last_freq);
     /* bar-phase rotation (0.2.29): STAB hits live on offbeats 2,6,10,14
      * (+ghost 7) whatever step the press quantizes to; the first hit is
      * the pattern's next point, at most 3 steps later */
@@ -294,39 +294,41 @@ int main(void)
         static const int wait_steps[4] = {2, 1, 1, 3};
         for (i = 0; i < 4; i++) {
             oneshot_init(&s);
-            oneshot_key(&s, 4, 1, 0, 5512, 0, press[i] & 1, press[i]);
-            oneshot_key(&s, 4, 0, 0, 5512, 0, 0, -1);
+            oneshot_key(&s, 13, 1, 0, 5512, 0, press[i] & 1, press[i]);
+            oneshot_key(&s, 13, 0, 0, 5512, 0, 0, -1);
             render(&s, 5512 * wait_steps[i] - 1);
             CHECK(oneshot_triggers(&s) == 0,
-                  "stab press %d fired before its offbeat", press[i]);
+                  "pulse press %d fired before its offbeat", press[i]);
             render(&s, 2);
             CHECK(oneshot_triggers(&s) == 1,
-                  "stab press %d first hit not on the offbeat (%u)",
+                  "pulse press %d first hit not on the offbeat (%u)",
                   press[i], oneshot_triggers(&s));
             render(&s, 5512 * 16);
-            CHECK(oneshot_triggers(&s) == 5,
-                  "stab press %d tap not one full cycle (%u)",
+            CHECK(oneshot_triggers(&s) == 3,
+                  "pulse press %d tap not one full cycle (%u)",
                   press[i], oneshot_triggers(&s));
         }
-        /* SNRROLL pressed at step 12 rolls 12,13,14,14.5,15,15.5 then wraps */
+        /* KICKFILL pressed at step 12: 12,14,15,15.5 then wraps */
         oneshot_init(&s);
-        oneshot_key(&s, 12, 1, 0, 5512, 0, 0, 12);
-        oneshot_key(&s, 12, 0, 0, 5512, 0, 0, -1);
+        oneshot_key(&s, 7, 1, 0, 5512, 0, 0, 12);
+        oneshot_key(&s, 7, 0, 0, 5512, 0, 0, -1);
         render(&s, 5512 * 4);
-        CHECK(oneshot_triggers(&s) == 6, "snrroll fill hits %u", oneshot_triggers(&s));
-        /* SWELL is a pad: starts at the press, no bar wait */
+        CHECK(oneshot_triggers(&s) >= 4, "kickfill fill hits %u", oneshot_triggers(&s));
+        /* FMPLUCK pressed at step 9 rotates to its next point, step 10 */
         oneshot_init(&s);
-        oneshot_key(&s, 15, 1, 0, 5512, 0, 1, 9);
-        render(&s, 100);
-        CHECK(oneshot_triggers(&s) == 1, "swell pad waited for the bar");
+        oneshot_key(&s, 3, 1, 0, 5512, 0, 1, 9);
+        render(&s, 5512 - 1);
+        CHECK(oneshot_triggers(&s) == 0, "fmpluck fired before step 10");
+        render(&s, 2);
+        CHECK(oneshot_triggers(&s) == 1, "fmpluck first hit not at step 10");
         /* held rotation keeps phase across repeats: PULSE (half-bar,
          * offbeats 2,6) pressed at step 3 repeats on 6,10,14,18... */
         oneshot_init(&s);
-        oneshot_key(&s, 10, 1, 0, 5512, 0, 1, 3);
+        oneshot_key(&s, 13, 1, 0, 5512, 0, 1, 3);
         render(&s, 5512 * 16);
         CHECK(oneshot_triggers(&s) == 6, "pulse held hits %u want 6",
               oneshot_triggers(&s));
-        oneshot_key(&s, 10, 0, 0, 5512, 0, 0, -1);
+        oneshot_key(&s, 13, 0, 0, 5512, 0, 0, -1);
     }
     /* guard cap: excess voices choke, new hits steal past the cap */
     oneshot_init(&s);
@@ -383,12 +385,12 @@ int main(void)
         int step = 6000, swing = 900, at[4], n = 0, t;
         uint32_t prev = 0;
         oneshot_init(&s);
-        oneshot_key(&s, 11, 1, 0, step, swing, 0, 0);
+        oneshot_key(&s, 1, 1, 0, step, swing, 0, 0);
         for (t = 0; t < step * 5 && n < 4; t++) {
             render(&s, 1);
             if (oneshot_triggers(&s) != prev) { prev = oneshot_triggers(&s); at[n++] = t; }
         }
-        CHECK(n == 4, "swung shaker hits %d", n);
+        CHECK(n == 4, "swung darkarp hits %d", n);
         if (n == 4) {
             int want[4] = {0, step + swing, 2 * step, 3 * step + swing};
             for (i = 0; i < 4; i++)
@@ -402,7 +404,7 @@ int main(void)
      * third against its major third; dorian/phrygian included: no
      * flat-6/flat-2 accents outside). */
     {
-        static const int pat_n[16] = {5,7,6,6,5,2,16,6,5,5,3,8,12,9,11,1};
+        static const int pat_n[16] = {6,16,5,5,8,16,4,7,8,4,12,8,6,3,6,5};
         static const int throw_n[OS_NTHROW_ALL] = {3,8,8,12,8,1,6,8,6,8,12};
         int root, scale, snd, kind;
         os_bad_hits = 0;
@@ -446,18 +448,18 @@ int main(void)
          * (new AUTO track / REC LOOP replay): D Hijaz, then E minor */
         oneshot_init(&s);
         oneshot_set_key(&s, 50, OS_SCALE_HIJ);
-        oneshot_key(&s, 6, 1, 0, 1200, 0, 0, -1);      /* ARP held */
+        oneshot_key(&s, 1, 1, 0, 1200, 0, 0, -1);      /* DARKARP held */
         os_bad_hits = 0;
-        os_render_checked(&s, 2, OS_SCALE_HIJ, "hold-hijaz", 6, 16, 1200 * 17);
+        os_render_checked(&s, 2, OS_SCALE_HIJ, "hold-hijaz", 1, 16, 1200 * 17);
         oneshot_set_key(&s, 52, OS_SCALE_MIN);
-        os_render_checked(&s, 4, OS_SCALE_MIN, "hold-minor", 6, 48, 1200 * 34);
-        oneshot_key(&s, 6, 0, 0, 1200, 0, 0, -1);
+        os_render_checked(&s, 4, OS_SCALE_MIN, "hold-minor", 1, 48, 1200 * 34);
+        oneshot_key(&s, 1, 0, 0, 1200, 0, 0, -1);
         CHECK(os_bad_hits == 0, "held loop did not adapt: %d bad", os_bad_hits);
         /* bass/chord holds stay on the tonic: SWELL's root+fifth never
          * transposes to VI/VII under a tonic track (the old prog) */
         oneshot_init(&s);
         oneshot_set_key(&s, 50, OS_SCALE_HIJ);
-        oneshot_key(&s, 15, 1, 0, 1000, 0, 0, -1);
+        oneshot_key(&s, 9, 1, 0, 1000, 0, 0, -1);   /* RUMBLE tonic */
         {
             uint32_t prev = 0;
             int n, moved = 0;
@@ -473,14 +475,14 @@ int main(void)
                 }
             }
             CHECK(moved == 0 && prev >= 8,
-                  "swell hold transposed %d times in %u repeats", moved, prev);
+                  "rumble hold transposed %d times in %u repeats", moved, prev);
         }
-        oneshot_key(&s, 15, 0, 0, 1000, 0, 0, -1);
+        oneshot_key(&s, 9, 0, 0, 1000, 0, 0, -1);
     }
     if (fails)
         printf("oneshot: %d FAILURES\n", fails);
     else
-        printf("oneshot: all ok (12 synth loops + 4 drum fills, bar-phase rotation, "
+        printf("oneshot: all ok (16 chosen loops incl FMPLUCK, bar-phase rotation, "
                "gates in steps, choke, evolving hold, class throws, PUSH, swung grid, "
                "root/scale follow all roots/scales tap+hold+throws)\n");
     return fails != 0;

@@ -1,0 +1,25 @@
+# ENV tap opens SONG (Jiannis 2026-12-23; OPEN removed,
+# it opened too many envelopes at once). Held ENV still accents
+# and does not change sound on release.
+wait 300
+listen
+expect view 0
+param 1 0 2 40
+param 1 0 3 50
+param 2 0 3 64
+tap ENV
+wait 100
+expect view 6
+expect sound1.0.2 40
+expect sound1.0.3 50
+expect sound2.0.3 64
+tap HOME
+wait 100
+expect view 0
+press ENV
+wait 100
+tapkey w1
+release ENV
+wait 100
+expect sound1.0.2 40
+expect view 0

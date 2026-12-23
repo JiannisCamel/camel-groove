@@ -1,0 +1,132 @@
+# Buttons audit (restore 2026-12-23): one-shots back in ALL live
+# places, black throw/FX keys as live. Nothing removed.
+wait 300
+listen
+expect view 0
+expect page 0
+# HOME cycle: JAM -> MIXER -> 808 MIX -> JAM (SONG on ENV, not HOME)
+tap HOME
+expect page 1
+tap HOME
+expect page 2
+tap HOME
+expect view 0
+expect page 0
+# SELECT walk: 808 MIX (white one-shot, black 1-11 MUTE like LFO), PERFORM, 1-SHOT, REC
+turn SELECT 2
+expect page 2
+tapkey w0
+expect oneshots >0
+tapkey b0
+said MUTED BD
+tapkey b0
+said UNMUTED BD
+tapkey b10
+said MUTED CH
+tapkey b10
+said UNMUTED CH
+turn SELECT 2
+expect page 4
+tapkey w1
+wait 600
+expect oslast 2
+tapkey b0
+said THROW TRIPLET
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+wait 1200
+turn SELECT 1
+expect page 5
+# FX: PERFX white/black FX, REVERB white+black throw, DELAY white+black
+tap FX
+expect view 3
+expect page 0
+key w0 down
+wait 300
+expect perf16 1
+key w0 up
+wait 200
+expect perf16 0
+# PERFX black 1-11: throw FX, not drums (Jiannis 2026-12-23)
+tapkey b0
+said THROW TRIPLET
+tapkey b8
+said THROW BOUNCE
+tapkey b10
+said THROW ROLL
+wait 1500
+tap FX
+expect page 1
+tapkey w9
+wait 800
+tapkey b1
+said THROW CLIMB
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+wait 1500
+tap FX
+expect page 2
+tapkey w8
+wait 800
+tapkey b2
+said THROW FALL
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+wait 1500
+# LFO/MIX: PARTS black pick + white one-shot + black 6 throw,
+# 808 MIX white one-shot, MASTER white+black throw
+tap LFO
+expect view 4
+expect page 0
+tapkey w8
+wait 600
+tapkey b5
+said THROW LONG
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+wait 1500
+tap LFO
+expect page 1
+tapkey w7
+wait 600
+tap LFO
+expect page 2
+tapkey w6
+wait 600
+tapkey b3
+said THROW RISER
+tapkey b8
+said THROW BOUNCE
+tapkey b9
+said THROW WAVE
+tapkey b10
+said THROW ROLL
+wait 1500
+# JAM REC armed: white one-shots, black 6-8 throw
+tap HOME
+expect view 0
+expect page 0
+tap REC
+wait 200
+tapkey w2
+wait 600
+tapkey b5
+wait 1500
+tap REC
+wait 200

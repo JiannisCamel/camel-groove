@@ -18,6 +18,8 @@ tap HOME
 tapkey b0
 expect mute 2047
 expect vmute 0
+# (wait: quick double black press is now SOLO, solo-tracks.x0x)
+wait 500
 tapkey b0
 expect mute 0
 tap LFO

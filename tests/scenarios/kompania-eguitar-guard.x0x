@@ -15,7 +15,7 @@ tap ARP
 tap ARP
 tap OCT+
 wait 400
-said TECHNO REBETIKO
+said PIRAEUS HIJ
 expect pattern 1
 expect sound1.2.10 2
 expect sound1.2.11 <2
@@ -34,7 +34,6 @@ expect page 1
 tapkey w1
 wait 200
 expect pattern 2
-tap HOME
 tap HOME
 tap HOME
 expect page 0

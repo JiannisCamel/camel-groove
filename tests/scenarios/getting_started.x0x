@@ -61,6 +61,8 @@ tap HOME
 expect view 0
 tapkey b4
 expect mute 16384
+# (wait: quick double black press is now SOLO, solo-tracks.x0x)
+wait 500
 tapkey b4
 expect mute 0
 # 9. record a filter sweep: ALGORITHM back to 303A, EDIT, REC, turn KNOB 1, REC

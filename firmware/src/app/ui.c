@@ -39,7 +39,8 @@ static const char *const PART_S[NPARTS] = {"808", "303A", "SYN1", "SYN2", "S3"};
 /* overlays drawn over the main area */
 enum { O_NONE, O_LIST, O_ASK };
 enum { ACT_NONE, ACT_SAVE, ACT_CLEAR_PART, ACT_CLEAR_PAT, ACT_COPY, ACT_RESET, ACT_ABOUT, ACT_SONG_INS,
-       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST, ACT_REBETIKO, ACT_TECHNO, ACT_BREAK };
+       ACT_SONG_DEL, ACT_SONG_CLR, ACT_PERF, ACT_PERF_TEST, ACT_REBETIKO, ACT_TECHNO, ACT_BREAK,
+       ACT_SONG_BARS };
 
 typedef struct {
     uint8_t view, part, prev_view;
@@ -102,6 +103,20 @@ static int synth3_page(void);           /* Synth 3's SYNTH page (preset keys) */
  * REV and DLY sends; and the last white sound, which the black keys throw */
 static uint8_t os_cfg[9] X0X_POOL;      /* level, root, rev, dly, last,
                                            REC LOOP: rec, bars-1, play, clear */
+/* SOLO (draft, Jiannis 2026-12-23): double-press a black track key
+ * 1-5 and only that track plays; one press of the same key and the exact
+ * mutes from before the solo come back. Runtime only, pool, pat_mute
+ * never written. solo_state: part+1, pattern. solo_saved: seq.mute
+ * before the first press of the double (the single press still does
+ * its normal mute/pick at once).
+ * solo_tap_*: the last black channel press, for the double window. */
+/* packed small: pool headroom is guarded (mutes are 15 bits) */
+static uint16_t solo_tap_t X0X_POOL;        /* ms, low bits; tick clears it stale */
+static uint16_t solo_saved X0X_POOL;
+static uint16_t solo_cand X0X_POOL;         /* seq.mute before that press */
+static uint8_t solo_state[3];               /* part+1, pattern, tap part+1 (plain .bss: pool guard) */
+static void solo_clear(int restore);
+static void solo_tick(void);
 /* the PERFX page's knobs, runtime only like the one-shots': WET, TONE, DEPTH,
  * SPACE; and the latch state (double-tap a white key to latch its effect) */
 static uint8_t pf_cfg[4] X0X_POOL;
@@ -152,8 +167,11 @@ static void mark_dirty(void)
 static int32_t enc(int role)
 {
     int32_t v = plat_enc(role);
-    if (v)
+    if (v) {
         ui.act_t = ui.turn_t = plat_ms();
+        if (ui.btn & (1u << B_ENV))
+            ui.btn_used |= 1u << B_ENV;   /* held ENV + a knob: its default */
+    }
     return v;
 }
 
@@ -483,7 +501,7 @@ static const x0x_param_t ACT_P[] = {
     {"", 0, 0, 0}, {"SAVE PROJECT", 0, 0, 0}, {"CLEAR THIS PART", 0, 0, 0}, {"CLEAR PATTERN", 0, 0, 0},
     {"COPY PATTERN", 0, 0, 0}, {"FACTORY RESET", 0, 0, 0}, {"ABOUT CAMEL GROOVE", 0, 0, 0}, {"INSERT BAR", 0, 0, 0},
     {"DELETE BAR", 0, 0, 0}, {"CLEAR SONG", 0, 0, 0}, {"PERFORMANCE", 0, 0, 0}, {"RUN PERF TEST", 0, 0, 0},
-    {"REBETIKO SONG", 0, 0, 0}, {"TECHNO", 0, 0, 0}, {"BREAKBEAT", 0, 0, 0},
+    {"REBETIKO SONG", 0, 0, 0}, {"TECHNO", 0, 0, 0}, {"BREAKBEAT", 0, 0, 0}, {"SONG BARS", 0, 0, 0},
 };
 static const x0x_param_t STALLS_P = {"STALLS", 1, 0, ONOFF_N};
 static const x0x_param_t MIDICH_P[NPARTS] = {   /* 0 = OFF (no notes in or out), 1-16 */
@@ -1183,18 +1201,15 @@ static void build_pages(void)
          * (again = mute), knobs LEVEL / FILTER (DJ low-high) / REV / DLY */
         add_page("MIXER", PR(R_ENG, T_MIX, ui.mixsel, MX_LEVEL), PR(R_ENG, T_MIX, ui.mixsel, MX_FILTER),
                  PR(R_ENG, T_MIX, ui.mixsel, MX_REV), PR(R_ENG, T_MIX, ui.mixsel, MX_DLY));
-        /* HOME third press: the 808 faders (the LFO/MIX 808 MIX page),
-         * screen and knobs LEVEL/PAN/REV/DLY as they are; ALGO picks the
-         * drum track, white keys 1-16 are the one-shots and every black
-         * key 1-11 throws the last sound, as on the 1-SHOT page plus
-         * BOUNCE/WAVE/ROLL on black 9-11 so none is empty (Jiannis,
-         * 0.2.55: no PERFX here; the 16 PERFX live on FX's PERFX page).
-         * OCT+ alone still switches the pattern bank. */
+        /* HOME third press: the 808 faders, exactly as in the liked
+         * draft-303-variety: JAM -> MIXER -> 808 MIX -> JAM. Only
+         * change from there (Jiannis 2026-12-23): SONG is no longer
+         * the fourth HOME press, it opens with ENV. Then, by SELECT:
+         * PERFORM, 1-SHOT, 1-SHOT REC, in that order as before. */
         add_page("808 MIX", find_ref(T_808, ui.sel[PART_808], "Level"),
                  find_ref(T_808, ui.sel[PART_808], "Pan"),
                  find_ref(T_808, ui.sel[PART_808], "Rev"),
                  find_ref(T_808, ui.sel[PART_808], "Dly"));
-        /* then, by SELECT: PERFORM (patterns), the one-shots and REC LOOP */
         add_page("PERFORM", PR(R_TEMPO, 0, 0, 0), PR(R_SWING, 0, 0, 0), PR(R_ENG, T_MST, 0, MST_DJF),
                  PR(R_ENG, T_MST, 0, MST_PUMP));
         add_page("1-SHOT", PR(R_ONESHOT, 0, 0, 0), PR(R_ONESHOT, 1, 0, 0),
@@ -1433,6 +1448,8 @@ static void open_list_of_pages(void)
         list_rows[ui.list_n++] = PR(R_HDR, GR_MORE, 0, 0);
     for (k = 0; k < pg.nmore; k++)
         list_add(pg.more[k]);
+    if (ui.view == V_HOME)
+        list_add(PR(R_ACT, ACT_SONG_BARS, 0, 0));   /* SONG: SEL list only, not HOME cycle */
     if (ui.view == V_PERF)
         list_add(PR(R_ACT, ACT_PERF_TEST, 0, 0));
     if (ui.view == V_SONG) {
@@ -1662,11 +1679,11 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_FX:
         if (perf_fx_page()) {
             L("16 PERFORMANCE EFFECTS:"); L("WHITE: HOLD AN EFFECT");
-            L("DOUBLE-TAP: LATCH IT ON"); L("BLACK: ONE-SHOT DRUMS");
+            L("DOUBLE-TAP: LATCH IT ON"); L("BLACK 1-11: THROW FX");
             L("KNOBS: WET TONE DEPTH SPACE");
         } else {
             L("THE EFFECTS: THE 16 PERFX,"); L("REVERB, DELAY AND TAPE"); L("AGAIN: THE NEXT PAGE");
-            L("WHITE: ONE-SHOT SOUNDS"); L("BLACK 1-8: THROW THE LAST");
+            L("WHITE: ONE-SHOT SOUNDS"); L("BLACK 1-11: THROW THE LAST");
         }
         break;
     case B_SEL:
@@ -1676,6 +1693,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         }
         break;
     case B_ENV:
+        L("PRESS: SONG PAGE"); L("HOLD + KEY: ACCENT"); L("HOLD + KNOB: DEFAULT"); L("ENV + OCT: A REST"); L("BLACK x2 SOLO, x1 BACK");
         if (is_303()) { L("HOLD + KEY: AN ACCENT"); if (kbd) L("WRITING: + OCT: A REST"); }
         else if (is_drum()) { L("HOLD + WHITE KEY: ACCENT"); L("HOLD + BLACK KEY: LOUD HIT"); }
         else L("HOLD + KEY: AN ACCENT");
@@ -1703,17 +1721,17 @@ static int help_lines(int b, const char *l[HELP_LINES])
             L("SEL+DIGITS: SONG CODE CG-XXXX");
         } else if (home_808mix_page()) {
             L("808 MIX FADERS"); L("ALGO: PICK THE DRUM TRACK");
-            L("WHITE 1-16: ONE-SHOTS"); L("BLACK 1-11: THROW THE LAST");
-            L("SOUND, A DIFFERENT EFFECT"); L("ON EVERY BLACK KEY");
+            L("WHITE 1-16: ONE-SHOTS"); L("BLACK 1-11: MUTE THE DRUM");
+            L("SAME AGAIN: UNMUTE IT"); L("BRIGHT: KNOBS, DARK: MUTED");
         } else if (mixer_page()) {
             L("HOME MIXER"); L("BLACK 1-5: PICK CHANNEL"); L("SAME AGAIN: MUTE");
             L("KNOBS: LEVEL FILTER REV DLY"); L("FILTER: LP LEFT, HP RIGHT");
         } else if (oneshot_page()) {
             L("ONE-SHOT SOUNDS"); L("WHITE: A SOUND, HOLD: REPEAT");
-            L("BLACK 1-8: THROW THE LAST"); L("SELECT LEFT: THE PATTERNS");
+            L("BLACK 1-11: THROW THE LAST"); L("SELECT LEFT: THE PATTERNS");
         }
         if (!mixer_page() && !oneshot_page() && !jam_page() && !home_808mix_page()) {
-            L("THE PATTERN: ALL FIVE PARTS"); L("HOME: JAM, MIXER, SONG"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+            L("THE PATTERN: ALL FIVE PARTS"); L("HOME: JAM, MIXER, 808 MIX"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
             if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
             L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         }
@@ -1895,6 +1913,7 @@ static void gen_begin(int genre, int lock_ok)
      * one-shots included. Same track: sections, fills, FX and
      * part edits never come through here, so the loop stays. */
     engine_oneshot_loop(0, 0);
+    solo_clear(1);                       /* a new track ends solo */
     undo_commit_maybe();                 /* what came before is its own step */
     bpm = (int)(seq.bpm * 10.0f + 0.5f);
     gen_prev_bpm = (uint16_t)(bpm < 200 ? 200 : bpm > 3000 ? 3000 : bpm);
@@ -1985,7 +2004,8 @@ static void lock_restore(pattern_t *p, int genre)
          * back, and the new melody plays over the same groove */
         p->bass[2].gen.seed = lock_seed;
         p->drum[0].rsv[1] = (uint8_t)((lock_loop & 0x0Fu) |
-            (lock_lane.drum.rsv[1] & REB_DARBUKA_RSV1)); /* locked
+            (lock_lane.drum.rsv[1] &
+             (REB_DARBUKA_RSV1 | REB_TECHNO2_RSV1))); /* locked
             * groove keeps its darbuka/tom identity */
         p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
                                       ((lock_loop >> 4) & 7u)); /* DRAFT9 world bits */
@@ -2027,6 +2047,13 @@ static void lock_restore(pattern_t *p, int genre)
      * track's section edits the restored lane's spare bytes held. */
     p->komp &= (uint8_t)~(KOMP_WINOK | KOMP_EDITSTORE);
     pattern_apply_section_phase(p, SEC_INTRO, 0, 0);
+    if (genre == 2 && part == PART_808) {
+        /* locked groove exact in the intro window: drum derivation
+         * reads the (new) theme hash, so restore the held hits */
+        memcpy(p->drum[0].hit, lock_lane.drum.hit, sizeof p->drum[0].hit);
+        memcpy(p->drum[0].accent, lock_lane.drum.accent,
+               sizeof p->drum[0].accent);
+    }
     song_genre = 0;                      /* no longer the code's track: no code shown */
     lock_applied = 1;
     lock_active = 0;
@@ -2605,6 +2632,11 @@ static void run_action(int act, int arg)
         mark_dirty();
         cc_snapshot();
         say("FACTORY SOUND + PATTERNS", 0);
+        break;
+    case ACT_SONG_BARS:
+        ui.overlay = O_NONE;
+        set_view(V_SONG);
+        say("SONG BARS", 0);
         break;
     case ACT_PERF:
         set_view(V_PERF);
@@ -3186,6 +3218,16 @@ static void held_note_by(int by)
 
 static void mute_part(int p)                         /* a whole part on / off (HOME, MIX's PARTS) */
 {
+    if (solo_state[0]) {                    /* black keys stay live during
+                                              solo: open/close this channel
+                                              now, performance only: no
+                                              pat_mute, no song bar, and
+                                              unsolo restores exactly what
+                                              was there before it. */
+        seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
+        say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
+        return;
+    }
     seq.mute = part_muted(p) ? seq.mute & ~MUTE_MASK[p] : seq.mute | MUTE_MASK[p];
     if (seq.song_rec && seq.playing && seq.song_pos < song()->len) {   /* song recording: this bar too */
         song_bar_t *b = &song()->bar[seq.song_pos];
@@ -3200,6 +3242,57 @@ static void mute_part(int p)                         /* a whole part on / off (H
     }
     mark_dirty();                        /* saved with the project (0.2.55) */
     say(part_muted(p) ? "MUTED " : "UNMUTED ", PART_N[p]);
+}
+/* SOLO: see the state comment at the top. All-parts mute mask: the
+ * 11 drum bits plus the four melodic bits. */
+#define SOLO_ALL ((1u << (MUTE_BASS0 + NPARTS - NKIT)) - 1u)
+static void solo_clear(int restore)
+{
+    if (!solo_state[0])
+        return;
+    solo_state[0] = 0;
+    if (restore)
+        seq.mute = solo_saved;
+}
+static void solo_apply(int p)
+{
+    if (!solo_state[0]) {            /* a fresh solo remembers where it came from;
+                                        switching solo keeps the original memory */
+        solo_saved = solo_cand;
+    }
+    solo_state[0] = (uint8_t)(p + 1);
+    solo_state[1] = (uint8_t)seq.ppat[PART_808];
+    seq.mute = SOLO_ALL & ~MUTE_MASK[p];   /* only this track plays */
+    say("SOLO ", PART_N[p]);
+}
+/* a black track key 1-5 (JAM mute, MIXER pick/mute, HOME mute):
+ * single press exactly as before, at once; a second press of the
+ * same key inside 400 ms is the double: solo that track. While it
+ * is solo, ONE press of the same key unsolos it, restoring the
+ * exact mutes from before the solo (Jiannis 2026-12-23). */
+static void channel_key(int p, int pick)
+{
+    uint32_t now = plat_ms();
+    if (solo_state[0] == p + 1) {   /* solo track: one press, everything back */
+        solo_state[2] = 0;
+        solo_clear(1);
+        say("SOLO OFF", 0);
+        return;
+    }
+    if (solo_state[2] == p + 1 && (uint16_t)(now - solo_tap_t) <= 400u) {
+        solo_state[2] = 0;
+        solo_apply(p);
+        return;
+    }
+    solo_state[2] = (uint8_t)(p + 1);
+    solo_tap_t = (uint16_t)now;
+    solo_cand = (uint16_t)seq.mute;
+    if (pick && ui.mixsel != p) {    /* MIXER: pick the channel first */
+        ui.mixsel = (uint8_t)p;
+        build_pages();
+        say("MIXER ", PART_N[p]);
+    } else
+        mute_part(p);
 }
 static int track_muted(int km, int v) { return (int)(seq.vmute >> (km * NDRUM + v) & 1u); }
 static void mute_track(int km, int v)                /* one drum track on / off */
@@ -3366,7 +3459,7 @@ static void jam_key(int k, int down, int w, int bl)
             ui.btn_used |= 1u << B_SEL;    /* SEL + black 1-5: LOCK PART (again: unlock) */
             lock_toggle(bl);
         } else if (down && bl >= 0 && bl < NPARTS)
-            mute_part(bl);
+            channel_key(bl, 0);
         else if (bl >= NPARTS && bl < OS_NTHROW &&
                  (st == OSL_ARMED || st == OSL_RECORDING))
             os_key_event(down, -1, bl);    /* black 6-8: throw, while recording */
@@ -3502,8 +3595,8 @@ static int perf_fx_page(void)
 }
 
 /* HOME's 808 MIX (third HOME press): faders on screen/knobs, white
- * 1-16 one-shots, black 1-11 throw effects. Only HOME's copy --
- * LFO/MIX's 808 MIX keeps black = pick track. ALGO picks it here. */
+ * 1-16 one-shots, black 1-11 mute that drum (same as LFO 808 MIX).
+ * ALGO picks the fader track here. */
 static int home_808mix_page(void)
 {
     const char *t = pg.title[cur_page()];
@@ -3641,12 +3734,14 @@ static void perf_jam_toggle(int w, int down)
     perf_apply_fx();
 }
 
+static void os_throw_key(int bl);           /* defined below, with the one-shots */
 static void perf_key(int k, int down, int w, int bl)
 {
     (void)k;
-    if (bl >= 0) {                          /* black keys: one-shot drums, as before */
-        if (down && bl < NDRUM)
-            engine_drum(0, bl, 0.9f);
+    if (bl >= 0) {                          /* black keys: throw FX, as on REVERB/DELAY
+                                               (Jiannis 2026-12-23: no drums here) */
+        if (down && bl < OS_NTHROW_ALL)
+            os_throw_key(bl);
         return;
     }
     perf_toggle(w, down);
@@ -3712,17 +3807,21 @@ static void os_throw_key(int bl)
 }
 
 /* a one-shot key, on a page whose keys choose nothing: white = the sound
- * (tap once, hold to repeat evolving), black 1-8 = throw the last sound */
+ * (tap once, hold to repeat evolving), black 1-11 = throw the last sound */
 static void os_key_event(int down, int w, int bl)
 {
     if (w >= 0) {
+        if (down)
+            jam_os_held = (uint16_t)(jam_os_held | (1u << w));  /* release reaches its owner, any page */
+        else
+            jam_os_held = (uint16_t)(jam_os_held & ~(1u << w));
         if (down) {
             os_cfg[4] = (uint8_t)w;
             os_cfg_push();              /* ROOT FOLLOW: the song as it is now */
             say("ONESHOT ", oneshot_name(w));
         }
         engine_oneshot_key(w, down);
-    } else if (bl >= 0 && bl < OS_NTHROW && down)
+    } else if (bl >= 0 && bl < OS_NTHROW_ALL && down)
         os_throw_key(bl);
 }
 
@@ -3771,28 +3870,20 @@ static void key_event(int k, int down)
         return;
     }
     if (home_808mix_page() && ui.overlay == O_NONE && !(ui.btn & (1u << B_HOME))) {
-        if (bl >= 0) {                  /* black 1-11: every key a throw
-                                           effect, as on 1-SHOT (plus
-                                           BOUNCE/WAVE/ROLL on 9-11) */
-            if (down && bl < OS_NTHROW_ALL) {
-                if (ui.btn & (1u << B_OCTUP))
-                    ui.btn_used |= 1u << B_OCTUP;   /* held with a key: not a bank tap */
-                os_throw_key(bl);
+        if (bl >= 0) {                  /* black 1-11: mute that drum,
+                                           same as LFO 808 MIX */
+            if (down && bl < NDRUM) {
+                ui.sel[PART_808] = (uint8_t)bl;
+                build_pages();
+                mute_track(PART_808, bl);
             }
         } else if (w >= 0)
             os_key_event(down, w, -1);      /* white 1-16: one-shots */
         return;
     }
     if (mixer_page() && ui.overlay == O_NONE && bl >= 0 && !(ui.btn & (1u << B_HOME))) {
-        if (down && bl < NPARTS) {          /* black 1-5: pick the channel; again: mute it */
-            if (ui.mixsel == bl)
-                mute_part(bl);
-            else {
-                ui.mixsel = (uint8_t)bl;
-                build_pages();
-                say("MIXER ", PART_N[bl]);
-            }
-        }
+        if (down && bl < NPARTS)          /* black 1-5: pick; again: mute; x2: solo */
+            channel_key(bl, 1);
         return;
     }
     /* v19: SYNTH 3 presets live on knob 1, not the white keys;
@@ -3848,35 +3939,28 @@ static void key_event(int k, int down)
         if (down && drum_mix_page() >= 0)
             mute_track(drum_mix_page(), bl);
         else if (down && bl < NPARTS)
-            mute_part(bl);
+            channel_key(bl, 0);
         return;
     }
-    if (bl >= 0 && bl < NPARTS && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black 1-5 pick, again mute */
-        if (down) {
-            if (ui.mixsel == bl)
-                mute_part(bl);
-            else {
-                ui.mixsel = (uint8_t)bl;
-                build_pages();
-                say("MIXER ", PART_N[bl]);
-            }
-        }
+    if (bl >= 0 && bl < NPARTS && ui.view == V_MIX && cur_page() == 0) {   /* MIX's PARTS: black 1-5 pick, again mute, x2 solo */
+        if (down)
+            channel_key(bl, 1);
         return;
     }
-    if (bl >= 0 && drum_mix_page() >= 0) {            /* MIX, a drum machine's page: black keys pick the track */
+    if (bl >= 0 && drum_mix_page() >= 0) {            /* LFO 808 MIX: black keys mute that drum
+                                                       * instrument (Jiannis 2026-12-23), toggle,
+                                                       * no preview sound; knobs follow it */
         if (down && bl < NDRUM) {
             int km = drum_mix_page();
             ui.sel[km] = (uint8_t)bl;
-            if (proj.set.keysound || !seq.playing)
-                engine_drum(km, bl, 0.75f);
             build_pages();
-            say("808 ", engine_voice_name(T_808, bl));
+            mute_track(km, bl);
         }
         return;
     }
     if (ui.view == V_HOME && bl >= 0) {
         if (down && bl < NPARTS)
-            mute_part(bl);
+            channel_key(bl, 0);
         return;
     }
     if (ui.view == V_MIX || ui.view == V_FX) {        /* the keys choose nothing here, except */
@@ -4049,7 +4133,15 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
     pref_set(PR(R_ENG, T_808, 0, 0), 64);                 /* BD level */
     pref_set(PR(R_ENG, T_808, 10, 0), 64);                /* CH level */
     pref_set(PR(R_ENG, T_808, 9, 0), 64);                 /* OH level */
-    if (!techno && (restore == 0 || restore == 4)) {
+    if (!techno && pattern_is_reb_techno2(p) &&
+        (restore == 0 || restore == 4 || restore == 5)) {
+        /* TECHNO2 v3: the rhythm leads -- kick and hats forward.
+         * Bouzouki mixer stays 112, its sound untouched. */
+        pref_set(PR(R_ENG, T_808, 0, 0), 84);             /* BD loud, strong four-on-floor */
+        pref_set(PR(R_ENG, T_808, 10, 0), 68);            /* CH */
+        pref_set(PR(R_ENG, T_808, 9, 0), 70);             /* OH */
+    }
+    if (!techno && (restore == 0 || restore == 4 || restore == 5)) {
         /* remix toumbeleki levels (ChatGPT): LT DUM 38, MT 0, HT TEK 30.
          * Generation (0) and remix-born recall (4) only; old saved
          * patterns keep the factory/user tom levels they were born with.
@@ -4110,8 +4202,23 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         static const uint8_t pan_reb[5] = {64, 58, 64, 54, 76};
         static const uint8_t rev_reb[5] = {8, 10, 0, 14, 20};
         static const uint8_t dly_reb[5] = {0, 36, 0, 40, 30};
-        const uint8_t *lvl = techno ? lvl_tec : lvl_reb;
-        const uint8_t *pan_ = techno ? pan_tec : pan_reb;
+        /* TECHNO2 seating v2 (Jiannis 2026-12-23: the bouzouki
+         * played well, do not bury it; 303 too loud/acid in almost
+         * every track): bouzouki back at its praised live level
+         * 112, dance techno rhythm around it, 303 level by role
+         * (acid 118, bass 106, soft 88, sparse 96), SYNTH 3 eased. */
+        static const uint8_t lvl_t2[5] = {104, 112, 102, 112, 112}; /* AUDIBLE MINIMAL 2026-12-24: bouzouki 112/pan54 EXACT unchanged; drums eased 108->104, bass 94->102, SYNTH 3 96->112 so 303/bass/SYNTH 3 are heard in every section */
+        const uint8_t *lvl = techno ? lvl_tec
+                           : pattern_is_reb_techno2(p) &&
+                                 (restore == 0 || restore == 5)
+                                 ? lvl_t2 : lvl_reb;
+        /* TECHNO2 v3: bouzouki centred as the lead voice, SYNTH 3
+         * wide right -- complementary space, no masking. */
+        static const uint8_t pan_t2[5] = {64, 58, 64, 54, 85}; /* bouzouki pan 54 = live */
+        const uint8_t *pan_ = techno ? pan_tec
+                            : pattern_is_reb_techno2(p) &&
+                                  (restore == 0 || restore == 5)
+                                  ? pan_t2 : pan_reb;
         const uint8_t *rev_ = techno ? rev_tec : rev_reb;
         const uint8_t *dly_ = techno ? dly_tec : dly_reb;
         for (i = 0; i < NPARTS && i < 5; i++) {
@@ -4119,6 +4226,31 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
             pref_set(PR(R_ENG, T_MIX, i, MX_PAN), pan_[i]);
             pref_set(PR(R_ENG, T_MIX, i, MX_REV), rev_[i]);
             pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly_[i]);
+        }
+        if (!techno && pattern_is_reb_techno2(p) &&
+            (restore == 0 || restore == 5)) {
+            static const uint8_t lvl303[4] = {122, 116, 114, 110} /* acid forward, all roles clearly audible (2026-12-24) */;
+            int role = pattern_reb_303_role(p);
+            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_LEVEL), lvl303[role]);
+            if (role == REB_303_BASS)   /* 303 carries the bass, sub still heard */
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH, MX_LEVEL), 92);
+            /* SERIOUS TECHNO: short dark sends on the electronic
+             * channels (no long bright echo tail reading as
+             * trumpet/sax); bouzouki channel sends untouched. */
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_REV), 8);
+            pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_DLY), 16);
+            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_REV), 6);
+            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_DLY), 20);
+            /* AUTO-SEAT levels by role: music ready, no manual
+             * balancing. Acid leads, stab behind; sparse 303
+             * lets SYNTH 3 carry; bass role sub under 303. */
+            if (role == REB_303_ACID)
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 106);
+            else if (role == REB_303_SPARSE)
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 116);
+            else if (role == REB_303_BASS)
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 110);
+            pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127); /* SYNTH 3 full, seated */
         }
         {   /* DRAFT QUALITY cast seating: the right level for the
              * instrument actually drawn, not one level for all --
@@ -4178,6 +4310,18 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         if (techno) {                     /* drawn Synth 2 sends (0.2.42) */
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), v->s2_rev);
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), v->s2_dly);
+            if (!restore && (v->style < 4 || v->style == 6 || v->style == 7)) {
+                /* 303 echo drawn per track, not fixed 42/14;
+                 * breakbeat (4/5) keeps its approved sends */
+                pref_set(PR(R_ENG, T_MIX, PART_303A, MX_REV), v->p303_rev);
+                pref_set(PR(R_ENG, T_MIX, PART_303A, MX_DLY), v->p303_dly);
+            }
+            if (v->style == 7 && !restore) {
+                /* modulation: other instruments audible beside the
+                 * 303 -- bass and Synth 2 up from the techno table */
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH, MX_LEVEL), 92);
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_LEVEL), 102);
+            }
         } else {                          /* strings FX shaping (draft) */
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), v->s2_rev);
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), v->s2_dly);
@@ -4190,6 +4334,9 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
          * overrides to 127 in every version, as live. */
         pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL),
                  restore == 1 || restore == 2 ? 127 : 112);
+        if (!techno && pattern_is_reb_techno2(p) &&
+            (restore == 0 || restore == 5))
+            pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127); /* audible minimal */
         if (techno && (v->style == 4 || v->style == 5)) {
             /* DRAFT BREAKBEAT v3 seating, AFTER the cast trim (the
              * trim used to overwrite SYNTH 3 back to the techno
@@ -4377,6 +4524,8 @@ static int cast_version_of(int pat)
         return 3;
     if (rec == (lane ^ CAST_SEED_REMIX_XOR))
         return 4;
+    if (rec == (lane ^ CAST_SEED_TECHNO2_XOR))
+        return 5;
     return 0;
 }
 static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
@@ -4384,7 +4533,8 @@ static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
      * variation keep the cast: the lane must get the seed back,
      * never the complement marker) */
     if (record == ~lane || record == (lane ^ CAST_SEED_DRAFT_XOR) ||
-        record == (lane ^ CAST_SEED_REMIX_XOR))
+        record == (lane ^ CAST_SEED_REMIX_XOR) ||
+        record == (lane ^ CAST_SEED_TECHNO2_XOR))
         return lane;
     return record;
 }
@@ -4410,7 +4560,7 @@ static void cast_generated(int pat, uint32_t seed)
     int k;
     cast_pat = (int8_t)pat;
     pat_cast_seed[pat] = seed ^ ((proj.pat[pat].komp & KOMP_REBETIKO)
-                                     ? CAST_SEED_REMIX_XOR
+                                     ? CAST_SEED_TECHNO2_XOR
                                      : CAST_SEED_DRAFT_XOR);
     for (k = 0; k < 4; k++)
         pat_cast_ovr[pat][k] = 0;
@@ -4445,8 +4595,9 @@ static void cast_apply(int pat)
      * mixer trims restore-guarded in auto_apply_vary. A HYBRID-BORN
      * pattern (complement marker) re-derives with the seating it
      * was generated with, exactly (ChatGPT audits 2026-12-20). */
-    pattern_cast_version(version == 4 && !techno ? 3
-                         : version == 3 || version == 4 ? 0
+    pattern_cast_version(version == 5 && !techno ? 4
+                         : version == 4 && !techno ? 3
+                         : version == 3 || version == 4 || version == 5 ? 0
                          : version == 2 ? 1 : 2);
     if (techno) {
         int style = p->drum[0].rsv[0];
@@ -4593,7 +4744,7 @@ static void rebetiko_generate(int auto_mode)
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
         int lroot;
-        pattern_cast_version(3);          /* remix recipe cast */
+        pattern_cast_version(4);          /* TECHNO2 recipe cast */
         pattern_auto_vary(seed, 0, &v);   /* random world + dromos (draft) */
         if (world_next) {                 /* forced world: canonical dromos */
             pattern_world_apply(&v, world_next - 1, seed);
@@ -4670,8 +4821,15 @@ static void rebetiko_generate(int auto_mode)
         modulation_lane_sync(seq.ppat[PART_808], -1, old_style,
                              old_seed, 0, 0);  /* leaving techno */
         gen_end(2);
+        /* manual regen names its world + dromos too (was a generic
+         * TECHNO REBETIKO, so the world in force was invisible) */
+        if (scale >= 6 && scale <= 10)   /* a dromos, not MIN/MAJ */
+            put_s(put_s(put_s(gen_banner, WORLD_NAMES[pattern_reb_world(p)]), " "),
+                  TB3PO_SCALE_NAMES[scale]);
     }
-    say("TECHNO REBETIKO", 0);
+    if (gen_banner[0]) { say_long(gen_banner); gen_banner[0] = 0; }
+    else
+        say("TECHNO REBETIKO", 0);
 }
 
 /* PLAY the intro loop: the one-press tracks (JAM white 14/15/16) open on
@@ -4847,8 +5005,18 @@ static void jam_favourite(void)
     }
 }
 
+static void solo_tick(void)
+{
+    if (solo_state[2] && (uint16_t)(plat_ms() - solo_tap_t) > 400u)
+        solo_state[2] = 0;   /* double window passed */
+    if (solo_state[0] && seq.ppat[PART_808] != solo_state[1]) {
+        solo_clear(1);       /* pattern changed: restore pre-solo mutes */
+        solo_state[2] = 0;   /* no pending double across patterns */
+    }
+}
 static void button_tap(int b)
 {
+    solo_state[2] = 0;   /* a button between two black presses: not a double */
     if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
         if ((b == B_HOME || b == B_PLAY) && perf.phase != 3)
             perf_test_abort();
@@ -4914,18 +5082,24 @@ static void button_tap(int b)
             ui.wpos[bidx()] = 0;
         say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
         break;
-    case B_HOME:                                      /* JAM; MIXER; 808 MIX faders; SONG (P1); JAM */
+    case B_HOME:                                      /* JAM; MIXER; 808 MIX; JAM (SONG: ENV) */
         if (ui.overlay != O_NONE || ui.view == V_GLO)
             close_overlay();
         else if (ui.view == V_HOME && cur_page() < 2) {
             *page_of(V_HOME) = (uint8_t)(cur_page() + 1);
             build_pages();
-        } else if (ui.view == V_HOME && cur_page() == 2)
-            set_view(V_SONG);                         /* fourth press: the song bars (P1...) */
-        else {
+        } else {
             *page_of(V_HOME) = 0;
             set_view(V_HOME);                         /* first press, and from SONG: JAM */
         }
+        break;
+    case B_ENV:                                       /* simple press: SONG page (Jiannis
+                                                       * 2026-12-23); held ENV unchanged
+                                                       * (accent/knob default/rest set
+                                                       * btn_used, so release is no tap) */
+        ui.overlay = O_NONE;
+        set_view(V_SONG);
+        say("SONG BARS", 0);
         break;
     case B_SEL:
         if (ui.overlay == O_LIST)
@@ -5210,6 +5384,8 @@ static void input(void)
     help_tick(btn, keys);
     ui.btn = btn;
     ch = keys ^ ui.keys;
+    if (ch && (btn & (1u << B_ENV)))
+        ui.btn_used |= 1u << B_ENV;   /* held ENV + a key: accent, no breakdown on release */
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
         if (ch & (1u << i))
@@ -6152,7 +6328,7 @@ static void draw_home(int band)
             put_s(q, " HITS");
             cv_text(4, 58, &FONT_XS, t, st == OSL_RECORDING ? C_AMB : C_DIM);
         } else if (band == 1)
-            cv_text(4, 58, &FONT_XS, "BLACK 1-8: THROW THE LAST SOUND", C_DIM);
+            cv_text(4, 58, &FONT_XS, "BLACK 1-11: THROW THE LAST SOUND", C_DIM);
         return;
     }
     if (band == 0) {                                   /* the 16 patterns; in each, a bar per part playing it */
@@ -6260,7 +6436,7 @@ static void draw_fx(int band)
             }
         }
         if (band == 1)
-            cv_text(4, 54, &FONT_XS, "HOLD: EFFECT  2xTAP: LATCH  BLACK: DRUM", C_GRAY);
+            cv_text(4, 54, &FONT_XS, "HOLD: EFFECT  2xTAP: LATCH  BLACK: THROW FX", C_GRAY);
         return;
     }
     if (band == 0) {                                   /* five parts x reverb / delay */
@@ -6805,7 +6981,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_FX && perf_fx_page()) {
         *a = "WHITE: EFFECT";
         *b = "2xTAP: LATCH";
-        *c = "BLACK: DRUM";
+        *c = "BLACK: THROW FX";
     } else if (ui.view == V_FX || ui.view == V_MIX) {
         *a = "WHITE: SOUND";
         *b = "BLACK: THROW";
@@ -7102,6 +7278,8 @@ static void leds(void)
         b |= 1u << B_ARP;
     if (ui.view == V_FX)
         b |= 1u << B_FX;
+    if (ui.view == V_SONG)
+        b |= 1u << B_ENV;                             /* ENV opens SONG: its LED there */
     if (ui.view == V_MIX)
         b |= 1u << B_LFO;
     if (ui.view == V_GLO)
@@ -7117,13 +7295,19 @@ static void leds(void)
             for (i = 0; i < 16; i++)
                 d |= 1u << WHITE_KEY[i];
             k |= 1u << WHITE_KEY[os_cfg[4] & 15];
-            for (i = 0; i < OS_NTHROW; i++)
+            for (i = 0; i < OS_NTHROW_ALL; i++)
                 d |= 1u << BLACK_KEY[i];
         } else if (drum_mix_page() >= 0 && ui.view == V_HOME) {
             /* HOME 808 MIX: white one-shots (last bright), black 1-11
-             * all throw effects, so all eleven are lit dim */
-            for (i = 0; i < OS_NTHROW_ALL; i++)
-                d |= 1u << BLACK_KEY[i];
+             * mute like LFO 808 MIX: the knobs' drum bright (blinking
+             * when muted), open drums dim, muted drums dark */
+            for (i = 0; i < NDRUM && i < 11u; i++) {
+                int mu = track_muted(PART_808, (int)i);
+                if ((int)i == ui.sel[PART_808] ? !mu || blink : 0)
+                    k |= 1u << BLACK_KEY[i];
+                else if ((int)i != ui.sel[PART_808] && !mu)
+                    d |= 1u << BLACK_KEY[i];
+            }
             for (i = 0; i < 16; i++) {
                 if (i == (uint32_t)(os_cfg[4] & 15))
                     k |= 1u << WHITE_KEY[i];
@@ -7194,7 +7378,9 @@ static void leds(void)
                 k |= 1u << WHITE_KEY[cu];
             for (i = 0; i < NPARTS; i++) {            /* the parts: playing bright, muted dim */
                 int muted = ui.view == V_HOME ? part_muted((int)i) : bar ? (int)(sg->bar[ui.song_sel].mute >> i & 1u) : 1;
-                if (mixer_page()) {                   /* MIXER: the knobs' channel bright, muted blinking */
+                if (solo_state[0] == i + 1) {         /* solo: blinks bright/dim */
+                    if (blink) k |= 1u << BLACK_KEY[i]; else d |= 1u << BLACK_KEY[i];
+                } else if (mixer_page()) {                   /* MIXER: the knobs' channel bright, muted blinking */
                     if ((int)i == ui.mixsel ? !muted || blink : 0)
                         k |= 1u << BLACK_KEY[i];
                     else if ((int)i != ui.mixsel && !muted)
@@ -7208,7 +7394,9 @@ static void leds(void)
             int dm = drum_mix_page(), n = dm >= 0 ? NDRUM : NPARTS, on = dm >= 0 ? ui.sel[dm] : ui.mixsel;
             for (i = 0; i < (uint32_t)n && i < 11u; i++) {  /* the knobs' channel bright (blinking: muted), */
                 int mu = dm >= 0 ? track_muted(dm, (int)i) : part_muted((int)i);   /* the others dim, muted dark */
-                if ((int)i == on ? !mu || blink : 0)
+                if (dm < 0 && solo_state[0] == i + 1) {
+                    if (blink) k |= 1u << BLACK_KEY[i]; else d |= 1u << BLACK_KEY[i];
+                } else if ((int)i == on ? !mu || blink : 0)
                     k |= 1u << BLACK_KEY[i];
                 else if ((int)i != on && !mu)
                     d |= 1u << BLACK_KEY[i];
@@ -7216,7 +7404,7 @@ static void leds(void)
             for (i = 0; i < 16; i++)    /* the white keys are the one-shot sounds */
                 d |= 1u << WHITE_KEY[i];
             if (dm < 0)                 /* PARTS: black 6-11 throw (1-5 pick the part) */
-                for (i = NPARTS; i < OS_NTHROW; i++)
+                for (i = NPARTS; i < OS_NTHROW_ALL; i++)
                     d |= 1u << BLACK_KEY[i];
         } else if (perf_fx_page()) {    /* white dim, active bright, latched blinking */
             for (i = 0; i < 16; i++) {
@@ -7235,7 +7423,7 @@ static void leds(void)
                 for (i = 0; i < 16; i++)
                     d |= 1u << WHITE_KEY[i];
                 if (ui.view == V_FX || cur_page() == pg.n - 1)
-                    for (i = 0; i < OS_NTHROW; i++)
+                    for (i = 0; i < OS_NTHROW_ALL; i++)
                         d |= 1u << BLACK_KEY[i];
             }
         } else if (is_drum()) {
@@ -7795,6 +7983,7 @@ void ui_frame(void)
     osl_prev_state = osl_state;
     osl_prev_full = engine_oneshot_loop_full();
     input();
+    solo_tick();
     world_tick();
     page_transition_cleanup();
     os_follow_tick();                 /* one-shots follow root/scale live */

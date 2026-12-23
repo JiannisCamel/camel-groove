@@ -40,9 +40,9 @@ static const pluck_preset_t PRESETS[PLUCK_INSTRUMENTS] = {
 };
 
 static const uint8_t PRESET_POTS[PLUCK_INSTRUMENTS][PLUCK_NPARAMS] = {
-    {48, 82, 46, 88, 100},    /* Bouzouki draft: less body filter, more pick, highs live, level kept */
+    {56, 98, 60, 88, 100},    /* Bouzouki: pick/body forward, not piano (Jiannis 2026-12-23 isolated WAVs) */
     {50, 100, 58, 80, 110},        /* Tzouras */
-    {56, 86, 78, 70, 93},          /* Baglamas 0.2.55: cleaner string (was 48/104/66/70/96) */
+    {60, 100, 82, 70, 93},         /* Baglamas: pick forward, not piano */
     {45, 76, 36, 108, 90},         /* Kithara */
     {78, 112, 72, 58, 96},         /* E-Guitar v4: pick forward, level seated in band */
 };

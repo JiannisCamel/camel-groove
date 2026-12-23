@@ -10,8 +10,12 @@ shot home_mixer.png
 tapkey b4
 expect mixsel 4
 said MIXER SYNTH 3
+# (wait: quick double black press is now SOLO, solo-tracks.x0x)
+wait 500
 tapkey b4
 expect mute 16384
+# (wait: quick double black press is now SOLO, solo-tracks.x0x)
+wait 500
 tapkey b4
 expect mute 0
 # FILTER knob (K2): centre off, left low-pass, right high-pass

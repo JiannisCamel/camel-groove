@@ -39,7 +39,7 @@ expect linechg2 0
 # OCT+ again, SEL says yes: the song is generated (303A becomes the techno layer)
 tap OCT+
 tap SEL
-said TECHNO REBETIKO
+said PIRAEUS HIJ
 expect gate0.0 0
 expect linechg2 1
 # an empty 303A line: pattern 2, OCT+ generates at once, no question, no SEL
@@ -47,5 +47,5 @@ turn PRESET 1
 expect ppat0 2
 snapline 2
 tap OCT+
-said TECHNO REBETIKO
+said PIRAEUS HIJ
 expect linechg2 1

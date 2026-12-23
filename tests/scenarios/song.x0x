@@ -27,8 +27,8 @@ shot s02_home_parts.png
 tapkey w0
 expect ppat2 1
 # SONG (HOME: 808 MIX faders, HOME again SONG): white keys write bars
-tap HOME
-tap HOME
+tap ENV
+wait 200
 expect view 6
 tapkey w0
 tapkey w1

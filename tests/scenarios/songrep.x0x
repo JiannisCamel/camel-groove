@@ -2,9 +2,8 @@
 # bar 2 (P2) (songpos and ppat count from 1): the song plays P1 three bars, then P2, then loops.
 wait 300
 tapkey w0
-tap HOME
-tap HOME
-tap HOME
+tap ENV
+wait 200
 expect view 6
 tapkey w0
 tapkey w1

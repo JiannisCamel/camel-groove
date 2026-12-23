@@ -1,6 +1,6 @@
 # Draft 0.2.55: MIDI clock out over USB (start/clock/stop, the GLOBAL
 # row says CLOCK OUT USB), HOME 808 MIX black keys are one-shot throw
-# effects on all eleven black keys (no PERFX there), and JAM favourite
+# mute on all eleven black keys (like LFO, no PERFX there), and JAM favourite
 # (tap SAVE copies the track to the next empty pattern and saves).
 wait 300
 listen
@@ -65,47 +65,49 @@ tapkey w1
 wait 300
 expect pattern 2
 expect jamsection 0
-# back to JAM (808 MIX, SONG, JAM); SAVE on P2 copies to next empty P4
-tap HOME
+# back to JAM (808 MIX, JAM); SAVE on P2 copies to next empty P4
 tap HOME
 tap HOME
 expect view 0
 expect page 0
 tap SAVE
 said FAVOURITE SAVED -> P4
-# --- 808 MIX: white one-shots, black 1-11 throw effects, no PERFX
+# --- 808 MIX: white one-shots, black 1-11 mute like LFO, no PERFX
 tap HOME
 tap HOME
 expect view 0
 expect page 2
 tapkey w2
-said ONESHOT ACID
+said ONESHOT SPRSHOOK
 expect oneshots >0
 tapkey b0
-said THROW TRIPLET
+said MUTED BD
+expect perf16 0
+tapkey b0
+said UNMUTED BD
+tapkey b7
+said MUTED CB
+tapkey b8
+said MUTED CY
+tapkey b9
+said MUTED OH
+tapkey b10
+said MUTED CH
 expect perf16 0
 tapkey b7
-said THROW STUTTER
 tapkey b8
-said THROW BOUNCE
 tapkey b9
-said THROW WAVE
 tapkey b10
-said THROW ROLL
-expect perf16 0
-# holding OCT+ with a black key throws, and letting OCT+ go after
+# holding OCT+ with a black key still mutes, and letting OCT+ go after
 # the key is not a pattern-bank tap either
 wait 600
 press OCT+
 tapkey b0
-said THROW TRIPLET
+said MUTED BD
 release OCT+
 wait 200
-# a tap of OCT+ alone is still the pattern bank
-tap OCT+
-said PATTERNS 17-32
-tap OCT-
-said PATTERNS 1-16
+tapkey b0
+said UNMUTED BD
 # SEL is the ordinary list again here, not an FX bank
 tap SEL
 wait 300
@@ -114,5 +116,7 @@ wait 300
 expect view 0
 expect page 2
 tapkey b10
-said THROW ROLL
+said MUTED CH
+tapkey b10
+said UNMUTED CH
 shot draft-0.2.55.png

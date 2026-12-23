@@ -11,7 +11,7 @@ key w14 down
 wait 200
 key w14 up
 tap SEL
-said PIRAEUS RAST
+said PIRAEUS HIJ
 wait 500
 expect kompstatus 2
 # copy pattern 1 to pattern 2 (SAVE held + white key 2); pattern 2

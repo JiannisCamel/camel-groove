@@ -27,8 +27,8 @@ tap HOME
 tapkey w0
 expect pattern 1
 expect vmute 2
-tap HOME
-tap HOME
+tap ENV
+wait 200
 expect view 6
 tapkey w0
 tapkey w1

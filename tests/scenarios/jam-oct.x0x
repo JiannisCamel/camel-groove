@@ -37,11 +37,11 @@ expect jamauto 0
 expect jamsection 0
 expect tempo_ge 106
 expect tempo_le 140
-said ZEIBEKIKO DUB SABAH
+said ZEIBEKIKO DUB OUSAK
 tap OCT+
 expect jamsection 0
 expect jamauto 0
-said TECHNO REBETIKO
+said ZEIBEKIKO DUB OUSAK
 tap OCT-
 said TECHNO REBETIKO MUTATED
 tap PLAY

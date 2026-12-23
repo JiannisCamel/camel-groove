@@ -151,6 +151,25 @@ int pattern_is_reb_central_sparse(const pattern_t *p);
  * 38/30). loop_set_phase preserves it. */
 #define REB_DARBUKA_RSV1 16u
 int pattern_is_reb_darbuka(const pattern_t *p);
+/* DRAFT TECHNO-REBETIKO 2 (Jiannis 2026-12-23: live 0.2.68 heard
+ * Greek but not techno, some tracks Cuban/Latin, bass/synth always
+ * the same): NEW tracks carry drum[0].rsv[1] bit 5 -- a real techno
+ * layer over the Greek song (acid 303 line, techno SYNTH 3 figures,
+ * varied bass families/presets, straight grid, techno hats, kompania
+ * seated behind). Bouzouki/darbuka/continuous kick/intro-ending whole
+ * unchanged. Old saved patterns read clear and play exactly as live. */
+#define REB_TECHNO2_RSV1 32u
+int pattern_is_reb_techno2(const pattern_t *p);
+/* TECHNO2 v2 (Jiannis 2026-12-23: bouzouki played well, do not bury
+ * it; 303 too loud/acid in almost every track): the 303 gets a ROLE
+ * per track, stored in drum[0].rsv[1] bits 6-7 (free in every saved
+ * pattern; loop_set_phase preserves them). Only some tracks are acid
+ * lead; others use the 303 as the bass, soft/low, or sparse. */
+#define REB_303_ACID 0
+#define REB_303_BASS 1
+#define REB_303_SOFT 2
+#define REB_303_SPARSE 3
+int pattern_reb_303_role(const pattern_t *p);
 /* DRAFT9: stored rebetiko world 0-3, or -1 when not rebetiko
  * (manual regen preserves it; old projects read 0=PIRAEUS). */
 int pattern_reb_world(const pattern_t *p);
@@ -315,6 +334,9 @@ typedef struct {
     uint8_t style;                    /* techno style TEC_* (0.2.41) */
     uint8_t s2_rev;                   /* Synth 2 reverb send, techno (0.2.42) */
     uint8_t s2_dly;                   /* Synth 2 delay send, techno (0.2.42) */
+    uint8_t p303_rev;                 /* 303 reverb send, drawn per track */
+    uint8_t p303_dly;                 /* 303 delay/echo send, drawn per track
+                                       * (was fixed 42 on every techno track) */
     uint8_t world;                    /* rebetiko world 0..3 (draft worlds) */
     uint8_t dromos;                   /* rebetiko scale 6..10 HIJ..HIJKAR */
     uint8_t density;                  /* rebetiko melody density by world */

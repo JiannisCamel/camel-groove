@@ -10,7 +10,6 @@ tapkey w1
 expect pattern 2
 tap HOME
 tap HOME
-tap HOME
 tapkey b0
 tapkey b2
 expect mute 6143

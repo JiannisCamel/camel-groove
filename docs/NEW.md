@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.68-beta** (22 December 2026); **0.2.67-beta was the previous production release** (22 December 2026); **0.2.66-beta was an earlier production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
+The newest version first. **0.2.69-beta** (22 December 2026); **0.2.67-beta was the previous production release** (22 December 2026); **0.2.66-beta was an earlier production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -14,7 +14,7 @@ The newest version first. **0.2.68-beta** (22 December 2026); **0.2.67-beta was 
 [web installer](../install/); the [manual](../manual/) covers
 everything in detail.
 
-## 0.2.68-beta · 22 December 2026
+## 0.2.69-beta · 22 December 2026
 
 - Techno-rebetiko remix edition: a Greek track remixed with techno.
   The kick is a continuous four-on-the-floor under the zeibekiko

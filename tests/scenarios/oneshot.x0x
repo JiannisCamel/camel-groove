@@ -31,12 +31,12 @@ said ONE-SHOT
 wav oneshot.wav
 tapkey w1
 wait 600
-expect oneshots 2
+expect oneshots 6
 expect oslast 2
 # black 1: TRIPLET throw of KICKFIL (3 single hits; stopped, on the tempo grid)
 tapkey b0
 wait 1200
-expect oneshots 5
+expect oneshots 9
 # hold white 5 (STAB): its offbeat loop repeats while held, stops on release
 key w4 down
 wait 1600

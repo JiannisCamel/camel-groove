@@ -4,7 +4,7 @@
  * noise breath through a 2-pole SVF with a cutoff envelope, optional
  * soft-clip drive, tempo-aware gates in sequencer steps, hard gate
  * ends, choke groups (bass, top). FM only as a short attack transient
- * (index <= 0.9, tau 20-50 ms) on PLUCK, so nothing rings like a bell.
+ * (index <= 0.9, tau 20-50 ms) on FMPLUCK, dark and lowpassed.
  * Patterns are in bar coordinates and rotate to the bar on a press.
  * Short-gesture rules inspired by RhinoTiger's one-shots (GPL-3.0);
  * code and voicings are our own. */
@@ -40,14 +40,14 @@ typedef struct {
     float fm_ratio, fm_idx; /* FM transient (idx <= 0.9) */
     uint16_t fm_tau_ms;     /* 20..50 */
     float pan, level;
-    float lfo_hz, lfo_depth;/* vibrato (HOOK / SWELL) */
+    float lfo_hz, lfo_depth;/* vibrato (SPRSHOOK / ANSWER) */
     float evo_filter, evo_pan; /* hold-evolution amounts 0..1 */
     uint8_t burst;          /* clap-style retriggered attack */
 } os_patch_t;
 
 static const char *const OS_NAMES[OS_NSOUNDS] = {
-    "SUBDUB", "KICKFIL", "ACID", "ETHBASS", "STAB", "DARKCHD", "ARP", "ETHARP",
-    "PLUCK", "HOOK", "PULSE", "OCTARP", "SNRROLL", "TOMFILL", "HATFILL", "SWELL"
+    "BASSWALK", "DARKARP", "SPRSHOOK", "FMPLUCK", "DRIVMONO", "GATECHD", "ANSWER", "KICKFILL",
+    "PERCHATS", "RUMBLE", "ROLLING", "ACIDSOFT", "ACID", "PULSE", "ACIDRUN", "SUBDRIVE"
 };
 static const char *const OS_THROW_NAMES[OS_NTHROW_ALL] = {
     "TRIPLET", "CLIMB", "FALL", "RISER", "DOWN", "LONG", "PUSH", "STUTTER",
@@ -60,220 +60,209 @@ const char *oneshot_throw_name(int i)
     return OS_THROW_NAMES[i < 0 ? i + OS_NTHROW_ALL : i];
 }
 
-/* The sixteen loops (0.2.29): every sound is a layered synth loop --
- * main waveform + an aux layer in its own waveform (chord tone, octave
- * or detuned unison) + a sine sub and/or a breath of noise -- so each
- * one carries energy in two or three bands and survives masking by the
- * kick, bass and hats of the playing track. The five drum-like loops
- * of 0.2.28 (HATS, SHAKER, CLAP, TOMS, RIM: sparse, short, RMS 0.018-
- * 0.067 against 0.11 for the sustained loops, inaudible in the mix)
- * are replaced by synth loops in the same rhythmic roles: PULSE
- * (offbeat chord), OCTARP (16th octave arp), BACKCHD (backbeat chord
- * rhythm), ETHLINE (descending eighth-note line, flat-2 colour),
- * SPARK. Per the user's addition, four of the sixteen are drum FX
- * fills instead (KICKFIL, SNRROLL, TOMFILL, HATFILL) -- kick/snare/
- * tom/hat gestures that fill the bar's end, each still layered over
- * a synth body/sub so the fill reads in the mix; the other twelve
- * are synth loops. Patterns are written in bar
- * coordinates and rotated to the bar on a press (see oneshot_key), so
- * offbeats/backbeats land right whenever the key goes down; no
- * pattern gap exceeds 4 steps, so the first hit is never more than
- * 3 steps after the quantized press. Levels seated by measurement
- * (work/oneshots-0.2.29): solo bar RMS in one narrow family and the
- * in-mix stem within a few dB across all sixteen. */
+/* The sixteen loops: the user's own sixteen picks (2026-12-23),
+ * in the order he sent them, each implemented by its type/name from
+ * the candidate file he chose -- walking bass, dark minor arp,
+ * sparse hook, dark FM pluck, driven mono line, gated chord, melody
+ * answer, kick fill, perc hats, rumble kick, rolling bass, soft
+ * acid bass, ACID and PULSE exact from live, acid run, sub drive.
+ * No shuffled old patches: every patch below is its own voicing
+ * (ACID/PULSE deliberately the live ones). Layered core as before:
+ * main + aux + sub/noise through the SVF, patterns in bar
+ * coordinates, root/scale follow, held loops repeat evolving.
+ * Levels seated by solo render measurement (bar RMS one family). */
 static const os_patch_t OS_PATCH[OS_NSOUNDS] = {
-    /* 1 SUBDUB: sine sub + saw harmonic an octave up, dub spacing */
-    { .semi=-12, .wave=W_SUB, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
-      .gate12=30, .atk12=0, .sustain=0, .tau_pct=55, .fc0=900, .fc1=220,
-      .damp=1.2f, .drive=1.4f, .width=0.5f, .noise=0.02f, .nlp=0.06f, .nhp=0.0f,
-      .aux_semi=12, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.20f, .sub_level=0,
+    /* 1 BASSWALK (18-BASSWALK): walking bass, syncopated steps 0/2/5/7/10/13, notes climb 0/0/3/0/7/5; saw + octave aux + sub */
+    { .semi=-12, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=18, .atk12=0, .sustain=0, .tau_pct=50, .fc0=2600, .fc1=900,
+      .damp=0.95f, .drive=1.6f, .width=0.5f, .noise=0.03f, .nlp=0.25f, .nhp=0.2f,
+      .aux_semi=12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.22f, .sub_level=0.35f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.399f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.48f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.15f, .burst=0 },
+    /* 2 DARKARP (13-ARP-MINOR-DARK): 16th arp descending 12/7/3/0 then 10/7/3/0, second half 12..15/12/10/7; dark saw, lowpass shut */
+    { .semi=0, .wave=W_SAW, .cls=CLS_ARP, .choke=CH_NONE, .fmode=F_LP,
+      .gate12=11, .atk12=0, .sustain=25, .tau_pct=65, .fc0=750, .fc1=400,
+      .damp=1.25f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
+      .aux_semi=-12, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.28f, .sub_level=0.1f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.34f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
+    /* 3 SPRSHOOK (15-LINE-SPARSE-HOOK): sparse long hook 0/-2/-5/-9/-5 on steps 0/3/6/10/12; square lead, glide, slow vibrato, dark */
+    { .semi=12, .wave=W_SQUARE, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
+      .gate12=20, .atk12=1, .sustain=0, .tau_pct=55, .fc0=950, .fc1=600,
+      .damp=1.1f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
+      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=-6, .aux_level=0.35f, .sub_level=0.12f,
+      .glide_from=-2, .glide_ms=70,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.1f, .level=0.34f,
+      .lfo_hz=4.5, .lfo_depth=0.12, .evo_filter=0.5f, .evo_pan=0.4f, .burst=0 },
+    /* 4 FMPLUCK: dark FM pluck, NO bell character -- harmonic ratio 2,
+     * short pluck gate/envelope, lowpass shut, square sub-octave aux;
+     * notes 0/3/7/3/0 steps 0/3/6/10/12 (same white key 4) */
+    { .semi=0, .wave=W_FM, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
+      .gate12=18, .atk12=0, .sustain=0, .tau_pct=38, .fc0=950, .fc1=420,
+      .damp=1.1f, .drive=1.2f, .width=0.5f, .noise=0.03f, .nlp=0.25f, .nhp=0.2f,
+      .aux_semi=-12, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.22f, .sub_level=0.18f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=2.0f, .fm_idx=0.55f, .fm_tau_ms=30, .pan=0.1f, .level=0.50f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.6f, .evo_pan=0.4f, .burst=0 },
+    /* 5 DRIVMONO (17-LINE-DRIVE-MONO): mono eighth line 0/0/3/0/0/10/7/3, heavy drive, filter shut, unison saw + sub */
+    { .semi=-12, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=16, .atk12=0, .sustain=0, .tau_pct=70, .fc0=1150, .fc1=520,
+      .damp=0.9f, .drive=3.2f, .width=0.5f, .noise=0.02f, .nlp=0.2f, .nhp=0.1f,
+      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=5, .aux_level=0.35f, .sub_level=0.38f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.46f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.1f, .burst=0 },
-    /* 2 KICKFIL: drum fill -- membrane kick + saw skin + sub, beats
-     * plus a double-kick fill at the bar's end */
+    /* 6 GATECHD (27-FX-GATE-CHORD): dark minor chord gated every 16th, velocity 100/90/80/45 per beat; square + saw third + sub */
+    { .semi=-12, .wave=W_SQUARE, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
+      .gate12=7, .atk12=0, .sustain=0, .tau_pct=80, .fc0=700, .fc1=380,
+      .damp=1.2f, .drive=1.3f, .width=0.5f, .noise=0.01f, .nlp=0.2f, .nhp=0.1f,
+      .aux_semi=3, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.55f, .sub_level=0.3f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.42f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.6f, .evo_pan=0.25f, .burst=0 },
+    /* 7 ANSWER (23-MELODY-ANSWER): silence first half, answer 0/3/5/3 on steps 8/10/12/14; bright saw + pulse octave, glide */
+    { .semi=7, .wave=W_SAW, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
+      .gate12=20, .atk12=0, .sustain=15, .tau_pct=55, .fc0=3600, .fc1=1700,
+      .damp=0.95f, .drive=1.1f, .width=0.5f, .noise=0.02f, .nlp=0.35f, .nhp=0.4f,
+      .aux_semi=12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.25f, .sub_level=0.1f,
+      .glide_from=-2, .glide_ms=45,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.2f, .level=0.52f,
+      .lfo_hz=5.0, .lfo_depth=0.08, .evo_filter=0.6f, .evo_pan=0.4f, .burst=0 },
+    /* 8 KICKFILL (25-FILL-KICK): membrane kick on quarters, extra fill hits 14/15/15.5 at bar end; pitch drop, click noise */
     { .semi=-12, .wave=W_MEMB, .cls=CLS_PERC, .choke=CH_BASS, .fmode=F_LP,
-      .gate12=16, .atk12=0, .sustain=0, .tau_pct=48, .fc0=1200, .fc1=280,
-      .damp=1.0f, .drive=1.6f, .width=0.5f, .noise=0.16f, .nlp=0.08f, .nhp=0.0f,
-      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.22f, .sub_level=0.30f,
-      .glide_from=12, .glide_ms=55,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.439f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.6f, .evo_pan=0.1f, .burst=0 },
-    /* 3 ACID: saw + detuned square unison + sub, resonant envelope */
+      .gate12=18, .atk12=0, .sustain=0, .tau_pct=52, .fc0=700, .fc1=200,
+      .damp=1.0f, .drive=1.8f, .width=0.5f, .noise=0.14f, .nlp=0.08f, .nhp=0.0f,
+      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.16f, .sub_level=0.34f,
+      .glide_from=12, .glide_ms=42,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.46f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.5f, .evo_pan=0.1f, .burst=0 },
+    /* 9 PERCHATS (27-PERC-HATS): hats every 16th, open offbeat accent (step 2/6/10/14), closed ghosts between; pure highpassed noise, no pitched layer */
+    { .semi=24, .wave=W_NOISE, .cls=CLS_PERC, .choke=CH_TOP, .fmode=F_HP,
+      .gate12=6, .atk12=0, .sustain=0, .tau_pct=42, .fc0=6200, .fc1=5200,
+      .damp=1.25f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.5f, .nhp=0.9f,
+      .aux_semi=127, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.0f, .sub_level=0.0f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.1f, .level=0.34f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.5f, .burst=0 },
+    /* 10 RUMBLE (29-RUMBLE-KICK): kick + long rumble tail on quarters only; deep membrane, sine aux + heavy sub, filter shut */
+    { .semi=-12, .wave=W_MEMB, .cls=CLS_PERC, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=44, .atk12=0, .sustain=8, .tau_pct=58, .fc0=450, .fc1=130,
+      .damp=1.1f, .drive=2.0f, .width=0.5f, .noise=0.05f, .nlp=0.05f, .nhp=0.0f,
+      .aux_semi=0, .aux_wave=W_SUB, .aux_detune=0, .aux_level=0.42f, .sub_level=0.55f,
+      .glide_from=7, .glide_ms=75,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.3f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.5f, .evo_pan=0.05f, .burst=0 },
+    /* 11 ROLLING (02-BASS-ROLLING): rolling 16th bass, three hits then a gap each beat, octave pops on 6/14; saw unison + sub */
+    { .semi=-12, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=9, .atk12=0, .sustain=0, .tau_pct=62, .fc0=2100, .fc1=900,
+      .damp=0.95f, .drive=1.7f, .width=0.5f, .noise=0.02f, .nlp=0.25f, .nhp=0.15f,
+      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=-7, .aux_level=0.3f, .sub_level=0.34f,
+      .glide_from=0, .glide_ms=0,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.46f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.1f, .burst=0 },
+    /* 12 ACIDSOFT (05-BASS-ACIDSOFT): soft acid eighth line 0/12/3/10/0/12/15/10, gentle resonance, slide into notes */
+    { .semi=-12, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=11, .atk12=0, .sustain=0, .tau_pct=60, .fc0=3000, .fc1=1200,
+      .damp=0.78f, .drive=1.35f, .width=0.5f, .noise=0.01f, .nlp=0.3f, .nhp=0.25f,
+      .aux_semi=12, .aux_wave=W_SQUARE, .aux_detune=4, .aux_level=0.18f, .sub_level=0.26f,
+      .glide_from=-3, .glide_ms=55,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.1f, .level=0.5f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.2f, .burst=0 },
+    /* 13 ACID (03-ACID): live ACID patch exact, unchanged */
     { .semi=-5, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
       .gate12=11, .atk12=0, .sustain=0, .tau_pct=62, .fc0=3800, .fc1=800,
       .damp=0.55f, .drive=2.2f, .width=0.5f, .noise=0.02f, .nlp=0.3f, .nhp=0.3f,
-      .aux_semi=12, .aux_wave=W_SQUARE, .aux_detune=8, .aux_level=0.30f, .sub_level=0.40f,
+      .aux_semi=12, .aux_wave=W_SQUARE, .aux_detune=8, .aux_level=0.3f, .sub_level=0.4f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.440f,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.44f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=1.0f, .evo_pan=0.25f, .burst=0 },
-    /* 4 ETHBASS: narrow pulse + saw fifth + sub, flat-2/flat-6 accents */
-    { .semi=-10, .wave=W_PULSE, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
-      .gate12=14, .atk12=0, .sustain=0, .tau_pct=58, .fc0=2400, .fc1=850,
-      .damp=0.8f, .drive=1.5f, .width=0.25f, .noise=0.03f, .nlp=0.25f, .nhp=0.2f,
-      .aux_semi=7, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.25f, .sub_level=0.30f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.15f, .level=0.502f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.25f, .burst=0 },
-    /* 5 STAB: saw minor chord + pulse third + sub, on the offbeats */
-    { .semi=7, .wave=W_SAW, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=10, .atk12=0, .sustain=0, .tau_pct=55, .fc0=6500, .fc1=1500,
-      .damp=0.9f, .drive=1.8f, .width=0.5f, .noise=0.04f, .nlp=0.35f, .nhp=0.4f,
-      .aux_semi=3, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.60f, .sub_level=0.25f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.604f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.4f, .burst=0 },
-    /* 6 DARKCHD: square root+flat-7 + saw layer + sub, long and dark */
-    { .semi=5, .wave=W_SQUARE, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=84, .atk12=3, .sustain=55, .tau_pct=70, .fc0=2100, .fc1=650,
-      .damp=1.1f, .drive=1.1f, .width=0.5f, .noise=0.02f, .nlp=0.15f, .nhp=0.1f,
-      .aux_semi=10, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.45f, .sub_level=0.20f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.30f, .level=0.188f,  /* 0.2.43 trim up */
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.3f, .burst=0 },
-    /* 7 ARP: saw 16ths + pulse octave layer, minor arpeggio */
-    { .semi=12, .wave=W_SAW, .cls=CLS_ARP, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=8, .atk12=0, .sustain=0, .tau_pct=58, .fc0=4500, .fc1=1700,
-      .damp=0.85f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
-      .aux_semi=12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.30f, .sub_level=0.10f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.25f, .level=0.431f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=1.0f, .evo_pan=0.7f, .burst=0 },
-    /* 8 ETHARP: thin pulse + square fifth + sub, syncopated, high */
-    { .semi=17, .wave=W_PULSE, .cls=CLS_ARP, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=13, .atk12=0, .sustain=0, .tau_pct=55, .fc0=6000, .fc1=1800,
-      .damp=1.0f, .drive=1.0f, .width=0.18f, .noise=0.03f, .nlp=0.4f, .nhp=0.5f,
-      .aux_semi=7, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.30f, .sub_level=0.12f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.35f, .level=0.322f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.7f, .burst=0 },
-    /* 9 PLUCK: FM transient only + saw octave whisper + sub */
-    { .semi=7, .wave=W_FM, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=24, .atk12=0, .sustain=0, .tau_pct=45, .fc0=3800, .fc1=1200,
-      .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.08f, .nlp=0.35f, .nhp=0.4f,
-      .aux_semi=12, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.15f, .sub_level=0.18f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=2.0f, .fm_idx=0.85f, .fm_tau_ms=35, .pan=0.35f, .level=0.307f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
-    /* 10 HOOK: square lead + detuned saw unison + sub, glide, vibrato */
-    { .semi=19, .wave=W_SQUARE, .cls=CLS_MELODIC, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=26, .atk12=1, .sustain=45, .tau_pct=80, .fc0=2800, .fc1=1900,
-      .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
-      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=-7, .aux_level=0.40f, .sub_level=0.15f,
-      .glide_from=-2, .glide_ms=60,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.20f, .level=0.191f,
-      .lfo_hz=5.5f, .lfo_depth=0.18f, .evo_filter=0.6f, .evo_pan=0.5f, .burst=0 },
-    /* 11 PULSE: offbeat synth chord, high thin pulse + saw third, half-bar */
+    /* 14 PULSE (11-PULSE): live PULSE patch exact, unchanged */
     { .semi=12, .wave=W_PULSE, .cls=CLS_CHORD, .choke=CH_TOP, .fmode=F_LP,
       .gate12=11, .atk12=0, .sustain=0, .tau_pct=55, .fc0=7200, .fc1=2200,
       .damp=0.9f, .drive=1.3f, .width=0.18f, .noise=0.03f, .nlp=0.35f, .nhp=0.4f,
-      .aux_semi=3, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.40f, .sub_level=0.22f,
+      .aux_semi=3, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.4f, .sub_level=0.22f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.30f, .level=0.553f,  /* 0.2.43 trim up */
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.3f, .level=0.553f,
       .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.6f, .burst=0 },
-    /* 12 OCTARP: soft square 16ths alternating octaves + pulse fifth */
-    { .semi=5, .wave=W_SQUARE, .cls=CLS_ARP, .choke=CH_TOP, .fmode=F_LP,
-      .gate12=7, .atk12=0, .sustain=0, .tau_pct=55, .fc0=3000, .fc1=1300,
-      .damp=1.0f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
-      .aux_semi=7, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.25f, .sub_level=0.10f,
+    /* 15 ACIDRUN (02-ACIDRUN): acid run syncopated 0/3/0/10/7/12 steps 0/3/6/8/11/14, brighter and harder than ACID, sliding */
+    { .semi=-5, .wave=W_SAW, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=9, .atk12=0, .sustain=0, .tau_pct=58, .fc0=4300, .fc1=1150,
+      .damp=0.65f, .drive=2.6f, .width=0.5f, .noise=0.03f, .nlp=0.35f, .nhp=0.35f,
+      .aux_semi=12, .aux_wave=W_PULSE, .aux_detune=-6, .aux_level=0.25f, .sub_level=0.3f,
+      .glide_from=-5, .glide_ms=70,
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.15f, .level=0.58f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=1.0f, .evo_pan=0.3f, .burst=0 },
+    /* 16 SUBDRIVE (11-SUBDRIVE): hard driven sub on quarters +14, third up at 12; sine sub + saw octave, heavy drive, dark */
+    { .semi=-12, .wave=W_SUB, .cls=CLS_BASS, .choke=CH_BASS, .fmode=F_LP,
+      .gate12=30, .atk12=0, .sustain=0, .tau_pct=52, .fc0=1300, .fc1=450,
+      .damp=1.15f, .drive=2.9f, .width=0.5f, .noise=0.02f, .nlp=0.08f, .nhp=0.0f,
+      .aux_semi=12, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.3f, .sub_level=0.2f,
       .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.334f,  /* 0.2.43 OCTARP centred */
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.8f, .evo_pan=0.6f, .burst=0 },
-    /* 13 SNRROLL: drum fill -- bandpassed noise snare + square body +
-     * sub, eighth-note roll accelerating into 32nds at the bar's end */
-    { .semi=19, .wave=W_NOISE, .cls=CLS_PERC, .choke=CH_NONE, .fmode=F_BP,
-      .gate12=9, .atk12=0, .sustain=0, .tau_pct=50, .fc0=1900, .fc1=1500,
-      .damp=0.8f, .drive=1.2f, .width=0.5f, .noise=0.0f, .nlp=0.5f, .nhp=0.9f,
-      .aux_semi=-7, .aux_wave=W_SQUARE, .aux_detune=0, .aux_level=0.35f, .sub_level=0.15f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.10f, .level=1.046f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
-    /* 14 TOMFILL: drum fill -- descending membrane toms + saw layer +
-     * sub, eighth notes down the minor scale, extra hit at the end */
-    { .semi=5, .wave=W_MEMB, .cls=CLS_PERC, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=15, .atk12=0, .sustain=0, .tau_pct=50, .fc0=1500, .fc1=420,
-      .damp=1.0f, .drive=1.3f, .width=0.5f, .noise=0.10f, .nlp=0.12f, .nhp=0.1f,
-      .aux_semi=0, .aux_wave=W_SAW, .aux_detune=0, .aux_level=0.30f, .sub_level=0.20f,
-      .glide_from=7, .glide_ms=45,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.378f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.5f, .burst=0 },
-    /* 15 HATFILL: drum fill -- highpassed noise hat bursts over a
-     * pitched pulse layer (so the burst reads in the mix), half-bar */
-    { .semi=24, .wave=W_NOISE, .cls=CLS_PERC, .choke=CH_TOP, .fmode=F_HP,
-      .gate12=6, .atk12=0, .sustain=0, .tau_pct=45, .fc0=7000, .fc1=6000,
-      .damp=1.1f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.5f, .nhp=0.9f,
-      .aux_semi=-12, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.28f, .sub_level=0.0f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=-0.15f, .level=0.234f,
-      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.9f, .evo_pan=0.6f, .burst=0 },
-    /* 16 SWELL: saw fifth + pulse layer + sub, slow attack, whole bar */
-    { .semi=12, .wave=W_SAW, .cls=CLS_CHORD, .choke=CH_NONE, .fmode=F_LP,
-      .gate12=180, .atk12=48, .sustain=70, .tau_pct=90, .fc0=620, .fc1=2900,
-      .damp=1.1f, .drive=1.0f, .width=0.5f, .noise=0.0f, .nlp=0.3f, .nhp=0.3f,
-      .aux_semi=7, .aux_wave=W_PULSE, .aux_detune=0, .aux_level=0.50f, .sub_level=0.18f,
-      .glide_from=0, .glide_ms=0,
-      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.20f, .level=0.141f,  /* 0.2.43 trim up */
-      .lfo_hz=0.7f, .lfo_depth=0.06f, .evo_filter=0.9f, .evo_pan=0.4f, .burst=0 },
+      .fm_ratio=1, .fm_idx=0, .fm_tau_ms=30, .pan=0.0f, .level=0.46f,
+      .lfo_hz=0, .lfo_depth=0, .evo_filter=0.7f, .evo_pan=0.1f, .burst=0 },
 };
 
 /* Each loop's hits in BAR coordinates: {offset in twelfths of a 16th,
  * semitones over the patch register, velocity %, gate %, pan x10}.
  * While the sequencer plays, a press is quantized to the nearest 16th
  * and the loop is rotated to the bar (oneshot_key): the first hit is
- * the pattern's next point, so STAB/PULSE always land on offbeats and
- * BACKCHD's accents on the backbeat, whenever the key goes down. A
- * tap plays one full cycle from that point (wrapping past the
- * barline, still in phase); holding repeats it evolving; throws fire
- * single hits. DARKCHD and SWELL are the long pads: they start at the
- * press instead of waiting for their bar point. */
+ * the pattern's next point, so PULSE/PERCHATS always land on offbeats and
+ * ANSWER only answers in the bar's second half, whenever the key
+ * goes down. A tap plays one full cycle from that point (wrapping
+ * past the barline, still in phase); holding repeats it evolving;
+ * throws fire single hits. No pad starts at the press now. */
 #define OS_PAT_MAX 16
 typedef struct { int16_t off12; int8_t semi, vel, gate_pct, pan10; } os_pat_hit_t;
 #define H(step, semi, vel, gate, pan) { (step) * 12, semi, vel, gate, pan }
 static const os_pat_hit_t OS_PATTERN[OS_NSOUNDS][OS_PAT_MAX] = {
-    { H(0,0,100,100,0), H(3,0,62,70,0), H(6,0,82,85,0), H(10,-2,92,95,0),
-      H(14,3,72,80,0) },                                                          /* SUBDUB */
-    { H(0,0,100,100,0), H(4,0,92,95,0), H(8,0,100,100,0), H(12,0,94,95,0),
-      H(14,0,88,90,0), H(15,7,96,90,1), { 15*12+6, 7, 104, 95, 0 } },             /* KICKFIL */
+    { H(0,0,100,100,0), H(2,0,86,90,0), H(5,3,94,100,0), H(7,0,88,92,0),
+      H(10,7,96,100,0), H(13,5,90,95,0) },                                        /* BASSWALK */
+    { H(0,12,94,100,-2), H(1,7,76,90,-1), H(2,3,86,95,0), H(3,0,78,90,1),
+      H(4,10,92,100,2), H(5,7,76,90,1), H(6,3,86,95,0), H(7,0,78,90,-1),
+      H(8,12,94,100,-2), H(9,7,76,90,-1), H(10,3,86,95,0), H(11,0,78,90,1),
+      H(12,15,96,100,2), H(13,12,80,90,1), H(14,10,88,95,0), H(15,7,80,90,-1) }, /* DARKARP */
+    { H(0,0,100,100,0), H(3,-2,90,95,1), H(6,-5,96,100,-1),
+      H(10,-9,88,95,0), H(12,-5,94,100,0) },                                      /* SPRSHOOK */
+    { H(0,0,100,100,0), H(3,3,90,95,1), H(6,7,96,100,0),
+      H(10,3,88,95,-1), H(12,0,94,100,0) },                                       /* FMPLUCK */
+    { H(0,0,100,100,0), H(2,0,88,92,0), H(4,3,96,100,0), H(6,0,90,92,0),
+      H(8,0,100,100,0), H(10,10,94,100,0), H(12,7,92,98,0), H(14,3,90,95,0) },   /* DRIVMONO */
+    { H(0,0,100,100,0), H(1,0,90,90,0), H(2,0,80,85,0), H(3,7,45,70,0),
+      H(4,0,100,100,0), H(5,0,90,90,0), H(6,0,80,85,0), H(7,7,45,70,0),
+      H(8,0,100,100,0), H(9,0,90,90,0), H(10,0,80,85,0), H(11,7,45,70,0),
+      H(12,0,100,100,0), H(13,0,90,90,0), H(14,0,80,85,0), H(15,7,45,70,0) },    /* GATECHD */
+    { H(8,0,96,100,0), H(10,3,88,95,1), H(12,5,100,100,0),
+      H(14,3,90,95,-1) },                                                         /* ANSWER */
+    { H(0,0,100,100,0), H(4,0,94,98,0), H(8,0,100,100,0), H(12,0,96,98,0),
+      H(14,0,92,95,0), H(15,0,100,100,0), { 15*12+6, 0, 104, 100, 0 } },          /* KICKFILL */
+    { H(0,0,42,70,-1), H(1,0,55,80,1), H(2,0,100,120,0), H(3,0,58,85,-1),
+      H(4,0,42,70,1), H(5,0,55,80,-1), H(6,0,100,120,0), H(7,0,58,85,1) },       /* PERCHATS (half) */
+    { H(0,0,100,100,0), H(4,0,96,100,0), H(8,0,100,100,0),
+      H(12,0,96,100,0) },                                                         /* RUMBLE */
+    { H(0,0,98,95,0), H(1,0,78,85,0), H(2,0,88,90,0),
+      H(4,0,98,95,0), H(5,0,78,85,0), H(6,12,92,95,0),
+      H(8,0,98,95,0), H(9,0,78,85,0), H(10,0,88,90,0),
+      H(12,0,98,95,0), H(13,0,78,85,0), H(14,12,92,95,0) },                       /* ROLLING */
+    { H(0,0,98,100,0), H(2,12,88,95,0), H(4,3,94,100,0), H(6,10,86,95,0),
+      H(8,0,98,100,0), H(10,12,88,95,0), H(12,15,94,100,0), H(14,10,86,95,0) },   /* ACIDSOFT */
     { H(0,0,100,100,0), H(3,0,82,90,0), H(6,3,94,100,0), H(10,0,86,90,0),
-      H(12,10,96,100,0), H(14,12,80,85,0) },                                      /* ACID */
-    { H(0,0,100,100,0), H(2,0,78,85,0), H(5,1,90,95,0), H(7,0,84,90,0),
-      H(10,8,92,100,0), H(13,7,80,90,0) },                                        /* ETHBASS */
-    { H(2,0,100,100,0), H(6,0,96,100,0), H(7,3,54,60,2), H(10,0,100,100,0),
-      H(14,0,96,100,0) },                                                         /* STAB offbeats */
-    { H(0,0,100,100,0), H(8,-4,88,95,0) },                                        /* DARKCHD pad */
-    { H(0,0,95,100,-2), H(1,3,72,90,-1), H(2,7,86,100,0), H(3,12,76,90,1),
-      H(4,10,92,100,2), H(5,7,72,90,1), H(6,3,86,100,0), H(7,5,74,90,-1),
-      H(8,0,95,100,-2), H(9,3,72,90,-1), H(10,7,86,100,0), H(11,15,80,90,1),
-      H(12,12,94,100,2), H(13,10,74,90,1), H(14,7,86,100,0), H(15,3,72,90,-1) }, /* ARP */
-    { H(0,0,96,100,0), H(3,1,84,90,1), H(6,7,92,100,2), H(8,8,87,95,1),
-      H(11,12,94,100,0), H(14,10,82,90,-1) },                                     /* ETHARP */
-    { H(0,0,100,100,0), H(4,7,86,90,1), H(7,3,92,95,0), H(10,7,70,80,1),
-      H(12,10,96,100,-1) },                                                       /* PLUCK */
-    { H(0,0,100,100,0), H(3,-2,90,90,1), H(6,0,72,80,0), H(8,3,96,100,-1),
-      H(11,0,92,95,0) },                                                          /* HOOK */
-    { H(2,0,100,100,0), H(4,3,58,65,1), H(6,0,96,100,0) },                       /* PULSE (half) */
-    { H(0,0,92,100,-1), H(1,12,70,85,1), H(2,3,84,95,-1), H(3,12,70,85,1),
-      H(4,7,90,100,-1), H(5,12,70,85,1), H(6,10,84,95,-1), H(7,12,74,85,1) },    /* OCTARP (half) */
-    { H(0,0,52,80,-2), H(2,0,58,80,-1), H(4,0,64,85,0), H(6,0,70,85,1),
-      H(8,0,76,90,-1), H(10,0,82,90,0), H(12,2,88,90,1), H(13,3,94,85,0),
-      H(14,4,100,80,-1), { 14*12+6, 4, 96, 75, 0 }, H(15,5,104,80,1),
-      { 15*12+6, 5, 108, 85, 0 } },                                               /* SNRROLL */
-    { H(0,7,78,95,-3), H(2,5,84,95,-2), H(4,3,88,100,-1), H(6,0,92,100,0),
-      H(8,-2,96,100,1), H(10,-5,100,105,2), H(12,-7,104,105,3), H(14,-10,108,110,3),
-      H(15,-12,100,100,0) },                                                      /* TOMFILL */
-    { H(0,0,96,100,0), { 6, 0, 62, 70, 1 }, H(1,3,78,85,0), H(2,0,96,100,-1),
-      { 2*12+6, 3, 62, 70, 0 }, H(3,7,82,85,1), H(4,0,100,100,0), H(5,3,78,85,-1),
-      H(6,7,92,95,0), { 6*12+6, 10, 70, 75, 1 }, H(7,12,104,100,0) },            /* HATFILL (half) */
-    { H(0,0,100,100,0) },                                                         /* SWELL pad */
+      H(12,10,96,100,0), H(14,12,80,85,0) },                                      /* ACID (live) */
+    { H(2,0,100,100,0), H(4,3,58,65,1), H(6,0,96,100,0) },                       /* PULSE (live, half) */
+    { H(0,0,100,100,0), H(3,3,90,95,0), H(6,0,94,100,0), H(8,10,96,100,0),
+      H(11,7,88,95,0), H(14,12,98,100,0) },                                       /* ACIDRUN */
+    { H(0,0,102,105,0), H(4,0,96,100,0), H(8,0,102,105,0),
+      H(12,3,98,100,0), H(14,0,100,105,0) },                                      /* SUBDRIVE */
 };
 #undef H
 static const uint8_t OS_PATTERN_N[OS_NSOUNDS] =
-    {5, 7, 6, 6, 5, 2, 16, 6, 5, 5, 3, 8, 12, 9, 11, 1};
+    {6, 16, 5, 5, 8, 16, 4, 7, 8, 4, 12, 8, 6, 3, 6, 5};
 static const uint16_t OS_PATTERN_LEN12[OS_NSOUNDS] = /* loop period, twelfths */
-    {192, 192, 192, 192, 192, 192, 192, 192, 192, 192, 96, 96, 192, 192, 96, 192};
-/* the long pads start at the press; every other loop rotates to the bar */
+    {192, 192, 192, 192, 192, 192, 192, 192, 96, 192, 192, 192, 192, 96, 192, 192};
+/* no pad starts at the press; every loop rotates to the bar */
 static const uint8_t OS_PAD[OS_NSOUNDS] =
-    {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 /* ---- root/scale follow (0.2.44) -----------------------------------
  * The loops were written in natural minor over the root, with flat-2/
@@ -358,7 +347,7 @@ void oneshot_init(oneshot_t *s)
     s->root = 50;                   /* D3 */
     s->scale = OS_SCALE_MIN;        /* until FOLLOW says otherwise */
     s->voice_cap = OS_VOICES;
-    s->last = 6;                    /* ARP until a white key says otherwise */
+    s->last = 6;                    /* ANSWER until a white key says otherwise */
     s->last_freq = 0.0f;
 }
 
@@ -376,8 +365,7 @@ int oneshot_last(const oneshot_t *s) { return s->last; }
 uint32_t oneshot_triggers(const oneshot_t *s) { return s->triggers; }
 
 /* Steal/choke victim score (draft): lower = sacrifice first. Loudness
- * proxy level*env*atk; kick/bass-class hits (CH_BASS: SUBDUB, KICKFIL,
- * ACID, ETHBASS) are the groove's floor, so they are protected x4;
+ * proxy level*env*atk; kick/bass-class hits (CH_BASS: the bass/kick loops) are the groove's floor, so they are protected x4;
  * an already-choked voice goes first; a hit younger than ~50 ms is
  * protected so a fresh accent is not stolen by the next 16th. Age is
  * only a tie-break. Inactive voices are never victims: stealing one
@@ -638,9 +626,8 @@ static void os_fire_pattern(oneshot_t *s, const os_sched_t *e)
 
 /* throws: the transpose follows the sound's class, in the song's
  * scale (0.2.44). Bass throws land on root/fifth/octave OF THE ROOT,
- * whatever the patch register (ACID sits on the fifth, ETHBASS on the
- * 2nd: adding root/fifth intervals to the patch note used to land on
- * the 2nd/6th); chord/arp/melodic throws move by scale degrees from
+ * whatever the patch register (ACID sits on the fifth: adding
+ * root/fifth intervals to the patch note used to land on the 2nd/6th); chord/arp/melodic throws move by scale degrees from
  * the patch note; percussion does not move in pitch at all (filter,
  * velocity and pan carry it), its tuned layer snapped like the rest. */
 static int os_throw_semi(const os_patch_t *p, int degree, int *deg_shift)

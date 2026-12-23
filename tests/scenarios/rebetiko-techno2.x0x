@@ -1,0 +1,29 @@
+# TECHNO2 v3 draft: techno track with bouzouki. Bouzouki strong and
+# characteristic (Greek rhythm stays), techno rhythm emphasised:
+# continuous kick, 16th hats, open-hat offbeats, clap backbeat,
+# no rim/cowbell (no Latin), tempo capped 130.
+wait 300
+listen
+tap ARP
+tap ARP
+tap OCT+
+tap HOME
+wav rebetiko-techno2.wav
+key w14 down
+wait 200
+key w14 up
+expect playing 1
+expect tempo_le 130
+key w2 down
+wait 200
+key w2 up
+wait 4000
+expect jamsection 2
+expect hit0.10.1 0   # ghost hat draw for this code
+expect hit0.10.2 1
+expect hit0.5.0 0
+expect hit0.7.8 0
+wait 8000
+tap PLAY
+wavstop
+shot rebetiko-techno2.png
