@@ -94,6 +94,10 @@ extern uint32_t pat_cast_seed[NPAT];
 #define CAST_SEED_REMIX_XOR 0xC4572B22u
 /* seed ^ this = techno-rebetiko-2-born (cast version 4 in pattern.c) */
 #define CAST_SEED_TECHNO2_XOR 0xC4572C33u
+/* seed ^ this = techno-born (cast version 0 in pattern.c, audit marker) */
+#define CAST_SEED_TECHNO_XOR 0xC4572D44u
+/* seed ^ this = two-turntables-born (cast version 5 in pattern.c) */
+#define CAST_SEED_TWODECK_XOR 0xC4572E55u
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);

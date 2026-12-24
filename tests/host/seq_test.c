@@ -1034,31 +1034,31 @@ static void test_jam_auto(void)
     S.bpm = 120.0f;
     P[0].bass[2].gen.density = 70;
     pattern_generate_rebetiko(&P[0], 2, 6, 0x12345678u, seed_notes, 2);
-    CHECK(P[0].rsv[0] == SEC_INTRO, "generation opens on intro");
+    CHECK((P[0].rsv[0] & 3) == SEC_INTRO, "generation opens on intro");
     seq_start(&S);
     run(44100);                              /* into the first 18-step bar */
     seq_jam_call(&S, SEC_THEME);
     CHECK(seq_jam_pending(&S) == SEC_THEME, "theme queued");
-    CHECK(P[0].rsv[0] == SEC_INTRO, "theme landed mid-bar");
+    CHECK((P[0].rsv[0] & 3) == SEC_INTRO, "theme landed mid-bar");
     run(44100 * 3);                          /* past the bar line (2.25 s/bar) */
-    CHECK(P[0].rsv[0] == SEC_THEME && seq_jam_section(&S) == SEC_THEME,
+    CHECK((P[0].rsv[0] & 3) == SEC_THEME && seq_jam_section(&S) == SEC_THEME,
           "theme did not land at the bar line (rsv %u)", P[0].rsv[0]);
     CHECK(P[0].bass[2].step[0].note == 50, "theme window is not the motif");
     /* AUTO from the theme: 4 bars theme, then answer */
     seq_jam_auto(&S, 1);
     CHECK(seq_jam_auto_on(&S), "auto on");
     run(44100 * 11);                         /* > 4 bars of 2.25 s */
-    CHECK(P[0].rsv[0] == SEC_ANSWER, "auto did not reach answer (rsv %u)", P[0].rsv[0]);
+    CHECK((P[0].rsv[0] & 3) == SEC_ANSWER, "auto did not reach answer (rsv %u)", P[0].rsv[0]);
     /* a hand call stops AUTO and lands at the next bar */
     seq_jam_call(&S, SEC_ENDING);
     CHECK(!seq_jam_auto_on(&S), "hand call kept auto on");
     run(44100 * 3);
-    CHECK(P[0].rsv[0] == SEC_ENDING, "ending did not land");
+    CHECK((P[0].rsv[0] & 3) == SEC_ENDING, "ending did not land");
     seq_stop(&S);
     run(1000);
     /* stopped: a call applies at once */
     seq_jam_call(&S, SEC_INTRO);
-    CHECK(P[0].rsv[0] == SEC_INTRO, "stopped call not immediate");
+    CHECK((P[0].rsv[0] & 3) == SEC_INTRO, "stopped call not immediate");
     printf("  jam/auto: bar-line sections, auto form, hand override checked\n");
 }
 
@@ -1084,26 +1084,26 @@ static void test_intro_hold_and_auto(void)
         seq_jam_restart_intro(&S, 0);
         seq_start(&S);
         run(bar * 10);                       /* ten bars: still intro */
-        CHECK(P[0].rsv[0] == SEC_INTRO && seq_jam_section(&S) == SEC_INTRO &&
+        CHECK((P[0].rsv[0] & 3) == SEC_INTRO && seq_jam_section(&S) == SEC_INTRO &&
               !seq_jam_auto_on(&S),
               "kind %d left the intro by itself (rsv %u)", kind, P[0].rsv[0]);
         /* AUTO on by hand: intro 4 bars, then build/theme */
         seq_jam_restart_intro(&S, 1);
         run(bar * 4 - 44100 / 2);
-        CHECK(P[0].rsv[0] == SEC_INTRO, "kind %d AUTO intro shorter than 4 bars", kind);
+        CHECK((P[0].rsv[0] & 3) == SEC_INTRO, "kind %d AUTO intro shorter than 4 bars", kind);
         run(bar + 44100 / 2);
-        CHECK(P[0].rsv[0] == SEC_THEME, "kind %d AUTO did not reach build/theme (rsv %u)",
+        CHECK((P[0].rsv[0] & 3) == SEC_THEME, "kind %d AUTO did not reach build/theme (rsv %u)",
               kind, P[0].rsv[0]);
         run(bar * 8);
-        CHECK(P[0].rsv[0] == SEC_ANSWER || P[0].rsv[0] == SEC_ENDING ||
-              P[0].rsv[0] == SEC_THEME,
+        CHECK((P[0].rsv[0] & 3) == SEC_ANSWER || (P[0].rsv[0] & 3) == SEC_ENDING ||
+              (P[0].rsv[0] & 3) == SEC_THEME,
               "kind %d AUTO form stalled (rsv %u)", kind, P[0].rsv[0]);
         /* fresh PLAY with AUTO on: back to the intro, full form */
         seq_stop(&S);
         run(1000);
         seq_start(&S);
         run(44100 / 2);
-        CHECK(P[0].rsv[0] == SEC_INTRO && seq_jam_auto_on(&S),
+        CHECK((P[0].rsv[0] & 3) == SEC_INTRO && seq_jam_auto_on(&S),
               "kind %d fresh PLAY with AUTO did not restart the intro", kind);
         seq_stop(&S);
         run(1000);

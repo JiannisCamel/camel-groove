@@ -2,10 +2,10 @@
 
 ## A groovebox for the M-VAVE FM-1
 
-**Version:** 0.2.69-beta
+**Version:** 0.2.70-beta
 
 
-New in 0.2.69-beta — techno-rebetiko remix: a Greek track remixed with techno. The kick is a continuous four-on-the-floor under the zeibekiko 9/8 and hasapiko 2/4, with a synthesized darbuka/toumbeleki (DUM/TEK membrane voice, no samples) on top; the Latin kit (conga/clave/maracas) and cowbell are gone from techno-rebetiko. The bouzouki always leads in front (approved sound untouched), intro and ending play the full theme, and in the middle (build/drop) fast tracks breathe with sparser bouzouki notes. Fast Greek tracks are a little slower now, never above 130 BPM (106–130 by world); already-slow tracks are not slower. Saved patterns keep their old sound; the same CG-R code makes the new remix track, not exactly the 0.2.67 one. Techno and breakbeat are unchanged.
+New in 0.2.70-beta — Two turntables: Greek music AND techno together. The bouzouki and kompania play a long Greek melody in their own world, dromos, rhythm and sections, while drums, 303, bass and SYNTH 3 play independent techno with their own notes and patterns — they do not follow the Greek track. The two decks sync only in tempo and section (sharing the tonic so they do not clash); mute the bouzouki and pure techno remains. The 303 plays its own acid line below the dominant bouzouki, levels are seated per track, generated phrases run beyond 64 steps in every genre (128 steps; 144 in zeibekiko), sections differ in intensity, and the hasapiko sub is tamed. SOLO no longer changes saved mutes and TECHNO recall keeps its instruments. The emulator starts on HOME/JAM. Saved patterns keep their old sound; CG codes remake a different track than in 0.2.69.
 
 **Firmware identity:** `FM-1_302` — Camel Groove's own fixed identity from 0.2.45 on. Older Camel Groove releases reported a version-coded `FM-1_9000…` identity; the backup page and `tools/x0x_backup.py` recognise both, and existing `.x0b` projects restore unchanged.
 
@@ -327,7 +327,7 @@ If the FM-1 no longer starts but still enters its USB update mode (USB device ID
 Only install the matching CAMEL GROOVE release package. The command-line installer is:
 
 ```sh
-python3 tools/fm1_install.py camel-groove-0.2.69-beta.fwsc
+python3 tools/fm1_install.py camel-groove-0.2.70-beta.fwsc
 python3 tools/fm1_install.py --info
 ```
 

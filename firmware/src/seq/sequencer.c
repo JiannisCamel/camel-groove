@@ -84,6 +84,10 @@ static uint32_t swing_q8(const seq_t *s, int rate, uint32_t step_q8)
 
 uint32_t seq_swing_q8(const seq_t *s)
 {
+    /* TWO TURNTABLES: one-shots are techno loops on the straight
+     * techno grid; the pattern swing belongs to the Greek channel */
+    if (pattern_is_reb_two_deck(&s->pat[s->ppat[TRK_CLOCK]]))
+        return 0;
     return swing_q8(s, RATE_16, seq_step_q8(s, RATE_16));
 }
 
@@ -147,6 +151,11 @@ static uint32_t next_swing_delay(seq_t *s, int t, int p, int rate, uint32_t L)
         odd = next_pos(s, t, p, 0) & 1;
         break;
     }
+    /* TWO TURNTABLES: swing is the Greek channel's timing only;
+     * every techno-deck track plays the straight grid */
+    if (t != TRK_BASS0 + 2 &&
+        pattern_is_reb_two_deck(&s->pat[s->ppat[TRK_CLOCK]]))
+        return 0;
     return odd ? swing_q8(s, rate, L) : 0;
 }
 
@@ -402,7 +411,8 @@ static void jam_bar(seq_t *s)
          * hand-called section there starts at the NEXT phase, so
          * the kick spacing stays 4 steps across the change. */
         pattern_apply_section_phase(p, pend, fill,
-            pattern_is_reb_darbuka(p) && !pattern_is_hasapiko(p)
+            (pattern_is_reb_darbuka(p) || pattern_is_reb_two_deck(p)) &&
+                !pattern_is_hasapiko(p)
                 ? (pattern_loop_phase(p) + 1) % pattern_loop_bars(p)
                 : fill ? pattern_loop_phase(p) : 0);
         p->rsv[1] &= 7u;                       /* bars restart; stage rejoins in AUTO */
@@ -465,6 +475,7 @@ static void jam_bar(seq_t *s)
                 if (form[i][0] == cur) { stage = i; break; }
         }
         dur = form[stage][1];
+        if (pattern_loop_bars(p) == 8) dur *= 2;
         next = form[(stage + 1) % 6][0];
         if (bars >= dur) {
             p->rsv[1] = (uint8_t)((stage + 1) % 6);   /* next stage, bars 0 */

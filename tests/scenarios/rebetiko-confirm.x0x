@@ -40,7 +40,9 @@ expect linechg2 0
 tap OCT+
 tap SEL
 said PIRAEUS HIJ
-expect gate0.0 0
+# 303 fix: generated acid line may start on step 1; linechg proves generation
+expect gate0.0 1
+expect gate0.5 0
 expect linechg2 1
 # an empty 303A line: pattern 2, OCT+ generates at once, no question, no SEL
 turn PRESET 1

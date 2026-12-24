@@ -1254,6 +1254,8 @@ static int expect(const char *what, const char *val)
         got = proj.sound.v[t][v][i];
     } else if (!strcmp(what, "mute"))
         got = (int)seq.mute;
+    else if (!strncmp(what, "patmute", 7))  /* patmuteN: saved mutes of pattern N */
+        got = (int)proj.set.pat_mute[atoi(what + 7) & 15];
     else if (!strcmp(what, "vmute"))                /* drum tracks muted on their own (bit kit * 11 + track) */
         got = (int)seq.vmute;
     else if (!strcmp(what, "mirrorok")) {   /* the decoded mirror stream is the screen, whole */

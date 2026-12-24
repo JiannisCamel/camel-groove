@@ -18,6 +18,7 @@ tapkey b3
 tapkey b3
 expect mute 24575
 said SOLO SYNTH 2
+expect patmute3 0
 leds
 shot solo-synth2.png
 # ONE press again (no wait): SOLO OFF, everything back

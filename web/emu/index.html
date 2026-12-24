@@ -527,7 +527,7 @@ body.el .reader .now:empty::before { content:"Τίποτα δεν ειπώθηκ
 })();
 </script>
 
-<div class="social-links-row"><h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1><nav class="emu-page-links" aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav><p><span class="lang-en">in the browser: the same code the FM-1 runs</span><span class="lang-el">στον browser: ο ίδιος κώδικας που τρέχει το FM-1</span> · <strong id="emu-version">CAMEL GROOVE __VERSION__</strong></p></div>
+<div class="social-links-row"><h1><a href="../" title="CAMEL GROOVE home" aria-label="Camel Groove home"><span class="emu-logo-text" aria-hidden="true">CAMEL GROOVE</span><img class="emu-logo" src="../img/camel-groove-logo.png" alt="Camel Groove"></a></h1><nav class="emu-page-links" aria-label="CAMEL GROOVE pages"><a href="../manual/">User guide · Οδηγός</a><a href="../backup/">USB backup</a><a href="../install/">Install · Εγκατάσταση</a></nav><p><span class="lang-en">in the browser: the same code the FM-1 runs</span><span class="lang-el">στον browser: ο ίδιος κώδικας που τρέχει το FM-1</span> · <strong id="emu-version">CAMEL GROOVE 0.2.70-beta</strong></p></div>
 <section class="guided" aria-label="Guided first play"><nav class="social-emu" aria-label="JiannisCamel social media">
 <a href="https://www.facebook.com/CamelGrooveFM1" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a>
 <a href="https://www.instagram.com/jiannis_camel/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8zm0-2.1a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6zm6.9-.3a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0zM12 4.2c2.5 0 2.8 0 3.8.1 2.6.1 3.8 1.3 3.9 3.9 0 1 .1 1.3.1 3.8s0 2.8-.1 3.8c-.1 2.6-1.3 3.8-3.9 3.9-1 .1-1.3.1-3.8.1s-2.8 0-3.8-.1c-2.6-.1-3.8-1.3-3.9-3.9-.1-1-.1-1.3-.1-3.8s0-2.8.1-3.8c.1-2.6 1.3-3.8 3.9-3.9 1-.1 1.3-.1 3.8-.1M12 2.5c-2.6 0-2.9 0-3.9.1-3.4.2-5.2 2-5.4 5.4 0 1-.1 1.3-.1 4s0 3 .1 4c.2 3.4 2 5.2 5.4 5.4 1 .1 1.3.1 3.9.1s2.9 0 3.9-.1c3.4-.2 5.2-2 5.4-5.4.1-1 .1-1.3.1-4s0-3-.1-4c-.2-3.4-2-5.2-5.4-5.4-1-.1-1.3-.1-3.9-.1z"/></svg></a>
@@ -728,7 +728,7 @@ const STORE_KEY = "x0x-emu-store", PREFS_KEY = "x0x-emu-prefs";
 // what each control does (the manual's panel drawing), for its description
 const DOES = { MASTER: "Volume.", SELECT: "Page.", PRESETS: "Pattern.", ALGORITHM: "Part.", KNOB: "One of the page's four values.",
   "OCT-": "16 steps back.", "OCT+": "16 steps forward.", FX: "Effects: PERFX first, then REVERB, DELAY.", SEL: "List all.", ENV: "Hold: accent.", LFO: "Mixer.",
-  EDIT: "Sound.", GLO: "Settings.", HOME: "JAM, MIXER, 808 MIX, SONG pages.", SAVE: "Save; hold: copy.", ARP: "Generators: on the 808, 808 GROOVE, REBETIKO, KOMPANIA; on a melodic part, TB-3PO. JAM is on HOME.", SEQ: "Steps.",
+  EDIT: "Sound.", GLO: "Settings.", HOME: "JAM, MIXER, 808 MIX pages. ENV opens SONG.", SAVE: "Save; hold: copy.", ARP: "Generators: on the 808, 808 GROOVE, REBETIKO, KOMPANIA; on a melodic part, TB-3PO. JAM is on HOME.", SEQ: "Steps.",
   PLAY: "Play and stop.", REC: "On JAM: arm/cancel the REC LOOP. Elsewhere: pattern recording on/off." };
 const TRACKS = ["bass drum", "snare drum", "low tom", "mid tom", "high tom", "rimshot / claves", "clap / maracas", "cowbell", "cymbal", "open hi-hat", "closed hi-hat"];
 const TRACK_ABBR = ["BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH"];
@@ -1726,7 +1726,8 @@ async function firstVisitDemo() {
   // NOT on the JAM page: since 0.2.55 a SAVE tap there is the favourite
   // copy, which duplicated the demo track P1 -> P2 on every fresh start /
   // factory reset (Jiannis, 2026-12-16). Step to MIXER (HOME once), SAVE
-  // plainly there, then HOME three more times back to JAM.
+  // plainly there, then HOME twice more (808 MIX, then back to JAM).
+  // HOME cycles JAM -> MIXER -> 808 MIX -> JAM; SONG opens with ENV.
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   const tap = async (btn) => {
     btnHeldBy.set("first-demo-save", btn);
@@ -1740,8 +1741,7 @@ async function firstVisitDemo() {
   await tap(BTN.SAVE);          // plain save, no favourite copy
   await wait(350); // let the worklet publish the saved project to localStorage
   await tap(BTN.HOME);          // MIXER -> 808 MIX
-  await tap(BTN.HOME);          // -> SONG
-  await tap(BTN.HOME);          // -> back to JAM
+  await tap(BTN.HOME);          // -> back to JAM (start page)
 }
 // Audio is created and resumed inside the press itself, before any await:
 // Safari (and Chrome's autoplay policy) may leave a context created after
@@ -1964,8 +1964,8 @@ async function guidedPlay(whiteIndex, label) {
     const tapKey = async (bit) => { keyHeldBy.set("guided", bit); syncKeys(); await wait(160); keyHeldBy.delete("guided"); syncKeys(); };
     const tapBtn = async (bit) => { btnHeldBy.set("guided", bit); syncButtons(); await wait(160); btnHeldBy.delete("guided"); syncButtons(); };
     // The white keys only generate on the JAM page. From anywhere else
-    // they edit steps, so first walk HOME (JAM, MIXER, 808 MIX, SONG,
-    // JAM...) until the screen itself says JAM -- never press blind.
+    // they edit steps, so first walk HOME (JAM, MIXER, 808 MIX, JAM...)
+    // until the screen itself says JAM -- never press blind.
     let screen = "";
     for (let i = 0; i < 6; i++) {
       screen = await probeScreen();

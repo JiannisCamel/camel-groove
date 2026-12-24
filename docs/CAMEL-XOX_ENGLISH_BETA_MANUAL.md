@@ -2,10 +2,10 @@
 ## User Guide — English Beta Edition
 
 **Edition:** Beta
-**Version:** 0.2.69-beta
+**Version:** 0.2.70-beta
 **Device:** M-VAVE FM-1
 
-New in 0.2.69-beta — techno-rebetiko remix: a Greek track remixed with techno. The kick is a continuous four-on-the-floor under the zeibekiko 9/8 and hasapiko 2/4, with a synthesized darbuka/toumbeleki (DUM/TEK membrane voice, no samples) on top; the Latin kit (conga/clave/maracas) and cowbell are gone from techno-rebetiko. The bouzouki always leads in front (approved sound untouched), intro and ending play the full theme, and in the middle (build/drop) fast tracks breathe with sparser bouzouki notes. Fast Greek tracks are a little slower now, never above 130 BPM (106–130 by world); already-slow tracks are not slower. Saved patterns keep their old sound; the same CG-R code makes the new remix track, not exactly the 0.2.67 one. Techno and breakbeat are unchanged.
+New in 0.2.70-beta — Two turntables: Greek music AND techno together. The bouzouki and kompania play a long Greek melody in their own world, dromos, rhythm and sections, while drums, 303, bass and SYNTH 3 play independent techno with their own notes and patterns — they do not follow the Greek track. The two decks sync only in tempo and section (sharing the tonic so they do not clash); mute the bouzouki and pure techno remains. The 303 plays its own acid line below the dominant bouzouki, levels are seated per track, generated phrases run beyond 64 steps in every genre (128 steps; 144 in zeibekiko), sections differ in intensity, and the hasapiko sub is tamed. SOLO no longer changes saved mutes and TECHNO recall keeps its instruments. The emulator starts on HOME/JAM. Saved patterns keep their old sound; CG codes remake a different track than in 0.2.69.
 
 **Firmware identity:** `FM-1_302` (Camel Groove's own fixed identity from 0.2.45; older Camel Groove releases reported a version-coded `FM-1_9000…` identity)
 
@@ -236,7 +236,7 @@ The panel labels are:
 
 `FX`, `SEL`, `ENV`, `LFO`, `EDIT`, `GLO`, `HOME`, `SAVE`, `ARP`, `SEQ`, `PLAY`, `REC`, `OCT-`, `OCT+`.
 
-- **HOME:** press once and check the title: **JAM** (also the boot page). Press HOME again: **MIXER**. Press HOME again: **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 are the one-shots and every black key 1–11 throws the last sound (TRIPLET, CLIMB, FALL, RISER, DOWN, LONG, PUSH, STUTTER, BOUNCE, WAVE, ROLL — no PERFX here, they live on the FX button's PERFX page); tap `OCT+` alone for patterns 17–32). Press HOME again: **SONG** (the P1 bars table). Press HOME again: back to **JAM**. In a list or question, it acts as Back/Cancel.
+- **HOME:** press once and check the title: **JAM** (also the boot page). Press HOME again: **MIXER**. Press HOME again: **808 MIX**, the 808 faders (ALGO picks the drum track, knob 1 its volume; white keys 1–16 are the one-shots and every black key 1–11 mutes that drum (press again to unmute); tap `OCT+` alone for patterns 17–32). Press HOME again: back to **JAM**. Press **ENV** for **SONG** (the P1 bars table). In a list or question, it acts as Back/Cancel.
 - **SEL:** opens the current screen as a list. In a list, it executes the selected action; in a question, it selects Yes.
 - **EDIT:** on PART, advances to the next sound page. From other screens, it selects the PART view; from MIX, it first selects the current mix part.
 - **ARP:** opens the generator pages and advances through them. On a melodic part: `GENERATE`, then `SCALE` (TB-3PO, section 4). On the 808, press ARP once and check the title (**808 GROOVE**), press ARP again (**REBETIKO**), again (**KOMPANIA**) — section 5. JAM is the first HOME page (section 5.2).

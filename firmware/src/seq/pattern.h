@@ -138,6 +138,13 @@ int pattern_is_reb_remix(const pattern_t *p);
  * patterns -- read bit 7 clear and play exactly as before, with no
  * retroactive thinning. */
 #define REB_CENTRAL_SPARSE 128u
+/* LONG GREEK PHRASE (Jiannis 2026-12-24): new two-deck tracks carry
+ * rsv[0] bit 4 -- bouzouki plays one composed 72-step Greek phrase
+ * (64 hasapiko) over the 4 loop phases, Greek rhythm, turnaround
+ * home; no central thinning, no melody-arc note moving. Old saved
+ * patterns read clear and play exactly as before. */
+#define REB_LONG_GREEK 16u
+int pattern_is_reb_long_greek(const pattern_t *p);
 int pattern_is_reb_central_sparse(const pattern_t *p);
 /* DRAFT REBETIKO DARBUKA (Jiannis 2026-12-22, ChatGPT specs): NEW
  * techno-rebetiko tracks carry drum[0].rsv[1] bit 4 -- a synthetic
@@ -170,6 +177,24 @@ int pattern_is_reb_techno2(const pattern_t *p);
 #define REB_303_SOFT 2
 #define REB_303_SPARSE 3
 int pattern_reb_303_role(const pattern_t *p);
+/* DRAFT TWO TURNTABLES (Jiannis 2026-12-24, strict; base live
+ * 0.2.69 + SOLO/TECHNO audit fixes only): the bouzouki + kompania
+ * channel plays the Greek piece only, exactly as live; EVERY other
+ * part (808, 303, Synth 1, Synth 3) is a separate techno deck --
+ * techno sounds, rhythms and patterns, its own minor material and
+ * its own seed, never following the Greek notes, chords, dromos,
+ * harmony or Greek rhythm (no darbuka/toumbeleki figure, no
+ * harmony-following bass, no chord-following synth, no motif
+ * learned from the bouzouki). The decks sync only tempo, section
+ * (intro/theme/answer/ending) and the tonic pitch class, so the
+ * two records do not clash. No storage bit was free, so the marker
+ * is the techno lanes themselves: a two-deck track stores its
+ * techno seed in BOTH the 303 and Synth 1 lanes with gen.scale = 0
+ * (MIN) and one shared root; every older generated rebetiko track
+ * stored the Greek dromos (6..10) there, so old saved patterns
+ * read clear and derive exactly as live. New tracks do not set
+ * the darbuka bit (LT/HT are plain techno toms again). */
+int pattern_is_reb_two_deck(const pattern_t *p);
 /* DRAFT9: stored rebetiko world 0-3, or -1 when not rebetiko
  * (manual regen preserves it; old projects read 0=PIRAEUS). */
 int pattern_reb_world(const pattern_t *p);
@@ -211,6 +236,8 @@ enum { SEC_INTRO, SEC_THEME, SEC_ANSWER, SEC_ENDING, NSEC };   /* techno: INTRO 
 #define KOMP_FILLWIN   64u            /* bit 6: the window currently shows a fill bar */
 #define KOMP_WINOK    128u            /* bit 7: the window is a derived section
                                        * (edits in it may be captured on leaving) */
+#define PAT_LOOP8 8u
+#define PAT_PHASE_HI 16u
 #define PAT_WIN_DIRTY 4u              /* rsv[0] bit 2: the playing window may differ from
                                        * the derived section + stored edits, so leaving it
                                        * must run edit_capture (pattern.c). Clear only when

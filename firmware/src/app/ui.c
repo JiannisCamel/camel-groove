@@ -115,6 +115,7 @@ static uint16_t solo_tap_t X0X_POOL;        /* ms, low bits; tick clears it stal
 static uint16_t solo_saved X0X_POOL;
 static uint16_t solo_cand X0X_POOL;         /* seq.mute before that press */
 static uint8_t solo_state[3];               /* part+1, pattern, tap part+1 (plain .bss: pool guard) */
+static uint8_t solo_cand_saved[4];          /* pat_mute bit, song bar bit, song pos, first press muted (audit fix) */
 static void solo_clear(int restore);
 static void solo_tick(void);
 /* the PERFX page's knobs, runtime only like the one-shots': WET, TONE, DEPTH,
@@ -429,6 +430,8 @@ static union { dpart_t drum; bpart_t bass; } lock_lane X0X_POOL;
 static uint8_t lock_sound[208] X0X_POOL; /* 808: T_808 12 voices x 16 + its mixer voice;
                                             a melodic part: its 16 pots + its mixer voice */
 static uint32_t lock_seed X0X_POOL;    /* rebetiko 808: the melody seed the groove derives from */
+static uint32_t lock_tech_seed X0X_POOL; /* two-deck 808 lock: the techno deck's seed */
+static uint8_t lock_tech_root X0X_POOL;  /* ... its tonic + 303 role (root | role<<4), 255 = none */
 static uint8_t lock_loop X0X_POOL;     /* ... and the drum lane's loop-length code */
 static uint8_t lock_swing X0X_POOL;
 static char lock_txt[16] X0X_POOL;     /* footer: LOCK 303A */
@@ -1977,6 +1980,19 @@ static void lock_capture(int genre)
     else
         lock_lane.bass = p->bass[part - PART_303A];
     lock_seed = p->bass[2].gen.seed;
+    /* bit7 of lock_tech_root carries REB_LONG_GREEK for Synth2 lock */
+    if (pattern_is_reb_two_deck(p)) {
+        lock_tech_seed = p->bass[0].gen.seed;
+        lock_tech_root = (uint8_t)(p->bass[0].gen.root |
+                                   (pattern_reb_303_role(p) << 4));
+    } else {
+        lock_tech_seed = 0;
+        lock_tech_root = 255;
+    }
+    if (p->drum[0].rsv[0] & REB_LONG_GREEK) {
+        if (lock_tech_root == 255) lock_tech_root = 0x80u;
+        else lock_tech_root |= 0x80u;
+    }
     lock_loop = (uint8_t)((p->drum[0].rsv[1] & 0x0Fu) |
                           ((p->drum[0].rsv[0] & 7u) << 4) |
                           (pattern_is_reb_central_sparse(p) ? 0x80u : 0u));
@@ -1990,8 +2006,11 @@ static void lock_capture(int genre)
 /* the root a locked pitched part keeps, or -1 (808 / no lock) */
 static int lock_root(void)
 {
-    if (!lock_active || lock_part <= PART_808 + 1)
+    if (!lock_active)
         return -1;
+    if (lock_part == PART_808 + 1)
+        return (lock_tech_seed && lock_tech_root != 255)
+                   ? (lock_tech_root & 15) : -1;
     return lock_lane.bass.gen.root <= 11 ? lock_lane.bass.gen.root : -1;
 }
 static void lock_restore(pattern_t *p, int genre)
@@ -2001,15 +2020,31 @@ static void lock_restore(pattern_t *p, int genre)
         return;
     if (genre == 2 && part == PART_808) {
         /* the groove derives from the melody seed: the old seed
-         * back, and the new melody plays over the same groove */
-        p->bass[2].gen.seed = lock_seed;
+         * back, and the new melody plays over the same groove.
+         * TWO TURNTABLES: a locked 808 is the locked TECHNO deck --
+         * its seed/tonic/role come back, the new Greek piece plays
+         * over the same techno record. */
+        if (!(lock_tech_seed && lock_tech_root != 255))
+            p->bass[2].gen.seed = lock_seed; /* legacy only; two-deck new Greek seed stays */
+        if (lock_tech_seed && lock_tech_root != 255) {
+            p->bass[0].gen.seed = lock_tech_seed;
+            p->bass[1].gen.seed = lock_tech_seed;
+            p->bass[0].gen.root = (uint8_t)(lock_tech_root & 15u);
+            p->bass[1].gen.root = (uint8_t)(lock_tech_root & 15u);
+            p->bass[0].gen.scale = 0;
+            p->bass[1].gen.scale = 0;
+        }
         p->drum[0].rsv[1] = (uint8_t)((lock_loop & 0x0Fu) |
             (lock_lane.drum.rsv[1] &
-             (REB_DARBUKA_RSV1 | REB_TECHNO2_RSV1))); /* locked
-            * groove keeps its darbuka/tom identity */
-        p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
-                                      ((lock_loop >> 4) & 7u)); /* DRAFT9 world bits */
-        p->swing = lock_swing;
+             (REB_DARBUKA_RSV1 | REB_TECHNO2_RSV1)) |
+            (lock_tech_seed && lock_tech_root != 255
+                 ? (uint8_t)((lock_tech_root >> 4) << 6) : 0)); /* locked
+            * groove keeps its identity; two-deck keeps its 303 role */
+        if (!(lock_tech_seed && lock_tech_root != 255)) {
+            p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] & (uint8_t)~7u) |
+                                          ((lock_loop >> 4) & 7u));
+            p->swing = lock_swing;
+        } /* two-deck: new Greek world/swing stay */
     } else if (genre == 2) {             /* the Synth 2 melody: theme + answer back,
                                             the new seed stays, so drums/bass redraw */
         uint32_t seed = p->bass[2].gen.seed;
@@ -2018,10 +2053,12 @@ static void lock_restore(pattern_t *p, int genre)
         p->bass[2].gen = lock_lane.bass.gen;
         p->bass[2].gen.seed = seed;
         p->drum[0].rsv[0] = (uint8_t)((p->drum[0].rsv[0] &
-                                       (uint8_t)~(7u | REB_CENTRAL_SPARSE)) |
+                                       (uint8_t)~(7u | REB_CENTRAL_SPARSE | REB_LONG_GREEK)) |
                                       ((lock_loop >> 4) & 7u) |
                                       (lock_loop & 0x80u
-                                           ? REB_CENTRAL_SPARSE : 0u));
+                                           ? REB_CENTRAL_SPARSE : 0u) |
+                                      (lock_tech_root & 0x80u
+                                           ? REB_LONG_GREEK : 0u));
         /* DRAFT9 locked melody keeps world+2/4 and its sparse phrasing */
     } else if (part == PART_808) {
         p->drum[0] = lock_lane.drum;
@@ -3259,6 +3296,14 @@ static void solo_apply(int p)
     if (!solo_state[0]) {            /* a fresh solo remembers where it came from;
                                         switching solo keeps the original memory */
         solo_saved = solo_cand;
+        if (solo_cand_saved[3]) {    /* undo first press's saved mute (audit) */
+            uint16_t *m = &proj.set.pat_mute[seq.ppat[p]];
+            *m = (uint16_t)(solo_cand_saved[0] ? *m | 1u << p : *m & ~(1u << p));
+            if (solo_cand_saved[2] < song()->len) {
+                uint8_t *b = &song()->bar[solo_cand_saved[2]].mute;
+                *b = (uint8_t)(solo_cand_saved[1] ? *b | 1u << p : *b & ~(1u << p));
+            }
+        }
     }
     solo_state[0] = (uint8_t)(p + 1);
     solo_state[1] = (uint8_t)seq.ppat[PART_808];
@@ -3287,6 +3332,10 @@ static void channel_key(int p, int pick)
     solo_state[2] = (uint8_t)(p + 1);
     solo_tap_t = (uint16_t)now;
     solo_cand = (uint16_t)seq.mute;
+    solo_cand_saved[0] = (uint8_t)(proj.set.pat_mute[seq.ppat[p]] >> p & 1u);
+    solo_cand_saved[1] = (uint8_t)(seq.song_pos < song()->len ? song()->bar[seq.song_pos].mute >> p & 1u : 0);
+    solo_cand_saved[2] = (uint8_t)seq.song_pos;
+    solo_cand_saved[3] = (uint8_t)!(pick && ui.mixsel != p);
     if (pick && ui.mixsel != p) {    /* MIXER: pick the channel first */
         ui.mixsel = (uint8_t)p;
         build_pages();
@@ -4072,7 +4121,12 @@ static void rebetiko_align_parts(void)
  * closed channels (pat_mute), its swing/form and the tempo are the
  * player's/song's, not the cast's, so a recall never reopens a channel
  * or jumps the tempo. */
-static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
+static int auto_lvl_off(uint32_t seed,int part,int inst,int lo,int hi){
+ uint32_t x=seed^(0x9E3779B9u*(uint32_t)(part+1))^(0x85EBCA6Bu*(uint32_t)(inst+1));
+ x^=x>>16;x*=0x7FEB352Du;x^=x>>15;
+ return lo+3*(int)((x>>8)%(uint32_t)((hi-lo)/3+1));
+}
+static void auto_apply_vary(const auto_vary_t *v, int techno, int restore, uint32_t seed)
 {
     int i;
     pattern_t *p = cur_pat();
@@ -4134,14 +4188,14 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
     pref_set(PR(R_ENG, T_808, 10, 0), 64);                /* CH level */
     pref_set(PR(R_ENG, T_808, 9, 0), 64);                 /* OH level */
     if (!techno && pattern_is_reb_techno2(p) &&
-        (restore == 0 || restore == 4 || restore == 5)) {
+        (restore == 0 || restore == 4 || restore == 5 || restore == 7)) {
         /* TECHNO2 v3: the rhythm leads -- kick and hats forward.
          * Bouzouki mixer stays 112, its sound untouched. */
         pref_set(PR(R_ENG, T_808, 0, 0), 84);             /* BD loud, strong four-on-floor */
         pref_set(PR(R_ENG, T_808, 10, 0), 68);            /* CH */
         pref_set(PR(R_ENG, T_808, 9, 0), 70);             /* OH */
     }
-    if (!techno && (restore == 0 || restore == 4 || restore == 5)) {
+    if (!techno && (restore == 0 || restore == 4 || restore == 5 || restore == 7)) {
         /* remix toumbeleki levels (ChatGPT): LT DUM 38, MT 0, HT TEK 30.
          * Generation (0) and remix-born recall (4) only; old saved
          * patterns keep the factory/user tom levels they were born with.
@@ -4149,7 +4203,13 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
          * the membrane levels instead -- kick BD 64 above, DUM 48,
          * TEK 42, MT 0; hats unchanged. A remix-born pattern without
          * the bit recalls at exactly 38/30 as before. */
-        if (pattern_is_reb_darbuka(p)) {
+        if (pattern_is_reb_two_deck(p)) {
+            /* TWO TURNTABLES: LT/MT/HT are plain techno toms
+             * (turnaround/fill only), seated audible. No darbuka. */
+            pref_set(PR(R_ENG, T_808, 2, 0), 58);
+            pref_set(PR(R_ENG, T_808, 3, 0), 54);
+            pref_set(PR(R_ENG, T_808, 4, 0), 58);
+        } else if (pattern_is_reb_darbuka(p)) {
             pref_set(PR(R_ENG, T_808, 2, 0), 48);
             pref_set(PR(R_ENG, T_808, 3, 0), 0);
             pref_set(PR(R_ENG, T_808, 4, 0), 42);
@@ -4210,14 +4270,14 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         static const uint8_t lvl_t2[5] = {104, 112, 102, 112, 112}; /* AUDIBLE MINIMAL 2026-12-24: bouzouki 112/pan54 EXACT unchanged; drums eased 108->104, bass 94->102, SYNTH 3 96->112 so 303/bass/SYNTH 3 are heard in every section */
         const uint8_t *lvl = techno ? lvl_tec
                            : pattern_is_reb_techno2(p) &&
-                                 (restore == 0 || restore == 5)
+                                 (restore == 0 || restore == 5 || restore == 7)
                                  ? lvl_t2 : lvl_reb;
         /* TECHNO2 v3: bouzouki centred as the lead voice, SYNTH 3
          * wide right -- complementary space, no masking. */
         static const uint8_t pan_t2[5] = {64, 58, 64, 54, 85}; /* bouzouki pan 54 = live */
         const uint8_t *pan_ = techno ? pan_tec
                             : pattern_is_reb_techno2(p) &&
-                                  (restore == 0 || restore == 5)
+                                  (restore == 0 || restore == 5 || restore == 7)
                                   ? pan_t2 : pan_reb;
         const uint8_t *rev_ = techno ? rev_tec : rev_reb;
         const uint8_t *dly_ = techno ? dly_tec : dly_reb;
@@ -4228,11 +4288,19 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
             pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly_[i]);
         }
         if (!techno && pattern_is_reb_techno2(p) &&
-            (restore == 0 || restore == 5)) {
+            (restore == 0 || restore == 5 || restore == 7)) {
             static const uint8_t lvl303[4] = {122, 116, 114, 110} /* acid forward, all roles clearly audible (2026-12-24) */;
+            /* 303 FIX two-deck: acid line seated clearly under
+             * the dominant bouzouki (112; Jiannis 2026-12-24:
+             * the 303 was coming out above it), Synth 1 bass
+             * keeps its level (the 303 is not the bass any
+             * more), Synth 3 stab behind. */
+            static const uint8_t lvl303td[4] = {74, 70, 66, 70}; /* Jiannis 2026-12-24: 303 clearly lower, bouzouki dominant */
             int role = pattern_reb_303_role(p);
-            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_LEVEL), lvl303[role]);
-            if (role == REB_303_BASS)   /* 303 carries the bass, sub still heard */
+            int td = pattern_is_reb_two_deck(p);
+            pref_set(PR(R_ENG, T_MIX, PART_303A, MX_LEVEL),
+                     td ? lvl303td[role] : lvl303[role]);
+            if (role == REB_303_BASS && !td) /* 303 carries the bass */
                 pref_set(PR(R_ENG, T_MIX, PART_SYNTH, MX_LEVEL), 92);
             /* SERIOUS TECHNO: short dark sends on the electronic
              * channels (no long bright echo tail reading as
@@ -4244,7 +4312,16 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
             /* AUTO-SEAT levels by role: music ready, no manual
              * balancing. Acid leads, stab behind; sparse 303
              * lets SYNTH 3 carry; bass role sub under 303. */
-            if (role == REB_303_ACID)
+            if (td) {
+                /* Bouzouki clarity (Jiannis 2026-12-24): sound/level
+                 * 112 untouched, drier sends + Synth 3 back so the
+                 * pick/melody reads clear in front. */
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_REV), 6);
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_DLY), 12);
+                pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL),
+                         role == REB_303_SPARSE ? 92 : 86);
+            }
+            else if (role == REB_303_ACID)
                 pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 106);
             else if (role == REB_303_SPARSE)
                 pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 116);
@@ -4316,7 +4393,7 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
                 pref_set(PR(R_ENG, T_MIX, PART_303A, MX_REV), v->p303_rev);
                 pref_set(PR(R_ENG, T_MIX, PART_303A, MX_DLY), v->p303_dly);
             }
-            if (v->style == 7 && !restore) {
+            if (v->style == 7 && (!restore || restore == 6)) {
                 /* modulation: other instruments audible beside the
                  * 303 -- bass and Synth 2 up from the techno table */
                 pref_set(PR(R_ENG, T_MIX, PART_SYNTH, MX_LEVEL), 92);
@@ -4335,7 +4412,7 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
         pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL),
                  restore == 1 || restore == 2 ? 127 : 112);
         if (!techno && pattern_is_reb_techno2(p) &&
-            (restore == 0 || restore == 5))
+            (restore == 0 || restore == 5 || restore == 7))
             pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127); /* audible minimal */
         if (techno && (v->style == 4 || v->style == 5)) {
             /* DRAFT BREAKBEAT v3 seating, AFTER the cast trim (the
@@ -4363,6 +4440,45 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore)
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_LEVEL), 127); /* v20: SYNTH 3 audible in breakbeat (was 112, stem -39.8 dB: preset/filter turns inaudible) */
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH3, MX_PAN), 82);
             pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127);
+        }
+        if (restore == 0 || restore == 6 || restore == 7) {
+            /* AUTO LEVELS per track: deterministic seed+instrument
+             * offsets around seated centres, not same every track.
+             * Bouzouki exact 112, Prodigy fixed, 303 below bouzouki. */
+            int part;
+            for (part = 0; part < 5; part++) {
+                int cur = proj.sound.v[T_MIX][part][MX_LEVEL];
+                int inst = part == 0 ? v->style : part == 1 ? (techno ? v->style : pattern_reb_303_role(p))
+                         : part == 2 ? v->s1_preset : part == 3 ? v->s2_engine * 16 + v->s2_preset : v->s3_preset;
+                int lo = -6, hi = 6, mn = 60, mx = 127, nv;
+                if (techno && (v->style == 4 || v->style == 5)) {
+                    if (part == 3) continue; /* Prodigy fixed */
+                    if (part == 4) { lo = -9; hi = 0; mn = 118; }
+                } else if (techno) {
+                    if (part == 1) { lo = -12; hi = 0; mn = 115; }
+                    if (part == 3) { lo = -9; hi = 9; mn = 80; mx = 106; }
+                    if (part == 4) { lo = -9; hi = 0; mn = 110; }
+                    if (part == 0) { mn = 90; mx = 104; }
+                    if (part == 2) { mn = 74; mx = 98; }
+                } else if (pattern_is_reb_two_deck(p)) {
+                    if (part == 3 && v->s2_engine == 2 && v->s2_preset == 0) {
+                        pref_set(PR(R_ENG, T_MIX, part, MX_LEVEL), 112); continue;
+                    }
+                    if (part == 1) { mn = 60; mx = 80; }
+                    if (part == 3) { mn = 106; mx = 112; }
+                    if (part == 0) { mn = 98; mx = 110; }
+                    if (part == 2) { mn = 96; mx = 108; }
+                    if (part == 4) { mn = 80; mx = 98; }
+                } else {
+                    if (part == 1) { mn = 92; mx = 104; }
+                    if (part == 3) { mn = 106; mx = 112; }
+                    if (part == 4) { mx = 112; }
+                }
+                nv = cur + auto_lvl_off(seed, part, inst, lo, hi);
+                if (nv < mn) nv = mn;
+                if (nv > mx) nv = mx;
+                pref_set(PR(R_ENG, T_MIX, part, MX_LEVEL), nv);
+            }
         }
         if (v->s2_filt)
             pref_set(PR(R_ENG, T_MIX, PART_SYNTH2, MX_FILTER),
@@ -4526,6 +4642,10 @@ static int cast_version_of(int pat)
         return 4;
     if (rec == (lane ^ CAST_SEED_TECHNO2_XOR))
         return 5;
+    if (rec == (lane ^ CAST_SEED_TECHNO_XOR))
+        return 6;   /* techno cast v0, distinct marker (audit) */
+    if (rec == (lane ^ CAST_SEED_TWODECK_XOR))
+        return 7;   /* two-turntables, cast version 5 */
     return 0;
 }
 static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
@@ -4534,7 +4654,9 @@ static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
      * never the complement marker) */
     if (record == ~lane || record == (lane ^ CAST_SEED_DRAFT_XOR) ||
         record == (lane ^ CAST_SEED_REMIX_XOR) ||
-        record == (lane ^ CAST_SEED_TECHNO2_XOR))
+        record == (lane ^ CAST_SEED_TECHNO2_XOR) ||
+        record == (lane ^ CAST_SEED_TECHNO_XOR) ||
+        record == (lane ^ CAST_SEED_TWODECK_XOR))
         return lane;
     return record;
 }
@@ -4560,7 +4682,9 @@ static void cast_generated(int pat, uint32_t seed)
     int k;
     cast_pat = (int8_t)pat;
     pat_cast_seed[pat] = seed ^ ((proj.pat[pat].komp & KOMP_REBETIKO)
-                                     ? CAST_SEED_TECHNO2_XOR
+                                     ? CAST_SEED_TWODECK_XOR
+                                     : (proj.pat[pat].komp & KOMP_TECHNO)
+                                     ? CAST_SEED_TECHNO_XOR
                                      : CAST_SEED_DRAFT_XOR);
     for (k = 0; k < 4; k++)
         pat_cast_ovr[pat][k] = 0;
@@ -4595,9 +4719,10 @@ static void cast_apply(int pat)
      * mixer trims restore-guarded in auto_apply_vary. A HYBRID-BORN
      * pattern (complement marker) re-derives with the seating it
      * was generated with, exactly (ChatGPT audits 2026-12-20). */
-    pattern_cast_version(version == 5 && !techno ? 4
+    pattern_cast_version(version == 7 && !techno ? 5
+                         : version == 5 && !techno ? 4
                          : version == 4 && !techno ? 3
-                         : version == 3 || version == 4 || version == 5 ? 0
+                         : version == 3 || version == 4 || version == 5 || version == 6 ? 0
                          : version == 2 ? 1 : 2);
     if (techno) {
         int style = p->drum[0].rsv[0];
@@ -4614,7 +4739,7 @@ static void cast_apply(int pat)
         uint8_t dirty = ui.dirty;          /* a recall is not an edit: it must not
                                             * trigger the autosave (pref_set marks
                                             * dirty) and overwrite the saved project */
-        auto_apply_vary(&v, techno, version); /* restore=version */
+        auto_apply_vary(&v, techno, version, seed); /* restore=version */
         if (pat_cast_ovr[pat][0]) {        /* the player's own preset tweaks */
             pref_set(PR(R_ENG, T_303, 1, SYNTHFM_NPARAMS), pat_cast_ovr[pat][0] - 1);
             pref_set(PR(R_ENG, T_303, 2, SYNTHVA_NPARAMS), pat_cast_ovr[pat][1] - 1);
@@ -4744,7 +4869,7 @@ static void rebetiko_generate(int auto_mode)
          * seed notes still set the root (the generator continues them) */
         auto_vary_t v;
         int lroot;
-        pattern_cast_version(4);          /* TECHNO2 recipe cast */
+        pattern_cast_version(5);          /* TWO TURNTABLES cast */
         pattern_auto_vary(seed, 0, &v);   /* random world + dromos (draft) */
         if (world_next) {                 /* forced world: canonical dromos */
             pattern_world_apply(&v, world_next - 1, seed);
@@ -4765,7 +4890,7 @@ static void rebetiko_generate(int auto_mode)
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */
         ui.reb_nseed = 0;           /* the seed is spent: the next song starts fresh */
-        auto_apply_vary(&v, 0, 0);  /* strings lead, tempo 120-128 techno-led */
+        auto_apply_vary(&v, 0, 0, seed);  /* strings lead, tempo 120-128 techno-led */
         p->bass[3].gen.seed = seed; /* pattern-cast: its instruments come back with it */
         lock_restore(p, 2);
         cast_generated(seq.ppat[PART_808], seed);
@@ -4879,7 +5004,7 @@ static void techno_generate_genre(int genre)
     pattern_cast_track(p, &v, 1, seed);     /* cast fits this track */
     rebetiko_align_parts();
     seq_jam_restart_intro(&seq, 0);   /* intro from the downbeat, and stay */
-    auto_apply_vary(&v, 1, 0);
+    auto_apply_vary(&v, 1, 0, seed);
     p->bass[3].gen.seed = seed;     /* pattern-cast: its instruments come back with it */
     lock_restore(p, genre);
     cast_generated(seq.ppat[PART_808], seed);
