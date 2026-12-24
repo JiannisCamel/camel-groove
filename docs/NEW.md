@@ -2,7 +2,7 @@
 
 The newest entries at the top describe CAMEL GROOVE. The dated 1.2.x and earlier entries below are inherited X0X/Felucca history and do not describe the current CAMEL GROOVE instrument layout.
 
-The newest version first. **0.2.70-beta** (24 December 2026); **0.2.69-beta was the previous production release** (24 December 2026); **0.2.67-beta was an earlier production release** (22 December 2026); **0.2.66-beta was an earlier production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
+The newest version first. **0.2.70-beta** (24 December 2026); **0.2.69-beta was the previous production release** (24 December 2026); **0.2.68-beta was an earlier production release** (22 December 2026); **0.2.67-beta was an earlier production release** (22 December 2026); **0.2.66-beta was an earlier production release** (20 December 2026); **0.2.65-beta was an earlier production release** (20 December 2026); **0.2.64-beta was an earlier production release** (19 December 2026); **0.2.63-beta was an earlier production release** (19 December 2026; 0.2.62-beta was withdrawn, the number is skipped); **0.2.60-beta was an earlier production release**
 (17 December 2026); **0.2.59-beta was an earlier production release**
 (17 December 2026); **0.2.58-beta was an earlier production release**
 (16 December 2026); **0.2.57-beta was an earlier production release**
@@ -18,7 +18,11 @@ everything in detail.
 
 - New in 0.2.70-beta — Two turntables: Greek music AND techno together. The bouzouki and kompania play a long Greek melody in their own world, dromos, rhythm and sections, while drums, 303, bass and SYNTH 3 play independent techno with their own notes and patterns — they do not follow the Greek track. The two decks sync only in tempo and section (sharing the tonic so they do not clash); mute the bouzouki and pure techno remains. The 303 plays its own acid line below the dominant bouzouki, levels are seated per track, generated phrases run beyond 64 steps in every genre (128 steps; 144 in zeibekiko), sections differ in intensity, and the hasapiko sub is tamed. SOLO no longer changes saved mutes and TECHNO recall keeps its instruments. The emulator starts on HOME/JAM. Saved patterns keep their old sound; CG codes remake a different track than in 0.2.69.
 
-## 0.2.69-beta · 22 December 2026
+## 0.2.69-beta · 24 December 2026
+
+- Techno with bouzouki, solo tracks, ENV opens SONG, 808 MIX drum mutes, PERFX black-key effects, sixteen chosen one-shots, worlds with their own dromoi, never above 127 BPM.
+
+## 0.2.68-beta · 22 December 2026
 
 - Techno-rebetiko remix edition: a Greek track remixed with techno.
   The kick is a continuous four-on-the-floor under the zeibekiko

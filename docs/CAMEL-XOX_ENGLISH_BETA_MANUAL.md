@@ -19,7 +19,7 @@ New in 0.2.70-beta — Two turntables: Greek music AND techno together. The bouz
 4. TB-3PO melodic generation
 5. TECHNO REBETIKO generation and KOMPANIA accompaniment
 6. PLUCK string instruments
-7. HOME: JAM, MIXER, SONG
+7. HOME: JAM, MIXER, 808 MIX (ENV: SONG)
 8. MIDI
 9. MIX, FX and GLOBAL
 10. PERFX performance effects
@@ -391,7 +391,7 @@ The approximately 25% figure describes internal algorithm behaviour; it is not a
 
 REBETIKO writes a complete song by itself, or continues from notes you play. Since 0.2.19 it is **techno rebetiko**, not plain rebetiko: the rebetiko melody, kompania and bouzouki play over a techno groove, the sounds intermingled, while the zeibekiko feel stays. It lives on the generator pages (`V_GEN`): from the 808, press `ARP` once and check the title (**808 GROOVE**), press `ARP` again to reach the REBETIKO page, and `ARP` once more for the KOMPANIA page (section 5.1).
 
-- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **106–130 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, dum on every beat, tek on beat 2, tek-a lift on the offbeats; melody, bass and kompania follow the 2/4. The other worlds stay zeibekiko 9/8.
+- **Rhythm (0.2.21: the techno beat leads):** generating sets a drawn **106–127 BPM by world (PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO 124–127)** (AUTO variety) — a techno tempo, not a zeibekiko pace — and the rebetiko follows it. Zeibekiko 9/8 (2+2+2+3), 18 steps, with the techno groove in charge: four-on-the-floor kick on the group starts (steps 1, 5, 9, 13) **and on the last group's push (step 17)**, so the floor never limps through the long group; snare/clap backbeat on steps 5 and 13, the zeibekiko push on 17, closed hi-hat with breathing holes (never under an open hat), open hi-hat on the offbeats. The 9/8 grouping rides on top in the accents and the melody. The INTRO keeps the kick/hat pulse under a sparse melody; the ENDING thins out. Exception since 0.2.60: HASAPIKO ACID plays true hasapiko 2/4 — a 16-step phrase, melody and kompania follow the 2/4 over the independent techno deck (old saved patterns keep their dum/tek). The other worlds stay zeibekiko 9/8.
 - **Mode:** Hijaz (`HIJ`, the seventh scale; also available in TB-3PO, section 4.2). The first song in an empty melody uses Hijaz and leaves `HIJ` selected, unless a dromos (`OUSAK`/`RAST`/`SABAH`/`HIJKAR`, after `HIJ` on the SCALE knob) was chosen first — then OCT+ generates in that dromos. On JAM, the 15th white key draws a random world and a random dromos instead (section 5.2); OCT+ here respects the dromos you chose.
 - **Melody:** plays on Synth 2 (bouzouki), with the kompania accompaniment underneath (section 5.1); **bass:** on Synth 1, rolling with breathing gaps (group starts only in the INTRO/ENDING) and following the harmony — each group's chord root, the fifth at the tail/push (step 17); **techno layers:** 303A answers with a sparse Hijaz offbeat line and SYNTH 3 (techno synth layer) stabs behind the strings.
 - **OCT+:** new song. If the pattern has notes and is not already a techno-rebetiko song (for example an techno track), `OCT+` asks first — `NEW TECHNO REBETIKO? / CLEARS THIS PATTERN` (`SEL`: yes, `HOME`: no), even when the 303A lane is empty. The question stays until you answer; there is no timeout. With an empty pattern, or on a techno-rebetiko song, `OCT+` writes a new song immediately.
@@ -578,7 +578,7 @@ breakbeat. A variation (`OCT-`), a song from your seed notes, or your
 own edits are not in the code.
 
 **Every generate press is a different track.** Generating draws the
-whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO ACID 124–130 BPM; techno
+whole cast from a seed: tempo (techno rebetiko by world — PIRAEUS 118–124, SMYRNA 112–118, ZEIBEKIKO DUB 106–112, HASAPIKO 124–127 BPM; techno
 by style — dub 118–124, acid 126–132, minimal 122–128, ethnic
 124–130 BPM, modulation 124–131 BPM (Energy is no longer generated; old Energy patterns still play); breakbeat aggressive 132–139, soft 124–131 BPM),
 root/key, SYNTH 3, Synth 1 and Synth 2 presets
@@ -725,7 +725,7 @@ those two instruments' pots changed.
 
 ---
 
-## 7. HOME: JAM, MIXER, SONG
+## 7. HOME: JAM, MIXER, 808 MIX (ENV: SONG)
 
 HOME gathers the live pages. Press `HOME` once: **JAM** (sections, AUTO,
 TECHNO on the 14th white key, REBETIKO on the 15th, BREAKBEAT on the 16th (far right, lit);
@@ -739,7 +739,7 @@ RISER, DOWN, LONG, PUSH, STUTTER, and BOUNCE, WAVE, ROLL on black
 9–11 so no key is empty. There are no PERFX on this page; the sixteen
 performance effects live on the FX button's PERFX page. Tapping
 `OCT+` alone still chooses patterns 17–32, so you can jam from HOME's
-third press). Press `HOME` again: **SONG**, the P1 bars
+third press). Press `HOME` again: back to **JAM**. Press `ENV`: **SONG**, the P1 bars
 table. Press `HOME` again: back to **JAM**. Turning `SELECT` on HOME
 also walks its pages: JAM, MIXER, 808 MIX, PERFORM (patterns; knobs `TEMPO`,
 `SWING`, master `FILTER` and `PUMP`), 1-SHOT and 1-SHOT REC.
@@ -1071,7 +1071,7 @@ hold records as a hold, so it replays evolving, not frozen.
 
 ### 11.1 SONG
 
-Press `HOME` four times from elsewhere (JAM, MIXER, 808 MIX, then SONG) and check the title: **SONG** — the table of bars, each row showing the pattern (P1, P2, …) each part plays. SONG organizes five independent pattern slots:
+Press `ENV` once and check the title: **SONG** — the table of bars, each row showing the pattern (P1, P2, …) each part plays. SONG organizes five independent pattern slots:
 
 - 808
 - 303A
