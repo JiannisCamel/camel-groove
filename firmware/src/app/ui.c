@@ -4525,6 +4525,25 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore, uint3
                 pref_set(PR(R_ENG, T_303, 2, shape_param[k]), val);
             }
         }
+        if (!techno && pattern_is_reb_deck10(p) &&
+            (restore == 0 || restore == 8)) {
+            /* GREEK10 master mixer: pure-techno deck levels, bouzouki
+             * dominant at its exact 112, 303 clearly below it. */
+            static const uint8_t lvl10[5] = {96, 84, 86, 112, 112};
+            static const uint8_t pan10[5] = {64, 64, 64, 54, 85};
+            static const uint8_t rev10[5] = {0, 14, 0, 6, 32};
+            static const uint8_t dly10[5] = {0, 42, 0, 12, 46};
+            for (i = 0; i < NPARTS && i < 5; i++) {
+                pref_set(PR(R_ENG, T_MIX, i, MX_LEVEL), lvl10[i]);
+                pref_set(PR(R_ENG, T_MIX, i, MX_PAN), pan10[i]);
+                pref_set(PR(R_ENG, T_MIX, i, MX_REV), rev10[i]);
+                pref_set(PR(R_ENG, T_MIX, i, MX_DLY), dly10[i]);
+            }
+            pref_set(PR(R_ENG, T_808, 0, 0), 84);  /* kick forward */
+            pref_set(PR(R_ENG, T_808, 10, 0), 68);
+            pref_set(PR(R_ENG, T_808, 9, 0), 70);
+            pref_set(PR(R_ENG, T_S3, 0, S3_LEVEL), 127);
+        }
         /* The send delay is seated per mode: ethnic back to the
          * factory dotted-8th tape (as rebetiko), so no dub delay
          * leaks in either direction. */
@@ -4558,10 +4577,14 @@ static void auto_apply_vary(const auto_vary_t *v, int techno, int restore, uint3
             pref_set(PR(R_ENG, T_MST, 0, MST_PUMP), 14);  /* 0.2.42: less ducking, steadier/louder */
             pref_set(PR(R_ENG, T_MST, 0, MST_DJF), 64);
         } else {
-            /* rebetiko master: gentle glue, unchanged */
+            /* rebetiko master: gentle glue. Two-deck (0.2.71) makeup
+             * 58->66: measured ~1.5 dB quieter than pure TECHNO with
+             * the same seed, though it carries an extra deck; channel
+             * balance and bouzouki 112 unchanged. Old rebetiko keeps 58. */
             pref_set(PR(R_ENG, T_MST, 0, MST_THRESH), 72);
             pref_set(PR(R_ENG, T_MST, 0, MST_RATIO), 3);
-            pref_set(PR(R_ENG, T_MST, 0, MST_MAKEUP), 58);
+            pref_set(PR(R_ENG, T_MST, 0, MST_MAKEUP),
+                     pattern_is_reb_deck10(p) ? 66 : 58);
             pref_set(PR(R_ENG, T_MST, 0, MST_ATTACK), 85);
             pref_set(PR(R_ENG, T_MST, 0, MST_RELEASE), 62);
             pref_set(PR(R_ENG, T_MST, 0, MST_PUMP), 14);
@@ -4646,6 +4669,8 @@ static int cast_version_of(int pat)
         return 6;   /* techno cast v0, distinct marker (audit) */
     if (rec == (lane ^ CAST_SEED_TWODECK_XOR))
         return 7;   /* two-turntables, cast version 5 */
+    if (rec == (lane ^ CAST_SEED_DECK10_XOR))
+        return 8;   /* GREEK10 pure-techno deck */
     return 0;
 }
 static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
@@ -4656,7 +4681,8 @@ static uint32_t cast_lane_seed(uint32_t record, uint32_t lane)
         record == (lane ^ CAST_SEED_REMIX_XOR) ||
         record == (lane ^ CAST_SEED_TECHNO2_XOR) ||
         record == (lane ^ CAST_SEED_TECHNO_XOR) ||
-        record == (lane ^ CAST_SEED_TWODECK_XOR))
+        record == (lane ^ CAST_SEED_TWODECK_XOR) ||
+        record == (lane ^ CAST_SEED_DECK10_XOR))
         return lane;
     return record;
 }
@@ -4681,7 +4707,9 @@ static void cast_generated(int pat, uint32_t seed)
 {
     int k;
     cast_pat = (int8_t)pat;
-    pat_cast_seed[pat] = seed ^ ((proj.pat[pat].komp & KOMP_REBETIKO)
+    pat_cast_seed[pat] = seed ^ (pattern_is_reb_deck10(&proj.pat[pat])
+                                     ? CAST_SEED_DECK10_XOR
+                                     : (proj.pat[pat].komp & KOMP_REBETIKO)
                                      ? CAST_SEED_TWODECK_XOR
                                      : (proj.pat[pat].komp & KOMP_TECHNO)
                                      ? CAST_SEED_TECHNO_XOR
@@ -4719,7 +4747,7 @@ static void cast_apply(int pat)
      * mixer trims restore-guarded in auto_apply_vary. A HYBRID-BORN
      * pattern (complement marker) re-derives with the seating it
      * was generated with, exactly (ChatGPT audits 2026-12-20). */
-    pattern_cast_version(version == 7 && !techno ? 5
+    pattern_cast_version((version == 7 || version == 8) && !techno ? 5
                          : version == 5 && !techno ? 4
                          : version == 4 && !techno ? 3
                          : version == 3 || version == 4 || version == 5 || version == 6 ? 0
@@ -4733,6 +4761,8 @@ static void cast_apply(int pat)
         pattern_auto_vary_world(seed, pattern_reb_world(p), &v);
     if (version >= 3)
         pattern_cast_track(p, &v, techno, seed); /* same scoring as gen */
+    if (!techno)
+        pattern_deck10_vary(p, &v); /* GREEK10 Deck A cast */
     pattern_cast_version(0);
     undo_commit_maybe();                   /* what came before is its own step */
     {
@@ -4886,6 +4916,7 @@ static void rebetiko_generate(int auto_mode)
                                                   : lroot >= 0 ? (uint8_t)lroot : v.root,
                                   scale, seed, seed_notes, ui.reb_nseed, v.world);
         pattern_cast_track(p, &v, 0, seed); /* cast fits this track */
+        pattern_deck10_vary(p, &v); /* GREEK10 Deck A cast */
         pattern_cast_version(0);
         rebetiko_align_parts();
         seq_jam_restart_intro(&seq, 0);  /* opens on the intro, and stays */

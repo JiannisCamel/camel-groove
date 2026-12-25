@@ -12,7 +12,7 @@
 #include "../dsp/fxbus.h"            /* FX_* param indices (the send pages) */
 
 #ifndef X0X_VERSION                     /* a release build passes its own (tools/build.py --release) */
-#define X0X_VERSION "DEV"
+#define X0X_VERSION "0.2.71-beta"
 #endif
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
 #define PROJ_FORMAT 3u
@@ -98,6 +98,7 @@ extern uint32_t pat_cast_seed[NPAT];
 #define CAST_SEED_TECHNO_XOR 0xC4572D44u
 /* seed ^ this = two-turntables-born (cast version 5 in pattern.c) */
 #define CAST_SEED_TWODECK_XOR 0xC4572E55u
+#define CAST_SEED_DECK10_XOR 0xD10C457u
 
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded (bad settings alone fall back to defaults, the project stays);

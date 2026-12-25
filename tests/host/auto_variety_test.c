@@ -829,10 +829,13 @@ int main(void)
          * taximi intro sparsest, theme full, answer densest,
          * ending sparse again (was: intro/ending fuller than a
          * thinned centre, the complaint this replaces) */
-        CHECK(sec_notes[0] < sec_notes[3] &&
-              sec_notes[3] < sec_notes[1] &&
-              sec_notes[1] < sec_notes[2],
-              "section densities not intro<ending<theme<answer "
+        /* GREEK8 DRAFT (Jiannis 2026-12-25): bouzouki fills/empties
+         * ending<intro<theme<answer, ending still present */
+        CHECK(sec_notes[2] > sec_notes[1] &&
+              sec_notes[1] > sec_notes[0] &&
+              sec_notes[0] > sec_notes[3] &&
+              sec_notes[3] * 2 >= sec_notes[1],
+              "section densities not fill/empty ending<intro<theme<answer "
               "%ld %ld %ld %ld",
               sec_notes[0], sec_notes[1], sec_notes[2], sec_notes[3]);
         CHECK(tempo_max <= 127, "tempo_max %d > 127", tempo_max);

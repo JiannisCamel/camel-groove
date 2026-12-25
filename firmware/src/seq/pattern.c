@@ -150,6 +150,19 @@ static uint32_t tech_draw(const pattern_t *p, uint32_t salt)
     h ^= h >> 16;
     return h;
 }
+int pattern_is_reb_deck10(const pattern_t *p)
+{   /* GREEK10 marker in unused Synth 3 gen fields (old patterns:
+     * density/slide are tb3po defaults, never this pair) */
+    return pattern_is_reb_two_deck(p) && p->bass[3].gen.density == 0xD3 &&
+           p->bass[3].gen.slide == 0x3C;
+}
+int pattern_reb_deck10_style(const pattern_t *p)
+{
+    int st = p->bass[3].gen.accent ^ 0x5A;
+    return (st == TEC_ACID || st == TEC_DUB || st == TEC_MINIMAL ||
+            st == TEC_MODULATION) ? st : TEC_MINIMAL;
+}
+static void apply_techno(pattern_t *p, int section, int fill);
 static int tech_root(const pattern_t *p)
 {
     return p->bass[0].gen.root % 12;
@@ -934,7 +947,7 @@ void pattern_rebetiko_chord(const pattern_t *p, int group, uint8_t notes[3], uin
                         {{0,0},{1,2},{4,1},{3,4}},   /* HIJKAR */
                     };
                     if (c == route[mscale - 7][g][0])
-                        score += (int[]){6, 5, 7, 8}[mscale - 7]; /* route holds under varied intros */
+                        score += (int[]){8, 7, 11, 13}[mscale - 7]; /* GREEK7: route holds under per-song generated window */
                     else if (g > 0 && c == route[mscale - 7][g][1])
                         score += 4;
                 } else if (nc == 5 && c == prog_cand[g])
@@ -1256,6 +1269,15 @@ void pattern_generate_rebetiko_world(pattern_t *p, uint8_t root, uint8_t scale, 
     p->bass[3].gen.root = root;
     p->bass[3].gen.scale = 0;
     p->bass[3].gen.seed = r;            /* cast seed lane (ui.c) */
+    {   /* GREEK10: Deck A style drawn from the techno seed only --
+         * serious minimal/dark club styles, no ethnic/break/energy */
+        unsigned roll = (p->bass[0].gen.seed >> 9) % 100u;
+        int st = roll < 35 ? TEC_MINIMAL : roll < 60 ? TEC_DUB :
+                 roll < 85 ? TEC_ACID : TEC_MODULATION;
+        p->bass[3].gen.density = 0xD3;
+        p->bass[3].gen.slide = 0x3C;
+        p->bass[3].gen.accent = (uint8_t)(st ^ 0x5A);
+    }
     /* Sections (0.2.17): the melody just written is the THEME, stored at steps
      * 19-36; the ANSWER (its mirror + cadence) at steps 37-54. The window
      * starts on the INTRO: the player (or AUTO) calls the theme when ready.
@@ -2458,397 +2480,314 @@ static void reb_techno2_drum_families(const pattern_t *p, int *bf,
 }
 
 
-/* LONG GREEK PHRASE (Jiannis 2026-12-24): the bouzouki was dry
- * accompaniment -- an 18-step motif, thinned in the centre, its
- * notes shifted by melody_arc, following the techno grid. Now one
- * composed Greek melody spans the whole 4-phase cycle: 72 steps
- * zeibekiko (9/8, groups 2+2+2+3 eighths), 64 hasapiko (2/4).
- * The techno deck is untouched and independent; sync is tempo +
- * section only. Reference: Jiannis's own video 2026-12-23, a real
- * melody with a turnaround closing home (characteristics only, no
- * copied score).
- *
- * DROMOI AS ROADS (Jiannis 2026-12-24, Greek character lost and
- * the sections sounded the same): a dromos is not a scale to run,
- * it is a melodic road -- characteristic degrees and intervals,
- * resting/dominant notes, question-answer inside the pentachord/
- * tetrachord, and its own cadence approach. So the phrase cells
- * are written per dromos (scale 6 HIJAZ, 7 OUSAK, 8 RAST, 9 SABAH,
- * 10 HIJAZKAR) and per section, and the sections audibly differ:
- *   INTRO  taximi-like: sparse, rests and held notes, lower
- *          register, presents the dromos' characteristic interval
- *          first (Hijaz b2<->3 augmented 2nd, Ousak b2 falling to
- *          the tonic with rest on the 4th, Rast bright 3/6, Sabah
- *          the b3/b4 diminished-4th rub, Hijazkar b2<->3 + the
- *          leading 7), ends open on the dominant/4th.
- *   THEME  the main full melody, question phrases resting on the
- *          dominant/4th, answer closing with the dromos cadence
- *          (Hijaz/Ousak bII-I, Rast/Sabah 2-1, Hijazkar 7-1).
- *   ANSWER higher climax variation of the same road: upper
- *          tetrachord, denser diplopenia, tremolo re-plucks on
- *          the held notes, still cadencing home.
- *   ENDING descending, sparser each phase, characteristic
- *          approach into a long held tonic.
- * Phase progression inside every section (question, answer,
- * climax/echo, turnaround). Degree index in the dromos (7 = root
- * octave, 8/9/10 above), -1 rest, -2 tie/held, -3/-4 the degrees
- * below the tonic. 4 phases x 9 eighth slots; hasapiko plays
- * slots 0..7 of each phase. Two variants per cell, chosen by the
- * stored theme hash, so lock Synth 2 keeps this exact phrase and
- * songs differ. Bouzouki lane only (bass[2]): sound, level,
- * kompania and the whole techno deck are untouched, and only
- * two-deck long-Greek patterns reach this -- old saved patterns
- * play exactly as before. */
-static void greek_long_phrase(pattern_t *p, int section)
+/* GREEK7 DRAFT (Jiannis 2026-12-25): the 2-phrase table that
+ * replaced the per-song Greek generation in 0.2.70 is removed.
+ * The bouzouki window is again the stored theme/answer generated
+ * for THIS song from the dromos rules (pattern_generate_melodic +
+ * hybrid answer + cadence), intro/ending whole, centre contained,
+ * and melody_arc walks it through the 8 phases (144 steps
+ * zeibekiko, 128 hasapiko) with question/answer/climax/turnaround
+ * -- as in the liked draft-303-variety of 2026-12-23. Bouzouki
+ * lane only; sound, level 112, kompania and the techno deck are
+ * untouched; old saved patterns play exactly as before. */
+
+/* GREEK8 DRAFT (Jiannis 2026-12-25): GREEK7 worlds/style are right
+ * and much better, but the bouzouki stays the SAME in all four
+ * sections while the techno instruments change -- intro is a copy
+ * of the theme window and ending a copy of the answer window
+ * (measured 86-88% / 93-96% same-step, ~9-11 notes/bar everywhere).
+ * Old behaviour he remembers: the bouzouki itself fills and empties.
+ * Shape ONLY the bouzouki playing window, last in apply_rebetiko,
+ * after drums/bass/303/Synth 3/kompania have derived exactly as
+ * before, so the techno deck and the hybrid interaction are
+ * bit-identical. Stored theme/answer material is never touched;
+ * draws come from reb_draw (theme hash), so LOCK Synth 2 keeps the
+ * exact shaped phrase and a song code recreates it. Old saved
+ * patterns (two-deck marker clear) never reach this.
+ *   INTRO  taximi presentation: ~6 notes, lower register, long
+ *          ties, sparse first half arriving fuller, the dromos'
+ *          characteristic interval stated early, 2 accents.
+ *   THEME  build/fill, contained: 7-8 spaced notes with ties
+ *          (middle slower/sparser, never empty), head accents.
+ *   ANSWER climax: fullest window, diplopenia re-plucks filling
+ *          rests (less on contained fast tracks), second half
+ *          lifted a register, most accents.
+ *   ENDING emptying: ~5 notes, emptier second half, descending
+ *          contour home to a long accented tonic, 1 accent. */
+static void greek8_shape_section(pattern_t *p, int section, int base,
+                                 int root, uint16_t mask)
 {
-    static const int8_t cell[5][4][2][36] = {
-        { /* HIJAZ */
-          { /* INTRO */
-            {
-              -1,  2,  1,  0, -2, -1, -1,  3, -2,
-               3, -2, -1,  1,  0, -2, -1, -1, -1,
-              -1,  5,  4,  3,  2,  1, -2, -1, -1,
-              -1,  2,  1,  0, -2, -1,  4, -2, -2,},
-            {
-               4, -2,  3,  2,  1, -2, -1, -1, -1,
-              -1, -1,  1,  2,  3, -2, -1,  2, -2,
-               5,  4, -1,  3,  2,  1, -2, -1, -1,
-              -1, -3,  0,  1, -2, -1, -1,  4, -2,},
-          },
-          { /* THEME */
-            {
-               4,  5,  4,  3,  2,  3,  4,  3, -2,
-               2,  3,  4,  5,  4,  3,  2,  1, -2,
-               0,  2,  3,  4,  7,  6,  5,  4,  3,
-               4,  3,  2,  3,  2,  1,  1,  0, -2,},
-            {
-               7,  6,  5,  4,  5,  4,  3,  2,  3,
-               4,  3,  2,  1,  2,  3,  4, -2,  4,
-               5,  7,  6,  5,  4,  3,  2,  3,  4,
-               3,  2,  1,  2,  3,  2,  1,  0, -2,},
-          },
-          { /* ANSWER */
-            {
-               7,  9,  8,  7,  6,  7,  5,  7, -2,
-               9,  8,  7,  6,  5,  6,  7,  8,  9,
-               8,  7,  6,  5,  4,  5,  6,  7,  6,
-               5,  4,  3,  2,  3,  2,  1,  0, -2,},
-            {
-               9,  8,  7,  8,  9,  7,  6,  7, -2,
-               7,  8,  9, 10,  9,  8,  7,  6,  5,
-               6,  7,  8,  7,  6,  5,  4,  3,  4,
-               5,  4,  3,  2,  1,  2,  1,  0, -2,},
-          },
-          { /* ENDING */
-            {
-               7,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  5,  4,  3,  4, -2, -1, -1, -1,
-              -1, -1,  2,  1,  0, -2, -1, -1, -1,
-               3,  2,  1, -1,  1,  0, -2, -2, -2,},
-            {
-               6,  5,  4,  3,  2,  1,  2,  0, -2,
-              -1,  4,  5,  4,  3,  2, -2, -1, -1,
-              -1, -1,  1,  2,  1,  0, -2, -1, -1,
-               2,  1, -1,  2,  1,  0, -2, -2, -2,},
-          },
-        },
-        { /* OUSAK */
-          { /* INTRO */
-            {
-              -1,  3,  2,  1,  0, -2, -1, -1,  3,
-              -1,  4,  5,  4,  3, -2, -1, -1, -1,
-               3,  2,  1,  0, -1, -3,  0, -2, -1,
-              -1,  2,  1,  0, -2, -1,  3, -2, -2,},
-            {
-               4, -2,  3,  2,  1,  0, -2, -1, -1,
-              -1, -1,  1,  2,  3, -2,  2,  1, -2,
-               5,  4,  3, -1,  2,  1,  0, -2, -1,
-              -1,  3,  2,  1, -2, -1, -1,  4, -2,},
-          },
-          { /* THEME */
-            {
-               3,  4,  5,  4,  3,  2,  1,  2,  3,
-               4,  5,  6,  5,  4,  3,  2,  1, -2,
-               0,  1,  2,  3,  4,  5,  4,  3,  2,
-               3,  2,  1,  2,  3,  2,  1,  0, -2,},
-            {
-               4,  3,  2,  3,  4,  5,  4,  3, -2,
-               2,  3,  4,  3,  2,  1,  2,  3,  4,
-               7,  6,  5,  4,  5,  4,  3,  2,  1,
-               2,  3,  2,  1,  2,  1,  1,  0, -2,},
-          },
-          { /* ANSWER */
-            {
-               7,  8,  7,  6,  5,  4,  3,  7, -2,
-               8,  9,  8,  7,  6,  5,  6,  7,  8,
-               9,  8,  7,  6,  5,  4,  3,  2,  3,
-               4,  3,  2,  1,  2,  1,  1,  0, -2,},
-            {
-               9,  8,  7,  8,  7,  6,  5,  7, -2,
-               7,  6,  5,  6,  7,  8,  9,  8,  7,
-               8,  7,  6,  5,  4,  5,  4,  3,  4,
-               5,  4,  3,  2,  1,  2,  1,  0, -2,},
-          },
-          { /* ENDING */
-            {
-               7,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  3,  4,  3,  2,  1, -2, -1, -1,
-              -1, -1,  2,  1,  0, -2, -1, -1, -1,
-               3,  2,  1, -1,  1,  0, -2, -2, -2,},
-            {
-               5,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  4,  3,  2,  3, -2, -1, -1, -1,
-              -1, -1,  1,  2,  1,  0, -2, -1, -1,
-               2,  1, -1,  1,  0, -2, -2, -2, -2,},
-          },
-        },
-        { /* RAST */
-          { /* INTRO */
-            {
-              -1,  2,  3,  4, -2, -1,  5,  4, -2,
-               3,  2,  1,  0, -2, -1, -1,  2, -2,
-              -1,  5,  6,  5,  4,  3, -2, -1, -1,
-              -1,  2,  1,  0, -2, -1,  4, -2, -2,},
-            {
-               4,  5,  6,  5, -2, -1, -1, -1, -1,
-              -1, -1,  2,  3,  4, -2,  3,  2, -2,
-               6,  5,  4,  3,  2,  1,  0, -2, -1,
-              -1, -3,  0,  1,  2, -2, -1,  4, -2,},
-          },
-          { /* THEME */
-            {
-               4,  5,  6,  5,  4,  3,  2,  3,  4,
-               5,  6,  7,  6,  5,  4,  3,  2, -2,
-               2,  3,  4,  5,  7,  6,  5,  4,  3,
-               4,  3,  2,  1,  2,  1,  2,  0, -2,},
-            {
-               7,  6,  5,  4,  5,  6,  5,  4,  3,
-               2,  3,  4,  5,  4,  3,  2,  1,  2,
-               5,  7,  6,  5,  6,  5,  4,  3,  4,
-               3,  4,  3,  2,  1,  2,  1,  0, -2,},
-          },
-          { /* ANSWER */
-            {
-               7,  9,  8,  7,  6,  5,  4,  7, -2,
-               9, 10,  9,  8,  7,  6,  5,  6,  7,
-               8,  7,  6,  5,  4,  5,  6,  5,  4,
-               5,  4,  3,  2,  1,  2,  1,  0, -2,},
-            {
-               9,  8,  7,  6,  7,  8,  9,  7, -2,
-              10,  9,  8,  7,  6,  5,  6,  7,  8,
-               7,  6,  5,  4,  3,  4,  5,  4,  3,
-               4,  3,  2,  1,  2,  1,  2,  0, -2,},
-          },
-          { /* ENDING */
-            {
-               7,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  5,  6,  5,  4,  3, -2, -1, -1,
-              -1, -1,  2,  1,  0, -2, -1, -1, -1,
-               3,  2,  1, -1,  1,  0, -2, -2, -2,},
-            {
-               9,  8,  7,  6,  5,  4,  2,  0, -2,
-              -1,  4,  5,  4,  3,  2, -2, -1, -1,
-              -1, -1,  1,  2,  1,  0, -2, -1, -1,
-               2,  1, -1,  2,  1,  0, -2, -2, -2,},
-          },
-        },
-        { /* SABAH */
-          { /* INTRO */
-            {
-              -1,  3,  2,  1,  0, -2, -1, -1,  3,
-              -1,  4,  5,  4,  3,  2, -2, -1, -1,
-               3, -2,  2,  1,  0, -2, -1, -1, -1,
-              -1,  2,  1,  0, -2, -1,  4, -2, -2,},
-            {
-               4, -2,  3,  2,  3, -2, -1, -1, -1,
-              -1, -1,  1,  2,  3,  2,  1,  0, -2,
-               5,  4,  3,  2,  1,  0, -2, -1, -1,
-              -1,  3,  2,  1, -2, -1, -1,  4, -2,},
-          },
-          { /* THEME */
-            {
-               4,  5,  4,  3,  2,  3,  4,  3, -2,
-               3,  2,  1,  2,  3,  4,  5,  4,  3,
-               0,  2,  3,  4,  7,  6,  5,  4,  3,
-               3,  2,  1,  2,  3,  2,  1,  0, -2,},
-            {
-               7,  6,  5,  4,  3,  4,  5,  4,  3,
-               2,  3,  2,  1,  2,  3,  4, -2,  4,
-               5,  4,  3,  4,  5,  6,  5,  4,  3,
-               4,  3,  2,  1,  2,  1,  1,  0, -2,},
-          },
-          { /* ANSWER */
-            {
-               7,  9,  8,  7,  6,  5,  4,  7, -2,
-               9, 10,  9,  8,  7,  6,  5,  4,  3,
-               3,  4,  5,  6,  7,  8,  7,  6,  5,
-               5,  4,  3,  2,  3,  2,  1,  0, -2,},
-            {
-               9,  8,  7,  6,  5,  6,  7,  7, -2,
-               7,  8,  9, 10,  9,  8,  7,  6,  5,
-               6,  5,  4,  3,  4,  5,  4,  3,  4,
-               4,  3,  2,  1,  2,  1,  1,  0, -2,},
-          },
-          { /* ENDING */
-            {
-               7,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  5,  4,  3,  2,  3, -2, -1, -1,
-              -1, -1,  3,  2,  1,  0, -2, -1, -1,
-               3,  2,  1, -1,  1,  0, -2, -2, -2,},
-            {
-               6,  5,  4,  3,  2,  3,  2,  0, -2,
-              -1,  4,  3,  2,  1,  0, -2, -1, -1,
-              -1, -1,  2,  3,  2,  1,  0, -2, -1,
-               2,  1, -1,  1,  0, -2, -2, -2, -2,},
-          },
-        },
-        { /* HIJKAR */
-          { /* INTRO */
-            {
-              -1,  2,  1,  0, -2, -1, -1,  3, -2,
-               3, -2, -1,  1,  0, -2, -1, -1, -3,
-              -1,  5,  4,  3,  2,  1, -2, -1, -1,
-              -1, -3,  0,  1, -2, -1,  4, -2, -2,},
-            {
-               4, -2,  3,  2,  1, -2, -1, -1, -1,
-              -1, -1, -3,  0,  1,  2,  3,  2, -2,
-               5,  4, -1,  3,  2,  1,  0, -2, -1,
-              -1,  2,  1,  0, -2, -1, -3,  0, -2,},
-          },
-          { /* THEME */
-            {
-               4,  5,  4,  3,  2,  3,  4,  3, -2,
-               2,  3,  4,  5,  6,  5,  4,  3,  2,
-               1,  2,  3,  4,  7,  6,  5,  4,  3,
-               4,  3,  2,  1,  2,  6,  7,  7, -2,},
-            {
-               7,  6,  5,  4,  5,  4,  3,  2,  3,
-               4,  3,  2,  1,  2,  3,  4, -2,  4,
-               5,  7,  6,  5,  4,  3,  2,  3,  4,
-               3,  2,  1,  2,  6,  7,  1,  0, -2,},
-          },
-          { /* ANSWER */
-            {
-               7,  9,  8,  7,  6,  7,  5,  7, -2,
-               9,  8,  7,  6,  5,  6,  7,  8,  9,
-               8,  7,  6,  5,  4,  5,  6,  7,  6,
-               5,  4,  3,  2,  6,  7,  1,  0, -2,},
-            {
-               9,  8,  7,  8,  9,  7,  6,  7, -2,
-               7,  8,  9, 10,  9,  8,  7,  6,  5,
-               6,  7,  8,  7,  6,  5,  4,  3,  4,
-               5,  4,  3,  2,  1,  6,  1,  0, -2,},
-          },
-          { /* ENDING */
-            {
-               7,  6,  5,  4,  3,  2,  1,  0, -2,
-              -1,  5,  4,  3,  6,  7, -2, -1, -1,
-              -1, -1, -3,  0, -2, -1, -1, -1, -1,
-               2,  1, -1,  6,  7,  7, -2, -2, -2,},
-            {
-               6,  5,  4,  3,  2,  1,  2,  0, -2,
-              -1,  4,  5,  4,  3,  2, -2, -1, -1,
-              -1, -1,  1,  2,  1,  0, -2, -1, -1,
-               1, -1,  6,  7,  7, -2, -2, -2, -2,},
-          },
-        },
-    };
     bpart_t *mel = &p->bass[2];
-    int root = mel->gen.root % 12, len = reb_len(p);
-    int slots = len / 2, phase = pattern_loop_phase(p), i, ndeg = 0;
-    int base = 60 + root;
-    int dromos = tb_to_melodic_scale(mel->gen.scale) - 6;
-    uint16_t mask = melodic_scales[tb_to_melodic_scale(mel->gen.scale)];
-    int8_t deg[12];
-    const int8_t *ph;
-    uint32_t h = 0x4752454Bu;   /* hash of the STORED theme/answer:
-                                 * lock Synth 2 keeps this exact phrase */
-    if (base > 66) base -= 12;
-    if (dromos < 0 || dromos > 4) dromos = 0;   /* Hijaz fallback */
-    if (section < 0 || section > 3) section = 0;
-    for (i = 0; i < 12; i++)
-        if (mask & (1u << i)) deg[ndeg++] = (int8_t)i;
-    if (ndeg < 5) return;
-    for (i = 18; i < 54; i++)
-        h = (h ^ ((uint32_t)mel->step[i].note << 8) ^
-             mel->step[i].flags) * 2654435761u;
-    h ^= h >> 15;
-    /* Variant per song (theme and answer share theirs, so the
-     * answer stays a variation of the theme; intro and ending
-     * draw their own), and half the songs swap the two middle
-     * phrases -- question phrases are self-contained and end on
-     * resting notes, so the road and its cadence survive, but
-     * the same world does not play the identical piece every
-     * press. The presentation (phase 0) and the cadence/landing
-     * (phase 3) never move. */
-    {
-        int var = (int)((h >> (section == SEC_INTRO ? 16 :
-                                section == SEC_ENDING ? 17 : 18)) & 1u);
-        int row = phase & 3;
-        if (phase >= 4) var ^= 1;
-        if ((h >> 20) & 1u) {
-            if (row == 1) row = 2;
-            else if (row == 2) row = 1;
-        }
-        ph = cell[dromos][section][var] + row * 9;
-    }
-    for (i = 0; i < len; i++) {
-        mel->step[i].note = (uint8_t)base;
-        mel->step[i].flags = G_REST;
-    }
-    for (i = 0; i < slots; i++) {
-        int d = ph[i], at = i * 2, note, diplo;
-        if (d == -2) {                  /* held note rings on */
-            mel->step[at].note = mel->step[at - 2].note;
-            mel->step[at + 1].note = mel->step[at].note;
-            if (section == SEC_ANSWER && (phase & 3) < 3) {
-                /* tremolo: the climax re-plucks its held notes */
-                mel->step[at].flags = G_NOTE;
-                mel->step[at + 1].flags = G_NOTE;
-            } else {
-                mel->step[at].flags = G_TIE;
-                mel->step[at + 1].flags = G_TIE;
+    int len = reb_len(p), i, kept;
+    uint32_t d = reb_draw(p, 301u + (uint32_t)section);
+    if (section == SEC_ANSWER) {
+        int contained = pattern_is_reb_central_sparse(p);
+        for (i = 0; i < len; i++)
+            mel->step[i].flags &= (uint8_t)~BS_ACCENT;
+        for (i = 1; i < len; i++) {
+            if (bstep_gate(&mel->step[i]) == G_REST &&
+                bstep_gate(&mel->step[i - 1]) == G_NOTE &&
+                (i & 1) && (!contained || i >= len / 2) &&
+                ((d >> (i & 15)) & 1u)) {
+                mel->step[i].note = mel->step[i - 1].note;
+                mel->step[i].flags = G_NOTE;   /* diplopenia fill */
             }
-            continue;
         }
-        if (d == -1) continue;          /* rest: the phrase breathes */
-        if (d < -2) d += 2;             /* -3/-4: degrees below tonic */
-        note = base + deg[((d % ndeg) + ndeg) % ndeg] +
-               12 * (d >= 0 ? d / ndeg : -((-d + ndeg - 1) / ndeg));
-        mel->step[at].note = (uint8_t)note;
-        mel->step[at].flags = (uint8_t)(G_NOTE |
-            ((len == 18 ? (i == 0 || i == 2 || i == 4 || i == 6)
-                        : (i == 0 || i == 4)) ? BS_ACCENT : 0));
-        /* Diplopenia: the pick repeats inside the group, softer.
-         * Density is part of the section's character -- rare in the
-         * taximi intro, moderate in the theme, dense in the answer
-         * climax, only an early echo in the ending, whose last
-         * phases must sing and die sparse.
-         * Never over a held note that follows. */
-        diplo = 0;
-        if (i + 1 < slots && ph[i + 1] != -2) {
-            uint32_t bit = (h >> (4 + phase * 2 + (i & 3))) & 1u;
-            if (section == SEC_ANSWER)
-                diplo = bit || (i & 1) == 0;
-            else if (section == SEC_THEME)
-                diplo = bit;
-            else if (section == SEC_INTRO)
-                diplo = bit && (i == 0 || i == 2 || i == 4);
-            else if (section == SEC_ENDING && (phase & 3) < 2)
-                diplo = bit && (i == 0 || i == 6); /* early echo only */
-        } else if (len == 16 && i == slots - 1 &&
-                   section == SEC_ANSWER)
-            diplo = 1;                  /* hasapiko turnaround push */
-        if (diplo) {
-            mel->step[at + 1].note = (uint8_t)note;
-            mel->step[at + 1].flags = G_NOTE;
-        } else if (i == 6) {
-            mel->step[at + 1].note = (uint8_t)note;   /* long group sings */
-            mel->step[at + 1].flags = G_TIE;
+        for (i = len / 2; i < len; i++)
+            if (bstep_gate(&mel->step[i]) == G_NOTE &&
+                mel->step[i].note <= 74 && ((d >> 16) & 3u) != 0)
+                mel->step[i].note = (uint8_t)(mel->step[i].note + 12);
+        for (i = 0; i < len; i += 4)
+            if (bstep_gate(&mel->step[i]) == G_NOTE)
+                mel->step[i].flags |= BS_ACCENT;
+        if (bstep_gate(&mel->step[12]) == G_NOTE)
+            mel->step[12].flags |= BS_ACCENT;  /* climax head */
+        return;
+    }
+    if (section == SEC_THEME) {
+        reb_sparse_thin_window(mel, len, reb_sparse_hash(mel->gen.seed));
+        for (i = 0; i < len; i++) {
+            mel->step[i].flags &= (uint8_t)~BS_ACCENT;
+            if ((i % 4) == 0 && bstep_gate(&mel->step[i]) == G_NOTE)
+                mel->step[i].flags |= BS_ACCENT;
         }
+        return;
+    }
+    /* INTRO / ENDING: thin to a target, opposite halves.
+     * GREEK11 (Jiannis: intro always enters the same style): the
+     * intro now has six drawn families per track -- 0 taximi low
+     * sparse, 1 high bright entry fuller, 2 fast diplopenia run-in,
+     * 3 slow long ties very sparse, 4 straight rhythmic medium,
+     * 5 descending call high to low. Greek character and the
+     * dromos characteristic stay; register, density and speed feel
+     * change track to track. Ending shaping is unchanged. */
+    {
+        static const int8_t intro_target[6] = {5, 7, 9, 4, 7, 6};
+        int istyle = section == SEC_INTRO
+                   ? (int)(reb_draw(p, 310u) % 6u) : 0;
+        /* GREEK13 (Jiannis 2026-12-25): GREEK12 discarded whole --
+         * back to GREEK11 exactly. Intro family 1 (high bright
+         * entry, notes lifted +12 -- the "piano" of Intro 2) is
+         * replaced by family 3 (slow long ties, the intro type he
+         * liked). Everything else is GREEK11 byte-identical. */
+        if (istyle == 1)
+            istyle = 3;
+        int target = section == SEC_INTRO ? intro_target[istyle] : 5;
+        int score[18];
+        for (i = 0; i < len; i++) {
+            score[i] = -100;
+            if (bstep_gate(&mel->step[i]) != G_NOTE)
+                continue;
+            score[i] = ((i % 4) == 0 ? 6 : 0) + ((i & 1) ? 0 : 2) +
+                       (int)((d >> (i & 15)) & 3u);
+            if (section == SEC_INTRO) {
+                if (istyle == 0)
+                    score[i] += i >= len / 2 ? 5 : -2; /* arrives fuller */
+                else if (istyle == 1)
+                    score[i] += (int)mel->step[i].note / 6; /* high entry */
+                else if (istyle == 2)
+                    score[i] += i < len / 2 ? 4 : 0;    /* fast run-in */
+                else if (istyle == 3)
+                    score[i] += (i % 4) == 0 ? 6 : -4;  /* slow, on heads */
+                else if (istyle == 4)
+                    score[i] += (i % 4) == 2 ? 5 : 0;   /* straight offbeat */
+                else
+                    score[i] += i < len / 2
+                        ? (int)mel->step[i].note / 6 : 0; /* descending call */
+            }
+            else
+                score[i] += i < len / 2 ? 5 : -3;   /* empties out */
+            if (i == 0)
+                score[i] += 20;
+            if (i == len - 2)
+                score[i] += section == SEC_ENDING ? 20 : 8;
+        }
+        kept = 0;
+        for (i = 0; i < len; i++)
+            if (bstep_gate(&mel->step[i]) == G_NOTE)
+                kept++;
+        while (kept > target) {
+            int worst = -1;
+            for (i = 0; i < len; i++)
+                if (bstep_gate(&mel->step[i]) == G_NOTE &&
+                    (worst < 0 || score[i] < score[worst]))
+                    worst = i;
+            if (worst < 0)
+                break;
+            mel->step[worst].flags = G_REST;
+            kept--;
+        }
+        for (i = 0; i < len; i++) {
+            mel->step[i].flags &= (uint8_t)~BS_ACCENT;
+            if (bstep_gate(&mel->step[i]) != G_NOTE)
+                continue;
+            if (section == SEC_INTRO && istyle == 1) {
+                if (mel->step[i].note <= 74 && (i & 1) == 0)
+                    mel->step[i].note = (uint8_t)(mel->step[i].note + 12);
+            } else if (section == SEC_INTRO && istyle == 5) {
+                if (i < len / 2 && mel->step[i].note <= 74)
+                    mel->step[i].note = (uint8_t)(mel->step[i].note + 12);
+                else if (i >= len / 2 && mel->step[i].note > base + 12)
+                    mel->step[i].note = (uint8_t)(mel->step[i].note - 12);
+            } else if (section == SEC_INTRO &&
+                       (istyle == 2 || istyle == 4)) {
+                if (mel->step[i].note > base + 17)
+                    mel->step[i].note = (uint8_t)(mel->step[i].note - 12);
+            } else if (mel->step[i].note > base + 12)
+                mel->step[i].note = (uint8_t)(mel->step[i].note - 12);
+        }
+        if (section == SEC_INTRO && istyle == 2) {
+            /* fast family: diplopenia re-plucks fill the rests */
+            for (i = 1; i < len; i++)
+                if (i < len / 2 && bstep_gate(&mel->step[i]) == G_REST &&
+                    bstep_gate(&mel->step[i - 1]) == G_NOTE && (i & 1)) {
+                    mel->step[i].note = mel->step[i - 1].note;
+                    mel->step[i].flags = G_NOTE;
+                }
+        }
+        if (section == SEC_INTRO) {
+            /* characteristic interval of the dromos, stated early at
+             * a drawn place: Hijaz b2->3, Ousak b2->1, Rast 3->6,
+             * Sabah b3/b4 rub, Hijazkar 7->1 (semitone offsets,
+             * snapped into the dromos). */
+            static const int8_t chr_deg[5][2] = {
+                {1, 4}, {1, 0}, {4, 9}, {3, 4}, {11, 12}};
+            int mscale = tb_to_melodic_scale(mel->gen.scale);
+            int at = 2 + (int)((d >> 20) % 3u) * 2;   /* 2, 4 or 6 */
+            if (istyle == 1 || istyle == 4)
+                at = len / 2;               /* stated later, not always early */
+            if (mscale >= 6 && mscale <= 10 && at + 2 < len) {
+                mel->step[at].note = (uint8_t)snap_scale(
+                    base + chr_deg[mscale - 6][0], root, mask);
+                mel->step[at].flags = G_NOTE;
+                mel->step[at + 2].note = (uint8_t)snap_scale(
+                    base + chr_deg[mscale - 6][1], root, mask);
+                mel->step[at + 2].flags = G_NOTE;
+            }
+            if (bstep_gate(&mel->step[0]) != G_NOTE) {
+                mel->step[0].note = (uint8_t)base;
+                mel->step[0].flags = G_NOTE;
+            }
+            if (istyle != 3)
+                mel->step[0].flags |= BS_ACCENT;
+            if (istyle == 4) {
+                for (i = 2; i < len; i += 4)
+                    if (bstep_gate(&mel->step[i]) == G_NOTE)
+                        mel->step[i].flags |= BS_ACCENT;
+            } else if (bstep_gate(&mel->step[len - 2]) == G_NOTE)
+                mel->step[len - 2].flags |= BS_ACCENT;
+        } else {
+            /* descending way home: kept notes take a drawn
+             * descending degree road into the tonic (positions and
+             * rhythm stay this song's, so endings still differ). */
+            static const int8_t road[4][5] = {
+                {8, 7, 5, 2, 0}, {10, 7, 5, 1, 0},
+                {8, 7, 4, 2, 0}, {7, 5, 4, 2, 0}};
+            const int8_t *rd = road[(d >> 20) & 3u];
+            int pos[18], n = 0, k;
+            for (i = 0; i < len; i++)
+                if (bstep_gate(&mel->step[i]) == G_NOTE)
+                    pos[n++] = i;
+            for (k = 0; k < n; k++) {
+                /* stored note under a descending ceiling: this
+                 * song's own pitches, emptied and walked home --
+                 * not one fixed road for every ending */
+                int deg = n <= 1 ? 0
+                        : rd[(k * 4) / (n - 1 > 0 ? n - 1 : 1)];
+                int ceil = snap_scale(base + deg, root, mask);
+                if (k == n - 1)
+                    mel->step[pos[k]].note = (uint8_t)base;
+                else if (mel->step[pos[k]].note > ceil)
+                    mel->step[pos[k]].note = (uint8_t)ceil;
+                mel->step[pos[k]].flags = G_NOTE;
+            }
+            mel->step[len - 2].note = (uint8_t)base;
+            mel->step[len - 2].flags = G_NOTE | BS_ACCENT;
+            mel->step[len - 1].flags = G_REST;
+        }
+        if (section != SEC_INTRO || istyle == 0 || istyle == 3 ||
+            istyle == 5)
+            reb_sparse_ties(mel->step, len); /* long held notes ring */
     }
 }
 
+
+/* GREEK10 Deck A: the PURE TECHNO genre engine, literally. A temp
+ * pattern is generated by pattern_generate_techno (same seed/root/
+ * style as a TECHNO-mode track) and derived by apply_techno for the
+ * shared section; the Greek bar window (18/16 steps) then slices the
+ * techno sequence at its global step, so over time the techno deck
+ * plays exactly the pure-techno sequence -- own drums, 303, Synth 1
+ * bass and Synth 3, own sections. Only the pure-techno Synth 2 stab
+ * lane is absent: that lane is the bouzouki. Nothing here reads the
+ * Greek notes, rhythm, world or dromos. */
+static void pure_tech_deck(pattern_t *p, int section, int fill)
+{
+    pattern_t t;
+    int len = reb_len(p), ph = pattern_loop_phase(p), i, row, lane;
+    uint32_t seed = p->bass[0].gen.seed;
+    pattern_init(&t, seed, seed ^ 0x9E3779B9u);
+    pattern_generate_techno(&t, (uint8_t)tech_root(p), seed,
+                            (uint8_t)pattern_reb_deck10_style(p));
+    t.drum[0].rsv[1] = (uint8_t)((t.drum[0].rsv[1] & ~3u) |
+                                 (p->drum[0].rsv[1] & 3u)); /* loop bars */
+    apply_techno(&t, section, fill);
+    for (row = 0; row < NDRUM; row++)
+        for (i = 0; i < len; i++) {
+            int g = (ph * len + i) & 15;
+            if ((t.drum[0].hit[row][g >> 5] >> (g & 31)) & 1u)
+                sm_set(p->drum[0].hit[row], i);
+            else
+                p->drum[0].hit[row][i >> 5] &= ~(1u << (i & 31));
+        }
+    for (i = 0; i < len; i++) {
+        int g = (ph * len + i) & 15;
+        if ((t.drum[0].accent[g >> 5] >> (g & 31)) & 1u)
+            sm_set(p->drum[0].accent, i);
+        else
+            p->drum[0].accent[i >> 5] &= ~(1u << (i & 31));
+    }
+    p->drum[0].len = (uint8_t)len;
+    for (lane = 0; lane < 4; lane++) {
+        int ll;
+        if (lane == 2)
+            continue;                    /* bouzouki lane: Greek deck */
+        ll = t.bass[lane].len ? t.bass[lane].len : 16;
+        for (i = 0; i < len; i++)
+            p->bass[lane].step[i] = t.bass[lane].step[(ph * len + i) % ll];
+        p->bass[lane].len = (uint8_t)len;
+        p->bass[lane].rate = RATE_16;
+    }
+}
+void pattern_deck10_vary(const pattern_t *p, auto_vary_t *v)
+{   /* Deck A cast = pure TECHNO cast for its style/seed; Greek
+     * bouzouki/kompania fields stay exactly as the world seated */
+    auto_vary_t t;
+    int i;
+    if (!pattern_is_reb_deck10(p))
+        return;
+    pattern_auto_vary_style(p->bass[0].gen.seed,
+                            pattern_reb_deck10_style(p), &t);
+    v->style = t.style;
+    v->tempo = t.tempo > 127 ? 127 : t.tempo; /* master clock cap */
+    v->s1_preset = t.s1_preset;
+    v->s3_preset = t.s3_preset;
+    /* GREEK11 (Jiannis 2026-12-25 recordings): the bright chord-stack
+     * Synth 3 presets read as a piano playing along in the ANSWER
+     * (TECHNO STAB 2 / CHORD STAB 7: short bright minor chord hits).
+     * In the two-deck mix only, revoice them -- patterns, notes,
+     * levels and the pure TECHNO genre are untouched: STAB becomes
+     * the single resonant ACID LINE (3), CHORD STAB the slow-attack
+     * TECHNO PAD (1) behind the bouzouki. No piano, no extra string
+     * pretending; the techno deck keeps its identity. */
+    if (v->s3_preset == 2) v->s3_preset = 3;
+    else if (v->s3_preset == 7) v->s3_preset = 1;
+    for (i = 0; i < 4; i++) v->s3_knob[i] = t.s3_knob[i];
+    for (i = 0; i < 12; i++) v->p303[i] = t.p303[i];
+    for (i = 0; i < 17; i++) v->kit[i] = t.kit[i];
+    v->p303_rev = t.p303_rev;
+    v->p303_dly = t.p303_dly;
+}
 static void apply_rebetiko(pattern_t *p, int section, int fill)
 {
     bpart_t *mel = &p->bass[2];
@@ -3533,61 +3472,65 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
                 sm_set(dr->hit[D8_BD], len - 1); /* fill push home stays */
         }
     }
-    if (pattern_is_reb_two_deck(p))
-        tech_deck_drums(p, section, fill);  /* whole drum window: techno */
-    /* bass: two-deck techno line, or the live harmony follower */
-    {
-        uint32_t br = r;
-        rebetiko_bass_line(p, &br, 1);
-        if (pattern_is_reb_two_deck(p) && section != SEC_ANSWER) {
-            int ph = pattern_loop_phase(p), len = reb_len(p), bi;
-            for (bi = 0; bi < len; bi++) {
-                int m = (ph * len + bi) & 15;
-                int keep = section == SEC_INTRO ? (m == 2 || m == 6 || m == 10 || m == 14)
-                         : section == SEC_THEME ? (!(m & 1) || m == 15)
-                         : (m == 0 || m == 2 || m == 10);
-                if (!keep) p->bass[1].step[bi].flags = G_REST;
+    if (pattern_is_reb_deck10(p))
+        pure_tech_deck(p, section, fill); /* Deck A: pure TECHNO engine */
+    else {
+        if (pattern_is_reb_two_deck(p))
+            tech_deck_drums(p, section, fill);  /* whole drum window: techno */
+        /* bass: two-deck techno line, or the live harmony follower */
+        {
+            uint32_t br = r;
+            rebetiko_bass_line(p, &br, 1);
+            if (pattern_is_reb_two_deck(p) && section != SEC_ANSWER) {
+                int ph = pattern_loop_phase(p), len = reb_len(p), bi;
+                for (bi = 0; bi < len; bi++) {
+                    int m = (ph * len + bi) & 15;
+                    int keep = section == SEC_INTRO ? (m == 2 || m == 6 || m == 10 || m == 14)
+                             : section == SEC_THEME ? (!(m & 1) || m == 15)
+                             : (m == 0 || m == 2 || m == 10);
+                    if (!keep) p->bass[1].step[bi].flags = G_REST;
+                }
+                if (section == SEC_ENDING) {
+                    p->bass[1].step[len - 2].note = (uint8_t)(36 + tech_root(p));
+                    p->bass[1].step[len - 2].flags = G_NOTE | BS_ACCENT;
+                }
             }
-            if (section == SEC_ENDING) {
-                p->bass[1].step[len - 2].note = (uint8_t)(36 + tech_root(p));
-                p->bass[1].step[len - 2].flags = G_NOTE | BS_ACCENT;
+            rebetiko_techno_layers(p, section);   /* 303 + Synth 3 over the song */
+            if (pattern_is_reb_techno2(p)) {
+                /* AUDIBLE MINIMAL (2026-12-24): the techno bass line
+                 * plays whole in intro/theme/ending too -- thinning
+                 * it to 3 roots left kick + bouzouki alone. Only the
+                 * ending's last step rests, after the landing. */
+                if (section == SEC_ENDING)
+                    p->bass[1].step[reb_len(p) - 1].flags = G_REST;
+            } else if (section == SEC_INTRO || section == SEC_ENDING) {
+                /* sparse root; DRAFT TURNS: the middle step is drawn
+                 * (4/8/12, or none in the ending) instead of always 8 */
+                static const uint8_t mid_at[4] = {8, 4, 12, 8};
+                uint32_t d = reb_draw(p, section == SEC_INTRO ? 45 : 46);
+                int mid = mid_at[d & 3u];
+                if (section == SEC_ENDING && (d & 4u))
+                    mid = -1;
+                for (i = 0; i < reb_len(p); i++) {
+                    int keep = i == 0 || i == mid || i == reb_len(p) - 2;
+                    /* intro sparse like intro: bass root only, no
+                     * offbeat techno bass yet (Jiannis 2026-12-23) */
+                    if (!keep)
+                        p->bass[1].step[i].flags = G_REST;
+                    else
+                        /* root only: fifth/octave moves on global step
+                         * became whole-loop pedal (annoying WAV) */
+                        p->bass[1].step[i].note = (uint8_t)(36 + root);
+                }
+                if (section == SEC_ENDING)
+                    p->bass[1].step[reb_len(p) - 2].note = (uint8_t)(36 + root);
+            } else if (section == SEC_THEME) {
+                /* THEME (build): 8th bass + the push; the rolling 16ths
+                 * are the ANSWER's (drop) drive, prepared not constant */
+                for (i = 1; i < reb_len(p); i += 2)
+                    if (i != reb_len(p) - 1)
+                        p->bass[1].step[i].flags = G_REST;
             }
-        }
-        rebetiko_techno_layers(p, section);   /* 303 + Synth 3 over the song */
-        if (pattern_is_reb_techno2(p)) {
-            /* AUDIBLE MINIMAL (2026-12-24): the techno bass line
-             * plays whole in intro/theme/ending too -- thinning
-             * it to 3 roots left kick + bouzouki alone. Only the
-             * ending's last step rests, after the landing. */
-            if (section == SEC_ENDING)
-                p->bass[1].step[reb_len(p) - 1].flags = G_REST;
-        } else if (section == SEC_INTRO || section == SEC_ENDING) {
-            /* sparse root; DRAFT TURNS: the middle step is drawn
-             * (4/8/12, or none in the ending) instead of always 8 */
-            static const uint8_t mid_at[4] = {8, 4, 12, 8};
-            uint32_t d = reb_draw(p, section == SEC_INTRO ? 45 : 46);
-            int mid = mid_at[d & 3u];
-            if (section == SEC_ENDING && (d & 4u))
-                mid = -1;
-            for (i = 0; i < reb_len(p); i++) {
-                int keep = i == 0 || i == mid || i == reb_len(p) - 2;
-                /* intro sparse like intro: bass root only, no
-                 * offbeat techno bass yet (Jiannis 2026-12-23) */
-                if (!keep)
-                    p->bass[1].step[i].flags = G_REST;
-                else
-                    /* root only: fifth/octave moves on global step
-                     * became whole-loop pedal (annoying WAV) */
-                    p->bass[1].step[i].note = (uint8_t)(36 + root);
-            }
-            if (section == SEC_ENDING)
-                p->bass[1].step[reb_len(p) - 2].note = (uint8_t)(36 + root);
-        } else if (section == SEC_THEME) {
-            /* THEME (build): 8th bass + the push; the rolling 16ths
-             * are the ANSWER's (drop) drive, prepared not constant */
-            for (i = 1; i < reb_len(p); i += 2)
-                if (i != reb_len(p) - 1)
-                    p->bass[1].step[i].flags = G_REST;
         }
     }
     if (pattern_is_reb_central_sparse(p) &&
@@ -3634,8 +3577,9 @@ static void apply_rebetiko(pattern_t *p, int section, int fill)
             mel->step[reb_len(p) - 1].flags = G_REST;
         }
     }
-    if (pattern_is_reb_long_greek(p) && pattern_is_reb_two_deck(p))
-        greek_long_phrase(p, section);  /* Greek melody, whole */
+    /* GREEK8: bouzouki fills/empties per section, last, window only */
+    if (pattern_is_reb_two_deck(p) && pattern_is_reb_long_greek(p))
+        greek8_shape_section(p, section, base, root, mask);
 }
 
 static void apply_techno(pattern_t *p, int section, int fill)
@@ -4002,8 +3946,6 @@ static void melody_arc(pattern_t *p, int section, int phase)
     bpart_t *b;
     if (style == TEC_MODULATION)
         return;
-    if (!techno && pattern_is_reb_long_greek(p))
-        return;                 /* composed phrase: notes stay */
     lane = (techno && style != TEC_BREAK && style != TEC_BREAK_SOFT) ? 0 : 2;
     b = &p->bass[lane];
     n = techno ? 32 : reb_len(p);
@@ -4147,15 +4089,15 @@ static void loop_phase_overlay(pattern_t *p, int section, int phase)
                  * INTRO/ENDING stay full original in every phase) */
                 p->bass[2].step[13].flags = G_NOTE;
             }
-            for (i = 0; i < reb_len(p); i++)
-                if (bstep_gate(&p->bass[3].step[i]) == G_NOTE)
-                    p->bass[3].step[i].flags |= BS_ACCENT;
+            if (!pattern_is_reb_deck10(p))
+                for (i = 0; i < reb_len(p); i++)
+                    if (bstep_gate(&p->bass[3].step[i]) == G_NOTE)
+                        p->bass[3].step[i].flags |= BS_ACCENT;
         } else if (phase == 2) {
             if (!darb) {
                 sm_set(dr->hit[D8_RS], 11);
                 sm_set(dr->hit[D8_CB], 15);
             }
-            if (!pattern_is_reb_long_greek(p))
             for (i = 12; i < reb_len(p); i++)
                 if (bstep_gate(&p->bass[2].step[i]) == G_NOTE)
                     p->bass[2].step[i].note = (uint8_t)(
@@ -4186,6 +4128,32 @@ static void apply_raw(pattern_t *p, int section, int fill, int with_edits)
     else
         apply_rebetiko(p, section, fill);
     loop_phase_overlay(p, section, pattern_loop_phase(p));
+    /* GREEK13 (Jiannis diagnosis 2026-12-25): the "piano" is the
+     * bouzouki itself when it goes very high or very low; in the
+     * middle register the bouzouki is achieved and must not be
+     * ruined. Last generated step, before user edits: fold every
+     * two-deck bouzouki note outside the middle band
+     * base..base+12 (the band GREEK11 intro/ending already used)
+     * back into it by octaves. Pitch class, rhythm, accents,
+     * sound and level 112 unchanged; techno deck and kompania
+     * untouched; user edits still land over this. */
+    if (!(p->komp & KOMP_TECHNO) && pattern_is_reb_two_deck(p) &&
+        pattern_is_reb_long_greek(p)) {
+        int root = p->bass[2].gen.root % 12;
+        int base = 60 + root;
+        if (base > 66)
+            base -= 12;
+        for (i = 0; i < reb_len(p); i++) {
+            if (bstep_gate(&p->bass[2].step[i]) != G_NOTE)
+                continue;
+            while (p->bass[2].step[i].note > base + 12)
+                p->bass[2].step[i].note =
+                    (uint8_t)(p->bass[2].step[i].note - 12);
+            while (p->bass[2].step[i].note < base)
+                p->bass[2].step[i].note =
+                    (uint8_t)(p->bass[2].step[i].note + 12);
+        }
+    }
     if (!with_edits || (n = edit_count(p)) < 0)
         return;
     for (i = 0; i < n; i++) {

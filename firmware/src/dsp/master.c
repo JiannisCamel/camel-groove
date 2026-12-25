@@ -362,6 +362,12 @@ static inline float soft_ceiling(float s)
 
 void master_process_st(master_t *m, float *xl, float *xr, int n, float volume)
 {
+    master_process_st_keyed(m, xl, xr, xl, xr, n, volume);
+}
+
+void master_process_st_keyed(master_t *m, const float *key_l, const float *key_r,
+                             float *xl, float *xr, int n, float volume)
+{
     int i, mode = m->pot[MST_MODE];
     if (master_idle_bypass(m, xl, xr, n, volume))
         return;
@@ -374,7 +380,8 @@ void master_process_st(master_t *m, float *xl, float *xr, int n, float volume)
              * (|x|), the reduction chased every cycle of a bass note and grabbed each kick within a
              * millisecond: audio-rate gain movement, heard as clicks */
             /* both sides' power, each term as master_process forms it, so l == r gives its value */
-            m->ms = fm_flush(m->a_det * m->ms + 0.5f * ((1.0f - m->a_det) * s * s + (1.0f - m->a_det) * sr * sr));
+            /* GREEK9: detector keyed by the techno deck only (key == x outside two-deck) */
+            m->ms = fm_flush(m->a_det * m->ms + 0.5f * ((1.0f - m->a_det) * key_l[i] * key_l[i] + (1.0f - m->a_det) * key_r[i] * key_r[i]));
             if (m->cr == 0) {                                /* the static curve, every MST_CR samples */
                 lv = 2.0f * m->ms;
                 m->want = (lv > 1e-12f && m->slope > 0.0f) ? gr_of(m, 3.0103f * fm_log2f(lv)) : 0.0f;

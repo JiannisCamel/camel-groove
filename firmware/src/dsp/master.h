@@ -62,5 +62,11 @@ void master_process(master_t *m, float *x, int n, float volume);
 /* X0X stereo: the compressor reads both sides' power, the limiter the louder side, and each moves
  * both together; the filter runs on each. With l == r it is master_process exactly. */
 void master_process_st(master_t *m, float *l, float *r, int n, float volume);
+/* GREEK9 two-deck mixer: the compressor detector reads key_l/key_r (the techno
+ * deck) only; gain/filter/volume/limiter act on l/r (the summed decks). The
+ * Greek deck therefore never moves the techno level through the compressor;
+ * only the safety limiter on the sum can, on peaks. key may alias l/r. */
+void master_process_st_keyed(master_t *m, const float *key_l, const float *key_r,
+                             float *l, float *r, int n, float volume);
 /* the value of a pot in its unit, for the screen ("-12 dB", "4:1", "30 ms") */
 void master_format(const master_t *m, int i, char *buf);

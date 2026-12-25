@@ -195,6 +195,8 @@ int pattern_reb_303_role(const pattern_t *p);
  * read clear and derive exactly as live. New tracks do not set
  * the darbuka bit (LT/HT are plain techno toms again). */
 int pattern_is_reb_two_deck(const pattern_t *p);
+int pattern_is_reb_deck10(const pattern_t *p); /* GREEK10 pure-techno deck */
+int pattern_reb_deck10_style(const pattern_t *p);
 /* DRAFT9: stored rebetiko world 0-3, or -1 when not rebetiko
  * (manual regen preserves it; old projects read 0=PIRAEUS). */
 int pattern_reb_world(const pattern_t *p);
@@ -375,6 +377,7 @@ typedef struct {
     int8_t s2_filt;                   /* Synth 2 DJ-filter offset per track */
 } auto_vary_t;
 void pattern_auto_vary(uint32_t seed, int techno, auto_vary_t *out);
+void pattern_deck10_vary(const pattern_t *p, auto_vary_t *v);
 /* DRAFT BREAKBEAT: the JAM white 9 genre -- aggressive/soft drawn
  * 60/40, moderate tempo, E-Guitar cast. White 7 techno is untouched. */
 void pattern_auto_vary_break(uint32_t seed, auto_vary_t *out);

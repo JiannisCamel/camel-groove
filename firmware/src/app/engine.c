@@ -2577,7 +2577,8 @@ static void core2_job(uint32_t arg)
  * the order of adds into each destination are exactly add_glide's, so a
  * settled or gliding mix is sample-identical; the meter reads every
  * second sample (a UI peak, not audio). mix_targets() first. */
-__attribute__((noinline)) static void mix_mono(int p, const float *src, uint32_t n)
+__attribute__((noinline)) static void mix_mono_to(int p, const float *src, uint32_t n,
+                                                float *dl, float *dr, float *rv, float *dy)
 {
     glide_t *gl = mix_glide[p];
     float cl = gl[GL_L].cur, tl = gl[GL_L].tgt;
@@ -2589,10 +2590,10 @@ __attribute__((noinline)) static void mix_mono(int p, const float *src, uint32_t
     if (cl == tl && cr == tr_ && cv == tv && cd == td) {
         for (i = 0; i < n; i++) {
             float x = src[i];
-            if (cl != 0.0f) dry_l[i] += x * cl;
-            if (cr != 0.0f) dry_r[i] += x * cr;
-            if (cv != 0.0f) rev[i] += x * cv;
-            if (cd != 0.0f) dly[i] += x * cd;
+            if (cl != 0.0f) dl[i] += x * cl;
+            if (cr != 0.0f) dr[i] += x * cr;
+            if (cv != 0.0f) rv[i] += x * cv;
+            if (cd != 0.0f) dy[i] += x * cd;
             if (!(i & 1u)) {
                 float a = fm_fabsf(x) * g;
                 if (a > pk) pk = a;
@@ -2605,10 +2606,10 @@ __attribute__((noinline)) static void mix_mono(int p, const float *src, uint32_t
             if (cr != tr_) cr += (tr_ - cr) * GLIDE_A;
             if (cv != tv) cv += (tv - cv) * GLIDE_A;
             if (cd != td) cd += (td - cd) * GLIDE_A;
-            dry_l[i] += x * cl;
-            dry_r[i] += x * cr;
-            rev[i] += x * cv;
-            dly[i] += x * cd;
+            dl[i] += x * cl;
+            dr[i] += x * cr;
+            rv[i] += x * cv;
+            dy[i] += x * cd;
             if (!(i & 1u)) {
                 float a = fm_fabsf(x) * g;
                 if (a > pk) pk = a;
@@ -2622,6 +2623,10 @@ __attribute__((noinline)) static void mix_mono(int p, const float *src, uint32_t
         gl[GL_REV].cur = cv; gl[GL_DLY].cur = cd;
     }
     part_peak[p] = pk;
+}
+static void mix_mono(int p, const float *src, uint32_t n)
+{
+    mix_mono_to(p, src, n, dry_l, dry_r, rev, dly);
 }
 /* the 808's fused mix: dry L/R, the voices' own sends, the mono kit
  * sends and the meter in one pass (was seven passes over the buffers) */
@@ -2664,6 +2669,90 @@ __attribute__((noinline)) static void mix_808(uint32_t n)
     part_peak[p] = pk;
 }
 
+
+/* ---- GREEK9 literal two-deck mixer (Jiannis 2026-12-25: two separate
+ * tracks mixed on a mixer, since yesterday). Only on a two-deck
+ * techno-rebetiko pattern; every other genre takes the exact live path.
+ * Techno deck (808, 303, Synth 1, Synth 3, one-shots): dry/sends into
+ * dry_l/dry_r/rev/dly and through fxbus exactly as live -- its glue
+ * detector now reads techno only. Greek deck (Synth 2 bouzouki +
+ * kompania): own dry/sends (t0/tr/t1/t2, the 808 scratch, free by then)
+ * and its own FX return below, fixed level. The decks meet only at the
+ * master sum, whose compressor detector is keyed by the techno deck
+ * (master_process_st_keyed); the limiter on the sum is safety only.
+ * Sync is tempo/section/phase only, as before; generation decks and
+ * hybrid/kompania interaction are untouched.
+ * The Greek return's ring is carved from the tail of the shared delay
+ * line: techno keeps the first 61,440 samples (1.39 s; its dotted-8th
+ * and ping-pong taps read the same history, sample for sample), Greek
+ * gets the next 18,568 (421 ms). No new RAM/pool: state is 12 bytes. */
+#define G9_TECH_DLEN 61440
+#define G9_GLEN ((int)(DLY_LEN - PERF16_CAP - G9_TECH_DLEN))
+static int g9_w;
+static float g9_lp, g9_hp;
+static uint8_t g9_on;
+static int two_deck_now(void)
+{
+    return pattern_is_reb_two_deck(&seq.pat[seq.ppat[TRK_CLOCK]]);
+}
+/* enter/leave two-deck: partition or restore the delay line, clearing the
+ * Greek segment both ways so no Greek echo leaks into a later genre's
+ * techno delay (or the reverse). Once per transition, never per block. */
+static void g9_set_deck(int td)
+{
+    int i;
+    if (td == g9_on)
+        return;
+    for (i = 0; i < G9_GLEN; i++)
+        dly_buf[G9_TECH_DLEN + i] = 0;
+    g9_w = 0;
+    g9_lp = g9_hp = 0.0f;
+    fx.dlen = td ? G9_TECH_DLEN : DLY_LEN - PERF16_CAP;
+    if (fx.w >= fx.dlen)
+        fx.w %= fx.dlen;
+    if (fx.dl_clear_pos >= fx.dlen)
+        fx.dl_clear_pos = -1;
+    g9_on = (uint8_t)td;
+}
+/* Greek FX return in place on gl/gr: dotted-8th tape-style echo (the same
+ * division/feedback/level pots the bouzouki was seated with) plus a small
+ * feedback-tap reverb, both from the Greek ring only. Fixed deck level:
+ * fx.volume, the same gain fxbus applies to the techno deck. */
+static void greek_fx(float *gl, float *gr, const float *grev, const float *gdly, uint32_t n)
+{
+    int16_t *buf = dly_buf + G9_TECH_DLEN;
+    int off = (int)(fx.dl_time_ms * 44.1f);
+    float fb = fx.dl_fdbk * (1.15f / 0.85f);
+    float tc = (0.06f + fx.dl_tone * 0.6f) * 0.85f;
+    float vol = fx.volume, dlvl = fx.dl_level, rvl = fx.rv_level * 0.30f;
+    uint32_t i;
+    if (off < 2000) off = 2000;
+    if (off > G9_GLEN - 512) off = G9_GLEN - 512;
+    for (i = 0; i < n; i++) {
+        int w = g9_w;
+        float y = (float)buf[(w - off + G9_GLEN) % G9_GLEN] * (1.0f / 2048.0f);
+        float y2 = 2 * off < G9_GLEN
+                 ? (float)buf[(w - 2 * off + G9_GLEN) % G9_GLEN] * (1.0f / 2048.0f) : y;
+        float rl = ((float)buf[(w - 2711 + G9_GLEN) % G9_GLEN] +
+                    (float)buf[(w - 6151 + G9_GLEN) % G9_GLEN]) * (0.5f / 2048.0f);
+        float rr = ((float)buf[(w - 4093 + G9_GLEN) % G9_GLEN] +
+                    (float)buf[(w - 9239 + G9_GLEN) % G9_GLEN]) * (0.5f / 2048.0f);
+        float in = fx.dl_freeze ? 0.0f : gdly[i] + grev[i] * 0.6f;
+        int32_t k;
+        g9_hp += (in - g9_hp) * 0.02f;              /* ~140 Hz send HPF */
+        in -= g9_hp;
+        g9_lp += (y * fb - g9_lp) * tc;             /* darkening feedback */
+        if (fm_fabsf(g9_lp) < 1e-20f) g9_lp = 0.0f;
+        k = (int32_t)((in + g9_lp + (rl + rr) * 0.18f) * 2048.0f);
+        if (k > 32767) k = 32767;
+        if (k < -32767) k = -32767;
+        buf[w] = (int16_t)k;
+        g9_w = w + 1 >= G9_GLEN ? 0 : w + 1;
+        gl[i] = (gl[i] + y * dlvl + rl * rvl) * vol;
+        gr[i] = (gr[i] + y2 * dlvl + rr * rvl) * vol;
+    }
+}
+
 /* one stretch: the 303 / Synth parts render here while the second core renders the 808 and Synth 3. */
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
@@ -2674,7 +2763,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (prev_part == 2) s_synth2_note_off(57);
         else synth3_note_off(&camel3, 60);
     }
-    int on2 = plat_cpu2_run(core2_job, arg | 0x100u);
+    int td = two_deck_now();
+    int on2;
+    g9_set_deck(td);
+    on2 = plat_cpu2_run(core2_job, arg | 0x100u);
     for (i = 0; i < n; i++)
         dry_l[i] = dry_r[i] = rev[i] = dly[i] = 0.0f;
     for (b = 0; b < NBASS; b++) {
@@ -2749,7 +2841,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         mix_targets(p, mix_level[p]);
         mix_mono(p, bb[b], n);
     }
-    if (!s2_idle) {
+    if (!s2_idle && !td) {
         const int p = PART_SYNTH2;
         dj_filter(p, 0, synth2_buf, n);
         mix_targets(p, mix_level[p]);
@@ -2778,6 +2870,19 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             dry_l[i2] += t0[i2] * g;
             dry_r[i2] += tr[i2] * g;
         }
+    }
+    if (td) {
+        /* Greek deck: own dry/sends in the 808 scratch (free now), own
+         * return, fixed level. Runs even when Synth 2 is idle so the
+         * echo/reverb tail decays on its own deck. */
+        for (i = 0; i < n; i++)
+            t0[i] = tr[i] = t1[i] = t2[i] = 0.0f;
+        if (!s2_idle) {
+            dj_filter(PART_SYNTH2, 0, synth2_buf, n);
+            mix_targets(PART_SYNTH2, mix_level[PART_SYNTH2]);
+            mix_mono_to(PART_SYNTH2, synth2_buf, n, t0, tr, t1, t2);
+        }
+        greek_fx(t0, tr, t1, t2, n);
     }
     {
         PROF_T(pf);
@@ -2823,6 +2928,23 @@ void engine_render(int32_t *out_lr, uint32_t n)
     while (done < n) {
         uint32_t k = seq_until_event(&seq, n - done);
         render_sub(out_l + done, out_r + done, k);
+        if (g9_on) {
+            /* two decks meet at the mixer master: sum into the (free)
+             * dry buffers, compressor keyed by the techno deck alone */
+            uint32_t j;
+            PROF_T(pt2);
+            for (j = 0; j < k; j++) {
+                dry_l[j] = out_l[done + j] + t0[j];
+                dry_r[j] = out_r[done + j] + tr[j];
+            }
+            master_process_st_keyed(&mst, out_l + done, out_r + done,
+                                    dry_l, dry_r, (int)k, vol);
+            for (j = 0; j < k; j++) {
+                out_l[done + j] = dry_l[j];
+                out_r[done + j] = dry_r[j];
+            }
+            PROF_ADD(PR_MST, pt2);
+        }
         {
             PROF_T(pt);
             seq_advance(&seq, k, &SINK);
@@ -2835,7 +2957,8 @@ void engine_render(int32_t *out_lr, uint32_t n)
     mot_playing = seq.playing;
     {
         PROF_T(pt);
-        master_process_st(&mst, out_l, out_r, (int)n, vol);
+        if (!g9_on)
+            master_process_st(&mst, out_l, out_r, (int)n, vol);
         perf16_process(out_l, out_r, n, vol);  /* the 16 effects: capture always, alter only while held */
         PROF_ADD(PR_MST, pt);
     }

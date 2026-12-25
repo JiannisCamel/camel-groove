@@ -1058,32 +1058,36 @@ assert(pattern_loop_bars(&p) == 8);
                             seen_pc[(s->note - 2) % 12] = 1;
                         if (sec == SEC_ENDING && ph == 3) {
                             int pc = (s->note - 2) % 12;
-                            /* characteristic approach -> tonic */
-                            if (pc == 0 && (prev_pc == 1 ||
-                                prev_pc == 11 ||
-                                (dscale[di] >= 8 && prev_pc == 2)))
+                            /* GREEK7: per-song ending lands home on
+                             * the tonic (step len-2, last step is the
+                             * breath); approach contour varies per
+                             * song -- that is the point of the draft */
+                            if (pc == 0 && prev_pc >= 0)
                                 cadence = 1;
                             prev_pc = pc;
                         }
                     }
                     if (sec == SEC_ENDING && ph == 3)
-                        end_root = bstep_gate(&p.bass[2].step[len - 1])
+                        end_root = bstep_gate(&p.bass[2].step[len - 2])
                                        != G_REST &&
-                            p.bass[2].step[len - 1].note % 12 == 2;
+                            p.bass[2].step[len - 2].note % 12 == 2;
                 }
             /* sections audibly differ */
             for (sec = 0; sec < 4; sec++)
                 for (k = sec + 1; k < 4; k++)
                     assert(shash[sec] != shash[k]);
-            assert(notes[SEC_INTRO] * 4 < notes[SEC_THEME] * 3);
-            assert(mx[SEC_INTRO] < mx[SEC_THEME]);
-            assert(sum[SEC_INTRO] * notes[SEC_THEME] <
-                   sum[SEC_THEME] * notes[SEC_INTRO]); /* lower */
+            /* GREEK8 DRAFT (Jiannis 2026-12-25): bouzouki itself
+             * fills/empties -- taximi intro sparser than theme,
+             * theme contained build, answer fullest climax, ending
+             * emptiest descending home. Replaces GREEK7 whole
+             * intro/ending shape he heard as same in all four. */
+            assert(notes[SEC_INTRO] < notes[SEC_THEME]);
+            assert(notes[SEC_INTRO] * 10 >= notes[SEC_THEME] * 7);
             assert(notes[SEC_ANSWER] > notes[SEC_THEME]);
-            assert(sum[SEC_ANSWER] * notes[SEC_THEME] >
-                   (sum[SEC_THEME] + 2 * notes[SEC_THEME]) *
-                       notes[SEC_ANSWER]); /* >2 st higher mean */
-            assert(notes[SEC_ENDING] * 4 < notes[SEC_THEME] * 3);
+            assert(mx[SEC_ANSWER] >= mx[SEC_THEME]);
+            assert(notes[SEC_ENDING] < notes[SEC_INTRO]);
+            assert(notes[SEC_ENDING] * 2 >= notes[SEC_THEME]);
+            (void)sum;
             assert(cadence && end_root);
             /* characteristic degrees sound */
             for (k = 0; k < 3; k++)
